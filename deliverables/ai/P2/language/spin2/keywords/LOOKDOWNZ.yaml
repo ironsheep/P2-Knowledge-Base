@@ -2,7 +2,10 @@ keyword: "LOOKDOWNZ"
 type: keyword
 category: "Built-in Functions"
 description: |
-  Returns zero-based index of matching value in list
+  Returns zero-based index of matching value in list. No match returns 0, the
+  same as a match on item 0: use LOOKDOWN when the value may be absent. The list
+  may hold values and ranges.
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Index Value Methods"
 syntax: "LOOKDOWNZ(value : list)"
 examples:
   - "index := LOOKDOWNZ(color : RED, GREEN, BLUE)"

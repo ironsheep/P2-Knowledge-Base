@@ -42,11 +42,11 @@ hardware_primitives:
       LOCKNEW:
         syntax: "LOCKNEW lock_reg {WC}"
         operation: "Allocate unused lock"
-        returns: "Lock number in D. With WC, C=1 if none is free, and D is then $F, which is also lock 15's number: always write WC and test C"
+        returns: "Lock number in D. With WC, C=1 if none is free; D is then $F, which is also lock 15's number, so only C shows the failure"
 
       LOCKRET:
         syntax: "LOCKRET {#}lock_num"
-        operation: "Return lock to pool. Any cog may return a lock. LOCKRET every lock you allocate before the allocating cog stops or is stopped; do not count on the stop to return it"
+        operation: "Return lock to pool. Any cog may return a lock. Stopping or restarting the holding cog releases the hold only: the lock number stays allocated"
 
   attention_signals:
     mechanism: "COG-to-COG interrupt/event signaling"
@@ -73,9 +73,9 @@ hardware_primitives:
     
   shared_memory:
     hub_ram: "512KB shared by all COGs"
-    source: "P2 hardware verification, EF-037, EF-389, EF-417; Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, HUB, p.24 (single atomic operation in a hub access window)"
-    atomic_ops: "In one hub access window a cog performs one atomic operation on one entity, such as writing an aligned long. A word or long that crosses a hub long boundary is written and read in two parts, the lower first, so it is not atomic. For a record of several fields, assemble it in a private variable and publish it with one store; keep shared longs long-aligned, or guard them with a lock."
-    last_16kb: "The last 16KB of hub RAM ($7C000..$7FFFF, also at $FC000..$FFFFF) holds the 16KB of internal ROM cached into it on startup, supplies the cog-register save buffers of the debug interrupt (from $FFC00), and can be write-protected with HUBSET."
+    source: "P2 hardware verification, EF-036 and EF-038 (fields first, index or sequence number last), EF-037, EF-389, EF-417; Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, HUB, p.24 (single atomic operation in a hub access window)"
+    atomic_ops: "In one hub access window a cog performs one atomic operation on one entity, such as writing an aligned long. A word or long that crosses a hub long boundary is written and read in two parts, the lower first, so it is not atomic. A record of several fields that fits in one long-aligned long can be assembled in a private variable and published with one long store. For a longer record, write the fields first and then publish them with one long (a flag, index or sequence number), and do not rewrite them until the reader has taken them, as in coordination_pattern; or guard the record with a lock. Keep shared longs long-aligned, or guard them with a lock."
+    last_16kb: "The last 16KB of hub RAM ($7C000..$7FFFF, also at $FC000..$FFFFF) holds the 16KB of internal ROM cached into it on startup, supplies the cog-register save buffers of the debug interrupt (from $FFC00), and can be write-protected with HUBSET (DEBUG does this): it is then visible only at $FC000..$FFFFF, writable only from debug interrupt routines, and $7C000..$7FFFF reads 0."
     coordination_pattern: |
       ' Mailbox pattern: request long, then flag long. The flag starts at 0
       CON
@@ -143,26 +143,6 @@ resource_protection_patterns:
               djnz    timeout, #.retry
               ret                                  ' Timed out
 
-  multi_resource:
-    description: "Acquire several locks, releasing those held when a later one is busy"
-    code: |
-      ' lock_a, lock_b and lock_c come from LOCKNEW
-      acquire_all
-              locktry lock_a         wc
-      if_nc   jmp     #acquire_all         ' Wait for A
-
-              locktry lock_b         wc
-      if_nc   lockrel lock_a               ' Release A
-      if_nc   jmp     #acquire_all         ' Start again
-
-              locktry lock_c         wc
-      if_nc   lockrel lock_b               ' Release B
-      if_nc   lockrel lock_a               ' Release A
-      if_nc   jmp     #acquire_all         ' Start again
-
-              ' Have all three locks
-              ret
-
   scoped_lock:
     description: "Release a held lock on every exit, tracked by a flag bit"
     code: |
@@ -184,6 +164,10 @@ resource_protection_patterns:
       if_c    lockrel lock_num
               bitl    flags, #HAVE_LOCK
               ret                          ' C=1: done
+
+      complex_work  ret                    ' your work
+      flags         long    0
+      lock_num      long    0              ' number from LOCKNEW
 
 producer_consumer_patterns:
   ring_buffer:
@@ -238,7 +222,13 @@ producer_consumer_patterns:
               incmod  tail, ##ring_mask
               wrlong  tail, ##tail_ptr
               ret
-    
+
+      head      res     1
+      next_head res     1
+      tail      res     1
+      data      res     1                ' value to write, or value read
+      addr      res     1
+
   mailbox_system:
     description: "Multi-COG mailbox communication: one mailbox per receiving cog, all zeroed at start, one sender per mailbox (or a lock around sending)"
     code: |
@@ -286,9 +276,15 @@ producer_consumer_patterns:
       .no_message
               ret
 
+      handle_message  ret                ' your code: the message is in message
+
+      mask      res     1
+      flag      res     1
+      message   res     1
+
 smart_pin_repository:
   description: "Use Smart Pins for inter-COG data exchange"
-  benefits: "A smart pin in a long repository mode holds a long that is written with WXPIN and read with RDPIN or RQPIN. Any number of cogs can read it at once with RQPIN, which sends no acknowledge; cogs that use WXPIN or RDPIN on the same pin must do so at different times"
+  benefits: "A smart pin in a long repository mode holds a long that is written with WXPIN and read with RDPIN or RQPIN. Any number of cogs can read it at once with RQPIN, which sends no acknowledge; cogs that use WRPIN, WXPIN, WYPIN, RDPIN or AKPIN on the same pin must do so at different times"
   pattern: |
     ' One cog configures the repository pin and holds its DIR high while others use it
     setup_repository
@@ -317,6 +313,9 @@ parallel_processing_patterns:
       DAT
               org     0
       ' Master COG (cog 0)
+              call    #distribute_work
+              jmp     #$                      ' cog 0 stays here
+
       distribute_work
               setq    #8-1
               wrlong  #0, ##done_flags        ' clear them before any worker starts
@@ -398,41 +397,20 @@ parallel_processing_patterns:
       if_nz   jmp     #.wait
               ret
 
+      lock_num  res     1                ' load before the first call
+      count     res     1
+
 synchronization_hazards:
   race_conditions:
     problem: "Multiple COGs accessing shared resource"
     mechanism: "Locks give one cog at a time the exclusive status of owner; all participant cogs must agree on a lock's number and its purpose"
-
-  deadlock:
-    problem: "Circular lock dependencies"
-    mechanism: "Cog A takes LOCK_1 and then tries LOCK_2 while cog B takes LOCK_2 and then tries LOCK_1; each retries the lock the other holds"
-    avoidance: "Never spin for a second lock while holding the first: when the next is busy, release what is held and start again. Cogs that all acquire through one routine (resource_protection_patterns.multi_resource) take the locks in one order; cogs that take them in different orders can keep failing each other in step"
-    example: |
-      ' Can deadlock: each cog holds one lock and spins for the other.
-      ' lock_1 and lock_2 come from LOCKNEW
-      cog_a   locktry lock_1 wc
-      if_nc   jmp     #cog_a
-      .a2     locktry lock_2 wc
-      if_nc   jmp     #.a2
-              ' work with both
-              lockrel lock_2
-              lockrel lock_1
-              ret
-
-      cog_b   locktry lock_2 wc     ' Different order
-      if_nc   jmp     #cog_b
-      .b2     locktry lock_1 wc
-      if_nc   jmp     #.b2
-              ' work with both
-              lockrel lock_1
-              lockrel lock_2
-              ret
 
 lock_15:
   - "LOCK[15] is allocated by the debugger and used among all cogs during their debug interrupts (architecture/locks.yaml)"
 
 sources:
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), LOCKS"
+  - "Protected last 16KB: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), DEBUG INTERRUPT; Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Protected RAM, p.25; Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COG ATTENTION"
   - "Parallax Spin2/PASM Debugger v51, debug entry and debug_exit (LOCKTRY #15 / LOCKREL #15 give one cog at a time ownership of the save buffer and tx/rx pins)"
   - "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (LOCK[15] is allocated by the debugger and used among all cogs during their debug interrupts)"

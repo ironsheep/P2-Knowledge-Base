@@ -6,8 +6,8 @@ blocks:
     fp: "95e8dc446ef1c540"
     compile: program
   - at: examples[1].code
-    fp: "fdc4c520d4431763"
+    fp: "cf848ee0a2bc490e"
     compile: program
   - at: examples[2].code
-    fp: "c3527840164dd28b"
+    fp: "cbf54ea8d6f1527a"
     compile: program

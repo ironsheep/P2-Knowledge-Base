@@ -2,7 +2,6 @@ component: P2 to mikroBUS Click Adapter
 part_number: "64008"
 series: "P2 Accessory Add-on Boards"
 manufacturer: "Parallax Inc."
-status: "active_production"
 p2kb_key: "p2kbHwAddonClickAdapter"
 category: addon
 aliases:
@@ -46,7 +45,7 @@ pin_group:
     The P2 Eval Board's eight edge headers sit in four side-by-side pairs, P0-P15,
     P16-P31, P32-P47 and P48-P63, so a 16-pin board mounts on one pair: base_pin
     0, 16, 32 or 48. Offsets +12..+15 are no-connects on the adapter: they reach
-    no mikroBUS signal. Do not count on reaching those four P2 pins while the
+    no mikroBUS signal. Do not assume those four P2 pins are reachable while the
     adapter is seated.
 
 # "mikrobus_pin" is the MikroElektronika standard socket numbering.
@@ -83,8 +82,8 @@ header_split:
     socket straddles two groups, and the SPI bus sits entirely in the second one.
 
 power:
-  source: "P2 mikroBUS Adapter Part Number 64008, Revision A, schematic (J102 pin 2 and J103 pin 2); host 5V switching: Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 3. ACC HDR Male Header, p.5; P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, 10. ACC ON/OFF Header; P2 Edge Breakout Board (#64029) v1.0 03/01/2023, 5. Power Header, p.5; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, 6. I/O Pin Accessory Headers (with 5V output), p.5; 300 mA per group: Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, Key Specifications, p.2, and P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Edge Connector Pin Assignments, p.10; signal_level: P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Recommend and Absolute Maximum Ratings, p.11"
-  signal_level: "The signals go straight to P2 pins (3.3 V, 3.6 V maximum): do not fit a Click module whose outputs swing to 5 V."
+  source: "P2 mikroBUS Adapter Part Number 64008, Revision A, schematic (J102 pin 2 and J103 pin 2); host 5V switching: Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 3. ACC HDR Male Header, p.5; P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, 10. ACC ON/OFF Header; P2 Edge Breakout Board (#64029) v1.0 03/01/2023, 5. Power Header, p.5; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, 6. I/O Pin Accessory Headers (with 5V output), p.5; 300 mA per group: Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, Key Specifications, p.2, and P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Edge Connector Pin Assignments, p.10; signal_level: P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Recommend and Absolute Maximum Ratings, p.11; not 5 V tolerant: P2 Edge Breakout Board (#64029) v1.0 03/01/2023, 6. I/O Pin Accessory Headers (with 5V output), pp.5-6"
+  signal_level: "The signals go straight to P2 pins (3.3 V logic, 3.6 V maximum, not 5 V tolerant: architecture/io_pin_timing.yaml): do not fit a Click module whose outputs swing to 5 V."
   mikrobus_3v3: "Fed from header A's 3.3 V VIO pin (offsets 0-7), which gives up to 300 mA, shared with the eight I/O pins of that group. Check the Click module's 3.3 V current against that limit."
   mikrobus_5v: "Fed from header A's 5 V pin."
   mikrobus_5v_condition: "Header A's 5 V pin is live only when the host supplies it. On the P2 Eval Board, move the ACC HDR jumper across both pins (shipped off); on the P2 Edge Module Breadboard, set the accessory-header 5V shunt to ON; on the P2 Edge Breakout Board (#64029), keep the HDR 5V ON jumper fitted; on the P2 Edge Mini Breakout (#64019), it is live whenever the board is powered. A Click module that needs 5 V is unpowered otherwise."
@@ -118,11 +117,12 @@ specifications:
     insertion: "Low-insertion-force adapter; ships completely assembled by Parallax"
 
 compatible_hosts:
-  source: "Product description: the Parallax P2 to mikroBUS Click Adapter product page (parallax.com); host boards' accessory headers: P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, Features, p.2; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, Features, p.1"
+  source: "Product description: the Parallax P2 to mikroBUS Click Adapter product page (parallax.com); host boards' accessory headers: P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, Features, p.2; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, Features, p.1; #64029 as a host: P2 Edge Breakout Board (#64029) v1.0 03/01/2023, Parallax Add-on Boards, p.3"
   boards:
     - "P2 Eval Board Rev C (#64000)"
     - "P2 Edge Module Breadboard (#64020) with a P2 Edge Module (#P2-EC)"
     - "P2 Edge Mini Breakout Board (#64019) with a P2 Edge Module (#P2-EC)"
+    - "P2 Edge Breakout Board (#64029) with a P2 Edge Module (#P2-EC)"
 
 use_cases:
   primary:
@@ -146,6 +146,7 @@ resources:
 
 see_also:
   - architecture/click_module_integration.yaml
+  - architecture/io_pin_timing.yaml
   - hardware/p2-eval-board.yaml
   - hardware/hardware-compatibility-matrix.yaml
 

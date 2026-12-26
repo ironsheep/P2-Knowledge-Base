@@ -2,7 +2,6 @@ component: P2 HD Audio Add-on Set
 part_number: "64014"
 series: "P2 Accessory Add-on Boards"
 manufacturer: "Parallax Inc."
-status: "active_production"
 p2kb_key: "p2kbHwAddonHdAudio"
 category: addon
 aliases:
@@ -96,7 +95,7 @@ adc_codec_chip:
 
 # === DAC BOARD (P2 Smart Pin DAC - no codec IC) ===
 dac_board:
-  source: "P2 HD Audio Add-on Set (#64014) Guide v1.0 10/26/2022 (Parallax Inc.), P2 HD Audio DAC, Features / Key Specifications / Pin Connections, p.4-5; the P_DAC_* constant names come from Spin2 Language Documentation v55, Built-In Symbols for Smart Pin Configuration (DAC Output Modes), which lists exactly the four drive options this guide enumerates; series capacitors: Parallax #64014 P2 HD Audio Add-on Set schematic Rev A, 22 Aug 2022, sheet 3 (64014D DAC), C201-C204 between DAC_L/DAC_R and OUT_L/OUT_R"
+  source: "P2 HD Audio Add-on Set (#64014) Guide v1.0 10/26/2022 (Parallax Inc.), P2 HD Audio DAC, Features / Key Specifications / Pin Connections, p.4-5; the P_DAC_* constant names come from Spin2 Language Documentation v55, Built-In Symbols for Smart Pin Configuration (DAC Output Modes), which lists exactly the four drive options this guide enumerates; series capacitors: Parallax #64014 P2 HD Audio Add-on Set schematic Rev A, 22 Aug 2022, sheet 3 (64014D DAC), C201-C204 between DAC_L/DAC_R and OUT_L/OUT_R; drive_sequence: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS, and SMART PIN MODES, %00010 and DAC_MODE and %00011 and DAC_MODE"
   codec: "none - the board is designed to leverage the Parallax P2 Smart Pin DAC modes"
   eval_header_occupant: true
   pin_group:
@@ -127,6 +126,9 @@ dac_board:
       - {impedance: "600 ohms", vpeak: "2.0 V", spin2_constant: "P_DAC_600R_2V"}
       - {impedance: "123.75 ohms", vpeak: "3.3 V", spin2_constant: "P_DAC_124R_3V"}
       - {impedance: "75 ohms", vpeak: "2.0 V", spin2_constant: "P_DAC_75R_2V"}
+  drive_sequence: >-
+    To drive the DAC: PINCLEAR, WRPIN(drive constant | P_DAC_DITHER_RND | P_OE),
+    WXPIN, PINHIGH, WYPIN (mode pages in see_also).
   parallel_drive_rule: >-
     "Drive line level or headphone level devices by using 1, 2, 3 or 4 channels
     simultaneously to set the required output drive impedance and max Vpp."
@@ -159,7 +161,7 @@ specifications:
 
 limitations:
   - "AK5704 register bit-level detail is in the AK5704 datasheet"
-  - "DAC is built on P2 Smart Pins (no codec) - audio quality bounded by the Smart-Pin DAC, not a dedicated DAC IC"
+  - "The DAC board has no codec; the P2 Smart Pin DAC modes drive the output."
 
 source: "P2 HD Audio Add-on Set (#64014) Guide v1.0 10/26/2022 (Parallax), p.1"
 
@@ -170,6 +172,8 @@ resources:
 see_also:
   - hardware/p2-hardware-feature-comparison.yaml
   - language/spin2/methods/wrpin.yaml
+  - architecture/smart-pins/smart-pin-00010-dac-16bit-pseudo-random-dither.yaml
+  - architecture/smart-pins/smart-pin-00011-dac-16bit-pwm-dither.yaml
 
 ecosystem_position: "audio_io"
 hardware_family: "p2_accessory_addons"

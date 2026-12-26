@@ -11,8 +11,8 @@ shared_documentation:
     Z. The ISR must save and restore any register it changes that the interrupted code
     uses. A debug ISR entered through the cog's ROM routine at $1F8 leaves with JMP #$1FD,
     which restores registers $000..$00F and then executes RETI0.
-  source: "explanation: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (RETIx as CALLD) and DEBUG INTERRUPT (table 24, debug-ISR-exit routine at $1FD); Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.153 (CALLD: C = S[31], Z = S[30])"
-  timing_details: See individual instructions for specific timing.
+  source: "explanation: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (RETIx as CALLD) and DEBUG INTERRUPT (table 24, debug-ISR-exit routine at $1FD); Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.153 (CALLD: C = S[31], Z = S[30]); clock counts: P2 Instructions v35 - Rev B/C Silicon, Sheet1 (RETI1: 4 or 13...20), set by the return target: EF-152, EF-153"
+  timing_details: "RETIx: 4 clocks from cog or LUT code to a cog or LUT target; 13...20 to a hub target"
   addressing: null
 related_instructions:
 - RESI0

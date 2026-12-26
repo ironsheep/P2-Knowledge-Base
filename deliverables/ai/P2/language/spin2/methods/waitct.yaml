@@ -5,7 +5,7 @@ description: |
   once the MSB of (CT - Tick) is 0, not only on the single cycle where CT equals
   Tick. So a Tick more than 2^31 clocks ahead reads as already passed and WAITCT
   returns at once.
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, Timing Methods (WAITCT: wait for the system counter to get past Tick); Parallax Spin2 Interpreter v55 (2026.05.07), WAITCT (loops while CMPM of CT against Tick sets C, the MSB of CT - Tick)"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Timing Methods (WAITCT: wait for the system counter to get past Tick); Parallax Spin2 Interpreter v55 (2026.05.07), WAITCT (loops while CMPM of CT against Tick sets C, the MSB of CT - Tick); a failed COGSPIN in the synchronize example: EF-120"
 category: Timing Operations
 syntax: "WAITCT(Tick)"
 parameters:
@@ -37,7 +37,8 @@ examples:
 
       PUB coordinator()
         sync_time := GETCT() + clkfreq          ' publish the target first
-        COGSPIN(NEWCOG, follower(), @stack)     ' then start the other cog
+        if COGSPIN(NEWCOG, follower(), @stack) < 0   ' then start the other cog
+          return                                     ' no cog was free
         WAITCT(sync_time)
 
       PRI follower()

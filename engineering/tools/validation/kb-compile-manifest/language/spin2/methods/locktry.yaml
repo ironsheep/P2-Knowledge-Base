@@ -37,5 +37,5 @@ blocks:
     compile: fragment
     wrap: spin2-top
   - at: anti_patterns[1].correct
-    fp: "ab474e182be65e56"
+    fp: "43d12b5a454a69c5"
     compile: program

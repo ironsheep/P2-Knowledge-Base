@@ -47,13 +47,13 @@ syntax:
     - note: "A local end label must be in the same local scope as the REP; a global end label works too. See language/pasm2/concepts/labels.yaml for scoping rules."
 
 constraints:
-  - 'A count of 0 repeats the block forever (when the block size D[8:0] is above 0): test a count held in a register before the REP'
-  - "Do not nest REP: a REP executed inside a running REP block replaces it, in cog, LUT and hub code. The inner block runs its count, the instructions around it run once, and the outer block does not repeat. Use DJNZ for the outer loop"
+  - 'A count of 0 repeats the block forever (when the block size D[8:0] is above 0), also a 0 held in a register: a TJZ on the count, to a label after the block, skips it'
+  - "Do not nest REP: a REP executed inside a running REP block replaces it, in cog, LUT and hub code. The inner block runs its count, the instructions around it run once, and the outer block does not repeat. A DJNZ loop around one REP block repeats that block"
   - "Any taken branch within the block, CALL and RET included, cancels the REP, even a JMP to the next instruction. A conditional JMP that is not taken does not"
   - 'PNut-TS refuses REP with a WC, WZ or WCZ effect ("This effect is not allowed for this instruction")'
 
 interrupts:
-  - "An interrupt event inside a REP block is held, not lost, until the block ends; then the interrupt branch is taken. Several triggers of the same interrupt inside the block give one interrupt"
+  - "An interrupt event inside a REP block is held, not lost, until the block ends; the interrupt branch is then taken once the other branch conditions are met. Several triggers of the same interrupt inside the block give one interrupt"
   - "A long or endless REP therefore holds off every interrupt until it ends"
   - A REP block is automatically shielded from interrupts, including non-stallable debug interrupts
 
@@ -118,14 +118,14 @@ common_patterns:
 
   bitbang_msb_first:
     code: |
-      ' On entry: scl is low; data holds the byte to send in bits 7..0
+      ' On entry: clk_pin is low; data holds the byte to send in bits 7..0
       SHL data, #24          ' bring the byte to bits 31..24
       REP #6, #8             ' 6 instructions, 8 iterations
         SHL data, #1 WC      ' C = next bit, MSB first
-        DRVC sda
-        DRVH scl
+        DRVC dat_pin
+        DRVH clk_pin
         WAITX delay
-        DRVL scl
+        DRVL clk_pin
         WAITX delay
     description: Output 8 bits MSB-first on two pins (the data pin is driven with DRVC, the clock pin with DRVH and DRVL)
 
@@ -184,6 +184,7 @@ sources:
   - "Local and global end labels: CP-061"
   - "bitbang_msb_first and the arithmetic examples: P2 Instructions v35 - Rev B/C Silicon, Sheet1 (SHL, SHR, RCL, MUL, REV, DRVC, QSQRT and GETQX rows)"
   - "For the interrupt-protection examples (the REP #99,#1 sequence ended by _ret_): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION REPEATING (any branch within the repeating instruction block cancels REP activity; interrupts are ignored during REP looping); Parallax Spin2 Interpreter v55 (2026.05.07), op_quna and mul_mod (REP #99,#1 protects a CORDIC sequence until the ret/_ret_ ends it). No bench run."
+  - "constraints (TJZ skips a zero count): P2 Instructions v35 - Rev B/C Silicon, Sheet1, TJZ row (Test D and jump to S if D is zero)"
 
 related:
   - language/pasm2/rep.yaml

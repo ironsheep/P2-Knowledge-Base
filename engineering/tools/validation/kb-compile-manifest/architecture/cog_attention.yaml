@@ -45,6 +45,10 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
     assumes: [handle_atn]
+  - at: instructions[4].operation
+    fp: "0528f52318a1cc8c"
+    compile: not-code
+    reason: "operation / usage notation (pseudo-code and English), not Spin2 or PASM2 source"
   - at: instructions[4].usage_example
     fp: "7c1536970820c406"
     compile: fragment
@@ -87,7 +91,7 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
   - at: common_applications[3].example
-    fp: "db756b3eaf8df9aa"
+    fp: "335f4b41f2aac2ec"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: debugging_tips[0].code

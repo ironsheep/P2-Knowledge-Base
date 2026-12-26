@@ -5,15 +5,17 @@ aliases:
   - "Spin2 conventions JonnyMac"
   - "Spin2 coding conventions"
 style_name: JonnyMac source conventions, as shown in two community objects
-source: "OBEX 2842 (Full Duplex Serial, jm_fullduplexserial.spin2, Jon McPhalen); OBEX 2824 (NEC RX, jm_nec_rx_demo.spin2, Jon McPhalen)"
+source: "OBEX 2842 (Full Duplex Serial, jm_fullduplexserial.spin2, Jon McPhalen); OBEX 2824 (NEC RX, jm_nec_rx_demo.spin2 and jm_nec_rx.spin2, Jon McPhalen)"
 basis: "Conventions observed in OBEX 2842 and OBEX 2824, community objects by Jon McPhalen (jonnymac); not a Parallax publication. Where those two objects do not show a rule, this page does not state one."
 summary: Layout, naming, indentation and comment conventions that OBEX 2842 and OBEX 2824 follow
 
 description: |
-  OBEX 2842 (Full Duplex Serial, jm_fullduplexserial.spin2) is a driver object and OBEX 2824
-  (NEC RX, jm_nec_rx_demo.spin2) is a demo program that uses it. Both are written by Jon McPhalen
-  in one consistent style. This page records what that style is, item by item, as the two
-  source files show it. Each convention names the object(s) that show it.
+  OBEX 2842 (Full Duplex Serial, jm_fullduplexserial.spin2) is a serial driver object. OBEX 2824
+  (NEC RX) holds an NEC receiver, jm_nec_rx.spin2, and a demo, jm_nec_rx_demo.spin2, that uses an
+  earlier revision of the serial driver; where this page says OBEX 2824 it means the demo unless
+  it names another file. Both are written by Jon McPhalen in one consistent style. This page
+  records what that style is, item by item, as the source files show it. Each convention
+  names the object(s) that show it.
 
   Spin2 is case-insensitive (see language/fundamentals/case-sensitivity.yaml), so every case
   rule below is a matter of style, not of compiler behavior.
@@ -60,7 +62,7 @@ naming:
     enumerations: "OBEX 2824 declares enumerations with # lists: #true, ON, OFF and #false, NO, YES."
     clock_symbol: "OBEX 2824 sets the system clock with the lowercase special symbol _clkfreq = CLK_FREQ, where CLK_FREQ = 200_000_000 is an ordinary constant."
   variables:
-    style: "lowercase; most names are single words joined together (rxhead, rxtail, txdelay, rxbuf); a one- or two-letter name is used for short locals"
+    style: "lowercase; most names are single words joined together (rxhead, rxtail, txdelay, rxbuf); some short locals have one- or two-letter names (c, n, t)"
     observed: ["cog", "rxp", "txp", "rxhub", "rxhead", "txdelay", "rxbuf", "pbuf", "ircog"]
     declaration: "The type (long, byte) is lowercase, followed by two spaces and then the name; in OBEX 2842 most variables have a trailing comment."
     pointers: "A parameter that holds an address is prefixed p_: p_str, p_args."
@@ -77,7 +79,7 @@ naming:
 
 comments:
   source: "OBEX 2842 (Full Duplex Serial) and OBEX 2824 (NEC RX), comment placement"
-  method_documentation: "In OBEX 2842 a method's documentation is written with '' (two apostrophes) lines. The signature line is followed by ONE blank line, then the '' lines, then one blank line, then the body. OBEX 2824 has no '' documentation lines on any method."
+  method_documentation: "In OBEX 2842 a method's documentation is written with '' (two apostrophes) lines. The signature line is followed by ONE blank line, then the '' lines, then one blank line, then the body. The demo jm_nec_rx_demo.spin2 has no '' documentation lines on any method; the receiver jm_nec_rx.spin2 (OBEX 2824) places them as OBEX 2842 does."
   doc_continuations: "Extra lines usually start with '' -- ; sub-items continue on indented '' lines. Parameters may be listed with dots filling the name column ('' -- rxpin... receive pin), and a value table continues on '' lines aligned under the text."
   not_every_method: "Not every method has documentation: lower() in OBEX 2842 and main(), setup() and wait_for_terminal() in OBEX 2824 have none."
   trailing_comments: "A single apostrophe. Trailing comments start in column 65 in both objects (declarations, statements and PASM2; one comment in OBEX 2842 starts in column 64), mostly beginning in lowercase, without a closing period."
@@ -110,7 +112,7 @@ example_documented_method:
       stop()
 
 example_program:
-  source: "Layout shown by OBEX 2824 (NEC RX): con blocks, var block, main() calling setup(). The '' lines in setup() follow OBEX 2842. The program itself is illustrative, not part of either object."
+  source: "Layout shown by OBEX 2824 (NEC RX): con blocks, var block, main() calling setup(). The '' lines in setup() follow OBEX 2842. The program itself is illustrative, not part of either object. The _xinfreq line: P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Key Specifications (20 MHz TCXO), p.2; Revision History (crystal changed to oscillator), p.13; P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Key Specifications (20 MHz TCXO), p.2; Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup (_xinfreq)"
   code: |
     con { timing }
 
@@ -118,6 +120,7 @@ example_program:
       MS_001   = CLK_FREQ / 1_000                                   ' ticks in 1ms
 
       _clkfreq = CLK_FREQ                                           ' set system clock
+      ' on a P2-EC (Rev C on) or P2-EC32MB also: _xinfreq = 20_000_000
 
 
     con { app io pins }

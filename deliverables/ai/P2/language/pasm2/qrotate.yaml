@@ -85,6 +85,7 @@ related_instructions:
 related:
 - language/pasm2/concepts/special_registers.yaml
 - language/pasm2/setq.yaml
+- language/pasm2/concepts/cordic_solver.yaml
 operand_details:
   D: X coordinate (32-bit signed)
   S: Rotation angle in P2 angle units (32-bit unsigned)
@@ -93,15 +94,17 @@ result_details:
   GETQX: Rotated X coordinate (32-bit signed)
   GETQY: Rotated Y coordinate (32-bit signed)
 timing_notes: The cog first waits for its hub slot to hand the command to the CORDIC solver; the result is available 55 clocks after that, and GETQX/GETQY wait for it if it has not arrived. Each cog can issue
-  one CORDIC instruction per hub window (every 8 clocks).
+  one CORDIC instruction per hub window (every 8 clocks). With interrupts enabled while CORDIC commands overlap,
+  an interrupt service routine can steal enough clocks that one or more results are overwritten before they are
+  read; language/pasm2/concepts/cordic_solver.yaml (interrupt_protection) shows how to shield such a sequence.
 result_collection: GETQX and GETQY each return only the latest result to arrive. With several CORDIC commands in flight, read a command's results before the next command's results arrive, or they are lost.
 usage_notes: >-
   Write SETQ directly before QROTATE to specify the Y coordinate (the AUGS or AUGD
   that a ## operand adds may stand between; the Q value passes through it).
   If SETQ is not used, Y defaults to 0, and QROTATE sets Q to zero (see language/pasm2/concepts/special_registers.yaml q_register).
   Can be used for polar to cartesian conversion. Do not use X = $8000_0000 (-2^31): both results can
-  come back 0.
-documentation_source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet Release November 1, 2022 (2022/11/01), CORDIC Solver, p.20, and CORDIC Solver Instructions, p.45; Parallax Propeller 2 Documentation v35 (Rev B/C silicon), CORDIC Solver (angle units, (X,Y) rotation); SETQ CONSIDERATIONS (COGINIT/QDIV/QFRAC/QROTATE without a preceding SETQ set Q to zero); P2 Instructions v35 - Rev B/C Silicon, Sheet1; counter-clockwise direction: EF-185; one held result per channel: EF-178; AUGS/AUGD pass the Q value: Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, AUGD and AUGS, pp.50-51; X = $8000_0000: EF-418"
+  come back 0. The last bits of a result are not exact, so compare within a tolerance.
+documentation_source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet Release November 1, 2022 (2022/11/01), CORDIC Solver, p.20, and CORDIC Solver Instructions, p.45; Parallax Propeller 2 Documentation v35 (Rev B/C silicon), CORDIC Solver (angle units, (X,Y) rotation); SETQ CONSIDERATIONS (COGINIT/QDIV/QFRAC/QROTATE without a preceding SETQ set Q to zero); P2 Instructions v35 - Rev B/C Silicon, Sheet1; counter-clockwise direction: EF-185; one held result per channel: EF-178; AUGS/AUGD pass the Q value: Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, AUGD and AUGS, pp.50-51; X = $8000_0000 and result accuracy: EF-418; interrupts during overlapped commands: EF-178, OVERLAPPING CORDIC COMMANDS"
 documentation_level: comprehensive
 last_updated: '2025-09-19T16:04:17.469590'
 category: CORDIC Solver

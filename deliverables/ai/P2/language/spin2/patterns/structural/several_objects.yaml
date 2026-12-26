@@ -1,32 +1,42 @@
 pattern_id: "several_objects"
 description: |
-  A multi-subsystem composition — shown as a SHAPE example. The object COUNT
-  does not drive the design; composition depth and resource ownership do (see
-  note). This is also the literal "flat device list" failure mode if taken at
-  face value. See language/spin2/concepts/object_archetypes.yaml for archetype templates.
+  A composition of several child objects — shown as a SHAPE example.
+  See language/spin2/concepts/object_archetypes.yaml for archetype templates.
 
 when_use:
-  - "4-7 components in system"
-  - "Complex subsystem interactions"
+  - "Five child object instances, from four object files"
+  - "One object's bus handle passed to another (I2C to RTC)"
   - "Multiple communication interfaces"
 
 implementation: |
+  ' The child objects are not supplied. Each needs:
+  '   uart.start(rx, tx, baud)
+  '   i2c.init(sda, scl)  and  i2c.get_bus() : bus
+  '   spi.start(miso, mosi, sck, cs)
+  '   rtc.configure(bus)
+  CON                             ' set for your wiring
+    _clkfreq = 200_000_000        ' the serial ports need an accurate clock
+    RX0 = 0, TX0 = 1, RX1 = 2, TX1 = 3, SDA = 4, SCL = 5
+    MISO = 6, MOSI = 7, SCK = 8, CS = 9
+    BAUD = 115_200
+
   OBJ
     uart[2] : "p2_serial"
     i2c     : "p2_i2c_driver"
     spi     : "p2_spi_driver"
     rtc     : "p2_rtc_driver"
 
-  PUB init()
+  PUB main()
     uart[0].start(RX0, TX0, BAUD)
     uart[1].start(RX1, TX1, BAUD)
     i2c.init(SDA, SCL)
     spi.start(MISO, MOSI, SCK, CS)
     rtc.configure(i2c.get_bus())
+    repeat                        ' keep this cog, and any pins it drives, running
 
 resources:
-  dependencies: "4-7"
-  cogs: "2-5 typical"
+  dependencies: "5"
+  cogs: "depends on the drivers (the P2 has 8)"
 
 combines_with:
   - "event_dispatcher"
@@ -35,14 +45,12 @@ combines_with:
 related:
   - language/spin2/concepts/object_archetypes.yaml
 
-status: "retagged"
 note: >
-  Object COUNT is not a design driver. A flat list of 4-7 device objects with
-  no ownership structure is a warning sign, not a target shape. What matters
-  is composition DEPTH and which object OWNS which resource. Derive the cut
-  with the decomposition method and Force 1 (resource ownership); treat this
-  entry as a shape example, not a selection-by-count rule.
+  This entry is a shape example. For how to divide a program into objects,
+  see the two entries under see_also.
 
 see_also:
-  - "The generative decomposition method (don't select by object count): p2kbArchDecompositionMethod"
+  - "The generative decomposition method: p2kbArchDecompositionMethod"
   - "Force 1 — resource ownership (which object owns which resource): p2kbArchResourceOwnership"
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, CON, OBJ, PUB|PRI methods; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), overview (8 cogs); EF-105 (a stopped cog's pins)"

@@ -20,9 +20,11 @@ sources:
   - "description (C in long repository): EF-431; Spin2 bit 31: Parallax Propeller 2 Spin2 Language Documentation v55, Pin Methods"
   - "description (a pin span: no acknowledge, first pin's result): EF-352"
   - "notes (IN raised and Z loaded for ADC and asynchronous receive; modes that load Z during reset): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES; a value left by earlier use of the pin: EF-399"
+  - "notes (asynchronous transmit busy flag; WAITX #1 before the first poll): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES, %11110; EF-392"
 notes:
   - "Read an ADC sample/filter (%11000, %11001) or asynchronous-receive (%11111) smart pin only after its IN has risen (TESTP, a pin event or WAITSEn) since the pin was enabled: IN rises when a sample period completes or a word is received, and Z then holds that result. A read before that is not a result: Z may hold a reset value or a value left by earlier use of the pin, so do not test the value to find out whether a result has arrived."
   - "DIRL, WRPIN #0 and a cog stop do not necessarily clear a result: a long-repository value stays readable after all three. In a mode that reports by IN, read a result only after IN has risen in the new mode."
+  - "Asynchronous serial transmit (%11110): C is the busy flag. Put a WAITX #1 (or longer) between the WYPIN and the first RQPIN WC: an earlier poll can read not busy although the word is still to be sent."
 flags_affected:
   C: Set to a mode-related flag, or to the MSB of Z (the smart pin's outgoing bus carries Z and a special flag)
   Z: No effect
@@ -35,4 +37,5 @@ category: Smart Pin
 oneliner: Read smart pin result without acknowledge
 related:
   - architecture/io_pin_timing.yaml
+  - architecture/smart_pins.yaml
   - language/pasm2/rdpin.yaml

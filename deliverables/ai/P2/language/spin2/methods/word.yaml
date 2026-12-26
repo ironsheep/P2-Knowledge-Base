@@ -40,6 +40,10 @@ examples:
       ' Process word sequence
       process(WORD($1000, $2000, $3000))
     description: "Inline word data creation"
+  - code: |
+      ' A LONG size override inside WORD()
+      p := WORD(1_000, LONG $12345678)
+    description: "Inline data accepts size overrides"
 notes:
   - "WORD is 16 bits (0-65535); use SIGNX to sign-extend a word read"
   - "VAR variables are packed in declaration order starting at a long-aligned address; ALIGNW advances the variable pointer to a word boundary"
@@ -47,6 +51,8 @@ notes:
   - "Each array index represents 2 bytes in memory"
   - "Can use @ operator to get address of word variable"
   - "Inline WORD() values must be constants (PNut-TS rejects a variable)"
+sources:
+  - "inline size overrides: Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Methods (inline BYTE/WORD/LONG data); PNut-TS v1.55.13 compile"
 related:
   - language/spin2/methods/byte.yaml
   - language/spin2/methods/long.yaml

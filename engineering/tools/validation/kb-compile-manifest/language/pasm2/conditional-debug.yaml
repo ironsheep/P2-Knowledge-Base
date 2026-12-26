@@ -14,17 +14,17 @@ blocks:
     fp: "4b3ed0db6df064c2"
     compile: program
   - at: examples[1].code
-    fp: "0a17034cf0a50cb4"
+    fp: "568fc16d154aebbd"
     compile: program
   - at: examples[2].code
     fp: "223c553a586894f4"
     compile: program
   - at: examples[3].code
-    fp: "0cb71598f9866ad3"
+    fp: "fe7d06eee130243e"
     compile: fragment
     wrap: spin2-top
   - at: examples[4].code
-    fp: "601bf9381e1dfb3b"
+    fp: "fa72f59a545b3d89"
     compile: fragment
     wrap: spin2-top
   - at: generated_code

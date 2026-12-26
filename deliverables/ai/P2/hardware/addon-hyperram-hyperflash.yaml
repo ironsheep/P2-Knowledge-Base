@@ -37,8 +37,8 @@ pin_group:
     first pin of that 16-pin block. The P2 Eval Board's edge headers sit in
     side-by-side pairs, and the board mounts on one pair. Use P0-P15, P16-P31 or
     P32-P47: base_pin 0, 16 or 32.
-  source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, board photograph, p.1 (edge-header silkscreen: P0-P7 beside P8-P15, P16-P23 beside P24-P31, P32-P39 beside P40-P47, P48-P55 beside P56-P63); 11. I/O Pin Breakout Edge Headers, p.9 (groups of eight); I/O Pin Assignments (P0-P55 fully free; Alternative functions for P56-P63), p.15; P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, Features, p.1"
-  edge_hosts_caution: "With a P2-EC32MB module in a carrier, do not use base_pin 32: P40-P57 are that module's PSRAM pins and do not reach the carrier. The P2 Edge Mini Breakout (#64019) has header pairs for base_pin 0 and 16 only."
+  source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, board photograph, p.1 (edge-header silkscreen: P0-P7 beside P8-P15, P16-P23 beside P24-P31, P32-P39 beside P40-P47, P48-P55 beside P56-P63); 11. I/O Pin Breakout Edge Headers, p.9 (groups of eight); I/O Pin Assignments (P0-P55 fully free; Alternative functions for P56-P63), p.15; P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, Features, p.1; P24-P31 caution: P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022 and P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10"
+  edge_hosts_caution: "With a P2-EC32MB module in a carrier, do not use base_pin 32: P40-P57 are that module's PSRAM pins and do not reach the carrier. On a P2 Edge module, avoid P24-P31 (part of base_pin 16) for high-speed digital signals where several pins switch together at near the system clock frequency. The P2 Edge Mini Breakout (#64019) has header pairs for base_pin 0 and 16 only."
   p56_p63_caution: "Do not use base_pin 48 on any host: the chip selects and RWDS strobes would sit on the boot flash and microSD lines P58-P61, and RESET# on the serial receive pin P63."
 
 # "direction" is the P2-side role from the source Type column:
@@ -79,7 +79,7 @@ specifications:
     This board does NOT source power via the pass-through header's 5V socket, so on a
     P2-ES Eval Board Rev B the ACC HDR jumper can remain in its default off position.
     Note this is the opposite of the Serial Host add-on, which needs that jumper
-    moved across both pins -- do not carry the Serial Host instruction over to this board.
+    moved across both pins.
   max_clock_rate: "100 MHz (200 MB/s) at 3.0 Vcc"
   ram_current: "60 mA peak burst; 600 uA standby (CS# = High)"
   flash_current: "100 mA peak burst; 25 uA standby (CS# = High)"

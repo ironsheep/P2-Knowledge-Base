@@ -20,7 +20,6 @@ part_number: "P2-EC32MB"
 p2kb_key: "p2kbHwEdge32mbModule"
 manufacturer: "Parallax Inc."
 module_revision: "Rev B"
-status: "active_production"
 board_revisions:
   source: "P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Revision History, p.13; Features, p.1"
   rev_b:
@@ -53,7 +52,7 @@ basic_info:
 # KEY SPECIFICATIONS
 # =============================================================================
 specifications:
-  source: "P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Key Specifications and Features, p.2; 5. Flash Memory, p.5; 13. SRAM Memory, p.8; Edge Connector Pin Assignments, p.10; Recommended and Absolute Maximum Ratings, p.12; chip_marking_note: 1. Propeller 2 P2X8C4M64P, p.3; clock_declaration: 4. TXCO Oscillator, p.4, and Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup, p.58"
+  source: "P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Key Specifications and Features, p.2; 5. Flash Memory, p.5; 13. SRAM Memory, p.8; Edge Connector Pin Assignments, p.10; Recommended and Absolute Maximum Ratings, p.12; five_volt_note: P2 Edge Breakout Board (#64029) v1.0 03/01/2023, 6. I/O Pin Accessory Headers (with 5V output) (I/O pins are not 5 V tolerant), pp.5-6; chip_marking_note: 1. Propeller 2 P2X8C4M64P, p.3; clock_declaration: 4. TXCO Oscillator, p.4, and Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup, p.57; PSRAM chip size, part number and clock limits, also: AP Memory APS6404L-3SQR QSPI PSRAM, Rev. 2.3 (Apr 30, 2020), Specifications, p.1; 5 Ordering Information, Table 1, p.7"
   propeller_chip: "P2X8C4M64P (8 cogs, 512 KB shared hub RAM, 64 smart pins)"
   chip_marking_note: >-
     A limited number of P2 Rev C chips carry the extended part number
@@ -71,13 +70,14 @@ specifications:
     psram_part: "AP Memory APS6404L-3SQR-ZR PSRAM 133/84 MHz QSPI"
     psram_organization: >-
       Four 8 MB (64 Mb) PSRAM chips, each addressable simultaneously over a 4-bit
-      SPI bus up to 133 MHz. The user decides how to manage memory and bus size,
-      up to 1x 32 MB addressed over a 16-bit bus, with typical burst speeds of
-      308 MB/s.
+      SPI bus up to 133 MHz; the chip allows 133 MHz only under the conditions in
+      protocol_constraints.psram.clock_note. The user decides how to manage memory
+      and bus size, up to 1x 32 MB addressed over a 16-bit bus.
   smart_io_pins: >-
     46 accessible at the edge connector (P0-P39 and P58-P63), 40 of them fully
     free (P0-P39). The other 18 (P40-P57) are dedicated to the on-board RAM.
   io_logic_voltage: "3.3 V"
+  five_volt_note: "I/O pins are 3.3 V logic and not 5 V tolerant, including on headers that carry a 5 V pin (architecture/io_pin_timing.yaml)."
   power:
     input_voltage: "On a Parallax carrier (#64019, #64020, #64029), feed the DC jack 5 VDC, 5.5 V maximum. On a carrier of your own: 5-16 VDC at the VIN pads, with reverse-polarity protection (Rev B)."
     input_current: "100 mA recommended minimum; 500-1000 mA typical"
@@ -114,8 +114,8 @@ pin_mapping:
   io_group_electrical: >-
     Every accessible group: 3.3 V logic level, source or sink 30 mA per I/O pin.
     One on-board LDO regulator supplies 300 mA total, shared by the 8-pin group
-    and its edge connector pin Vxx. Vxx is an output: never apply a voltage to it,
-    and never join two of them.
+    and its edge connector pin Vxx. Vxx is an output: never apply a voltage to it.
+    Each group's Vxx comes from its own LDO regulator: never join two of them.
   io_groups:
     - {pins: "P0-P7",   vio_edge_pin: "V00"}
     - {pins: "P8-P15",  vio_edge_pin: "V08"}
@@ -184,7 +184,7 @@ pin_mapping:
       Connect BOTH edge connector pads to a good quality supply in the range
       5-16 VDC. The supply voltage MUST NOT exceed 16 V. Recommended minimum
       supply current 100 mA, up to 3 A depending on customer code and circuit.
-    GND: "common signal and supply voltage ground; connect all edge connector GND pads to a solid ground plane"
+    GND: "common signal and supply voltage ground; connecting all edge connector GND pads to a solid ground plane on an external layer is recommended"
     NC: "Not Connected, reserved for future use; do not connect in customer designs"
 
 # =============================================================================
@@ -208,6 +208,7 @@ boot_modes:
     - {flash: "OFF",       p59_up: "OFF", p59_down: "ON",  sd_card: "fitted",     behavior: "SD card only, no serial window. If the card boot fails, shutdown."}
     - {flash: "OFF",       p59_up: "OFF", p59_down: "ON",  sd_card: "not fitted", behavior: "Shutdown at once: no serial window and no boot memory."}
   printed_reference: "the correct DIP-switch settings for microSD boot are also printed on the back of the Edge module"
+  card_boot_files: "The file names the ROM looks for and the card format it accepts: architecture/boot-rom/sd-card-boot.yaml"
 
 # =============================================================================
 # LIMITATIONS
@@ -226,7 +227,7 @@ limitations:
 # DEVELOPMENT WORKFLOW
 # =============================================================================
 development_workflow:
-  source: "P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, carrier options, p.1, and for the #64029 the P2 Edge Breakout Board (#64029) v1.0 03/01/2023, p.1; 11. Edge connector + socket part numbers, p.7; 12. microSD card socket (microSD boot switch settings), p.7; Other Pins (VIN pads), and Programming Software, p.11"
+  source: "P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, carrier options, p.1; Key Specifications (double sided 80 way 0.05 inch (1.27 mm) pitch edge slot, as on the #P2-EC); the #64029: P2 Edge Breakout Board (#64029) v1.0 03/01/2023, 1. Parallax P2 Edge Module Socket (0.05 in (1.27 mm) pitch, 80-way vertical socket, as on the #64019 and #64020); 11. Edge connector + socket part numbers, p.7; 12. microSD card socket (microSD boot switch settings), p.7; Other Pins (VIN pads), and Programming Software, p.11"
   steps:
     - "Fit the module into the card-edge socket of a P2 Edge Breakout Board (#64029), a P2 Edge Module Breadboard, a P2 Edge Mini Breakout Board, or a P2 Edge 80-pin Adapter Kit. For product integration, use one of the card-edge sockets #450-00308 / #450-00309 / #450-00310."
     - "On a Parallax carrier (#64019, #64020, #64029), feed the DC jack 5 VDC, 5.5 V maximum. On a carrier of your own, connect both VIN pads to a 5-16 VDC supply; recommended minimum supply current 100 mA."
@@ -245,9 +246,15 @@ protocol_constraints:
     # The PSRAM chip's limits; the driver's API and settings are the driver's own to document
     chip_max_clock_mhz: 133
     chip_alternate_clock_mhz: 84
-    source: "P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, 13. SRAM Memory, p.8 (133 MHz and the 133/84 MHz part rating); max_cs_low_us and cs_low_note: a code comment in a community driver, psram16drv.spin2 and psram.spin2 of MegaYume (OBEX 4162, Roger Loh), not the PSRAM maker's datasheet"
+    clock_note: >-
+      The chip's clock limit depends on the burst mode and its supply: 133 MHz for
+      32-byte wrapped burst at VDD 3.0 V +/-10%, 109 MHz for 32-byte wrapped burst
+      at VDD 3.3 V +/-10%, and 84 MHz for linear burst. Linear burst is the default
+      and the only mode that crosses a 1 KB page boundary.
+    chip_operating_temperature: "-25 to +85 C at the chip's case for this part (APS6404L-3SQR-ZR). The module's rating is wider, -40 to +85 C, so below -25 C the PSRAM is outside its own rating."
+    source: "chip_operating_temperature: AP Memory APS6404L-3SQR QSPI PSRAM, Rev. 2.3 (Apr 30, 2020), 5 Ordering Information, Table 1, p.7, and P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Key Specifications, p.2; P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, 13. SRAM Memory, p.8 (133 MHz and the 133/84 MHz part rating); chip_max_clock_mhz, chip_alternate_clock_mhz and clock_note: AP Memory APS6404L-3SQR QSPI PSRAM, Rev. 2.3 (Apr 30, 2020), Specifications, p.1; 9 Wrap Boundary Toggle Operation, p.11; 14.6 AC Characteristics, Table 10, p.23; max_cs_low_us and cs_low_note: the same datasheet, Table 10, p.23 (tCEM, CE# low pulse width, 8 us maximum, standard grade), and 14.4 Operating Conditions, Table 8, p.21 (the USON ZR package is the standard grade)"
     max_cs_low_us: 8
-    cs_low_note: "Keep CE# (P57) low for less than 8 us per burst, command and address overhead included."
+    cs_low_note: "Keep CE# (P57) low for no more than 8 us per burst, command and address overhead included."
 
   serial:
     max_baud: 2000000
@@ -268,7 +275,7 @@ resources:
       - "psram16drv.spin2"
     note: "The driver's API, settings and error codes are documented by the OBEX object itself."
 
-  source: "P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022 (Rev B), pp.1-13"
+  source: "P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022 (Rev B), pp.1-13; PSRAM timing: AP Memory APS6404L-3SQR QSPI PSRAM, Rev. 2.3 (Apr 30, 2020), Input/Output Timing and AC Characteristics"
 
   edge_connectors:
     - part: "450-00308"
@@ -304,7 +311,7 @@ compatibility:
 use_cases:
   primary:
     - "Graphics applications requiring large framebuffers (VGA, HDMI)"
-    - "Video game emulators (NES, SNES, Genesis, etc.)"
+    - "Video game emulators (the MegaYume Mega Drive emulator, OBEX 4162)"
     - "Audio applications with extensive sample libraries"
     - "Video playback and buffering"
     - "Large data structure storage beyond 512KB Hub RAM"
@@ -316,7 +323,7 @@ use_cases:
 
 target_applications:
   video:
-    - "Video game emulators (NES, SNES, Genesis)"
+    - "Video game emulators (the MegaYume Mega Drive emulator, OBEX 4162)"
     - "VGA/HDMI framebuffers"
     - "Video playback from storage"
   audio:
@@ -333,7 +340,7 @@ target_applications:
 # =============================================================================
 advantages:
   - "32MB PSRAM - 64x Hub RAM capacity"
-  - "16-bit parallel interface for high bandwidth (>300 MB/s)"
+  - "16-bit parallel PSRAM interface; the chips' clock limit depends on the burst mode and the supply (figures: protocol_constraints.psram.clock_note)"
   - "Same physical form factor as standard P2-EC module"
   - "Fits the P2 Edge Breakout Board (#64029), the P2 Edge Module Breadboard, the P2 Edge Mini Breakout Board and the P2 Edge 80-pin Adapter Kit"
   - "16MB Flash for large programs and data"
@@ -382,6 +389,9 @@ memory_class: "high_capacity"
 # =============================================================================
 ecosystem_position: "memory_enhanced_module"
 hardware_family: "p2_edge"
+related:
+  - architecture/boot-rom/sd-card-boot.yaml
+  - architecture/io_pin_timing.yaml
 related_modules:
   - key: "p2kbHwEdgeModule"
     name: "P2 Edge Module (Standard)"

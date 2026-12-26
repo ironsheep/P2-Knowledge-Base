@@ -43,7 +43,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [work_reg2, work_reg1, work_reg0]
   - at: common_patterns.parameter_passing.code
-    fp: "271d34948282ce68"
+    fp: "3a5a5e80fb3429cf"
     compile: fragment
     wrap: pasm2-dat
     assumes: [param3, param2, param1]

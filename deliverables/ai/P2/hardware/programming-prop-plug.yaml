@@ -3,7 +3,6 @@ part_number: "32201"
 hardware_revision: "Rev E"
 series: "Parallax Programming Tools"
 manufacturer: "Parallax Inc."
-status: "active_production"
 p2kb_key: "p2kbHwProgrammingPropPlug"
 category: programming_tool
 aliases:

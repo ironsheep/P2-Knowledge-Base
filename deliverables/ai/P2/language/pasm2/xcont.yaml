@@ -24,10 +24,11 @@ oneliner: Buffer new streamer command, continuing phase
 examples:
 - context: Visible lines of a 640x480 digital video driver
   code: |
+    ' at setup, for commands that drive pins:  drvl  #7<<6 + hdmi_base
     line            call    #hsync                  'do horizontal sync
                     xcont   m_rf,#0                 'do visible line
                     djnz    x,#line                 'another line?
-  notes: Each line's commands are queued with XCONT behind the sync commands, so the NCO phase runs on from command to command. The whole driver is in architecture/streamer/colorspace-and-dvi.yaml (dvi.example).
+  notes: Each line's commands are queued with XCONT behind the sync commands, so the NCO phase runs on from command to command. The driver enables the pins before this loop (the streamer supplies output state only, so DIR must be high). The whole driver is in architecture/streamer/colorspace-and-dvi.yaml (dvi.example).
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER, Digital Video Output (DVI/HDMI), Table 22 (the visible-line loop)"
 
 notes:
@@ -41,13 +42,14 @@ notes:
 sources:
   - "notes (phase accumulator, seamless I/O, issue on the final rollover, perpetual prior command, SETQ frequency, RDFAST/WRFAST beforehand): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER"
   - "notes (2 clocks into an empty buffer, wait when a command is buffered): EF-197, EF-424"
+  - "examples (DIR high for pins the streamer drives): EF-062"
   - "related_instructions (WAITXFI after XSTOP): EF-327, EF-375; (WAITXMT): EF-195, EF-196"
   - "related_instructions (WAITXFI, WAITXMT): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (the streamer-finished and streamer-empty event flags)"
 
 related_instructions:
 - XINIT: Issue streamer command immediately, zeroing phase
 - XZERO: Buffer new streamer command to be issued on final NCO rollover of current command, zeroing phase
-- WAITXFI: Wait for the streamer-finished event (set whenever the streamer runs out of commands; XSTOP on an idle streamer raises none)
+- WAITXFI: Wait for the streamer-finished event (set whenever the streamer runs out of commands; do not wait for it after XSTOP)
 - WAITXMT: Wait for the streamer-empty event (set when the streamer takes an XCONT or XZERO command)
 
 see_also:

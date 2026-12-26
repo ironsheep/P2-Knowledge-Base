@@ -20,7 +20,7 @@ string_creation_methods:
     result: "Hub address of null-terminated string"
     storage: "Object image in hub RAM"
     example: |
-      debug(zstr(@"Hello, World!"))
+      debug(zstr_(@"Hello, World!"))
       ptr := @"Propeller 2"
 
   - method: "STRING()"
@@ -31,7 +31,7 @@ string_creation_methods:
     example: |
       debug("Line 1", 13, 10, "Line 2")
       ptr := STRING("Error: ", "Invalid")
-      debug(zstr(ptr))
+      debug(zstr_(ptr))
 
   - method: "LSTRING()"
     syntax: "LSTRING(\"text\")"
@@ -42,9 +42,9 @@ string_creation_methods:
     advantages:
       - "Known length without scanning"
       - "Can contain zero bytes in content"
-      - "Faster length calculation"
     example: |
       {Spin2_v43}
+      ' tx: your method that sends one byte
       PUB send_data()
         send_lstring(LSTRING("packet data"))
 
@@ -61,7 +61,7 @@ string_creation_methods:
     description: "Named, reusable string in DAT section"
     result: "Address via @name"
     advantages:
-      - "Named for readability"
+      - "Named"
       - "Reusable (no duplication)"
       - "Can contain any byte values"
     example: |
@@ -69,6 +69,7 @@ string_creation_methods:
         app_name  BYTE  "My Application", 0
         version   BYTE  "v1.2.3", 0
 
+      ' print_string: your method that prints a zero-terminated string
       PUB show_info()
         print_string(@app_name)
         print_string(@version)
@@ -116,7 +117,7 @@ escape_sequences:
     - escape: "\\xNN"
       character: "Byte value NN in hex, \\x01 to \\xFF"
       decimal: "1..255"
-  unrecognized: "An unrecognized sequence such as \\d is kept verbatim (\\d gives the two bytes \\ and d); use only the escapes in the table."
+  unrecognized: "An unrecognized sequence such as \\d is kept verbatim (\\d gives the two bytes \\ and d)."
   sources:
     - "CP-003"
     - "Parallax Propeller 2 Spin2 Language Documentation v55, Spin2 Version History (v50, escape strings: unknown sequences are passed verbatim)"
@@ -127,9 +128,9 @@ escape_sequences:
 
 string_table_pattern:
   description: |
-    Create indexed tables of string addresses. Use WORD for memory efficiency
-    (a WORD holds the object-relative offset, so each string must start within
-    64 KB of the object's start), LONG otherwise.
+    Create indexed tables of string addresses. A WORD table takes 2 bytes an entry
+    and a LONG table 4; a WORD holds the object-relative offset, so each string
+    must start within 64 KB of the object's start.
 
     CRITICAL: An @ stored in DAT data is an offset relative to the start of the object
     (Spin2+PASM programs). Use @@ in code to resolve it to an absolute address.
@@ -140,7 +141,7 @@ string_table_pattern:
       str_mon  BYTE  "Monday", 0
       str_tue  BYTE  "Tuesday", 0
 
-      ' Pointer table (WORD for space efficiency)
+      ' Pointer table (WORD: 2 bytes an entry)
       day_names  WORD  @str_sun, @str_mon, @str_tue
 
     PUB get_day_name(day) : ptr
@@ -150,7 +151,7 @@ string_table_pattern:
         ptr := @"Invalid"
 
   compact_pattern:
-    description: "Pack strings consecutively with offset table for memory efficiency"
+    description: "Pack strings consecutively with a table of byte offsets (1 byte an entry, offsets to 255)"
     code: |
       DAT
         error_strings
@@ -178,6 +179,7 @@ common_patterns:
         menu_3      BYTE  "4. Status", 0
         menu_4      BYTE  "5. Exit", 0
 
+      ' print_string, print_char: your methods
       PUB show_menu() | i
         print_string(@"=== Main Menu ===")
         print_char(13)
@@ -203,6 +205,7 @@ common_patterns:
   - pattern: "message_formatting"
     description: "Name = value output format"
     code: |
+      ' print_string, print_dec: your methods
       PUB print_status(name_ptr, value)
         print_string(name_ptr)
         print_string(@" = ")
@@ -299,7 +302,7 @@ anti_patterns:
 
   - anti_pattern: "modifying_string_literal"
     severity: "bug_risk"
-    description: "A string literal is the program's own stored text: writing through its pointer changes that text (every use of the same pointer sees it). Copy to a buffer first"
+    description: "A string literal is the program's own stored text: writing through its pointer changes that text (every use of the same pointer sees it). STRCOPY into a VAR buffer gives a copy that can be changed"
     wrong: |
       PUB bad_idea() | ptr
         ptr := @"Hello"
@@ -348,19 +351,19 @@ anti_patterns:
     description: "Same string literal in multiple places"
     wrong: |
       PUB method1()
-        debug(zstr(@"Operation completed successfully"))
+        debug(zstr_(@"Operation completed successfully"))
 
       PUB method2()
-        debug(zstr(@"Operation completed successfully"))  ' Duplicate!
+        debug(zstr_(@"Operation completed successfully"))  ' Duplicate!
     correct: |
       DAT
         msg_success  BYTE  "Operation completed successfully", 0
 
       PUB method1()
-        debug(zstr(@msg_success))
+        debug(zstr_(@msg_success))
 
       PUB method2()
-        debug(zstr(@msg_success))   ' Single storage
+        debug(zstr_(@msg_success))   ' Single storage
 
 memory_considerations:
   string_location_table:
@@ -409,3 +412,5 @@ see_also:
   - "Escape sequences"
 
 oneliner: "String constant creation methods (@\"\", STRING, LSTRING, DAT) with patterns and anti-patterns"
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks and DAT Data Pointers (WORD and LONG entry sizes; @ in DAT is object-relative); STRCOPY"

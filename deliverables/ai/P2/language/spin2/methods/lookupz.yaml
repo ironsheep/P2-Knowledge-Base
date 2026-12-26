@@ -61,9 +61,9 @@ common_patterns:
       ' Total 16 items for indices 0-15
 
   - pattern: "array_simulation"
-    description: "Inline constant array without DAT section"
+    description: "Inline list without DAT section"
     code: |
-      ' An inline constant array: index 0..3 selects the value
+      ' An inline list (items may be variables): index 0..3 selects the value
       speed := LOOKUPZ(index : 1000, 2000, 3000, 4000)
 
 anti_patterns:
@@ -104,9 +104,10 @@ notes:
   - "Returns 0 if index < 0 or >= count"
   - "Supports ranges with .. operator"
   - "Values and range ends may be constants, variables or expressions; they are evaluated at run time"
-  - "Suited to small lookup tables"
   - "Inverse operation: LOOKDOWNZ (find index of value)"
 
+sources:
+  - "inline list: Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Methods (LOOKUPZ: values and ranges, 0 if the index is out of range); variable items: PNut-TS v1.55.13 compile"
 related:
   - language/spin2/methods/lookup.yaml
   - language/spin2/methods/lookdown.yaml

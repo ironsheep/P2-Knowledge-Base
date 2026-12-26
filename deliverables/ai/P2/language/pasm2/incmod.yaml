@@ -54,11 +54,13 @@ examples:
     portnum long    7
     portctr res     1
 - name: Circular Buffer Index
-  description: Advance an index that wraps after BUF_SIZE-1, then compare it with a second index
+  description: Compute the next tail index in a copy, test it against the head, then store it
   code: |
-    incmod  tail_idx, #BUF_SIZE-1       ' tail_idx counts 0 to BUF_SIZE-1, then wraps to 0
-    cmp     tail_idx, head_idx      wz  ' Z = 1 when tail_idx equals head_idx
-    if_z    jmp     #buffer_full
+    mov     next_idx, tail_idx
+    incmod  next_idx, #BUF_SIZE-1       ' 0 to BUF_SIZE-1, then wraps to 0
+    cmp     next_idx, head_idx      wz  ' Z = 1: advancing would reach the head
+    if_z    jmp     #buffer_full        ' full: tail_idx is unchanged
+    mov     tail_idx, next_idx          ' room: store the new tail
 - name: Indexed Table Walk
   description: Call service_port for each of entries 0 to 7 whose flag is non-zero
   code: |

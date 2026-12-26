@@ -7,21 +7,30 @@ syntax: "result := RDPIN(Pin)"
 parameters:
   - name: "Pin"
     type: "long"
-    description: "Pin number (0-63). With a pin field (pin ADDPINS n), RDPIN acknowledges every pin of the field and returns the first pin's result"
+    description: "Pin number (0-63). With pin ADDPINS 1, RDPIN acknowledges both pins and returns the first pin's result; to acknowledge a wider field, use AKPIN"
 returns:
   type: "long"
   description: "32-bit value: the pin's result, with bit 31 carrying the pin's C flag (a mode flag, or the MSB of the result)"
 examples:
   - code: |
-      ' ADC, SINC2 sampling mode: wait for IN, then read
-      REPEAT UNTIL PINREAD(16)
-      adc_value := RDPIN(16)
-    description: "Read an ADC sample once it is ready"
+      ' ADC, SINC2 sampling mode: wait for IN, with a time limit, then read
+      PUB read_adc_pin16() : ok, adc_value | start
+        start := getms()
+        repeat until pinread(16)
+          if getms() - start >= 100       ' IN stays low while a smart pin is held in reset
+            return                        ' ok = 0: no sample
+        adc_value := rdpin(16)
+        ok := TRUE
+    description: "Read an ADC sample once it is ready. A wait on IN with no time limit never ends if the pin never signals; ok tells a time-out from data"
   - code: |
       ' 8-bit asynchronous receive (%11111): the word arrives in the top bits
-      REPEAT UNTIL PINREAD(rx_pin)
-      byte_value := RDPIN(rx_pin) >> 24
-    description: "Read a received byte"
+      PUB receive_byte(rx_pin) : byte_value | start
+        start := getms()
+        repeat until pinread(rx_pin)
+          if getms() - start >= 1000      ' nothing arrived
+            return -1
+        byte_value := rdpin(rx_pin) >> 24
+    description: "Read a received byte, or -1 if none arrives in one second"
   - code: |
       ' Asynchronous transmit (%11110): bit 31 is the busy flag
       busy := RDPIN(tx_pin) < 0
@@ -34,7 +43,7 @@ examples:
     description: "Separate the flag from the result"
 notes:
   - "Acknowledges the smart pin, which lowers its IN signal"
-  - "Bit 31 is not always a flag: in quadrature (%01011), inc/dec counting (%01101, %01110), synchronous receive (%11101), asynchronous receive (%11111) and long repository the result uses all 32 bits, so do not mask bit 31: RDPIN() returns the whole value"
+  - "Bit 31 is not always a flag: in quadrature (%01011), inc/dec counting (%01101, %01110), synchronous receive (%11101, with X[5] = 0), asynchronous receive (%11111) and long repository the result uses all 32 bits, so do not mask bit 31: RDPIN() returns the whole value"
   - "In the ADC sample/filter mode (%11000) the flag reads 0; a raw-capture word can have bit 31 set, so read raw snapshots with inline PASM2 RDPIN"
   - "RQPIN reads without acknowledging"
   - "Read an ADC sample/filter (%11000, %11001) or asynchronous-receive (%11111) smart pin only after its IN has risen since the pin was enabled: IN rises when a sample period completes or a word is received, and the result then holds it. A read before that is not a result: it may be a reset value or a value left by earlier use of the pin, so do not test the value to find out whether a result has arrived"
@@ -43,15 +52,17 @@ notes:
 source: "Parallax Propeller 2 Spin2 Language Documentation v55, Pin Methods (RDPIN (Pin) : Zval, read Pin smart pin and acknowledge, Zval[31] = C flag from RDPIN, other bits are RDPIN data); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (RDPIN or AKPIN causes the smart pin to lower its IN signal)"
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, or time a sequence with GETCT() before and after. The instructions of an ORG..END in-line PASM block run from cog registers at their PASM2 clock counts.
   underlying_pasm: "RDPIN"
   underlying_pasm_timing: "2 clocks (fixed)"
 
 sources:
+  - "example time limits (IN is low while DIR = 0): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES"
   - "pin field: EF-352; C is Z[31] in the listed modes: EF-426, EF-431; ADC mode C: EF-381, EF-407; result kept: EF-399"
   - "ADC and receive read order, multi-cog bus rule: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS and SMART PIN MODES"
   - "Parallax Spin2 interpreter v55 (rdpin x,x wc then bitc x,#31)"
   - "execution_model: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), hub RAM slice access; P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 interpreter v55 (bytecode stream)"
+  - "in-line PASM: Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG..END code is copied into cog registers and run there); clock counts: P2 Instructions v35 - Rev B/C Silicon"
 
 related:
   - language/spin2/methods/rqpin.yaml

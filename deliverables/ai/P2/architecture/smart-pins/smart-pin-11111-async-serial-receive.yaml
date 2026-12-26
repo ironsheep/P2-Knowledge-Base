@@ -37,7 +37,7 @@ registers:
   x_register:
     bits_31_16: "System clock periods per bit period (integer part). A 16-bit field: clkfreq / baud must not exceed $FFFF (at 200 MHz: 3_052 baud and up)."
     bits_15_10: "Fractional clocks in a bit period, when X[31:26] is zero"
-    bits_9_5: "X[9:5] has no role; the bit-period form ((clocks * $1_0000) & $FFFFFC00) plus bits-1 leaves it 0."
+    bits_9_5: "Leave X[9:5] at 0; the bit-period form ((clocks * $1_0000) & $FFFFFC00) plus bits-1 does so."
     bits_4_0: "Word-size field, encoded as N-1 (write 0..31 to select 1..32 data bits; e.g. write 7 for an 8-bit word)"
   y_register:
     function: "No Y parameter: the mode is configured by WXPIN alone; a WYPIN still acknowledges the pin."
@@ -73,7 +73,8 @@ code_examples:
           debug("Received: ", uhex_byte_(received_byte))
       
       PUB receive_byte() : value
-        ' Wait for character received
+        ' Wait for character received: never ends if nothing arrives on the pin
+        ' (see the "Receive with Timeout Detection" example, receive_with_timeout)
         repeat until pinread(rx_pin)
 
         ' Read the received word with PASM2 RDPIN and shift right by 32-8 = 24 (the MSB-justified word)
@@ -99,7 +100,7 @@ code_examples:
         mov     count, #0
       .loop
         testp   #rx_pin wc                       ' Check for data
-        if_nc   jmp #.loop                       ' Wait for character
+        if_nc   jmp #.loop                       ' Wait for character: never ends if nothing arrives on the pin (see receive_with_timeout)
         rdpin   data, #rx_pin                    ' Read MSB-justified word
         shr     data, #24                        ' LSB-justify 8-bit byte (32-8)
         wrbyte  data, ptra++                     ' Store in buffer
@@ -136,24 +137,24 @@ code_examples:
           if result < 0
             debug("Timeout - no data received")
           else
-            debug("Received: ", udec(result))
-      
+            debug("Received: ", udec_(result))
+
       PUB setup_serial() | bit_period
         bit_period := (_clkfreq / baud) << 16
         pinstart(rx_pin, P_ASYNC_RX, (bit_period | 7), 0)   ' 8 data bits (N-1)
 
-      PUB receive_with_timeout(wait_ms) : value | deadline
-        deadline := getms() + wait_ms
+      PUB receive_with_timeout(wait_ms) : value | start
+        start := getms()
 
         repeat
           if pinread(rx_pin)
             return read_rx_byte()                ' Data received (LSB-justify 8-bit)
 
-          if getms() >= deadline
+          if getms() - start >= wait_ms          ' Elapsed time: correct across a counter wrap
             return -1                            ' Timeout
 
       PUB receive_blocking() : value
-        ' Blocking receive
+        ' Blocking receive: never ends if nothing arrives on the pin
         repeat until pinread(rx_pin)
         return read_rx_byte()
 
@@ -184,7 +185,7 @@ code_examples:
         ' streaming without pause eventually loses a byte
         sent_one := false
         repeat
-          repeat until pinread(rx_pin)
+          repeat until pinread(rx_pin)           ' never ends if nothing arrives (see receive_with_timeout)
           char := read_rx_byte()                 ' LSB-justify before resending
           if sent_one
             repeat until pinread(tx_pin)         ' previous byte has left the buffer
@@ -208,7 +209,7 @@ code_examples:
           if_c    jmp #.wait                     ' Loop until C = 0
         end
 
-        repeat until pinread(rx_pin)
+        repeat until pinread(rx_pin)             ' never ends if nothing arrives (see receive_with_timeout)
         rx_byte := read_rx_byte()                ' LSB-justify 8-bit byte
 
 related_modes:
@@ -249,7 +250,7 @@ notes:
   - "Word-size field X[4:0] is encoded as N-1: write 7 for an 8-bit word, 6 for 7-bit, 8 for 9-bit"
   - "RDPIN/RQPIN return the received word MSB-justified at Z[31]: shift right by 32-N to LSB-justify (e.g. SHR D,#24 for 8-bit). C is Z[31] in this mode, so the Spin2 RDPIN() and RQPIN() methods return the whole 32-bit value. The examples read the word with inline PASM2 RDPIN."
   - "X[15:10] establishes the number of fractional clocks in a bit period when X[31:26] is zero"
-  - "The mode has no parity: the frame is a start bit, the data bits LSB first, a stop bit. For a parity bit, send one more data bit (a 9-bit word for 8 data bits plus parity) with the parity computed in code, and check it in code on receive."
+  - "The frame is a start bit, the data bits LSB first and a stop bit: the mode adds no parity bit. A parity bit is one of the 1 to 32 data bits (X[4:0]), computed and checked by code."
   - "RDPIN reads received data and clears IN flag"
   - "RQPIN reads data without clearing IN flag (for multi-cog access)"
 
@@ -257,3 +258,4 @@ sources:
   - "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %11111 = asynchronous serial receive (X[31:16], X[15:10] and X[4:0], the receive state sequence, the SHR #32-N read); Propeller 2 P2X8C4M64P Hardware Manual, Nov 1, 2022 Release, Asynchronous Serial Receive (%11111), p.60"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %11110 = asynchronous serial transmit (the busy flag and the WAITX #1 poll, and IN raised as a word leaves the buffer, both used in the full-duplex example); SMART PINS (RDPIN acknowledges and RQPIN does not)"
   - "z_register.overrun: EF-391; flags.reset_state: EF-243; C is Z[31]: EF-426; before_first_word: EF-399"
+  - "code_examples (a wait on IN with no time limit never ends; elapsed-time timeout): Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %11111 (IN is raised when a word has been received); GETMS and debug() underscore formatter: Parallax Propeller 2 Spin2 Language Documentation v55"

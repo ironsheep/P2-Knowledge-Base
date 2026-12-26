@@ -8,5 +8,5 @@ blocks:
     wrap: spin2-top
     assumes: [stop()->1/0]
   - at: example_program.code
-    fp: "ea4f1e1174c489b9"
+    fp: "ee11629e34d2d8db"
     compile: program

@@ -6,19 +6,26 @@ implementation: |
   VAR
     long pool[8]
     byte pool_free
-    
+
+  ' for one cog; several cogs must hold a lock around acquire() and release()
+  PUB init_pool()                         ' call once, before acquire()
+    pool_free := $FF
+
   PUB acquire() : resource | i
     repeat i from 0 to 7
       if pool_free & (1<<i)
         pool_free &= !(1<<i)
         return @pool[i]
-    return 0
-    
-  PUB release(resource)
-    pool_free |= 1<<((resource-@pool)/4)
+    return 0                              ' none free
+
+  PUB release(resource) | offset
+    offset := resource - @pool
+    if offset +< 8 * 4 and offset & 3 == 0      ' only an address acquire() gave out
+      pool_free |= 1 << (offset / 4)
 resources:
   memory: "pool size * item size"
   overhead: "allocation tracking"
 combines_with:
   - "memory_allocation"
   - "shared_memory"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, VAR (variables are initialized to zero at run time), Operators (+<)"

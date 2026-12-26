@@ -30,11 +30,11 @@ hub_variables:
   CLKFREQ:
     address: "$00044"
     description: "Current clock frequency in Hz, located at LONG[$44] in Spin2 programs; initialized with the clkfreq_ value"
-    access: "Read/Write (writing directly is not recommended; CLKSET updates both variables and switches the clock safely)"
+    access: "Read/Write (rather than writing it directly, it is much safer to use CLKSET, which updates clkmode and clkfreq together and switches the clock safely)"
   CLKMODE:
     address: "$00040"
     description: "Current clock mode, located at LONG[$40] in Spin2 programs; initialized with the clkmode_ value"
-    access: "Read/Write (writing directly is not recommended; CLKSET updates both variables and switches the clock safely)"
+    access: "Read/Write (rather than writing it directly, it is much safer to use CLKSET, which updates clkmode and clkfreq together and switches the clock safely)"
 
 # Compile-time clock-setup symbols. The definition home for these symbols is
 # language/spin2/constants/special-configuration-symbols.yaml; this block names the
@@ -61,6 +61,7 @@ configuration_constants:
 configuration_rules:
   source: "Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup"
   closed_set: "These symbols must be defined in one of the following combinations."
+  oscillator_boards: "A board with an oscillator rather than a crystal declares _xinfreq; see the module's hardware file (hardware/edge-standard-module.yaml, hardware/edge-32mb-module.yaml)."
   combinations:
     - declaration: "_clkfreq (with optional _errfreq)"
       effect: "Selects XI/XO-crystal-plus-PLL mode, assumes 20 MHz crystal. The optimal PLL setting will be computed to achieve _clkfreq. Compilation fails if _clkfreq +/- _errfreq is unachievable."
@@ -155,7 +156,7 @@ hubset_configuration:
     HUBSET ##clkmode_ & !3, right only while the running mode is still clkmode_.
   deglitching: "The clock selector controlled by the %SS bits has a deglitching circuit which waits for a positive edge on the old clock source before disengaging, holding its output high, and then waiting for a positive edge on the new clock source before switching over to it. It is necessary to select mode %00 or %01 while waiting for the crystal and/or PLL to settle into operation, before switching over to either."
   worked_sequence:
-    description: "A 20 MHz crystal and the PLL give 148.5 MHz: %DDDDDD = 39 divides the crystal by 40 to a 500 kHz reference, %MMMMMMMMMM = 296 multiplies it by 297 in the VCO to 148.5 MHz, and %PPPP = %1111 uses the VCO output directly. %CC = %10 selects 15 pF crystal mode. The PLL is enabled while the clock stays on RCFAST (%SS = %00), and the clock switches to the PLL (%SS = %11) only after the ~10 ms crystal+PLL wait."
+    description: "PASM-only programs. In a Spin2 program use CLKSET(), which makes the change safely and also updates clkmode and clkfreq. A 20 MHz crystal and the PLL give 148.5 MHz: %DDDDDD = 39 divides the crystal by 40 to a 500 kHz reference, %MMMMMMMMMM = 296 multiplies it by 297 in the VCO to 148.5 MHz, and %PPPP = %1111 uses the VCO output directly. %CC = %10 selects 15 pF crystal mode. The PLL is enabled while the clock stays on RCFAST (%SS = %00), and the clock switches to the PLL (%SS = %11) only after the ~10 ms crystal+PLL wait."
     source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, System Clock (PLL Example), p.19; the same four steps: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), HUB, Configuring the Clock Generator (PLL Example)"
     code: |
       HUBSET    #$F0                                         'RCFAST (only when not on the PLL now)
@@ -236,6 +237,7 @@ clock_switching:
     - "Switching away from the PLL: switch_away_from_pll_warning"
 
 programming_examples:
+  note: "PASM-only programs. In a Spin2 program use CLKSET(), which makes the change safely and also updates clkmode and clkfreq."
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), HUB, Configuring the Clock Generator (the four-step PLL example, the %SS table's 5ms and 10ms waits, the deglitching paragraph, the %PPPP = 15 overclock); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, System Clock (PLL Example), p.19, and AC Characteristics (RCFAST 20 / 24 / 30 MHz), p.48; Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup (the external-clock sequence HUBSET ##clkmode_ & !%11, WAITX ##20_000_000/100, HUBSET ##clkmode_, given for the crystal-only and XI-only modes as well as the PLL modes)"
   basic_crystal_20mhz:
     code: |
@@ -284,7 +286,7 @@ clock_specifications:
 clock_distribution:
   source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, System Clock, p.17; Parallax Propeller 2 Documentation v35 (Rev B/C silicon), OVERVIEW (64-bit free-running counter which increments every clock) and SMART PINS (%11000, internally clocked: the A input is sampled on every clock)"
   system_clock: "The time base for all internal components"
-  counter: "The 64-bit free-running counter increments every clock and is cleared on reset"
+  counter: "The 64-bit free-running counter increments every clock and is cleared on reset. Its upper long (GETCT WC) is stale in a cog group that missed a wrap: erratum E3 (architecture/silicon_errata.yaml)."
   adc_clock: "Internally clocked ADC modes sample the A input on every system clock"
 
 power_management:
@@ -294,10 +296,10 @@ power_management:
   waitint: "WAITINT stalls the cog to save power while it waits for an interrupt."
 
 frequency_measurement:
-  getct_instruction: "GETCT D reads the lower 32 bits of the 64-bit counter; GETCT D WC reads the upper 32 bits"
+  getct_instruction: "GETCT D reads the lower 32 bits of the 64-bit counter; GETCT D WC reads the upper 32 bits, which are stale in a cog group that missed a wrap (erratum E3: architecture/silicon_errata.yaml)"
   counter_frequency: "The counter increments every system clock"
   measuring_actual_frequency: "CT, WAITX and smart-pin periods all count system clocks, so a program can measure the system clock frequency only against an external reference of known frequency (for example a signal on a pin timed by one of the smart pins' 32-bit measurement modes)."
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), OVERVIEW (64-bit free-running counter which increments every clock; GETCT WC retrieves the upper 32 bits) and EVENTS (CT is the lower 32 bits of the free-running 64-bit global counter); P2 Instructions v35 - Rev B/C Silicon, GETCT and WAITX rows"
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), OVERVIEW (64-bit free-running counter which increments every clock; GETCT WC retrieves the upper 32 bits) and EVENTS (CT is the lower 32 bits of the free-running 64-bit global counter); P2 Instructions v35 - Rev B/C Silicon, GETCT and WAITX rows; the stale upper long: EF-068, EF-079"
 
 related_systems:
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), EVENTS (CT-passed-CT1, ADDCT1), SMART PIN MODES (base periods and sample periods in clock cycles) and HUB, Configuring the Digital Filters for Smart Pins (the timing tap is one of the lower 32 bits of CT)"
@@ -324,14 +326,14 @@ anti_patterns:
 
   missing_crystal_frequency:
     wrong: "_clkfreq alone on a board whose crystal is not 20 MHz"
-    correct: "Declare _xtlfreq to match the actual crystal, alongside _clkfreq."
+    correct: "Declare _xtlfreq to match the actual crystal, alongside _clkfreq. A board with an oscillator rather than a crystal declares _xinfreq; see the module's hardware file."
     reason: "_clkfreq alone \"Selects XI/XO-crystal-plus-PLL mode, assumes 20 MHz crystal.\""
     source: "Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup"
 
   no_stabilization_wait:
     wrong: "HUBSET to the PLL clock source in the same step that enables the crystal and PLL."
     correct: "Enable crystal+PLL while staying in RCFAST, WAITX ##30_000_000/100 (at least 10ms), then HUBSET again to switch to the PLL."
-    source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, System Clock (PLL Example), p.19"
+    source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, System Clock (PLL Example), p.19, AC Characteristics p.48 (RCFAST 20/24/30 MHz)"
 
   enable_pll_while_on_xi:
     wrong: "Switch to XI (%SS = %10), then enable the PLL and wait for it to settle while the clock is still on XI."
@@ -352,3 +354,6 @@ related:
   - language/spin2/system-variables/clkfreq.yaml
   - language/spin2/system-variables/clkmode.yaml
   - language/spin2/constants/special-configuration-symbols.yaml
+  - architecture/silicon_errata.yaml
+  - hardware/edge-standard-module.yaml
+  - hardware/edge-32mb-module.yaml

@@ -32,6 +32,9 @@ parameters:
       - Base period (X[15:0]) plus frame count (X[31:16]) for the PWM modes
       - Base period and initial phase for the NCO modes (the frequency goes in Y, via WYPIN)
       - Measurement period for the counting and quadrature modes
+      - ADC, scope trigger, DAC, event-timing, period-counting and USB settings
+      Each mode's layout is in x_register_usage_by_mode or mode_specific_x_values here,
+      and on the mode's page under architecture/smart-pins/.
 
 returns: "none"
 
@@ -63,8 +66,39 @@ x_register_usage_by_mode:
     The frequency goes in Y: Y[31:0] is added into Z[31:0] at each base period.
 
   measurement: |
-    Measurement window:
-    X = measurement_period_clocks
+    Measurement window (quadrature %01011 and counting %01100..%01111):
+    X = measurement_period_clocks (0 = continuous)
+
+  event_timing_and_period_modes: |
+    %10010: X = number of A-input highs/rises/edges to time (Y[2]=0), or clocks
+    before a timeout (Y[2]=1)
+    %10011, %10100: X = number of periods
+    %10101..%10111: X = minimum number of clocks to track periods for
+
+  adc_modes: |
+    ADC (%11000 internal clock, %11001 external clock):
+      X[5:4] = sample mode
+      X[3:0] = sample period, POWER(2, X[3:0]) clocks
+    For X[5:4] > %00 a WYPIN after WXPIN, PINSTART's Yval included, replaces this period,
+    so pass the period as Yval (language/spin2/methods/pinstart.yaml). In %11000 bitstream
+    capture (X[5:4] = %11) the period is Y mod 512 (0 and 512 both give 512). For %11001 the
+    period counts B-input rises; in %11001 bitstream capture keep Y at 512 or less.
+
+  adc_scope_mode: |
+    ADC scope with trigger (%11010):
+      X[15:10] = B trigger value
+      X[7:2]   = A trigger value
+      X[1:0]   = filter select
+
+  dac_modes: |
+    DAC noise and 16-bit dither (%00001..%00011 with DAC_MODE):
+      X[15:0] = sample period in clocks (%00011: a multiple of 256)
+
+  usb_mode: |
+    USB (%11011), written on the lower (even) pin of the pair:
+      D[15] = 1 host, 0 device
+      D[14] = 1 full speed, 0 low speed
+      D[13:0] = baud (16-bit fraction of the system clock)
 
 examples:
   - code: |
@@ -129,8 +163,8 @@ calculation_examples:
   measurement_time: |
     ' Set measurement in milliseconds.
     ' The period is a 32-bit clock count: (CLKFREQ/1000) * ms must stay below 2^32.
-    ' At 200 MHz that is ms <= 21_474 (about 21.4 s). For longer
-    ' measurement windows, reconsider the approach — see
+    ' At 200 MHz that is ms <= 21_474 (about 21.4 s); a longer window
+    ' does not fit in X. Timing methods for longer intervals:
     ' language/spin2/concepts/timing_operations.yaml (method_selection).
     PUB set_measure_ms(pin, ms) | x
       x := CLKFREQ / 1000 * ms
@@ -161,8 +195,13 @@ see_also:
   - "language/spin2/methods/wypin.yaml"
   - "language/spin2/methods/rdpin.yaml"
   - "architecture/smart_pins.yaml"
+  - "architecture/smart-pins/smart-pin-11000-adc-internal-clock.yaml"
+  - "architecture/smart-pins/smart-pin-11010-adc-scope-trigger.yaml"
+  - "architecture/smart-pins/smart-pin-11011-usb-host-device.yaml"
 
 sources:
+  - "x_register_usage_by_mode (measurement, event_timing_and_period_modes, adc_modes, dac_modes): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES; adc_modes (bitstream capture period, Y mod 512): EF-355"
+  - "x_register_usage_by_mode (adc_scope_mode, usb_mode): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%11010, %11011)"
   - "description, sync_serial_modes (X[5:0], LSB first, clocked by the B input): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (mode, X, Y write-only, Z read-only) and SMART PIN MODES (%11100 and %11101: X.[5] update mode or sample position, X.[4..0] bits minus 1, words of 1 to 32 bits shifted LSB first)"
   - "async_serial_modes, mode_specific_x_values (P_ASYNC_TX, P_ASYNC_RX): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%11110 and %11111: X[31:16] clocks in a bit period, X[15:10] fractional clocks in case X[31:26] is zero)"
   - "pwm_frequency (triangle period is two frame periods; sawtooth counts one up to the frame period): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%01000, %01001)"

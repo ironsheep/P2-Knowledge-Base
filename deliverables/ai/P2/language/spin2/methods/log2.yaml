@@ -8,7 +8,7 @@ version_directive: "{Spin2_v51}"
 description: |
   Computes the base-2 logarithm of a floating-point value. Returns the exponent 
   that 2 must be raised to in order to produce the input value (2^result = input).
-  Uses the CORDIC QLOG instruction internally for efficient computation.
+  Uses the CORDIC QLOG instruction internally.
   REQUIRES: {Spin2_v51} or later version directive at start of source file.
 
 syntax: "result := LOG2(float_value)"

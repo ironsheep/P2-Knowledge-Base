@@ -2,7 +2,11 @@ keyword: "CASE"
 type: keyword
 category: "Control Flow"
 description: |
-  Multi-way branch based on expression value
+  Multi-way branch based on expression value. Match lists take values, ranges
+  (a..b) and comma lists, with OTHER last; branches are by indentation.
+related:
+  - language/spin2/constructs/case.yaml
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, CASE / CASE_FAST"
 syntax: |
   CASE expression
     value1: statements

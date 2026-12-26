@@ -260,7 +260,7 @@ rgb_video_modes:
   - symbol: X_RFBYTE_LUMA8
     value: "$B002_0000"
     encoding: "%1011 << 28 + 2<<16"
-    description: "RFBYTE → 8-bit luminance"
+    description: "RFBYTE → 8-bit luminance; the colour is chosen by S[2:0] of the S operand, and 0 gives orange"
     
   - symbol: X_RFBYTE_RGBI8
     value: "$B003_0000"
@@ -393,7 +393,7 @@ pin_control:
   - symbol: X_PINS_ON
     value: "$0080_0000"
     encoding: "%1 << 23"
-    description: "Enable pin output. SAME BIT as X_WRITE_ON — D[23] is one enable whose meaning follows the mode: pin output in output modes, WRFAST in capture modes. They are not two independent controls, and setting 'both' sets one bit once. Do not use with X_DDS_GOERTZEL_*: there D[23] selects SINC2. See architecture/streamer/pin-selection.yaml enable_control"
+    description: "Enable pin output: the streamer supplies the output state, not the output enable, so set DIR high (DIRH) on every pin it drives. SAME BIT as X_WRITE_ON — D[23] is one enable whose meaning follows the mode: pin output in output modes, WRFAST in capture modes. They are not two independent controls, and setting 'both' sets one bit once. Do not use with X_DDS_GOERTZEL_*: there D[23] selects SINC2. See architecture/streamer/pin-selection.yaml enable_control"
 
 # Control symbols - Write enable
 write_control:
@@ -508,8 +508,14 @@ usage_example: |
   ' give the mode a base it is aligned for (8 pins and wider: a multiple of 8).
   ' A misaligned base lands on the mode's fixed bits and can select another mode.
   ' See architecture/streamer/pin-selection.yaml (alignment_rule, composition_rule).
+  ' DIR must be high on every pin the command drives (32 for RGB16, which puts
+  ' out %RRRRRRRR_GGGGGGGG_BBBBBBBB_00000000): X_PINS_ON supplies the output
+  ' state, not the output enable. A pin range stays in one port: use base = 0.
+  ' Base 32 takes P58-P63 (boot flash, SD, serial and DEBUG) and, on a
+  ' P2-EC32MB, the PSRAM pins.
+  pinlow(base ADDPINS 31)
   mode := X_RFWORD_RGB16 | X_PINS_ON | X_DACS_3_2_1_0 | (base << 17) | 640
-  
+
   ' This creates:
   ' - Mode: RGB 5:6:5 from Hub
   ' - Pin output enabled
@@ -521,4 +527,4 @@ see_also:
   - architecture/streamer/modes-reference.yaml
   - architecture/streamer/dac-routing.yaml
   - architecture/streamer/pin-selection.yaml
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Symbols for Streamer Modes (names, values, templates); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER (mode table, the %a sentence)"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Symbols for Streamer Modes (names, values, templates); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER (mode table, the %a sentence; LUMA8 colour in S[2:0]); EF-062 (X_PINS_ON needs DIRH)"

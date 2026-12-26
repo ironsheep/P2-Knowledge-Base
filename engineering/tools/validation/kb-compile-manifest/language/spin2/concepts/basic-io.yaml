@@ -15,7 +15,7 @@ blocks:
     compile: fragment
     wrap: spin2-method
   - at: single_pin_operations.float_pin.example
-    fp: "0529345a6727b709"
+    fp: "4d3494df9654207d"
     compile: fragment
     wrap: spin2-method
   - at: single_pin_operations.read_pin.example
@@ -27,11 +27,11 @@ blocks:
     compile: fragment
     wrap: spin2-method
   - at: multi_pin_operations.pin_field_methods.example
-    fp: "d658c07ef1f581d2"
+    fp: "2613ad5170cf1a4c"
     compile: fragment
     wrap: spin2-method
   - at: multi_pin_operations.register_access.example
-    fp: "edc63bd8b5cb1110"
+    fp: "303cc12f394f2e4a"
     compile: fragment
     wrap: spin2-method
     assumes: [value]
@@ -61,7 +61,7 @@ blocks:
     fp: "99f5aae5336b6ec9"
     compile: program
   - at: common_patterns.button_read.code
-    fp: "7e523a82d5011e80"
+    fp: "b27f2cd3922fa42e"
     compile: program
   - at: common_patterns.parallel_bus_write.code
     fp: "c2a2f20fa921a9ce"
@@ -78,15 +78,15 @@ blocks:
     wrap: spin2-top
     assumes: [decodeKey()->1/2]
   - at: anti_patterns[1].wrong
-    fp: "eb6a0ba5f06d6d66"
+    fp: "ad90b5e63c677b81"
     compile: fragment
     wrap: spin2-method
     assumes: [ADC_PIN=con, value]
   - at: anti_patterns[1].correct
-    fp: "7398cff03cc5fbef"
+    fp: "39d80166abdfcded"
     compile: fragment
     wrap: spin2-method
-    assumes: [ADC_PIN=con, value]
+    assumes: [ADC_PIN=con, value, reports]
   - at: anti_patterns[2].correct
     fp: "eee68a09f7777ac0"
     compile: fragment
@@ -98,12 +98,12 @@ blocks:
     wrap: spin2-method
     assumes: [value, ADC_PIN=con]
   - at: anti_patterns[4].correct
-    fp: "de6b87d63b6d2c74"
+    fp: "d29fecf6600ea2d0"
     compile: fragment
     wrap: spin2-method
     assumes: [value, ADC_PIN=con]
   - at: smart_pin_to_basic_io_transition.safe_reconfiguration.using_pinclear
-    fp: "b3035284ffb71e6a"
+    fp: "736b97eff815ff6b"
     compile: fragment
     wrap: spin2-method
     assumes: [mode, x, y]

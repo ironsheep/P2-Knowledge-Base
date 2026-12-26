@@ -9,21 +9,22 @@ encoding:
 timing:
   cycles: "9...16 (cog or LUT exec) / 9...26 (hub exec), +1 if the long crosses a hub long"
   type: variable
-  source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF (clocks column and its footnote '+1 if crosses hub long'), p.154"
-description: Read long from hub address {#}S/PTRx into D. C = MSB of long. The long may be at any byte address. A prior SETQ/SETQ2 invokes a cog/LUT block transfer.
+  note: "These figures are with the FIFO idle: a streamer pulling data from hub through the FIFO can make a single RDLONG take longer (8 or 16 clocks at one long every 2 clocks). A SETQ block also takes longer then; its clocks with the FIFO idle: language/pasm2/concepts/setq_block_ops.yaml (performance)."
+  source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF (clocks column and its footnote '+1 if crosses hub long'), p.154; note: EF-302"
+description: Read long from hub address {#}S/PTRx into D. C = MSB of long. The long may be at any byte address. A SETQ/SETQ2 directly before invokes a cog/LUT block transfer.
 flags_affected:
   C: Set to MSB of long
   Z: Set if result equals zero
-  block_transfer: With a prior SETQ/SETQ2 block transfer and WC/WZ/WCZ, the flags are set according to the last long read in the sequence
+  block_transfer: With a block transfer (SETQ/SETQ2 directly before) and WC/WZ/WCZ, the flags are set according to the last long read in the sequence
 block_transfer:
   note: >-
     SETQ #(n-1) directly before RDLONG reads n longs into cog registers starting at D;
     SETQ2 #(n-1) reads them into lookup RAM starting at address D. One long per clock,
     except that a FIFO access to the same hub RAM slice takes priority and the block
     waits for it. A block read from a misaligned address takes 1 extra clock in all,
-    not per long. With any other instruction between SETQ and RDLONG, even a cancelled
-    or skipped one, only one long is read (an ALTx, or the AUGS that ## adds, between
-    keeps the block). With PTRx, the index is replaced by the block size: PTRx++ and
+    not per long. With any other instruction between SETQ and RDLONG, even one cancelled
+    by its condition or by SKIP, only one long is read (an ALTx, or the AUGS that ## adds, between
+    keeps the block but breaks the PTRx step). With PTRx, the index is replaced by the block size: PTRx++ and
     PTRx-- move PTRx by n*4, ++PTRx and --PTRx start n*4 away, and PTRx alone has no offset.
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST BLOCK MOVES; EF-139, EF-212 (separated SETQ); EF-067, EF-135 (ALTx, AUGS between); EF-307 (misaligned block)"
 crossing:
@@ -31,7 +32,7 @@ crossing:
   source: "EF-417, EF-389"
 silicon_errata:
   setq_block_ptrx_delta:
-    description: "An ALTx, AUGS or AUGD between SETQ/SETQ2 and this RDLONG (including the AUGS or AUGD that a ## operand adds) cancels the block-size handling of a PTRx expression. Every long still transfers, but PTRx moves only by the plain expression's amount (+4 for ptra++, +12 for ptra++[3], +24 for ptra++[##24]), not n*4; after an ALTD a ++PTRx or --PTRx form starts one long from PTRx, not n longs. Keep SETQ directly before the transfer. If the transfer itself needs a ## operand (PTRx++[##n]), give it plain PTRA/PTRB and add the block size to the pointer afterwards, e.g. SETQ #16-1, then RDLONG buffer,PTRA, then ADD PTRA,#64."
+    description: "An ALTx, AUGS or AUGD between SETQ/SETQ2 and this RDLONG (including the AUGS or AUGD that a ## operand adds) cancels the block-size handling of a PTRx expression. Every long still transfers, but PTRx moves only by the plain expression's amount (+4 for ptra++, +12 for ptra++[3], +24 for ptra++[##24]), not n*4; after an ALTD a ++PTRx or --PTRx form starts one long from PTRx, not n longs. Keep SETQ directly before the transfer. If the transfer itself needs a ## operand (PTRx++[##n]), with plain PTRA/PTRB instead, an ADD of the block size afterwards leaves the pointer past the block, e.g. SETQ #16-1, then RDLONG buffer,PTRA, then ADD PTRA,#64."
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), KNOWN SILICON BUGS; EF-067, EF-133, EF-135"
   after_no_wait_rdfast:
     description: "In cog execution, started fewer than 16 clocks after a no-wait RDFAST (D[31]=1), RDLONG can complete before its own read: D gets the previous hub read's long, C/Z are set from that wrong value, and PTRA++ still steps. As a SETQ block read it can deliver a wrong block, overwrite cog registers outside its destination, or never finish; as a SETQ2 block read it does not reliably deliver the block. Workaround: use the waiting RDFAST (D[31]=0), or start this RDLONG at least 16 clocks after the no-wait RDFAST starts (e.g. WAITX #12 directly after it). Full account: language/pasm2/rdfast.yaml silicon_errata."

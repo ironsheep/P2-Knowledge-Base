@@ -7,7 +7,7 @@ version_directive: "{Spin2_v51}"
 
 description: |
   Computes 2 raised to the power of a floating-point exponent (2^x). Uses the 
-  hardware CORDIC QEXP instruction internally for efficient computation. Returns 
+  hardware CORDIC QEXP instruction internally. Returns
   the antilogarithm base 2.
   REQUIRES: {Spin2_v51} or later version directive at start of source file.
 
@@ -59,12 +59,13 @@ notes:
   - "REQUIRES {Spin2_v51} or later at start of source file"
   - "Uses hardware CORDIC QEXP instruction internally"
   - "The argument is read as a float: pass a float constant (2.0, not 2) or FLOAT(n)"
-  - "Keep the argument in range: a result past the float range is not a usable number (NAN() may not catch it), and an argument of -256.0 or below returns NaN rather than 0.0"
+  - "A result past the float range is not a usable number (NAN() may not catch it), and an argument of -256.0 or below returns NaN rather than 0.0"
   - "Results are approximations: compare with a tolerance, not with =="
   - "Inverse of LOG2() function"
+  - "More efficient than general POW for powers of 2"
 
 sources:
-  - "operator, float arguments, version gate: Parallax Propeller 2 Spin2 Language Documentation v55, version history (v51), Operators and Spin2 Version Selection; QEXP and range behaviour: Parallax Spin2 Interpreter v55 (2026.05.07), fexp_ and packf; accuracy: EF-418"
+  - "operator, float arguments, version gate: Parallax Propeller 2 Spin2 Language Documentation v55, version history (v51), Operators and Spin2 Version Selection; QEXP and range behaviour: Parallax Spin2 Interpreter v55 (2026.05.07), fexp_ and packf; cost against POW: the same, fpow_ (a logarithm and a multiply, then fexp_); accuracy: EF-418"
 
 related:
   - language/spin2/methods/log2.yaml

@@ -3,10 +3,10 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "3ad10bd69e8663d4"
+    fp: "539e0b5562da5982"
     compile: program
   - at: examples[1].code
-    fp: "ac6bf56bfebcd2c7"
+    fp: "389a8b67820bbd40"
     compile: program
   - at: expansion_details.external_clock.expands_to[0]
     fp: "3435eb6316f586c8"

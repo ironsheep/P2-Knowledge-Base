@@ -31,7 +31,7 @@ registers:
 
 flags:
   in_flag: "Raised when X events complete or timeout occurs"
-  repeat_measurements: "Event timing (Y[2]=0): after RDPIN acknowledges a result, the next measurement follows with no new WXPIN or WYPIN. The first result after the start is timed from the start, not from an event: read it and discard it. Timeout (Y[2]=1): with no events IN rises every X+1 clocks, counted from the last timeout (an AKPIN does not restart the period); when an event occurs, a new timeout period of X clocks begins."
+  repeat_measurements: "Event timing (Y[2]=0): after RDPIN acknowledges a result, the next measurement follows with no new WXPIN or WYPIN. The first result after the start is timed from the start, not from an event, so it does not measure X events from an event. Timeout (Y[2]=1): with no events IN rises every X+1 clocks, counted from the last timeout (an AKPIN does not restart the period); when an event occurs, a new timeout period of X clocks begins."
   a_input: "Signal to monitor for events"
 
 code_examples:
@@ -47,23 +47,32 @@ code_examples:
         pinstart(freq_pin, P_EVENTS_TICKS, 100, %001)
 
         ' The first result is timed from the start, not from an edge: discard it
-        repeat until pinr(freq_pin)
+        repeat until pinr(freq_pin)            ' never ends if nothing arrives on the pin
         period := rdpin(freq_pin)              ' Acknowledge; the value is not used
 
         repeat
-          repeat until pinr(freq_pin)            ' Wait for measurement
+          repeat until pinr(freq_pin)            ' Wait for measurement: never ends if nothing arrives on the pin
           period := rdpin(freq_pin) & $7FFFFFFF  ' Clock count for 100 edges
 
           if period                              ' A count at the $80000000 limit masks to 0
             frequency := muldiv64(_clkfreq, 100, period)   ' 64-bit intermediate: _clkfreq * 100 overflows 32 bits
-            debug("Frequency: ", udec(frequency), " Hz")
-      
+            debug("Frequency: ", udec_(frequency), " Hz")
+
+      ' Wait with a time limit: if wait_in(freq_pin, 1000) replaces a bare wait
+      PUB wait_in(pin, wait_ms) : ready | t
+        ' ready = FALSE if IN has not risen within wait_ms
+        t := getms()
+        repeat until pinread(pin)
+          if getms() - t >= wait_ms
+            return FALSE
+        ready := TRUE
+
       DAT
       ' PASM2 timeout watchdog
         org
         dirl    #freq_pin
         wrpin   ##P_EVENTS_TICKS, #freq_pin
-        rdlong  clkf, #$44                       ' clkfreq lives at hub long $44
+        rdlong  clkf, #$44                       ' hub $44 holds clkfreq only under Spin2 code; a PASM-only program uses ##clkfreq_
         qdiv    clkf, #10
         getqx   window                           ' 100ms timeout
         wxpin   window, #freq_pin
@@ -111,3 +120,4 @@ sources:
   - "timing and flags.repeat_measurements (timeout period X+1, not restarted by AKPIN): EF-402"
   - "flags.repeat_measurements (timeout), operation, timing, registers: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES (%10010)"
   - "notes (Y written while DIR is low): EF-097"
+  - "code_examples (a wait on IN with no time limit; wait_in): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%10010: IN is raised when X highs/rises/edges are accumulated); GETMS and debug() underscore formatter: Parallax Propeller 2 Spin2 Language Documentation v55"

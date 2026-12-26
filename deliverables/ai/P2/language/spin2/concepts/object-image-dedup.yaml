@@ -17,7 +17,7 @@ aliases:
   - "VAR ledger split across instances"
   - "each instance has its own counter"
 
-documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, Spin2 Program Structure and VAR Blocks (each instance of an object gets its own set of variables); Object Parameter Overrides; CP-019 (the .map image count is the same whether a child keeps its ledger in VAR or DAT); CP-024 (identical declarations share one image and one DAT; an override that changes the bytes forks a second image with its own DAT; an override applied identically to both siblings does not); CP-070 (| TAG = TAG is refused); CP-072 (unused constant, default value, loop bound, forwarded cascade); CP-074 (last VAR array, identical files, undeclared override name); CP-076 (files differing only in comments)"
+documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, Spin2 Program Structure and VAR Blocks (each instance of an object gets its own set of variables); OBJ Blocks (parameters override CON symbols of the same name); CP-019 (the .map image count is the same whether a child keeps its ledger in VAR or DAT); CP-024 (identical declarations share one image and one DAT; an override that changes the bytes forks a second image with its own DAT; an override applied identically to both siblings does not); CP-070 (| TAG = TAG is refused); CP-072 (unused constant, default value, loop bound, forwarded cascade); CP-074 (last VAR array, identical files, undeclared override name); CP-076 (files differing only in comments)"
 
 description: |
   Whether two OBJ declarations of the same source file share one DAT region or get
@@ -60,12 +60,11 @@ forking_a_dat_region:
   the_silent_trap: |
     WANTED TWO, GOT ONE. Differing overrides that leave the bytes identical (a
     constant the object never uses, or one that only sizes its last VAR array) share
-    one DAT, with no compiler message. The seed line is load-bearing; comment it with
-    why it exists.
+    one DAT, with no compiler message. The seed line is load-bearing.
   the_other_silent_trap: |
     WANTED ONE, GOT TWO. An override given to one declaration and not another forks
     what was meant to be a singleton: two DAT regions and two sets of state, with no
-    compiler message. If the object owns hardware, both copies drive it.
+    compiler message. If the object owns hardware, both copies can drive it.
       OBJ  a : "drv" | MAX_B = 6
            b : "drv"                 ' <- forgot it here: two images
 
@@ -90,10 +89,10 @@ cascade_through_tiers:
       ' driver has TWO constants; the tier forwards only one:
       CON  MID_A = 4                            ' MAX_B has no forwarding constant
       OBJ  lf : "leaf" | MAX_A = MID_A
-  check_the_spelling: |
+  misspelled_override: |
     PNut-TS accepts an override of a name the child does not declare, without a
-    message, so check the spelling against the child's CON block. The .map lists the
-    misspelled name as if it applied.
+    message, so a misspelled name is not reported. The .map lists the misspelled
+    name as if it applied.
   naming_gotcha: |
     Each tier needs a DISTINCT constant name. `leaf : "casc_leaf" | TAG = TAG`
     (the same name on both sides) does not compile under PNut-TS. Write
@@ -108,12 +107,12 @@ verification:
   var_ledger_across_instances: |
     VAR is per instance, so a counter or ledger kept in VAR is split across the
     instances even when they share one image, and the image count does not show it.
-    Keep state that all instances must share in DAT.
+    Instances that share one image share its DAT.
 
 when_it_matters: |
   Replicating one complex object tree onto N independent, identical shared buses (e.g. two
-  PCA9685 servo trees on two I2C buses). The DAT-singleton encoding does not generalize past
-  one bus; see the re-encoding options in p2kbArchSharedBusReplication.
+  PCA9685 servo trees on two I2C buses). Trees that compile to the same bytes share one DAT;
+  see the re-encoding options in p2kbArchSharedBusReplication.
 
 related:
   - language/spin2/concepts/object_archetypes.yaml
@@ -121,11 +120,6 @@ related:
   - language/spin2/concepts/method-pointers.yaml
   - language/spin2/keywords/DAT.yaml
   - language/spin2/keywords/VAR.yaml
-
-enforcement: |
-  Checkable at source level with no build: resolve the effective override set at
-  every declaration site, following forwarding constants down the graph, and fail
-  when two sites disagree.
 
 see_also:
   - "Why N identical shared buses break the DAT-singleton and how to re-encode: p2kbArchSharedBusReplication"

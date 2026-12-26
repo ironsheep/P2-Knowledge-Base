@@ -13,7 +13,6 @@ hardware_type: "carrier_board"
 part_number: "64020"
 manufacturer: "Parallax Inc."
 revision: "Rev B"
-status: "active_production"
 board_revisions:
   source: "P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, Revision History, p.11; 8. Power Switch and Power Indicator LED"
   rev_b:
@@ -24,7 +23,7 @@ board_revisions:
       - "PCB corners rounded slightly"
   rev_a:
     applies_to: "The original production release"
-    rating_note: "The 5 VDC input rating and the 5.5 VDC absolute maximum are the same on Rev A and Rev B."
+    rating_note: "The 5 VDC input rating and the 5.5 VDC absolute maximum are for Rev B. Supply a well-regulated 5 VDC to a Rev A board too."
 
 basic_info:
   name: "P2 Edge Module Breadboard"
@@ -41,7 +40,7 @@ pin_access:
   breadboard_ties: "Use jumper wires from the pin sockets to the breadboard"
 
 connectivity:
-  source: "P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, Features and Key Specifications, p.2: \"Programming: Serial up to 2 MBaud; requires Parallax Prop-Plug programming adapter\"; 3. Prop Plug Programming Header, pp.3-4; 6. P2 Edge I/O Pin Access and 7. Breadboard, p.5; 12. and 13. I/O Pin Accessory Headers (with and without 5V output), p.6; pins with a P2-EC32MB: P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10"
+  source: "P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, Features and Key Specifications, p.2: \"Programming: Serial up to 2 MBaud; requires Parallax Prop-Plug programming adapter\"; 3. Prop Plug Programming Header, pp.3-4; 6. P2 Edge I/O Pin Access and 7. Breadboard, p.5; 12. and 13. I/O Pin Accessory Headers (with and without 5V output), p.6; pins with a P2-EC32MB: P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10; five_volt_note: P2 Edge Breakout Board (#64029) v1.0 03/01/2023, 6. I/O Pin Accessory Headers (with 5V output) (I/O pins are not 5 V tolerant), pp.5-6"
   programming:
     # This board has NO on-board USB-to-serial converter.
     - type: "Prop Plug (#32201)"
@@ -55,8 +54,9 @@ connectivity:
     pin_headers: "All 64 pins of a P2-EC module"
     accessory_headers: "Eight 2x6 way headers, for single and dual header accessory boards"
     five_volt: "Six accessory headers have a 5 V pin, switched by the ACC ON/OFF shunt. The P24-P31 and P56-P63 headers have no 5 V pin."
-    vxx: "Vxx (3.3 V) is an output: never apply a voltage to it, and never join two of them."
+    vxx: "Vxx (3.3 V) is an output: never apply a voltage to it. Each group's Vxx comes from its own LDO regulator on the Edge module: never join two of them."
     programming_header: "Prop Plug compatible"
+    five_volt_note: "I/O pins are 3.3 V logic and not 5 V tolerant, including on headers that carry a 5 V pin (architecture/io_pin_timing.yaml)."
 
   expansion:
     breadboard: "Integrated solderless breadboard: dual 30 x 5-socket rows in 2 columns, 60 rows in all"
@@ -66,8 +66,8 @@ connectivity:
 power:
   source: "P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, Key Specifications, p.2, and the numbered feature descriptions: 2. Power Jack, p.3; 4. Servo Ports, p.4; 5. VIO 3.3V Power and GND Access, pp.4-5; 8. Power Switch, p.5; 10. ACC ON/OFF Header, p.5"
   input_connector: "2.1 mm center-positive DC barrel jack"
-  input_voltage: "5 VDC (Rev B; no change from Rev A)"
-  absolute_maximum: "5.5 VDC (Rev B; no change from Rev A)"
+  input_voltage: "5 VDC (Rev B)"
+  absolute_maximum: "5.5 VDC (Rev B)"
   input_voltage_note: >-
     The jack accepts 5 VDC only, whichever Edge module is fitted. Use a
     well-regulated supply and do not exceed 5.5 VDC.
@@ -181,39 +181,23 @@ comparison_with_alternatives:
     programming: "Prop Plug vs built-in USB-to-serial"
     prototyping: "Large solderless breadboard and 8 servo ports vs headers only"
 
-educational_value:
-  learning_objectives:
-    - "P2 microcontroller programming"
-    - "Servo control and robotics"
-    - "Sensor integration techniques"
-    - "Power management concepts"
-    - "Professional development workflows"
-    
-  course_integration:
-    - "University embedded systems labs"
-    - "Robotics engineering courses"
-    - "Professional training programs"
-    - "Maker space platforms"
-    
 source: "P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, p.1"
 
 
 related:
   - "hardware/edge-standard-module.yaml"
   - "hardware/edge-32mb-module.yaml"
+  - "architecture/io_pin_timing.yaml"
     
 availability:
   vendor: "Parallax Inc."
   website: "parallax.com"
   part_lookup: "Search for 64020"
   distributor_network: "Yes"
-  target_market: "Educational and professional"
-  
-production_readiness: "prototype_platform"
-size_class: "professional_platform"
-complexity_handling: "maximum"
+
+size_class: "large_carrier"
 
 # Cross-references
-ecosystem_position: "professional_development_platform"
+ecosystem_position: "breadboard_carrier_platform"
 hardware_family: "p2_edge"
 feature_class: "complete_development_system"

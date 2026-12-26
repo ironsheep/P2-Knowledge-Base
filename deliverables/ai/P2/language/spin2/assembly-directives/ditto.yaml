@@ -28,12 +28,12 @@ examples:
   - code: |
       {Spin2_v50}
       CON
-        BASE_PIN = 0
+        BasePin = 0
 
       DAT
               ORG     0
               DITTO   8                   ' Repeat for 8 pins
-              DRVH    #BASE_PIN + $$      ' Drive pins BASE_PIN+0 through BASE_PIN+7
+              DRVH    #BasePin + $$       ' Drive pins BasePin+0 through BasePin+7
               DITTO   END
               JMP     #$
     description: "Instruction replication for pin initialization"
@@ -41,18 +41,18 @@ examples:
   - code: |
       {Spin2_v50}
       CON
-        MOTOR_COUNT = 4
-        BASE_PIN = 8
+        MotorCount = 4
+        BasePin = 8
 
       DAT
               ORG     0
-              DITTO   MOTOR_COUNT
-              WYPIN   speed + $$, #BASE_PIN + $$ * 2
+              DITTO   MotorCount
+              WYPIN   speed + $$, #BasePin + $$ * 2
               DITTO   END
               JMP     #$
 
-      speed   LONG    0[MOTOR_COUNT]
-    description: "A constant as the count, and $$ in both operands"
+      speed   LONG    0[MotorCount]
+    description: "Syntax only: a constant as the count, and $$ in both operands (the pins are not configured here)"
 
 restrictions:
   - "Put no labels on the lines inside the block, because a symbol cannot be redefined. A label may go on the DITTO and DITTO END lines"

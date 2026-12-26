@@ -5,9 +5,10 @@ description: |
   Part of the REPEAT count form (v40): REPEAT positive_count WITH variable repeats the indented code
   positive_count times while the variable iterates from 0 to positive_count - 1. positive_count must be
   greater than zero. WITH has no other use: it is not a statement and not an object-context specifier.
-  A child object's method is called as object_name.method_name(...), one call per statement.
+  A child object's method is called as object_name.method_name(...).
 syntax: "REPEAT positive_count WITH variable"
 examples:
   - |
     REPEAT 10 WITH i           ' i = 0, 1, ..., 9
       indices[i] := i
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Version History v40 and REPEAT; WITH refused as a statement: PNut-TS 1.55.13 compile"

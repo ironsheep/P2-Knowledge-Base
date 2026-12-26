@@ -12,9 +12,8 @@ description: |
   DISTINCTION FROM @:
   - @ returns HUB memory addresses (for VAR/DAT data)
   - # returns COG/LUT register addresses (for ORG-defined symbols)
-  
-  This operator is essential when working with inline PASM code and needing
-  to reference cog register locations from Spin2 code.
+
+  In a CON block, # also starts an enumeration: CON #0, IDLE, ACTIVE, DONE.
 
 syntax:
   form: "#reg_symbol"
@@ -27,7 +26,7 @@ syntax:
 predefined_registers:
   description: |
     The # operator can be used with predefined register names to get their addresses.
-    Added in PNut v47: #register now returns the register's address in Spin2 expressions.
+    In Spin2 expressions, #register returns the register's address.
     
   examples:
     - "#PR0 resolves to $1D8"
@@ -45,11 +44,11 @@ examples:
       
       PUB example() | reg_addr
         reg_addr := #myvar        ' Get cog register address ($000)
-        debug(uhex(reg_addr))     ' Shows $000
-        
+        debug(uhex(reg_addr))     ' Shows reg_addr = $0
+
         reg_addr := #counter      ' Get cog register address ($001)
-        debug(uhex(reg_addr))     ' Shows $001
-    description: "Getting cog register addresses of ORG-defined symbols"
+        debug(uhex(reg_addr))     ' Shows reg_addr = $1
+    description: "Getting cog register addresses of ORG-defined symbols. #symbol is a register address. REG[symbol] is the register access (REG[] takes the symbol without #); reach the DAT long in hub RAM by the symbol itself or LONG[@symbol]"
     
   - code: |
       PUB example() | addr
@@ -57,7 +56,7 @@ examples:
         addr := #PR7              ' $1DF - last general purpose register
         addr := #PTRA             ' $1F8 - pointer A register
         addr := #OUTA             ' $1FC - output A register
-        addr := #INA              ' $1FE - input A register
+        addr := #INA              ' $1FE - input A register (debug call address during a debug ISR)
     description: "Getting addresses of predefined registers"
     source: "Parallax Propeller 2 Spin2 Language Documentation v55, Document Status (v47: In Spin2 expressions, #register now returns the register's address)"
     
@@ -69,10 +68,10 @@ examples:
               ADD     OUTA, #1
               JMP     #code_start
               
-      PUB startCog()
+      PUB startCog() : ok
         ' @code_start = hub address of the code
         ' After loading, code runs at cog address 0
-        COGINIT(COGEXEC_NEW, @code_start, 0)
+        ok := COGINIT(COGEXEC_NEW, @code_start, 0) >= 0   ' false: no free cog
     description: "@ vs # - hub address for COGINIT, # for cog-internal jumps"
     
   - code: |
@@ -103,11 +102,11 @@ memory_spaces:
     range: "$000-$1FF (0-511)"
     description: "512 long registers in each cog"
     sections:
-      - "$000-$11F: user area - in-line ORG PASM code loads here; free for your own code and data"
-      - "$120-$1D7: occupied by the Spin2 interpreter - do not write (it includes the task halt bits, TASKHLT at $1CC)"
+      - "$000-$11F: user area - in-line ORG PASM code loads here; free for your own code and data; when the cog runs tasks, task pointers fill $11F downward"
+      - "$120-$1D7: occupied by the Spin2 interpreter - do not write, except TASKHLT ($1CC), whose bits may be changed to halt or un-halt tasks"
       - "$1D8-$1DF: PR0-PR7, general-purpose registers shared by PASM and Spin2"
       - "$1E0-$1EF: the executing method's first 16 long variables, under their own names (in-line PASM)"
-      - "$1F0-$1FF: IJMP3 IRET3 IJMP2 IRET2 IJMP1 IRET1 PA PB PTRA PTRB DIRA DIRB OUTA OUTB INA INB"
+      - "$1F0-$1FF: IJMP3 IRET3 IJMP2 IRET2 IJMP1 IRET1 PA PB PTRA PTRB DIRA DIRB OUTA OUTB INA INB (INA $1FE and INB $1FF also serve as the debug interrupt call and return addresses during a debug ISR)"
       
   lut_memory:
     range: "$200-$3FF (512-1023)"
@@ -116,7 +115,6 @@ memory_spaces:
 notes:
   - "# in Spin2 expressions returns register address"
   - "# in PASM instructions means immediate value (different meaning!)"
-  - "Added in PNut v47 - earlier versions don't support #register in Spin2"
   - "Use @ for hub addresses, # for cog/LUT register addresses"
   - "Register symbols must be defined in ORG sections or be predefined"
   - "PR0-PR7 at $1D8-$1DF are available to both PASM and Spin2"
@@ -128,6 +126,6 @@ related:
   - language/spin2/assembly-directives/res.yaml
   - language/pasm2/registers/pr-registers.yaml
 
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators, Address Operators table ('Register address of cog/LUT symbol'); Document Status (v47: In Spin2 expressions, #register now returns the register's address)"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators, Address Operators table ('Register address of cog/LUT symbol'); Document Status (v47: In Spin2 expressions, #register now returns the register's address); Parallax Propeller 2 Spin2 Language Documentation v55, CON (enumeration with #) and Variables (REG[register]); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), DEBUG INTERRUPT (INA/INB as debug call and return addresses); Spin2 v55, DEBUG output commands (UHEX is auto-size)"
 
 oneliner: "Register address operator - returns cog/LUT register address of ORG-defined symbol (not hub address)"

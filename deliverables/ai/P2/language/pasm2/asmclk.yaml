@@ -12,9 +12,10 @@ description: >
   mode. A 16-long clock-setter program is automatically prepended to PASM-only programs which use any
   non-RCFAST clock mode, so ASMCLK is not needed at the start of such programs. Declaring the constant _AUTOCLK = 0 stops the clock-setter program from being prepended, and the
   program then begins executing in RCFAST mode; ASMCLK can then be used to set the clock mode.
-  Execute ASMCLK only while the chip is on RCFAST or already in this same compiled clock mode,
-  not from a different PLL setting: its first HUBSET would change the PLL settings while the
-  chip runs on the PLL, which can hang it (see language/pasm2/hubset.yaml leaving_the_pll).
+  Do not execute ASMCLK while the chip runs from a PLL setting other than this compiled clock
+  mode: its first HUBSET would change the PLL settings while the chip runs on the PLL, which can
+  hang it (see language/pasm2/hubset.yaml leaving_the_pll). From RCFAST, RCSLOW or this same
+  mode it is safe.
   In a Spin2 program change the clock with CLKSET() instead.
 examples:
 - code: |
@@ -26,6 +27,7 @@ examples:
     DAT
       ORG 0
       ASMCLK              ' Manually set clock since auto-clock disabled
+      jmp     #$          ' your program goes on here
   description: Crystal-plus-PLL clock mode with the automatic clock-setter disabled by _AUTOCLK = 0; ASMCLK assembles to the HUBSET/WAITX/HUBSET sequence
 - code: |
     CON
@@ -34,13 +36,14 @@ examples:
     DAT
       ORG 0
       ASMCLK              ' Expands to single HUBSET #0 instruction
+      jmp     #$          ' your program goes on here
   description: "RCFAST mode - ASMCLK assembles to a single HUBSET #0"
 operand_details:
   none: No operands. Clock configuration comes from CON symbols (_clkfreq, _xtlfreq, _xinfreq, _rcslow, _rcfast).
   conditional: Can be used with conditional prefix (IF_C, IF_NC, etc.)
 expansion_details:
   external_clock:
-    description: For the external clock modes (XI/XO crystal or XI input), with or without the PLL
+    description: "For the external clock modes (XI/XO crystal or XI input), with or without the PLL. In a hand-written switch to the PLL, wait with WAITX ##30_000_000/100 instead: crystal+PLL needs 10ms to stabilize, and RCFAST runs at up to 30 MHz."
     source: "Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup, p.58 (the ASMCLK table: the same three-instruction sequence for _clkfreq, _xtlfreq + _clkfreq, _xinfreq + _clkfreq, _xtlfreq alone and _xinfreq alone)"
     expands_to:
       - "HUBSET ##clkmode_ & !%11    ' Start external clock, stay in RCFAST"

@@ -74,7 +74,7 @@ spin2_complete: |
     
     ' Generate a sine wave
     REPEAT
-      REPEAT dac_value FROM 0 TO 360
+      REPEAT dac_value FROM 0 TO 359
         output_sine(dac_value)
         WAITMS(1)
     
@@ -90,7 +90,8 @@ spin2_complete: |
     
   PUB output_sine(angle) | value16
     ' Output sine wave value
-    value16 := $7F80 + QSIN($7F80, angle, 360)   ' angle in degrees; range 0 to $FF00, the largest valid Y
+    ' $7F7E, not $7F80: QSIN can be a count or so off, and a sum of -1 would clip to full scale
+    value16 := $7F80 + QSIN($7F7E, angle, 360)   ' angle in degrees; stays within 0 to $FF00, the largest valid Y
     
     ' Wait for sample period complete
     REPEAT UNTIL PINREAD(DAC_PIN)
@@ -202,6 +203,7 @@ synchronization: |
 
 sources:
   - "y_register.limit: Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, DAC 16-Bit With PWM dither (%00011 and DAC_MODE), p.46"
+  - "spin2_complete (sine amplitude $7F7E): EF-418 (QROTATE errors of just over one count)"
   - "z_register.enable, pin_behavior.adc_feedback: EF-219, EF-221; output enable by TT bit 0: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS, %TT table"
   - "dac_requirement, spin2_complete, pasm2_complete: constants per Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Symbols for Smart Pin Configuration"
   - "operation, x_register, y_register, z_register.usage, in_flag, pin_behavior, pwm_characteristics: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES (%00011 and DAC_MODE)"

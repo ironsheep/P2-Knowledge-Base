@@ -9,7 +9,7 @@ encoding:
 timing:
   cycles: 2
   type: fixed
-description: CMPR compares the unsigned values of Dest and Src (by subtracting Dest from Src, the reverse of CMP) and optionally setting the C and Z flags accordingly. If the WC or WCZ effect is specified, the C flag is set (1) if Src is less than Dest. If the WZ or WCZ effect is specified, the Z flag is set (1) if Dest equals Src.
+description: CMPR compares the unsigned values of Dest and Src (by subtracting Dest from Src, the reverse of CMP) and optionally setting the C and Z flags accordingly. If the WC or WCZ effect is specified, the C flag is set (1) if Src is less than Dest. If the WZ or WCZ effect is specified, the Z flag is set (1) if Dest equals Src. To compare unsigned multi-long values, use CMP (not CMPR) followed by CMPX, with WC or WCZ on each instruction that feeds the next, and WZ or WCZ along the chain to test for equality.
 flags_affected:
   C: Set if unsigned S < D (borrow from subtraction)
   Z: Set if D == S
@@ -18,7 +18,10 @@ parameters:
 - Src is a register, 9-bit literal, or 32-bit augmented literal whose value is compared to Dest.
 related:
 - language/pasm2/cmp.yaml
+- language/pasm2/cmpx.yaml
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, CMPR, p.60"
+sources:
+  - "multi-long: Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, Comparing Two Multi-Long Values, p.14 (CMP, then CMPX or CMPSX)"
 documentation_level: comprehensive
 last_updated: '2025-09-19'
 brief_description: Compare reverse

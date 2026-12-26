@@ -1,16 +1,22 @@
 pattern_id: "event_dispatcher"
 when_use:
   - "Event-driven architecture"
-  - "Callback management"
+  - "Queueing events for one handler method"
 implementation: |
   VAR
     long event_queue[32]
     byte queue_head, queue_tail
     
-  PUB post_event(event_type, data)
-    event_queue[queue_head] := event_type<<16 | data
-    queue_head := (queue_head + 1) & 31
-    
+  ' handle_event: your method
+  PUB post_event(event_type, data) : ok | next_head
+    ' event_type and data are 16 bits each; false means the queue is full
+    next_head := (queue_head + 1) & 31
+    if next_head == queue_tail
+      return false
+    event_queue[queue_head] := event_type<<16 | (data & $FFFF)
+    queue_head := next_head
+    return true
+
   PUB process_events() | event
     if queue_head <> queue_tail
       event := event_queue[queue_tail]
@@ -18,9 +24,10 @@ implementation: |
       handle_event(event>>16, event&$FFFF)
 constraints: |
   SPSC only: this queue is correct for exactly ONE producer (post_event) and
-  ONE consumer (process_events). With multiple producers the queue_head advance
-  races (it is unguarded), which corrupts the queue. For multi-writer use, guard
-  the head advance with a lock (see language/spin2/patterns/implementation/spin2_shared_memory.yaml)
+  ONE consumer (process_events). With multiple producers the full check, the slot
+  write and the queue_head advance race (they are unguarded), which corrupts the
+  queue. For multi-writer use, hold a lock around the whole of post_event() (see
+  language/spin2/patterns/implementation/spin2_shared_memory.yaml)
   or use a lock-guarded queue.
 resources:
   memory: "128+ bytes queue"
@@ -28,3 +35,4 @@ resources:
 combines_with:
   - "state_machine"
   - "several_objects"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators, VAR"

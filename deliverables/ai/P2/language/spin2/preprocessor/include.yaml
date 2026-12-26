@@ -121,11 +121,12 @@ common_patterns:
       PUB clamp(value, min_val, max_val) : result
         result := value #> min_val <# max_val
 
-      ' app.spin2:
-      #INCLUDE "math_utils"
+      ' app.spin2 -- the first PUB of the top file is where execution starts,
+      ' so the application's own PUB goes above the #INCLUDE:
+      PUB process() | x
+        x := clamp(300, 0, 255)
 
-      PUB process(x) : r
-        return clamp(x, 0, 255)
+      #INCLUDE "math_utils"
 
 anti_patterns:
   - anti_pattern: "no_include_guard"
@@ -163,6 +164,9 @@ anti_patterns:
         X = 10
         Y = 20
 
+      PUB main()           ' The application's own first PUB stays above the include
+        repeat
+
       #INCLUDE "methods"   ' Include at appropriate location
 
 notes:
@@ -189,6 +193,6 @@ see_also:
   - "Code reuse"
   - "Modular design"
 
-source: "CP-065 and the PNut-TS v1.55.13 Preprocessor page"
+source: "CP-065 and the PNut-TS v1.55.13 Preprocessor page; Parallax Propeller 2 Spin2 Language Documentation v55 (the first PUB method executes first)"
 
 oneliner: "Include contents of another Spin2 file at directive location (PNut-TS extension)"

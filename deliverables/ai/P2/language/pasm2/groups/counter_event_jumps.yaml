@@ -8,9 +8,11 @@ members:
   JNCT2: Jump if counter 2 event flag is NOT set
   JNCT3: Jump if counter 3 event flag is NOT set
 shared_documentation:
-  explanation: These instructions are part of the Counter Event Jump Instructions
-    family.
-  timing_details: 'JCTx/JNCTx: 2 clocks if not taken, 4 if taken in cog or LUT execution; 2, or 13...20 if taken in hub execution'
+  explanation: >-
+    Testing a CTx event flag clears it, whether the branch is taken or not, unless the
+    source sets it again. While CT is less than 2^31 clocks past the target, the flag
+    is set again at once, so a later JCTx still jumps until ADDCTx sets a new target.
+  timing_details: 'JCTx/JNCTx: 2 clocks if not taken; if taken, 4 from cog or LUT code to a cog or LUT target, 13...20 to a hub target'
   addressing: The address (Src) can be absolute or relative.
 related_instructions:
 - ADDCT1
@@ -28,6 +30,6 @@ examples:
     GETCT   target
     ADDCT1  target, ##1_000_000
     ' ... do work ...
-    JCT1    #timeout_handler
+    JCT1    #timeout_handler   ' the handler sets the next target with ADDCT1
 created: '2025-09-19T15:11:04.916751'
-source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, JCT1/2/3 / JNCT1/2/3, p.91"
+source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, JCT1/2/3 / JNCT1/2/3, p.91; clock counts: P2 Instructions v35 - Rev B/C Silicon, Sheet1 (JCT1), with the count of a taken jump set by its target: EF-152, EF-153; flag cleared by a test unless set again, and set while CT is past the target: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS; measured for POLLCT1: EF-383"

@@ -40,7 +40,7 @@ operator_categories:
       - operator: "-"
         description: "Subtraction"
       - operator: "*"
-        description: "Multiplication"
+        description: "Multiplication: the low 32 bits of the product; to scale an unsigned product that needs more than 32 bits use MULDIV64"
       - operator: "/"
         description: "Signed division (rounds toward zero)"
       - operator: "//"
@@ -56,7 +56,7 @@ operator_categories:
       - operator: "SCAS"
         description: "Signed scale: (a * b) >> 30"
       - operator: "FRAC"
-        description: "Unsigned fraction: (a << 32) / b"
+        description: "Unsigned fraction: (a << 32) / b. Keep a below b (a +< b): from a = b up the quotient needs more than 32 bits and the result cannot be relied on; it does not saturate."
 
   comparison:
     signed:
@@ -139,7 +139,7 @@ operator_categories:
 
   unary_bit_operations:
     - operator: "ENCOD"
-      description: "Find highest set bit position (0-31), returns 0 if input is 0"
+      description: "Find highest set bit position (0-31); returns 0 for an input of 0 as well as for bit 0"
       example: "ENCOD %0000_1000  ' Returns 3"
     - operator: "DECOD"
       description: "Create value with single bit set at position"
@@ -166,7 +166,7 @@ operator_categories:
 
 signed_vs_unsigned:
   when_to_use_unsigned:
-    - "Memory addresses (may exceed $7FFF_FFFF)"
+    - "Data words with bit 31 set, such as masks and hashes"
     - "Unsigned counters"
     - "Pixel values"
     - "Values where bit 31 is data, not sign"
@@ -178,7 +178,7 @@ signed_vs_unsigned:
 
 common_patterns:
   - pattern: "safe_division"
-    description: "Avoid dividing by zero (x / 0 does not trap, it returns a fixed value: -1 for x >= 0, 1 for x < 0)"
+    description: "x / 0 does not trap: it returns -1 for x >= 0 and 1 for x < 0"
     code: |
       PUB safe_divide(a, b) : result
         result := b ? a / b : 0  ' Ternary guards the zero divisor
@@ -247,13 +247,13 @@ anti_patterns:
     correct: |
       result := value << 2 + 1       ' P2: '<<' first => (value << 2) + 1
 
-  - anti_pattern: "signed_comparison_for_addresses"
+  - anti_pattern: "signed_comparison_of_unsigned_values"
     severity: "logic_error"
-    description: "Signed comparison fails when addresses cross $8000_0000"
+    description: "Signed comparison of unsigned values fails when bit 31 differs"
     wrong: |
-      if addr1 < addr2               ' Fails for high addresses
+      if pattern1 < pattern2         ' Fails when only one of them has bit 31 set
     correct: |
-      if addr1 +< addr2              ' Use unsigned comparison
+      if pattern1 +< pattern2        ' Use unsigned comparison
 
   - anti_pattern: "bitwise_for_boolean"
     severity: "logic_error"
@@ -278,8 +278,8 @@ anti_patterns:
       average := (a + b) / 2         ' Truncates
     correct: |
       average := (a + b + 1) / 2     ' Rounds a half up (non-negative values)
-      ' Or use float if precision needed
-      average := (FLOAT(a) +. FLOAT(b)) /. 2.0
+      ' Or, if precision is needed, use float instead of the line above:
+      'average := (FLOAT(a) +. FLOAT(b)) /. 2.0
 
 floating_point:
   note: "P2 has no floating-point hardware instructions: the Spin2 float operators run in the interpreter"
@@ -363,7 +363,7 @@ special_operators:
     example: "addr := @@strings[index]"
 
   - operator: "^@"
-    description: "Field pointer to any hub or register variable, including a bitfield (^@anyvar)"
+    description: "Field pointer to any hub or register variable, including a bitfield (^@anyvar); not to a whole structure (use @s, or ^@s.member)"
     example: "fieldPtr := ^@flags.[3..0]"
 
   - operator: "#"
@@ -386,10 +386,10 @@ special_operators:
 
 changed_from_p1:
   description: |
-    Spin (P1) operators whose token is gone or means something else in Spin2. A P1 habit
-    that fails to compile costs a minute; one that still compiles gives a wrong value
-    with no error.
-  source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators. The P1 side of each row is the Spin operator table of the Parallax Propeller Manual v1.2, Table 2-9. The a =< b / a => b row (both rejected by the compiler; the >= and <= spellings compile): CP-021."
+    Spin (P1) operators whose token is gone or means something else in Spin2. Some P1
+    spellings fail to compile; others still compile and give a different value with no
+    error.
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators. The P1 side of each row is the Spin operator table of the Parallax Propeller Manual v1.2, Table 2-9, p.144. The a =< b / a => b row (both rejected by the compiler; the >= and <= spellings compile): CP-021."
   compiles_with_a_different_meaning:
     - p1: "a ~> 2 -- shift arithmetic right"
       spin2_reads_it_as: "(a~) > 2 -- a comparison that also CLEARS a (post-clear ~)"
@@ -418,3 +418,5 @@ related:
   - language/spin2/concepts/floating_point.yaml
   - language/spin2/constructs/case.yaml
   - language/spin2/concepts/table_lookup.yaml
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators; Parallax Spin2 Interpreter v55 (2026.05.07), multiply and divide routines ('*' keeps the low 32 bits; FRAC runs QFRAC); EF-183, EF-184 (quotient beyond 32 bits); compile check (ENCOD of 0 and of 1 both give 0)"

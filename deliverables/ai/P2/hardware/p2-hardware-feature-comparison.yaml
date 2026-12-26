@@ -30,7 +30,7 @@ edge_modules:
     flash_memory: "16 MB (128 Mb) SPI flash"
     psram_memory: "none"
     crystal_frequency: "20 MHz TCXO oscillator (+/-0.5 PPM) on Rev C and later; a crystal on Rev A and Rev B"
-    voltage_regulation: "on-board VDD 1.8 V up to 3 A on Rev D (2 A before); eight LDO VIO regulators, 3.3 V up to 300 mA per 8 I/O pins; input 5-16 VDC on Rev C and later, 5.5 V maximum on Rev A and Rev B"
+    voltage_regulation: "on-board VDD 1.8 V up to 3 A on Rev D (2 A before); eight LDO VIO regulators, 3.3 V up to 300 mA per 8 I/O pins; input 5-16 VDC on Rev C and later, 5.5 V maximum on Rev A and Rev B; on a Parallax carrier, 5 VDC only (5.5 V maximum)"
     dimensions: "1.45 x 2.04 in (37 x 51.7 mm)"
     io_pins_accessible: 64
     io_pins_fully_free: 56
@@ -44,7 +44,7 @@ edge_modules:
     flash_memory: "16 MB (128 Mb) SPI flash"
     psram_memory: "32 MB (256 Mb) PSRAM, four 8 MB chips"
     crystal_frequency: "20 MHz TCXO oscillator (+/-0.5 PPM)"
-    voltage_regulation: "on-board VDD 1.8 V up to 3 A (Rev B; 2 A before); eight LDO VIO regulators, 3.3 V up to 300 mA per 8 I/O pins; input 5-16 VDC (Rev B)"
+    voltage_regulation: "on-board VDD 1.8 V up to 3 A (Rev B; 2 A before); eight LDO VIO regulators, 3.3 V up to 300 mA per 8 I/O pins; input 5-16 VDC (Rev B); on a Parallax carrier, 5 VDC only (5.5 V maximum)"
     dimensions: "1.45 x 2.04 in (37 x 51.7 mm)"
     io_pins_accessible: 46
     io_pins_fully_free: 40
@@ -52,7 +52,7 @@ edge_modules:
     psram_pins: "P40-P57 are dedicated to the on-module RAM and do not reach the edge connector"
     form_factor: "Edge connector module, double-sided 80-way 0.05 in (1.27 mm) edge slot"
     carrier_compatibility: ["standard_breakout", "mini_breakout", "breadboard_carrier"]
-    primary_applications: ["advanced_projects", "large_runtime_data", "data_logging"]
+    primary_applications: ["large_runtime_data", "data_logging"]
 
 development_boards:
   source: >-
@@ -91,7 +91,7 @@ development_boards:
     dimensions: "4 x 1.4 in (101.6 x 35.6 mm)"
     io_pins_accessible: 64
     smart_pins: 64
-    usb_connectivity: "none -- programming requires a Prop Plug (#32201) on the dedicated header, serial up to 2 MBaud"
+    usb_connectivity: "none -- wired programming requires a Prop Plug (#32201) on the dedicated header, serial up to 2 MBaud; wireless programming is possible with the WX Adapter (#64007) + WX SIP module (#32420S)"
     pin_access: "all 64 pins at eight 2x6 way 0.1 in accessory headers"
     mounting_holes: "four 3.2 mm diameter plated holes connected to GND"
     form_factor: "Edge module carrier / breakout board"
@@ -108,7 +108,7 @@ development_boards:
     dimensions: "3.15 x 1.4 in (80 x 35.5 mm)"
     io_pins_accessible: 40
     smart_pins: 64
-    usb_connectivity: "none -- programming requires a Prop Plug (#32201) on the dedicated header, serial up to 2 MBaud"
+    usb_connectivity: "none -- wired programming requires a Prop Plug (#32201) on the dedicated header, serial up to 2 MBaud; wireless programming is possible with the WX Adapter (#64007) + WX SIP module (#32420S)"
     pin_access: "40 pins (P0-P31 and P56-P63) at five 0.1 in header sockets -- four accessory headers plus one programming header. P32-P55 reach no header but may be picked up with jumper wires on the bottom side of the PCB."
     prototyping: "two 0.1 in pitch 4x5 matrix prototyping sections, either side of the edge connector"
     form_factor: "Compact edge module carrier"
@@ -125,7 +125,7 @@ development_boards:
     dimensions: "3.5 x 8 in (88.9 x 203.2 mm)"
     io_pins_accessible: 64
     smart_pins: 64
-    usb_connectivity: "none -- programming requires a Prop Plug (#32201) on the dedicated header, serial up to 2 MBaud"
+    usb_connectivity: "none -- wired programming requires a Prop Plug (#32201) on the dedicated header, serial up to 2 MBaud; wireless programming is possible with the WX Adapter (#64007) + WX SIP module (#32420S)"
     breadboard_mounting: "large integrated solderless breadboard; dual 30 x 5-socket rows in 2 columns, 60 rows total"
     pin_access: "all 64 pins at 0.1 in pin sockets around the breadboard and at eight 2x6 way accessory headers"
     servo_ports: "eight 5V servo/sensor ports with series resistors for compatibility with the 3.3 V P2 I/Os"
@@ -149,7 +149,6 @@ addon_boards:
     special_features: "470 ohm series resistor on each LED and on each push switch; LEDs and switches are both described as active-high"
     educational_concepts: ["Digital I/O", "LED control", "Switch input"]
     primary_applications: ["basic_io", "education", "status_display"]
-    complexity_level: "beginner"
     
   serial_host:
     part_number: "64006B"
@@ -163,7 +162,6 @@ addon_boards:
     special_features: "reverse current blocking, short-circuit protection, over-temperature protection, VBUS soft start; requires 5 V to function"
     educational_concepts: ["USB host", "Device enumeration", "Power management"]
     primary_applications: ["usb_host", "device_testing", "communication"]
-    complexity_level: "advanced"
     
   led_matrix:
     part_number: "64006C"
@@ -178,7 +176,6 @@ addon_boards:
     special_features: "the HIGH/LOW pin pair for each of the 56 LEDs is in hardware/addon-led-matrix.yaml, charlieplex_grid"
     educational_concepts: ["Charlieplexing", "Matrix control", "Multiplexing"]
     primary_applications: ["displays", "graphics", "education"]
-    complexity_level: "intermediate"
     
   digital_video_out:
     part_number: "64006D"
@@ -190,7 +187,6 @@ addon_boards:
     special_features: "Differential signaling driven by the P2 streamer"
     educational_concepts: ["Digital video", "Differential signals", "Protocols"]
     primary_applications: ["video_output", "display_interface", "experimentation"]
-    complexity_level: "advanced"
     
   mini_prototyping:
     part_number: "64006E"
@@ -201,7 +197,6 @@ addon_boards:
     special_features: "ground holes connected on both sides; bottom-side copper traces isolated for easy cutting; one exposed bottom-side ground strip. This is the only #64006 board with no mounting hole."
     educational_concepts: ["Circuit building", "Hardware design", "Connections"]
     primary_applications: ["custom_circuits", "prototyping", "modification"]
-    complexity_level: "intermediate"
     
   serial_device:
     part_number: "64006F"
@@ -215,7 +210,6 @@ addon_boards:
     special_features: "lets the P2 behave as up to two USB-type devices connecting to a USB host"
     educational_concepts: ["USB device", "HID/CDC protocols", "Emulation"]
     primary_applications: ["usb_device", "emulation", "communication"]
-    complexity_level: "advanced"
     
   goertzel:
     part_number: "64006G"
@@ -224,8 +218,7 @@ addon_boards:
     pads: "non-contact switching / position sensing pads. Offsets 0-3 and 7 are Goertzel input pads (E, W, N, S and a centre common pad C); offsets 4, 5 and 6 are switch-style pads (Left, Right, common reference)."
     special_features: "Rev B has touch switch pads at offsets 4-6; the earlier board has probe posts and a green LED there. See hardware/addon-goertzel-touch.yaml."
     educational_concepts: ["Goertzel correlation", "Non-contact sensing", "Position sensing"]
-    primary_applications: ["touch_sensing", "proximity", "position_sensing"]
-    complexity_level: "advanced"
+    primary_applications: ["touch_sensing", "position_sensing"]
 
   av_breakout:
     part_number: "64006H"
@@ -239,7 +232,6 @@ addon_boards:
     special_features: "some features share the same I/O pins and sockets; on a host that has a VIO power selection, set it to the 3.3 V LDO when working with audio"
     educational_concepts: ["A/V interfaces", "Signal generation", "Multiple standards"]
     primary_applications: ["audio_video", "multimedia", "interface_testing"]
-    complexity_level: "advanced"
 
 feature_matrix:
   source: >-
@@ -248,7 +240,7 @@ feature_matrix:
     Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, Key Specifications and Features, p.2.
     P2 Edge Breakout Board (#64029) v1.0 03/01/2023, Key Specifications, p.1.
     P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, Key Specifications, p.2; VIO 3.3V Power and Ground (GND) access (Vxx is an output, do not join), p.6.
-    P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, Key Specifications, p.2.
+    P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, Key Specifications, p.2; per-group VIO regulators: Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 14. LDO regulators for I/O Pin Voltage, pp.10-11
   processing_capability:
     all_boards: "P2 8-cog multiprocessor; recommended maximum 180 MHz clock, overclocking possible beyond 300 MHz"
     smart_pins: "64 Smart Pins on all platforms"
@@ -279,7 +271,7 @@ feature_matrix:
     supply_current:
       eval_board: "PC-USB input limited to 500 mA; AUX-USB input limited to 2000 mA"
       edge_carriers: "recommended minimum 100 mA; maximum according to the customer application; typical 1000 mA on the #64020"
-      vio_budget: "3.3 V up to 300 mA per 8 I/O pins, on every board. The Vxx header pin is an output: never apply a voltage to it, and never join two of them."
+      vio_budget: "3.3 V up to 300 mA per 8 I/O pins, on every board. The Vxx header pin is an output: never apply a voltage to it. Each group's Vxx comes from its own LDO regulator: never join two of them."
 
 compatibility_matrix:
   source: >-
@@ -297,8 +289,9 @@ compatibility_matrix:
       GND and one Vxxxx (3.3 V LDO) pin.
     five_volt_availability: >-
       The 5 V pin on each header is gated by the ACC HDR jumper, shipped in the
-      OFF position. Two headers have no 5 V pin at all: on P24-P31 that position
-      is unconnected, and on P56-P63 it is RES.
+      OFF position. On Rev C two headers have no 5 V pin at all: on P24-P31 that
+      position is unconnected, and on P56-P63 it is RES (Rev B has a 5 V pin on
+      each).
     power_budget: >-
       Board-level, not per-add-on: the PC-USB input is limited to 500 mA and the
       AUX-USB input to 2000 mA. Connect a supply to the AUX USB socket when you
@@ -312,4 +305,4 @@ compatibility_matrix:
 
 notes:
   - "Every board has the same P2: 8 cogs, 64 Smart Pins, CORDIC. The P2-EC32MB brings out 46 I/O pins."
-  - "Edge module choice depends on whether you need PSRAM: both carry 16MB flash, but only the P2-EC32MB adds 32MB PSRAM"
+  - "Both Edge modules carry 16MB flash; only the P2-EC32MB adds 32MB PSRAM."

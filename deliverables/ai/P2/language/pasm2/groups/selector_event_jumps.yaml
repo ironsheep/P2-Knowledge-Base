@@ -10,10 +10,11 @@ members:
   JNSE3: Jump if selectable event 3 flag clear
   JNSE4: Jump if selectable event 4 flag clear
 shared_documentation:
-  explanation: These instructions are part of the Selectable Event Jump Instructions
-    family.
-  timing_details: See individual instructions for specific timing.
-  addressing: null
+  explanation: >-
+    JSEx/JNSEx test a selectable event flag. Testing the flag clears it, whether the
+    branch is taken or not, unless the source sets it again.
+  timing_details: "JSEx/JNSEx: 2 clocks if not taken; if taken, 4 from cog or LUT code to a cog or LUT target, 13...20 to a hub target"
+  addressing: The address (Src) can be absolute or relative.
 related_instructions:
 - SETSE1
 - SETSE2
@@ -23,6 +24,5 @@ related_instructions:
 - POLLSE2
 - POLLSE3
 - POLLSE4
-examples: []
 created: '2025-09-19T15:11:04.921616'
-source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, JSE1/2/3/4 / JNSE1/2/3/4, p.94; the member wording from the same manual's instruction list (Jump if selectable event 1..4 flag set / clear)"
+source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, JSE1/2/3/4 / JNSE1/2/3/4, p.94; the member wording from the same manual's instruction list (Jump if selectable event 1..4 flag set / clear); clock counts: P2 Instructions v35 - Rev B/C Silicon, Sheet1 (JSE1), with the count of a taken jump set by its target: EF-152, EF-153; the flag cleared whether or not the branch is taken: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS"

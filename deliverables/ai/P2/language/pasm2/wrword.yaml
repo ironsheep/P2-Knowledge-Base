@@ -7,7 +7,7 @@ encoding:
   z: —
   clocks: '3...10 / 3...20 (+1 if the word crosses a hub long)'
 timing:
-  cycles: "3...10 (cog or LUT exec) / 3...20 (hub exec), +1 if the word crosses a hub long"
+  cycles: "3...10 (cog or LUT exec, with the FIFO idle) / 3...20 (hub exec), +1 if the word crosses a hub long"
   type: variable
   source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF (clocks column), p.155"
 description: Write word in D[15:0] to hub address {#}S/PTRx. The word may be at any byte address.

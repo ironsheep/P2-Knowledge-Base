@@ -31,21 +31,27 @@ value_format:
   source: "XF-019; Parallax Spin2 Interpreter v55 (2026.05.07), branch (branch displacement read with RFVARS)"
 preconditions:
 - Used after RDFAST, which points the FIFO.
+- "After a no-wait RDFAST (D[31]=1), a read made too early gets no valid data and raises no error: allow 15 clocks from the RDFAST start (WAITX #11 directly after it); see language/pasm2/rdfast.yaml."
 - Not usable in hub execution, where the FIFO is busy fetching instructions. Inline ORG..END code runs in the cog and may use it; inline ORGH..END code runs in hub-exec and may not.
-- Reads are sequential. A new RDFAST moves the read position. GETPTR returns the hub address of the next byte; after a block wrap it keeps counting linearly, not the wrapped address.
+- Reads are sequential. A new RDFAST moves the read position. GETPTR returns the hub address of the next byte. Do not use GETPTR as the read position after a block wrap: it can keep counting linearly past the end of the block instead of giving the wrapped address.
+interpreter_use: "Spin2 bytecode operands read with RFVARS: branch displacements and reg[] indices."
 sources:
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB EXECUTION, p.12, and the RFVAR and RFVARS byte table, p.64"
   - "XF-019"
   - "GETPTR: P2 Instructions v35 - Rev B/C Silicon, row 328 (GETPTR D: get current FIFO hub pointer into D); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), LUT EXECF, the bytecode-loop example ('rfbyte pa' then 'getptr pb', commented 'get next bytecode address into pb')"
   - "Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks (FVAR / FVARS overrides can be read via RFVAR / RFVARS)"
+  - "interpreter_use: Parallax Spin2 Interpreter v55 (2026.05.07), branch, reg_ap"
   - "GETPTR after a block wrap: EF-304, EF-305"
+  - "preconditions (reads after a no-wait RDFAST): EF-073"
 examples:
 - code: |
     CON
       _clkfreq = 200_000_000
 
     PUB main()
-      coginit(COGEXEC_NEW, @sum_deltas, @deltas)
+      if coginit(COGEXEC_NEW, @sum_deltas, @deltas) < 0
+        abort    ' no cog was free
+      repeat
 
     DAT
     deltas          byte    FVARS 1000, FVARS -3, FVARS 250, FVARS -70_000, FVARS 0

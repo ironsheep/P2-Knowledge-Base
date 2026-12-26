@@ -3,7 +3,7 @@ type: register
 category: "I/O Registers"
 description: |
   Input register B (pins 32-63): bit 0 is P32. Each bit is the pin's read state, or, in a smart pin
-  mode, a flag from the smart pin.
+  mode, a flag from the smart pin. %AAAA, %FFF and the %M pin mode can change what it carries.
 examples:
   - "sensor_data := INB.[7..0]  ' read pins 32-39"
 address: "511"
@@ -11,4 +11,4 @@ access: "read"
 related:
   - language/spin2/registers/dirb.yaml
   - language/spin2/registers/outb.yaml
-source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COG RAM, SPECIAL-PURPOSE REGISTERS (INB: input states for P63..P32), and SMART PINS (IN becomes a flag from the smart pin)"
+source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COG RAM, SPECIAL-PURPOSE REGISTERS (INB: input states for P63..P32), and SMART PINS (IN becomes a flag from the smart pin; the %AAAA and %FFF input selectors); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Mode Legend, p.24 (the %M pin modes)"

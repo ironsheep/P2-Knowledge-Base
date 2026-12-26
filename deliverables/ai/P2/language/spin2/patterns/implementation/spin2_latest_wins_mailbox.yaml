@@ -28,13 +28,12 @@ description: |
   command and a count into ONE aligned long and publish it with one store (see
   spin2_rate_domain_decoupler, EVENT form).
 
-  This is the contract a real-time control loop needs for its inbound command seam — the
-  correct replacement for a blocking `repeat while mailbox_cmd` poll, which couples the
-  caller to the consumer's worst-case latency. See the data-flow-contracts decomposition
-  entry for WHEN to choose this (control plane) versus a buffer (data plane) or a
+  Neither cog waits on the other here, where a blocking `repeat while mailbox_cmd`
+  poll makes the caller wait until the consumer has finished. See the data-flow-contracts
+  decomposition entry for this contract (control plane) against a buffer (data plane) or a
   freshness counter (event plane).
 
-source: "EF-036 (publish last); EF-037 (one-long command, one store); EF-038 (no new post before the ack); EF-039 (two writers need a lock); EF-389 and EF-417 (aligned hub longs are read and written whole); Parallax Propeller 2 Spin2 Language Documentation v55, VAR variables (each object instance has its own) and DAT data (ALIGNL)"
+source: "EF-036 (publish last); EF-037 (one-long command, one store); EF-038 (no new post before the ack); EF-039 (two writers need a lock); EF-389 and EF-417 (aligned hub longs are read and written whole); Parallax Propeller 2 Spin2 Language Documentation v55, VAR variables (each object instance has its own) and DAT data (ALIGNL); Built-In Methods (COGSPIN, COGSTOP); EF-120 (COGSPIN result with no cog free)"
 
 when_use:
   - "A producer cog must hand a command to a consumer cog, and neither may block on the other"
@@ -52,6 +51,21 @@ implementation: |
 
     long  heldCmd                          ' producer's own: command not posted yet, 0 = none
     long  heldArg[4]
+    long  consCog                          ' consumer cog id + 1, 0 = not running
+    long  consStack[64]                    ' size it for your handlers
+
+  ' --- start and stop the consumer cog ---
+  PUB start() : ok | id
+    stop()                                 ' never two consumers on one mailbox
+    id := cogspin(NEWCOG, serviceLoop(), @consStack)
+    if id >= 0                             ' $8000_000F (below 0) = no cog free
+      consCog := id + 1
+      ok := true
+
+  PUB stop()
+    if consCog
+      cogstop(consCog - 1)
+      consCog := 0
 
   ' --- producer cog: ask for a command (ids are non-zero), then call producerPass() every loop pass ---
   PUB requestCommand(commandId, arg0, arg1, arg2, arg3)
@@ -104,7 +118,7 @@ anti_patterns:
   - "Using a lock to guard the slot when there is exactly one writer -- the seq/ack handshake already makes it correct lock-free (one aligned long is stored and read whole; put ALIGNL on the line before the mailbox longs so they are aligned)."
 
 resources:
-  memory: "48 bytes: mailbox 28 (7 longs: 4 args + id + cmdSeq + ackSeq) + the producer's held command 20 (5 longs)"
+  memory: "48 bytes: mailbox 28 (7 longs: 4 args + id + cmdSeq + ackSeq) + the producer's held command 20 (5 longs); plus the consumer's cog number and stack"
   locks: "none -- one writer, seq bumped last, seq/ack handshake"
   cogs: "two (one producer, one consumer)"
 

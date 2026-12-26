@@ -1,7 +1,7 @@
 pattern_id: "diagnostic_output"
 when_use:
   - "Status or error lines sent to a serial terminal by a program compiled without debug"
-  - "For messages wanted only while developing, use DEBUG instead"
+  - "Not for messages wanted only while developing: DEBUG statements are ignored when not compiling for DEBUG mode (language/spin2/patterns/applications/debug_enabled.yaml)"
 implementation: |
   CON
     TX_PIN = 20                                    ' a free pin wired to the terminal's receive input

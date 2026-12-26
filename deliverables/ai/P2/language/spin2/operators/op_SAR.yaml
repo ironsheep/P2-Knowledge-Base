@@ -3,14 +3,15 @@ type: operator
 category: Shift/Rotate
 description: |
   Shift arithmetic right: `x SAR y` shifts x right by y bits, inserting copies of the
-  MSB (the sign bit). Priority 3. `>>` shifts right inserting 0's instead.
+  MSB (the sign bit). Priority 3. `>>` shifts right inserting 0's instead. Only the low
+  5 bits of y are used (the count is taken modulo 32).
 priority: 3
 term_form: "x SAR y"
 assign_form: "var SAR= y   (PUB/PRI only, priority 17)"
 block_usage: "Term in all blocks; assignment form in PUB/PRI only"
 examples:
   - "shifted := $8000_0000 SAR 4   ' $F800_0000"
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators; shift count: Parallax Spin2 Interpreter v55 (2026.05.07), sha_mod (SAR); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, instruction table, SAR (S[4:0]), p.37"
 aliases:
   - "SAR"
   - "arithmetic shift right"

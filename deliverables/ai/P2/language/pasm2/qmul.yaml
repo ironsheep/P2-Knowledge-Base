@@ -105,9 +105,12 @@ timing_notes: A cog waits for its hub slot, zero to (cogs-1) clocks away, to han
   via GETQX and GETQY. With interrupts enabled while CORDIC commands overlap, an
   interrupt service routine can steal enough clocks that one or more results are
   overwritten before they are read; language/pasm2/concepts/cordic_solver.yaml
-  (interrupt_protection) shows how to shield such a sequence from interrupts.
+  (interrupt_protection) shows how to shield such a sequence from interrupts. The
+  Spin2 interpreter shields its own CORDIC sequences with REP; inline or PASM2 code
+  needs its own shield when it overlaps CORDIC commands, or when an interrupt routine
+  in that cog uses the CORDIC.
 result_collection: GETQX and GETQY each return only the latest result to arrive. With several CORDIC commands in flight, read a command's results before the next command's results arrive, or they are lost.
-documentation_source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet Release November 1, 2022 (2022/11/01), CORDIC Solver, p.20, and CORDIC Solver Instructions, p.44; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC SOLVER (MULTIPLY) and OVERLAPPING CORDIC COMMANDS (interrupts during overlapped commands); P2 Instructions v35 - Rev B/C Silicon, Sheet1; one held result per channel: EF-178; hub access in fill and drain loops: EF-053"
+documentation_source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet Release November 1, 2022 (2022/11/01), CORDIC Solver, p.20, and CORDIC Solver Instructions, p.44; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC SOLVER (MULTIPLY) and OVERLAPPING CORDIC COMMANDS (interrupts during overlapped commands); P2 Instructions v35 - Rev B/C Silicon, Sheet1; one held result per channel: EF-178; hub access in fill and drain loops: EF-053; Parallax Spin2 Interpreter v55 (REP shields its own CORDIC sequences)"
 documentation_level: comprehensive
 last_updated: '2025-09-19T16:04:17.531155'
 category: CORDIC Solver

@@ -14,8 +14,8 @@ description: >-
   number of clocks). With that SETQ and WC, WZ or WCZ, the named flag is 1 if the
   timeout came first and 0 if the event came first.
   The flag is set whenever location $1FF of the lookup RAM is read by the streamer.
-  It is cleared on cog start and by POLLXRL, WAITXRL, JXRL and JNXRL. XINIT, XZERO
-  and XCONT do not clear it: POLLXRL once to discard an old one. With the flag clear
+  It is cleared on cog start and by POLLXRL, WAITXRL, JXRL and JNXRL:
+  POLLXRL once to discard an old one before relying on it. With the flag clear
   and no streamer read of $1FF to come, a wait without SETQ does not end.
 result: Waits for the streamer-LUT-RAM-rollover event, clears the flag, and resumes. With a prior SETQ and the WC, WZ or WCZ effect, C and/or Z are set if the timeout occurred before the event.
 parameters:

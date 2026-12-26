@@ -10,7 +10,8 @@ timing:
   cycles: '2...9, +2 if result'
   type: variable
 description: 'Try to acquire lock D[3:0]. With WC, C = 1 if got LOCK, C = 0 if not.
-  C is written only when WC is given, so always write WC.
+  C is written only when WC is given; without WC nothing reports whether the lock
+  was taken.
 
 
   P2 provides 16 hardware locks (0-15) for inter-COG synchronization:
@@ -64,29 +65,6 @@ examples:
     if_c    ret                               ' got lock: C=1
             djnz    timeout, #.loop
             ret                               ' timeout: C=0
-- name: Multi-Resource Manager
-  description: Manage multiple locks for complex operations; the outcome is returned in a register
-  code: |
-    ' Take all three locks or none; lock_a, lock_b, lock_c come from LOCKNEW.
-    ' got = 1 on success, 0 on failure
-    acquire_multi
-            locktry lock_a               wc
-    if_nc   jmp     #.fail
-            locktry lock_b               wc
-    if_nc   jmp     #.release_a
-            locktry lock_c               wc
-    if_nc   jmp     #.release_b
-
-            ' Got all locks
-            mov     got, #1              ' success
-            ret
-
-    .release_b
-            lockrel lock_b
-    .release_a
-            lockrel lock_a
-    .fail   mov     got, #0              ' failed
-            ret
 related_instructions:
 - LOCKREL: Release lock
 - LOCKNEW: Allocate new lock
@@ -98,6 +76,8 @@ notes:
 - Non-blocking - with WC, C reports whether the lock was taken (1 = taken); C = 0 means another cog is holding the lock or the lock is not allocated. Waiting on a lock that was never allocated never ends
 - Take a lock once and release it once; do not rely on a second LOCKTRY by the holder (nesting)
 - A held lock is released by the holding cog's LOCKREL, and also when the holding cog is stopped by COGSTOP or restarted by COGINIT, or when LOCKRET is executed for the lock
+related:
+- language/pasm2/concepts/multi_cog_synchronization.yaml
 last_updated: '2025-09-19T16:04:17.561046'
 category: Hub Control
 oneliner: Try to acquire lock

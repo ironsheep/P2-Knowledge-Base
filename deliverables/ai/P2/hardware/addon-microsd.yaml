@@ -2,7 +2,6 @@ component: P2 microSD Add-on Board
 part_number: "64009"
 series: "P2 Accessory Add-on Boards"
 manufacturer: "Parallax Inc."
-status: "active_production"
 p2kb_key: "p2kbHwAddonMicroSd"
 category: addon
 aliases:
@@ -32,12 +31,15 @@ pin_group:
     within an 8-pin accessory-header group; the user chooses which header
     (base_pin) it plugs into. base_pin is the first pin of that group.
   base_pin_options: [0, 8, 16, 24, 32, 40, 48, 56]
-  source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 11. I/O Pin Breakout Edge Headers, p.9 (each edge header carries one group of eight pins); board photograph, p.1 (edge-header silkscreen P0-P7 ... P56-P63); I/O Pin Assignments (P0-P55 fully free; Alternative functions for P56-P63), p.15; P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10; P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Edge Connector Pin Assignments, p.10; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, Features, p.1; this board's offsets: P2 microSD Add-on Board (#64009) v1.0 22/02/2021, Pin Connections, p.2"
+  source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 11. I/O Pin Breakout Edge Headers, p.9 (each edge header carries one group of eight pins); board photograph, p.1 (edge-header silkscreen P0-P7 ... P56-P63); I/O Pin Assignments (P0-P55 fully free; Alternative functions for P56-P63), p.15; P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10; P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Edge Connector Pin Assignments, p.10; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, Features, p.1; this board's offsets: P2 microSD Add-on Board (#64009) v1.0 22/02/2021, Pin Connections, p.2; card detect at base_pin 56 (P57 is PSRAM CE): P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, 32 MB RAM Smart I/O pins, p.11"
   p56_p63_caution: "On every host P58-P61 are the boot flash and microSD lines and P62/P63 the serial programming link; a board fitted there shares them. On the Eval Board each of P56-P63 also drives a buffered LED, and P57 can be routed to the common LDO enable (a user option, not connected by default). On a P2-EC module P56 and P57 drive the module's LEDs. P0-P55 are the fully free pins on the Eval Board and the P2-EC, P0-P39 on the P2-EC32MB. At base_pin 56 this board's MISO, MOSI, CS and CLK are the same P58-P61 as the host's own microSD socket: fit a card in only one of the two."
-  edge_hosts_caution: "With a P2-EC32MB module in the carrier, do not use base_pin 40 or 48: P40-P57 are that module's PSRAM pins and do not reach the carrier. At base_pin 56 the card's SPI lines (P58-P61) are connected, but DET (offset +1, P57) is not: do not read card detect there. The P2 Edge Mini Breakout (#64019) has headers for base_pin 0, 8, 16, 24 and 56 only."
+  edge_hosts_caution: "With a P2-EC32MB module in the carrier, do not use base_pin 40 or 48: P40-P57 are that module's PSRAM pins and do not reach the carrier. At base_pin 56 the card's SPI lines (P58-P61) are connected, but DET (offset +1, P57) is not: P57 is the module's PSRAM chip enable, so card detect cannot be read there. The P2 Edge Mini Breakout (#64019) has headers for base_pin 0, 8, 16, 24 and 56 only."
   boot_note: >-
     On the P2 programming header (base pin 56) the offsets map to absolute IOs
     56-63 and the board supports booting from a binary firmware file on the card.
+    The ROM boots _BOOT_P2.BIX, else _BOOT_P2.BIY, from a card meeting its format
+    checks, with the file contiguous and in the root directory's first cluster
+    (architecture/boot-rom/sd-card-boot.yaml).
 
 # SD card SPI interface. "direction" is the P2-side role.
 signal_map:
@@ -88,23 +90,24 @@ specifications:
 use_cases:
   primary:
     - "Data logging to / reading data from a microSD card"
-    - "Booting the P2 from a firmware image on the card (programming header, IO 56-63)"
+    - "Booting the P2 from _BOOT_P2.BIX or _BOOT_P2.BIY on the card (programming header, IO 56-63)"
     - "Mass storage for P2 applications"
   secondary:
     - "Breadboard / other-MCU microSD access via the SIP breakout pads"
 
 limitations:
   - "microSD card not included"
-  - "Boot-from-card requires seating on the P2 programming header (IO 56-63)"
+  - "Boot-from-card requires seating on the P2 programming header (IO 56-63), a contiguous boot file in the root directory's first cluster and a card format the ROM accepts (architecture/boot-rom/sd-card-boot.yaml)"
   - "Do not power the card from both the header pin and the SIP 3V3 pad simultaneously"
 
-source: "P2 microSD Add-on Board (#64009) v1.0 22/02/2021, p.2"
+source: "P2 microSD Add-on Board (#64009) v1.0 22/02/2021, p.2; boot file names and placement: Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, MicroSD Boot Memory, p.9, and Parallax Propeller 2 ROM Booter v33_01j, SD Card (_readDIR, _searchDIR, _readFILE)"
 
 resources:
   product_page: "www.parallax.com (search 64009) - latest guide, schematic, example code"
 
 see_also:
   - language/spin2/methods/wrpin.yaml
+  - architecture/boot-rom/sd-card-boot.yaml
 
 ecosystem_position: "mass_storage"
 hardware_family: "p2_accessory_addons"

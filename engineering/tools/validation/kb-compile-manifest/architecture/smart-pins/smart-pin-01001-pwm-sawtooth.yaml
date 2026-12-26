@@ -5,3 +5,6 @@ blocks:
   - at: code_examples[0].code
     fp: "5a3a0413817e95c4"
     compile: program
+  - at: code_examples[1].code
+    fp: "9119fb9a18e3cb66"
+    compile: program

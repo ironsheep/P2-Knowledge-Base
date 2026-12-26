@@ -50,7 +50,7 @@ code_examples:
           
           ' Calculate duty cycle percentage
           duty_percent := muldiv64(high_time, 100, _clkfreq)   ' 64-bit intermediate: high_time * 100 overflows 32 bits
-          debug("Duty cycle: ", udec(duty_percent), "%")
+          debug("Duty cycle: ", udec_(duty_percent), "%")
       
       DAT
       ' PASM2 high-time measurement over a 1-second window

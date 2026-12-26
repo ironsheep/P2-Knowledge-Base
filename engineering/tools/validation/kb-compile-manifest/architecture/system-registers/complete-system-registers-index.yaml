@@ -45,7 +45,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [pin_bit]
   - at: usage_patterns.parameter_passing.example
-    fp: "1ca647e3adc3c973"
+    fp: "6484fe43e78b7cbd"
     compile: fragment
     wrap: pasm2-dat
     assumes: [params, cog, entry]

@@ -29,7 +29,7 @@ blocks:
     fp: "6c597aac31bfe159"
     compile: program
   - at: examples[7].code
-    fp: "56baf09d9b418f0a"
+    fp: "f9dd851a12d5504f"
     compile: fragment
     wrap: spin2-top
     spin2_version: 45

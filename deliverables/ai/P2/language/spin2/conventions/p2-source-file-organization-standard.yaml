@@ -5,17 +5,17 @@ aliases:
   - "source file layout conventions"
 style_name: Source file header and license block, as shown in two community objects
 version: 1.0.0
-applies_to: Spin2 source files
-source: "OBEX 2842 (Full Duplex Serial, jm_fullduplexserial.spin2, Jon McPhalen); OBEX 2824 (NEC RX, jm_nec_rx_demo.spin2, Jon McPhalen)"
+applies_to: Projects that choose the file layout of OBEX 2842 and OBEX 2824
+source: "OBEX 2842 (Full Duplex Serial, jm_fullduplexserial.spin2, Jon McPhalen); OBEX 2824 (NEC RX, jm_nec_rx.spin2 and jm_nec_rx_demo.spin2, Jon McPhalen)"
 summary: How OBEX 2842 and OBEX 2824 open a source file with a header banner and close it with a license block
 
 description: |
   OBEX 2842 and OBEX 2824 are community objects by Jon McPhalen, not Parallax publications.
   Both open with a header banner of documentation comment lines and both close with a license
-  block. This page records that structure as the two files show it. Where the two objects do
+  block. This page records that structure as the files show it. Where the two objects do
   not show a rule, this page does not state one.
 
-universal_file_structure: "header banner, then the code blocks, then con { license } as the last block"
+file_structure: "header banner, then the code blocks, then con { license } as the last block"
 
 header_banner:
   source: "OBEX 2842 (Full Duplex Serial) and OBEX 2824 (NEC RX), file header comment"
@@ -28,7 +28,7 @@ header_banner:
     - "E-mail: a contact address"
     - "Started: left empty in both objects"
     - "Updated: a date written as DD MMM YYYY (15 DEC 2020, 04 JAN 2022); OBEX 2842 adds a '-- ' line describing the change"
-    - "{$P2}: the last field line, before the closing rule"
+    - "{$P2}: the last field line, before the closing rule, in jm_fullduplexserial.spin2 and jm_nec_rx_demo.spin2; jm_nec_rx.spin2 has no such line"
   dot_leaders: "Each label is followed by dots so that every value starts in the same column."
 
 license_block:
@@ -43,7 +43,7 @@ file_names:
 
 block_order:
   source: "OBEX 2842 (Full Duplex Serial) and OBEX 2824 (NEC RX), block structure"
-  observed: "The two objects order their code blocks differently (OBEX 2842: con, obj, var, pub and pri, dat; OBEX 2824: con, obj, dat, var, pub), and both repeat CON blocks with different labels. The block layout and the formatting conventions are in language/spin2/conventions/spin2-formatting-standards.yaml."
+  observed: "The two objects order their code blocks differently (OBEX 2842: con, obj, var, pub and pri, dat; the OBEX 2824 demo: con, obj, dat, var, pub; the OBEX 2824 receiver: con, var, pub, dat), and both repeat CON blocks with different labels. The block layout and the formatting conventions are in language/spin2/conventions/spin2-formatting-standards.yaml."
 
 related:
   - language/spin2/conventions/spin2-formatting-standards.yaml

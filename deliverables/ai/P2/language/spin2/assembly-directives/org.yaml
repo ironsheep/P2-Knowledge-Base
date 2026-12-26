@@ -2,7 +2,11 @@ directive: ORG
 type: assembly_directive
 description: 'ORG sets the cog or LUT address at which the following code is assembled, and
   a limit the code must not pass. ORG generates no data. In a DAT block no symbol may
-  precede ORG.
+  precede ORG. A DAT ORG sets only the address the code is assembled for; it moves
+  and loads nothing. Code or data at another cog address needs ORG 0 first and ORGF
+  up to it (ORG 0 ... ORGF $100; ORGF is refused before the first ORG), or a
+  SETQ+RDLONG load; code assembled at ORG $200 must be copied to LUT with
+  SETQ2+RDLONG before it is called.
 
   '
 syntax: 'ORG [address[, limit]]'
@@ -10,12 +14,12 @@ defaults:
 - 'DAT block, bare ORG: address $000, limit $1F8'
 - 'DAT block, ORG address with no limit (PNut-TS): limit $200 for an address below $200, $400 for $200 and above; an explicit ORG 0 takes $200'
 - 'Give an explicit limit when the code must not pass an address: the default depends on the form of ORG'
-- 'Inline PASM (ORG..END in PUB or PRI): address $000, limit $120; ORG and ORGH directives are not allowed inside the block'
+- 'Inline PASM (ORG..END in PUB or PRI): address $000, limit $120; ORG and ORGH directives are not allowed inside the block (when the cog runs tasks, task pointers fill $11F downward, task n at $11F-n: keep below the pointers of the tasks you run)'
 - '$200..$3FF is LUT RAM'
 examples:
 - ORG  ' Start a cog-exec program at cog address 0, limit $1F8
 group: Assembly
-documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks (Cog-exec) and In-line PASM Code; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), assembler directives; CP-045, CP-054, CP-062"
+documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks (Cog-exec) and In-line PASM Code; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), assembler directives and FAST BLOCK MOVES (SETQ / SETQ2 with RDLONG); CP-045, CP-054, CP-062; ORGF before the first ORG refused: PNut-TS v1.55.13; task pointers: Spin2 v55 version history v47 and Parallax Spin2 Interpreter v55 (2026.05.07), taskptr and taskspin_"
 related:
 - language/pasm2/org.yaml
 - language/spin2/assembly-directives/fit.yaml

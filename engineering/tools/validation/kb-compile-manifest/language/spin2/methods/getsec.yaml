@@ -3,16 +3,16 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "993d0efb4d68c393"
+    fp: "27f5c17881b7c46c"
     compile: fragment
     wrap: spin2-method
   - at: examples[1].code
-    fp: "6af752295398e6f3"
+    fp: "109dc506dfbdd389"
     compile: fragment
     wrap: spin2-method
     assumes: [start_sec, elapsed_sec]
   - at: examples[2].code
-    fp: "b86b392c461ddd12"
+    fp: "039b596a11733870"
     compile: fragment
     wrap: spin2-method
-    assumes: [next_run, do_periodic_task()->1/0]
+    assumes: [do_periodic_task()->1/0, last_run]

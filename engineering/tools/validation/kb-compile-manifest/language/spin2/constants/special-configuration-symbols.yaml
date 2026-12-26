@@ -38,7 +38,7 @@ blocks:
     fp: "1b3bfc59a7863044"
     compile: fragment
     wrap: spin2-top
-  - at: clock_configuration_examples.common_200mhz.code
+  - at: clock_configuration_examples.pll_200mhz.code
     fp: "a235423a35ed4c9c"
     compile: fragment
     wrap: spin2-top
@@ -50,11 +50,11 @@ blocks:
     fp: "6a35386aca6998d7"
     compile: fragment
     wrap: spin2-top
-  - at: clock_configuration_examples.low_power.code
+  - at: clock_configuration_examples.rcfast_example.code
     fp: "10d7c0b68d040ab8"
     compile: fragment
     wrap: spin2-top
-  - at: clock_configuration_examples.ultra_low_power.code
+  - at: clock_configuration_examples.rcslow_example.code
     fp: "af61c33509aac5f1"
     compile: fragment
     wrap: spin2-top
@@ -116,7 +116,7 @@ blocks:
     compile: fragment
     wrap: spin2-top
   - at: debug_debugger_control.DEBUG_COGS.description
-    fp: "2f30bc55fa8ff612"
+    fp: "21c2cd1bfb3f10cc"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: debug_debugger_control.DEBUG_COGS.example
@@ -136,7 +136,7 @@ blocks:
     compile: fragment
     wrap: spin2-top
   - at: usage_examples.selective_debug
-    fp: "84ba9b0b0942a972"
+    fp: "aaff50c33d3ecf55"
     compile: program
   - at: usage_examples.debugger_control
     fp: "5dca4c04fe643245"

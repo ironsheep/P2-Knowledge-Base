@@ -31,17 +31,17 @@ variable_requirements:
 getting_method_addresses:
   local_method:
     syntax: "@MethodName"
-    description: "Address of method in current object"
+    description: "Pointer to a method in the current object"
     example: "handler := @ProcessData"
     
   child_object_method:
     syntax: "@obj.MethodName"
-    description: "Address of a PUB method in a child object (a PRI method is not reachable)"
+    description: "Pointer to a PUB method in a child object (a PRI method is not reachable)"
     example: "outputMethod := @serial.tx"
     
   indexed_object_method:
     syntax: "@obj[i].MethodName"
-    description: "Address of method in indexed child object array"
+    description: "Pointer to a method in one object of a child object array"
     example: |
       OBJ
         sensors[4] : "sensor"
@@ -70,12 +70,13 @@ calling_through_pointers:
       VAR
         LONG coordGetter
 
+      ' GetPosition: your method with 3 results
       PUB Example() | x, y, z
         coordGetter := @GetPosition
         x, y, z := coordGetter():3      ' Expect 3 return values
 
 null_check:
-  description: "Always verify method pointer is valid before calling"
+  description: "A method pointer that has not been assigned holds 0; this test calls only an assigned one"
   pattern: |
     if callback <> 0
       callback(data)
@@ -89,7 +90,8 @@ examples:
         handler := @ProcessData
         
       PUB Run()
-        handler()                   ' Indirect call
+        if handler
+          handler()                 ' Indirect call; 0 until Setup() has run
         
       PRI ProcessData()
         ' ... implementation ...
@@ -110,7 +112,8 @@ examples:
         printChar := @lcd.Char
         
       PUB Output(c)
-        printChar(c)
+        if printChar                ' 0 until UseSerial() or UseDisplay() has run
+          printChar(c)
     description: "Pluggable output - switch between implementations"
     
   - code: |
@@ -124,6 +127,7 @@ examples:
         LONG stateHandlers[NUM_STATES]
         LONG currentState
         
+      ' HandleIdle, HandleRunning, HandleError: your methods, each returning the next state
       PUB Init()
         stateHandlers[STATE_IDLE] := @HandleIdle
         stateHandlers[STATE_RUNNING] := @HandleRunning
@@ -132,8 +136,9 @@ examples:
         
       PUB Update() | nextState
         if currentState >= 0 and currentState < NUM_STATES
-          nextState := stateHandlers[currentState]():1
-          currentState := nextState
+          if stateHandlers[currentState]   ' 0 until Init() has run
+            nextState := stateHandlers[currentState]():1
+            currentState := nextState
     description: "State machine with dispatch table"
     
   - code: |
@@ -163,7 +168,8 @@ examples:
         repeat i from 0 to NBUS-1
           leafWrite[i] := @pca[i].write     ' bind leaf i to bus i
       PUB Drive(busId, channel, value)
-        leafWrite[busId](channel, value)    ' calls THAT bus's instance
+        if leafWrite[busId]                 ' 0 until Init() has run
+          leafWrite[busId](channel, value)  ' calls THAT bus's instance
     description: "Dependency injection for N shared buses (Family B - see p2kbArchSharedBusReplication)"
     
   - code: |
@@ -234,21 +240,23 @@ parameter_considerations:
     Method pointer calls have no compile-time parameter validation.
     The caller must provide the correct number of parameters.
   wrapper_pattern: |
-    ' For dispatch tables with varying signatures, use wrappers:
+    ' Wrappers give methods with different signatures one common signature for a dispatch table:
+    ' ActualNoParam, ActualOneParam: your methods
+    ' handlers: your VAR array of HANDLER_COUNT longs; 0 = no handler
     PUB Dispatch(index, p1, p2, p3) : result
-      result := handlers[index](p1, p2, p3):1
-      
+      if index +< HANDLER_COUNT               ' unsigned compare
+        if handlers[index]
+          result := handlers[index](p1, p2, p3):1
+
     PRI WrapNoParam(p1, p2, p3) : result
       result := ActualNoParam()
       
     PRI WrapOneParam(p1, p2, p3) : result
       result := ActualOneParam(p1)
 
-best_practices:
-  - "Initialize pointers to 0 and check before calling"
-  - "Use CON constants for dispatch table indices"
-  - "Document expected method signatures in comments"
-  - "Bounds-check array indices before dispatch"
+caveats:
+  - "Nothing checks at compile time that a call through a pointer supplies the parameters and return values of the method pointed to"
+  - "An index outside a pointer table reads whatever is stored beside it, not a pointer you put there"
 
 common_patterns:
   event_handlers: "Register callbacks for button press, timeout, etc."
@@ -276,3 +284,5 @@ see_also:
   - "Why one driver image yields one shared DAT (the constraint injection sidesteps): p2kbSpin2ObjectImageDedup"
 
 oneliner: "Method pointers enable indirect calls, callbacks, dispatch tables, and runtime method selection"
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, VAR Blocks (variables zeroed at run time, packed in the order declared); Method Pointers (no compile-time awareness of the parameter count)"

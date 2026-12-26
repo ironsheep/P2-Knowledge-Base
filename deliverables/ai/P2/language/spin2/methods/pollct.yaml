@@ -30,6 +30,8 @@ examples:
     description: "Non-blocking delay with work"
   - code: |
       ' Multiple timer management
+      timer1 := getct() + period1        ' set each timer before the loop
+      timer2 := getct() + period2
       repeat
         if POLLCT(timer1)
           handle_timer1()
@@ -47,13 +49,14 @@ notes:
   - "TRUE means current counter >= target (accounting for wrap)"
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, or time a sequence with GETCT() before and after. The instructions of an ORG..END in-line PASM block run from cog registers at their PASM2 clock counts.
   underlying_pasm: "GETCT, then CMPM against Tick"
 
 sources:
   - "Parallax Propeller 2 Spin2 Language Documentation v55, Timing Methods (POLLCT: -1 if past or 0 if not past)"
   - "Parallax Spin2 interpreter v55 (Spin2_interpreter.spin2, pwct: getct w, cmpm w,x wc, then muxnc x,_FFFFFFFF); P2 Instructions v35 - Rev B/C Silicon, CMPM row (C = MSB of D - S)"
   - "execution_model: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), hub RAM slice access; P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 interpreter v55 (bytecode stream)"
+  - "in-line PASM: Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG..END code is copied into cog registers and run there); clock counts: P2 Instructions v35 - Rev B/C Silicon"
 
 related:
   - language/spin2/methods/waitct.yaml

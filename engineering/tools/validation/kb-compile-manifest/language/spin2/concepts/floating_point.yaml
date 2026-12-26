@@ -36,7 +36,7 @@ blocks:
     compile: fragment
     wrap: spin2-top
   - at: anti_patterns.accumulating_errors.wrong
-    fp: "9611b61b935b6068"
+    fp: "97ce35ec20eb0353"
     compile: fragment
     wrap: spin2-method
     assumes: [sum, i, count, samples]
@@ -66,7 +66,7 @@ blocks:
     wrap: spin2-method
     assumes: [result]
   - at: anti_patterns.accumulating_errors.correct
-    fp: "a8ed8b08e2c8578c"
+    fp: "452b2e667a716a2f"
     compile: not-code
     reason: "English prose (a step, sentence or caption shown under a one-line key), not code"
   - at: anti_patterns.unnecessary_conversion.wrong

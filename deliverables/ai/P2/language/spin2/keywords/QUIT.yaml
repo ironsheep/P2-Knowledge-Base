@@ -68,6 +68,7 @@ examples:
 notes:
   - "Bare QUIT is NOT the same as QUIT 1: QUIT 1 targets the 1st-outer loop"
   - "QUIT level needs at least 'level' REPEAT loops outside the current one, or the compile stops"
+  - "QUIT level was added in Spin2 v52; PNut-TS compiles a level with no version directive"
 
 documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, FLOW CONTROL (NEXT and QUIT) and version history v52 (NEXT/QUIT levels 1..15)"
 sources:

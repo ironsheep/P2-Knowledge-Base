@@ -16,7 +16,7 @@ blocks:
     wrap: spin2-top
     assumes: [seed]
   - at: examples[2].code
-    fp: "c1ec816044432cbc"
+    fp: "89f0b1967012f6a8"
     compile: program
   - at: examples[3].code
     fp: "d7274761f8fdcce7"
@@ -24,12 +24,12 @@ blocks:
     wrap: spin2-top
     assumes: [noise_state]
   - at: common_patterns[0].code
-    fp: "307615de97c3a671"
+    fp: "cf1f2d7a1aea0383"
     compile: fragment
     wrap: spin2-top
     assumes: [prng_state]
   - at: common_patterns[1].code
-    fp: "fe6fb26cfc426caf"
+    fp: "6cf485052572f5fc"
     compile: fragment
     wrap: spin2-method
     assumes: [prng_state]

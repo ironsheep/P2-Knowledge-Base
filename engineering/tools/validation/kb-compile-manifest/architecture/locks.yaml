@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: pattern_prerequisite.allocate_first
-    fp: "8deb91365cb73e25"
+    fp: "11870d48e85234ca"
     compile: fragment
     wrap: pasm2-dat
     assumes: [lock_num, no_locks_left]
@@ -26,7 +26,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [lock_num, not_owner]
   - at: instructions[2].operation
-    fp: "0bc2f076c65dc722"
+    fp: "f4171643aa0206cb"
     compile: not-code
     reason: "operation / usage notation (pseudo-code with `:=`, `D[n:m]` fields and English), not Spin2 or PASM2 source (field layout / flag-effect description of the instruction; its facts were read against the silicon doc)"
   - at: instructions[2].usage_example
@@ -58,16 +58,11 @@ blocks:
     wrap: pasm2-dat
     assumes: [lock_num]
   - at: programming_patterns[1].code
-    fp: "981d83d06aafcd21"
+    fp: "a36b7ad54a6b1afe"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [timeout, lock_num, current, label:.timeout_error]
+    assumes: [timeout, lock_num, current]
   - at: programming_patterns[2].code
-    fp: "3659755ad1da1269"
-    compile: fragment
-    wrap: pasm2-dat
-    assumes: [LOCK_A=con, LOCK_B=con, retry]
-  - at: programming_patterns[3].code
     fp: "af6d226b8270d5de"
     compile: fragment
     wrap: pasm2-dat
@@ -83,12 +78,12 @@ blocks:
     wrap: pasm2-dat
     assumes: [lock_num, LED_PIN=con]
   - at: common_applications[2].example
-    fp: "c2a8f6362266240e"
+    fp: "c9064c91df139ac1"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [lock_num, item, tail, tail_addr]
+    assumes: [lock_num, item, tail, tail_addr, next_tail, queue_base, queue_end, head, head_addr, label:queue_full]
   - at: common_applications[3].example
-    fp: "792d30af0fd38bf0"
+    fp: "5ec2b5a72504e854"
     compile: fragment
     wrap: pasm2-dat
     assumes: [lock_num, do_initialization]

@@ -2,7 +2,11 @@ symbol: "_"
 type: special_symbol
 category: "Special"
 description: |
-  Digit separator in numeric literals
+  Digit separator in numeric literals; on the left of an assignment, ignores a
+  result (_[n] ignores several); also a legal character in identifiers
 examples:
   - "freq := 80_000_000"
   - "mask := %1111_0000_1111_0000"
+  - "_, b := method2()          ' ignore the first of two results"
+  - "_[4], e := method5()       ' ignore four, keep the fifth"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, numeric constants, ignoring return values (_ and _[count]); _ in identifiers: PNut-TS 1.55.13 compile"

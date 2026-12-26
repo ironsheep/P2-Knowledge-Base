@@ -20,6 +20,7 @@ aliases:
 syntax:
   create: "DEBUG(`TERM MyTerm <config directives>)"
   update: "DEBUG(`MyTerm <strings / numeric control codes / directives>)   ' reference the window by name"
+  several_windows: "DEBUG(`WinA WinB `(value))   ' one message can feed several windows the same data"
 configuration_directives:
   note: "Accepted at window creation."
   TITLE: "TITLE 'string' -- title-bar text. Default caption is '<name> - TERM' (the window name, then the type), not a bare type name."
@@ -34,7 +35,7 @@ configuration_directives:
 
 display_directives:
   note: "Accepted when streaming to the named window."
-  value_display: "The single quotes decide how a value appears. Inside '...' a substituted value is text: DEBUG(`MyTerm 'count = `(n)') prints count = 42. Outside quotes it is a character code: DEBUG(`MyTerm `(n)) with n = 42 prints '*'. `(n) inserts signed decimal, `udec_(n) unsigned decimal, `$(n) hex with its $ prefix ($2A) and `%(n) binary with its % prefix (%101010)."
+  value_display: "The single quotes decide how a value appears. Inside '...' a substituted value is text: DEBUG(`MyTerm 'count = `(n)') prints count = 42. Outside quotes it is a character code: DEBUG(`MyTerm `(n)) with n = 42 prints '*'. `(n) inserts signed decimal, `udec_(n) unsigned decimal, `$(n) hex with its $ prefix ($2A), `%(n) binary with its % prefix (%101010), `?(n) boolean, `.(n) a floating-point value and `#(n) the character. A formatter written bare in a TERM message (SDEC(x)) shows nothing; use `(x) inside the quotes."
   named_colors: "ORANGE BLUE GREEN CYAN RED MAGENTA YELLOW GRAY {brightness 0..15, default 8}, BLACK or WHITE (no brightness) -- set the text color; an immediately following color sets the text background. A number right after a color is taken as its brightness or as the background color, not as a control code. Put control codes before the color (13 RED 'alarm'), or give both colors first with BLACK or WHITE as the background (RED BLACK 13); after any other background color the number is read as its brightness."
   BACKCOLOR: "BACKCOLOR color -- set the text background color only"
   CLEAR: "CLEAR -- clear the window and home the cursor to (0,0)"
@@ -100,7 +101,7 @@ not_supported:
 
 notes:
   - "Create a TERM window before sending to it: DEBUG output that names no window goes to the DEBUG output window."
-  - "SIZE is in characters (cols x rows), not pixels -- a common source of error."
+  - "SIZE is in characters (cols x rows), not pixels."
   - "Two ways to color text: codes 4-7 select one of the four COLOR pairs, and a color name (or BACKCOLOR) sets the text or background color directly."
 
 related:

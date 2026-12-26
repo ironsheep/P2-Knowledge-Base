@@ -8,10 +8,9 @@ blocks:
     wrap: pasm2-dat
     assumes: [status, streamer_busy]
   - at: examples[1].code
-    fp: "2228348273b494be"
+    fp: "35f6875916878930"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [brkinfo, handle_trace, handle_watch]
   - at: examples[2].code
     fp: "f47bc47519ff373d"
     compile: fragment

@@ -30,8 +30,11 @@ parameters:
   absolute or relative address to set PC to. Use # for relative addressing; omit #
   for absolute addressing.'
 timing:
-  cycles: '2 if not taken; if taken, 4 (cog/LUT) or 13...20 (hub-exec)'
+  cycles: '2 if not taken; if taken, 4 from cog or LUT code to a cog or LUT target, 13...20 to a hub target'
   type: variable
+  source: "P2 hardware verification, EF-152, EF-153 (the target of a taken branch sets its cost; measured on JMP and CALLD); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION REPEATING (a branch within the block cancels the REP)"
+notes:
+- "A taken JNFBW inside a REP block cancels the REP."
 encoding:  # [bits|write|c|z|clocks] See language/pasm2/concepts/instruction_encoding_key.yaml
 - bits: EEEE 1011110 01I 000011001 SSSSSSSSS
   write: PC
@@ -46,9 +49,9 @@ anti_patterns:
     In Cog execution it misses its label: the offset field is added to PC as a
     positive number, so execution goes to Hub RAM at PC plus the field. In Hub
     execution it lands on its label. In Cog and LUT code use a #Label within -256
-    to +255 instructions; for a farther target, replace JNFBW by JFBW #past
-    followed by JMP #target, with the label past after the JMP. An IF_ condition
-    on the JNFBW goes on both lines.
+    to +255 instructions; for a farther target, JFBW #past followed by JMP #target,
+    with the label past after the JMP, goes to target when JNFBW #target would. An
+    IF_ condition on the JNFBW goes on both lines.
   source: "P2 hardware verification, EF-136, EF-137 (backward ##label: Cog misses, landing in hub at PC plus the field; Hub lands on the label); CP-031 (the ## S-branch assembles an AUGS word plus the instruction, an 18-bit offset field; shown for DJNZ and TJZ of the family); CP-056 (a backward ##label assembles for all 47 S-branch instructions as AUGS plus the instruction with an 18-bit field that counts longs, -303 for this distance; a register Src assembles with no AUGS for DJNZ, TJS and JINT, assembled only, not run on the board); Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, JFBW / JNFBW, pp.91-92 (##Label given as a 20-bit signed offset, -524288 to +524287)"
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, JFBW / JNFBW, pp.91-92"
 sources:
@@ -57,7 +60,7 @@ sources:
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, JFBW / JNFBW, pp.91-92 (encoding row 000011001, write PC, clocks 2 or 4 / 2 or 13-20, footnote 1; the FIFO interface block wrap flag, set when the FIFO runs out of data (block count) before wrapping to the start of the block; absolute address in a register of 20 bits, #Label 9-bit signed offset -256 to +255 instructions, offsets relative to the instruction following, in whole instructions in cog/LUT mode and times 4 in hub mode; the manual's text gives the ## offset as 20-bit)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (Jxxx/JNxxx: the event-occurred flag is cleared whether or not a branch occurs, unless set again by the event sensor; JFBW/JNFBW jump if the hub-FIFO-interface-block-wrap event flag is set/clear), POLLFBW/WAITFBW event flag (set whenever the hub RAM FIFO interface exhausts its block count and reloads its block count and start address; also cleared on JNFBW); instruction encoding listing (EEEE 1011110 01I 000011001 SSSSSSSSS JNFBW S/#rel9)"
   - "CP-031, shown for DJNZ and TJZ of the same S-branch family (the 9-bit S field is in instructions in cog and times four in hub; the ## S-branch assembles an AUGS word plus the instruction, an 18-bit offset field)"
-  - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, p.31, Clocks column ('# or #' is not branching / branching) and p.50, AUGS (a ## operand costs 2 extra clocks)"
+  - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, p.31, Clocks column ('# or #' is not branching / branching) and p.51, AUGS (a ## operand costs 2 extra clocks)"
   - "EF-149 (COGINIT of a cog that has run keeps the flag)"
 documentation_level: comprehensive
 last_updated: '2025-09-19T16:04:17.750204'

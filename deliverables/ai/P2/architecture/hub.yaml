@@ -104,31 +104,31 @@ memory_instructions:
   byte_access:
     rdbyte: "Read byte from hub"
     wrbyte: "Write byte to hub"
-    timing_read: "9...16 clocks (cog) / 9...26 clocks (hub-exec)"
-    timing_write: "3...10 clocks (cog) / 3...20 clocks (hub-exec)"
-    
+    timing_read: "9...16 clocks (cog, FIFO idle) / 9...26 clocks (hub-exec)"
+    timing_write: "3...10 clocks (cog, FIFO idle) / 3...20 clocks (hub-exec)"
+
   word_access:
     rdword: "Read word (16-bit) from hub"
     wrword: "Write word to hub"
     alignment: "No alignment requirement; any hub address"
-    timing_read: "9...16 clocks (cog) / 9...26 clocks (hub-exec), +1 clock if the word crosses a hub long boundary"
-    timing_write: "3...10 clocks (cog) / 3...20 clocks (hub-exec), +1 clock if the word crosses a hub long boundary"
+    timing_read: "9...16 clocks (cog, FIFO idle) / 9...26 clocks (hub-exec), +1 clock if the word crosses a hub long boundary"
+    timing_write: "3...10 clocks (cog, FIFO idle) / 3...20 clocks (hub-exec), +1 clock if the word crosses a hub long boundary"
 
   long_access:
     rdlong: "Read long (32-bit) from hub"
     wrlong: "Write long to hub"
     alignment: "No alignment requirement; any hub address"
-    timing_read: "9...16 clocks (cog) / 9...26 clocks (hub-exec), +1 clock if the long crosses a hub long boundary"
-    timing_write: "3...10 clocks (cog) / 3...20 clocks (hub-exec), +1 clock if the long crosses a hub long boundary"
-    source: "P2 Instructions v35 Rev B/C Silicon, RDBYTE/RDWORD/RDLONG and WRBYTE/WRWORD/WRLONG rows; Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, hub RAM instruction timing table, p.42"
+    timing_read: "9...16 clocks (cog) / 9...26 clocks (hub-exec), +1 clock if the long crosses a hub long boundary; the cog figures are with the FIFO idle: a streamer pulling from hub through the FIFO can make a single RDLONG take longer (8 or 16 clocks at one long every 2 clocks)"
+    timing_write: "3...10 clocks (cog, FIFO idle) / 3...20 clocks (hub-exec), +1 clock if the long crosses a hub long boundary"
+    source: "P2 Instructions v35 Rev B/C Silicon, RDBYTE/RDWORD/RDLONG and WRBYTE/WRWORD/WRLONG rows; Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, hub RAM instruction timing table, p.42; the streamer case: EF-302"
     
   block_transfers:
     setq_rdlong: "Block read using SETQ + RDLONG"
     setq_wrlong: "Block write using SETQ + WRLONG"
     transfer_rate: "One long per clock, for reads and writes. In cog execution with the FIFO idle, a block of N longs, the SETQ/SETQ2 included, takes N clocks plus 10 to 17 (read) or 4 to 11 (write from cog RAM) or 5 to 12 (write from LUT), depending on the hub phase; a read from an address that is not long-aligned takes one more clock. Hub FIFO use delays block writes as it does reads: the FIFO has priority and the block move waits for the slice to come around again."
     errata: "Two silicon errata affect block moves: an ALTx, AUGS or AUGD (including one a ## operand adds) between SETQ/SETQ2 and a PTRx block transfer cancels the block-size PTRx step, though every long still transfers; and a block read started fewer than 16 clocks after a no-wait RDFAST can fail. See language/pasm2/concepts/setq_block_ops.yaml silicon_errata."
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST BLOCK MOVES; Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Hub RAM, Sequential Access, pp.24-25; EF-143 (FIFO delays block writes), EF-144 (N + c clocks), EF-307 (unaligned read), EF-140, EF-141, EF-142 (count and LUT wrap)"
-    block_size: "SETQ #x sets x+1 longs (x = number of longs, minus 1). The count is not limited at 512: longer counts still move x+1 longs, with the cog or LUT address wrapping from $1FF to $000. Keep a block's count within the room left in cog or LUT RAM."
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST BLOCK MOVES; Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Hub RAM, Sequential Access, pp.24-25; EF-143 (FIFO delays block writes), EF-144 (N + c clocks), EF-307 (unaligned read), EF-140, EF-141 (count and LUT wrap)"
+    block_size: "SETQ #x sets x+1 longs (x = number of longs, minus 1). The count is not limited at 512: longer counts still move x+1 longs, with the cog or LUT address wrapping from $1FF to $000."
     flags: "A block RDLONG with WC/WZ/WCZ sets the flags according to the last long read in the sequence"
     hub_execution: "Block moves yield to the hub FIFO interface, so they can be used during hub execution"
 
@@ -176,6 +176,7 @@ shared_resources:
     frequency: "Same as system clock"
     read: "GETCT instruction"
     events: "CT1/CT2/CT3 comparison events"
+    upper_long: "The upper long (GETCT WC) is stale in a cog group that missed a wrap: erratum E3 (architecture/silicon_errata.yaml, language/pasm2/getct.yaml)."
 
 hub_operations:
   coginit:
@@ -186,7 +187,7 @@ hub_operations:
   hub_execution:
     pc_range: "$400-$FFFFF"
     instruction_fetch: "Via FIFO"
-    performance: "A branch to a hub address takes a minimum of 13 clocks, and can take one more if the target is not long-aligned (put ALIGNL before each hub branch target where timing matters). Each instruction has its own hub-execution clock count: for example ADD takes 2 clocks in both modes, and RDLONG takes 9...16 clocks in cog or LUT execution and 9...26 in hub execution"
+    performance: "A branch to a hub address takes a minimum of 13 clocks, and can take one more if the target is not long-aligned (put ALIGNL before each hub branch target where timing matters). Each instruction has its own hub-execution clock count: for example ADD takes 2 clocks in both modes, and RDLONG takes 9...16 clocks in cog or LUT execution (FIFO idle) and 9...26 in hub execution"
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COGS > INSTRUCTION MODES > HUB EXECUTION (minimum 13 clocks; +1 if not long-aligned); P2 Instructions v35 Rev B/C Silicon, Clock Cycles columns (Cog Exec Mode / Hub Exec Mode), ADD and RDLONG rows"
 
   cordic_results:
@@ -204,10 +205,10 @@ performance:
     description: "This is the wait for a cog's hub-rotation slot to come around, not the full hub-instruction time"
     best_case: "0 clocks (slot is already current)"
     worst_case: "7 clocks (just missed the slot; the rotation is 8 clocks)"
-    note: "This is the slot wait only. The end-to-end hub instruction timing is 9...16 / 3...10 clocks (cog) and 9...26 / 3...20 clocks (hub) for reads / writes"
+    note: "This is the slot wait only. The end-to-end hub instruction timing is 9...16 / 3...10 clocks (cog, FIFO idle) and 9...26 / 3...20 clocks (hub) for reads / writes"
     
   sequential_access:
-    block_transfers: "SETQ before RDLONG/WRLONG invokes a cog/LUT block transfer"
+    block_transfers: "SETQ directly before RDLONG/WRLONG invokes a cog/LUT block transfer"
     fifo_streaming: "RDFAST/WRFAST establish the FIFO for fast sequential access"
     alignment: "A branch to a hub address that is not long-aligned can take one additional clock (hub branches take a minimum of 13 clocks): put ALIGNL before each hub branch target where timing matters"
 
@@ -268,18 +269,21 @@ debugging:
   source: >-
     Parallax Propeller 2 Documentation v35 (Rev B/C silicon), DEBUG INTERRUPT
     (the $1F8 entry sequence: save $000..$00F, load $000..$00F, JMP #$000; and the
-    $1FD exit routine restores $000..$00F, then RETI0); EF-159.
+    $1FD exit routine restores $000..$00F, then RETI0, and the save-area address
+    for each cog).
   protected_area: "Last 16KB: partly a save/restore buffer for debug ISRs and the initial debug ISR routines; can be write-protected"
   write_protect: "HUBSET can protect debug area"
   state_preservation: >-
     Cog registers $000..$00F only -- and only when the ROM entry routine at $1F8
-    is used. They are saved to hub RAM at ($FF800 + !CogNumber << 7) and restored
+    is used. They are saved to hub RAM at $FF800 + ((!cog & $F) << 7) ($FFF80 for cog 0) and restored
     from there by the $1FD exit routine. The interrupt stores the C and Z flags and the
     return address in IRET0, and the exit routine ends with RETI0 (CALLD IRET0,IRET0 WCZ).
     Nothing else is saved for you. A debug ISR you write must itself save and
-    restore any other register it changes (PA, PB, PTRx, Q, the hardware stack),
+    restore any other register it changes (PA, PB, PTRx, the hardware stack),
     and must run from register space, not hub RAM, so that the hub FIFO is
-    undisturbed.
+    undisturbed. Q is not preserved through the $1F8 entry routine, whose SETQ
+    overwrites it: put code that carries Q across instructions (such as a CRCNIB
+    chain) in a REP block.
     Full entry/exit contract: architecture/debug_interrupt.yaml.
 
 sources:
@@ -293,6 +297,7 @@ related_components:
   locks: "Synchronization primitives"
   smart_pins: "A smart pin in a long repository mode (%00001..%00011) holds a long that a cog writes with WXPIN and reads with RDPIN or RQPIN"
   architecture/streamer/overview.yaml: "Background transfers from hub RAM to pins/DACs, or from pins/ADCs to hub RAM"
+  architecture/silicon_errata.yaml: "Silicon errata E1-E7"
 
 see_also:
   - "Architecture mental model: p2kbArchP2ArchitectureMentalModel"

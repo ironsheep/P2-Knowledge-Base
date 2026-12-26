@@ -9,9 +9,12 @@ aliases:
   - "Spin2 to PASM2"
   - "PASM2 from Spin2"
 
+related:
+  - language/spin2/registers/ijmp1.yaml
+
 spin2_pasm2_integration:
   schema_version: "1.0.0"
-  source: "Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE and CALLING PASM FROM SPIN2"
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE and CALLING PASM FROM SPIN2; task pointers from $11F downward: the same document, Document Status (v47); interrupt routines under Spin2: IN-LINE PASM CODE (the routine remains in $000..$11F) and Parallax Spin2 Interpreter v55 (2026.05.07) (bytecodes read through RDFAST; PA, PB, PTRA and PTRB in use); the first PUB method of the top-level file returning when its cog has no other task, running or halted, stops the cog: PUB and PRI Blocks, REPEAT, Version History v47 (top-level returns execute TASKSTOP(-1)), Parallax Spin2 Interpreter v55 (2026.05.07) (task_return_), and EF-105; hub execution and the FIFO: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB EXECUTION; hub symbols in a Spin2 object: PNut-TS 1.55.13 compile"
   total_patterns: 13
   integration_types: 5
   
@@ -35,7 +38,7 @@ spin2_pasm2_integration:
               END
               return result        ' Modified by PASM
           pasm2_code: |
-            ' PASM code runs in cog registers $000-$11F
+            ' PASM code runs in cog registers $000-$11F (less at the top when the cog runs tasks)
             ' Variables automatically mapped:
             ' a → $1E0, b → $1E1, result → $1E2, temp → $1E3
           explanation: "Variables automatically copied to/from cog registers $1E0-$1EF"
@@ -80,7 +83,7 @@ spin2_pasm2_integration:
               END
               
               ORG $100, $120        ' Start $100, limit $120
-                ' High memory code
+                ' High memory code; when the cog runs tasks, task pointers fill $11F downward: keep below them
               END
           explanation: "ORG sets the first cog register the PASM code is assembled into and, as a second value, the limit it must not pass"
 
@@ -107,7 +110,7 @@ spin2_pasm2_integration:
               RET
             fastEnd
           pasm2_code: |
-            ' REGLOAD copies the chunk (two header words, then the code) into cog registers starting at $080
+            ' REGLOAD reads the two header words (start register, number of registers - 1), then loads the longs that follow into cog registers starting at $080
             ' CALL(#label) is a blocking call: execution does not
             ' return to the caller until the PASM code executes RET
           explanation: "# prefix with a label calls PASM code by cog register address. CALL(#label) with a bare numeric literal (e.g. CALL(#$080)) is not accepted by the compiler -- always call through a label. CALL blocks the calling code until the target returns; it does not start a background task (COGINIT starts a cog)."
@@ -120,8 +123,9 @@ spin2_pasm2_integration:
       syntax_examples:
         - spin2_code: |
             DAT
+              ORGH                  ' code that runs from hub RAM
             hubCode
-              DRVH #16              ' drive P16 high
+              DRVH #16             ' drive P16 high
               WAITX ##1000          ' waits 2 + D clocks
               DRVL #16
               RET                   ' return to the calling Spin2 code
@@ -130,7 +134,7 @@ spin2_pasm2_integration:
               CALL(@hubCode)        ' Call hub-based PASM
           pasm2_code: |
             ' Runs in hub execution mode, straight from hub RAM
-            ' Hub-exec limitations apply (no RDFAST, XINIT, etc.)
+            ' Hub-exec: no RDFAST/WRFAST/FBLOCK, RF*/WF*, or streamer modes that use the FIFO
           explanation: "@ prefix indicates hub RAM address"
 
     # Register Management Integration  
@@ -161,7 +165,7 @@ spin2_pasm2_integration:
           pasm2_code: |
             ' Chunk format: WORD startReg, numRegs-1
             ' Followed by actual code/data
-          explanation: "Load arbitrary code/data to any cog registers. CALL() is a statement, not a function -- it cannot be used in an assignment (`x := CALL(...)` fails to compile); call it as a statement and read any result through PR0, a register both PASM and Spin2 code can read and write."
+          explanation: "Load arbitrary code/data to any cog registers. CALL() is a statement, not a function -- it cannot be used in an assignment (`x := CALL(...)` fails to compile); call it as a statement and read any result through PR0, a register both PASM and Spin2 code can read and write. This loads at $100: when the cog runs tasks, task pointers fill $11F downward, so keep the chunk below the pointers of the tasks you run."
 
     - integration_id: "regexec_immediate"
       integration_type: "register_access"
@@ -173,6 +177,7 @@ spin2_pasm2_integration:
             PUB setupTimer()
               REGEXEC(@timerChunk)  ' Load and execute immediately
               ' Returns here after setup
+              REPEAT                ' keep this cog, and the pin the interrupt drives, running
 
             DAT
             timerChunk
@@ -190,7 +195,7 @@ spin2_pasm2_integration:
               RETI1
             target long 0           ' the ISR's own register: PR0..PR7 are shared with Spin2
             setupEnd
-          explanation: "Combines REGLOAD and CALL: the chunk is loaded into cog registers and then executed. The interrupt stays enabled after the return, so do not load anything else over these registers while it is."
+          explanation: "Combines REGLOAD and CALL: the chunk is loaded into cog registers and then executed. The interrupt stays enabled after the return; code loaded over the routine's registers while the interrupt is enabled replaces it. When the first PUB method of the top-level file returns and its cog has no other task, running or halted, the cog stops and releases its pins: to keep this cog's pins driven, end that method in a loop (REPEAT). In a cog running Spin2, an interrupt routine stays in cog registers $000..$11F. The interpreter uses PA, PB, PTRA and PTRB and reads its bytecodes through the hub FIFO, and an interrupt saves none of them: a routine that leaves PA, PB, PTRA or PTRB changed, or that uses the FIFO, changes what the interpreter is working with (language/spin2/registers/ijmp1.yaml). This chunk loads at $100: when the cog runs tasks, task pointers fill $11F downward, so keep it below the pointers of the tasks you run."
 
     # Data Sharing Integration
     - integration_id: "bitfield_access"
@@ -273,9 +278,9 @@ spin2_pasm2_integration:
               LONG shared_buffer[16]
               LONG command, status
               
-            PUB startWorker()
-              COGINIT(COGEXEC_NEW, @workerCog, @shared_buffer)
-              
+            PUB startWorker() : ok
+              ok := COGINIT(COGEXEC_NEW, @workerCog, @shared_buffer) >= 0   ' false: no free cog
+
             DAT
             workerCog
               ORG 0                   ' Required: cog-exec code loaded by COGINIT
@@ -319,8 +324,9 @@ spin2_pasm2_integration:
             complexMath
               RET
 
-            PUB start()
-              COGINIT(COGEXEC_NEW, @fastCode, @slowCode)  ' Start in a free cog, cog mode, with slowCode's hub address in PTRA
+            PUB start() : ok
+              ' Start in a free cog, cog mode, with slowCode's hub address in PTRA; false: no free cog
+              ok := COGINIT(COGEXEC_NEW, @fastCode, @slowCode) >= 0
           explanation: "Cog code jumps to hub code and back. The cog code ends with JMP ptra: COGINIT's third argument is delivered into the new cog's PTRA, so the Spin2 @slowCode operator supplies the run-time hub address. In a Spin2 object no immediate form of a hub label gives that address (see hub_address_resolution below), so the address is passed in rather than written as an immediate. Branches between hub labels, such as CALL #complexMath, are relative and need no address. The jump back to a cog address is absolute: JMP #\\fastLoop assembles to cog address 0. REP's repeat-count (S) operand needs the ## prefix for values above 511 (a single # only encodes a 9-bit immediate); complexMath must be a defined label, since RET has nothing to return to otherwise."
     
     - integration_id: "interrupt_coordination"
@@ -366,12 +372,12 @@ spin2_pasm2_integration:
             target long 0
             shared_flag_addr long 0
             intEnd
-          explanation: "Interrupts handled in PASM, communicate with Spin2. A DAT-block PASM fragment cannot reach a Spin2 VAR by its bare name (the compiler refuses it), and in a Spin2 object no immediate form of a hub label gives a run-time hub address (see hub_address_resolution below) -- the caller pokes the real hub address of shared_flag into shared_flag_addr before REGEXEC starts the handler. A single # cannot hold a negative immediate (0..511 only); ##-1 is required."
+          explanation: "Interrupts handled in PASM, communicate with Spin2. A DAT-block PASM fragment cannot reach a Spin2 VAR by its bare name (the compiler refuses it), and in a Spin2 object no immediate form of a hub label gives a run-time hub address (see hub_address_resolution below) -- the caller pokes the real hub address of shared_flag into shared_flag_addr before REGEXEC starts the handler. A single # cannot hold a negative immediate (0..511 only); ##-1 is required. In a cog running Spin2, an interrupt routine stays in cog registers $000..$11F. The interpreter uses PA, PB, PTRA and PTRB and reads its bytecodes through the hub FIFO, and an interrupt saves none of them: a routine that leaves PA, PB, PTRA or PTRB changed, or that uses the FIFO, changes what the interpreter is working with (language/spin2/registers/ijmp1.yaml). This chunk loads at $110: when the cog runs tasks, task pointers fill $11F downward, so keep it below the pointers of the tasks you run."
 
 # Memory Layout Reference
 memory_layout:
   cog_registers:
-    user_code: "$000-$11F - Free cog registers for PASM code"
+    user_code: "$000-$11F - Free cog registers for PASM code; when the cog runs tasks, task pointers fill $11F downward"
     interpreter: "$120-$1D7 - Occupied by the Spin2 interpreter"
     general_purpose: "$1D8-$1DF - PR0-PR7, general-purpose registers available to both PASM and Spin2 code"
     method_variables: "$1E0-$1EF - The method's first 16 long variables"
@@ -397,7 +403,7 @@ integration_rules:
     hub_call: "Runs in hub execution mode, straight from hub RAM"
     
   hub_address_resolution:
-    rule: "Inside a Spin2 object, hub addresses in a DAT block are relative to the object, and no immediate form gives a hub symbol's run-time hub address. `##hubsymbol` assembles to $400 plus an offset, the same value whichever object it is in, so the PASM reads other memory and returns garbage. `#hubsymbol` and `#\\hubsymbol` from cog code assemble to that value too. `##@hubsymbol` and `LONG @hubsymbol` assemble to the offset from the start of the object."
+    rule: "Inside a Spin2 object, hub addresses in a DAT block are relative to the object, and no immediate form gives a hub symbol's run-time hub address. `##hubsymbol` assembles to $400 plus an offset, the same value whichever object it is in, so the PASM reads other memory and returns garbage. JMP, CALL and LOC with `#hubsymbol` or `#\\hubsymbol` from cog code assemble too, to the wrong address; as a data or address operand a single # with a hub symbol does not compile. `##@hubsymbol` and `LONG @hubsymbol` assemble to the offset from the start of the object."
     cog_symbols: "A symbol defined under ORG and used as a cog address is unaffected: `#cogsym` and `##cogsym` assemble to its cog address."
     correct_in: "A PASM-only file, where hub addresses are absolute: `##hubsym` and `##@hubsym` are both correct."
     at_at: "`@@x` is the hub address of this object + x, for a stored offset read in a Spin2 method. The compiler rejects it in a DAT block, as `##@@sym` and as `LONG @@sym`."
@@ -406,11 +412,11 @@ integration_rules:
     source: "Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks (hub addresses in Spin2+PASM and in PASM-only programs), Operators (@@); EF-060 (real P2 silicon); CP-030"
 
   memory_safety:
-    cog_limits: "Cog registers $000-$11F are free for in-line PASM code; $120-$1D7 are occupied by the Spin2 interpreter"
+    cog_limits: "Cog registers $000-$11F are free for in-line PASM code (when the cog runs tasks, task pointers fill $11F downward); $120-$1D7 are occupied by the Spin2 interpreter"
     lut_limits: "LUT $000-$00F is free for any use; LUT $010-$1FF is occupied by the Spin2 interpreter"
     source: "Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (free cog registers $000..$11F; LUT $000..$00F available for any use; the interpreter occupies registers $120..$1D7 and LUT $010..$1FF)"
 
   performance_considerations:
-    cog_execution: "With the execution pipeline full, an instruction takes as little as 2 clocks. A branch flushes the pipeline: a taken branch and the 2-clock instruction after it take 6 clocks together."
-    hub_execution: "The cog spools instructions up through the FIFO for continuous execution. The FIFO contains (cogs+11) stages. In hub execution most instructions (ALU and NOP among them) take their cog-execution figure; hub reads and writes, hub branches and the stack instructions have their own (RDBYTE/RDWORD/RDLONG 9...26, WRBYTE/WRWORD/WRLONG 3...20, JMP/CALL/RET/CALLD to a hub address 13...20, CALLA/CALLB 14...32, RETA/RETB 20...40), and the FIFO instructions cannot be used. A branch to a hub address that is not long-aligned can take one more clock: where timing matters, put ALIGNL before each hub branch target in DAT code (ALIGNL is not allowed in in-line PASM)."
+    cog_execution: "With the execution pipeline full, an instruction takes as little as 2 clocks. A branch flushes the pipeline: within cog or LUT code a taken JMP, CALL, RET or conditional branch and the 2-clock instruction after it take 6 clocks together; CALLA/CALLB (5...12 clocks), RETA/RETB (11...18) and a branch to a hub address (13 or more) take longer."
+    hub_execution: "The cog spools instructions up through the FIFO for continuous execution. The FIFO contains (cogs+11) stages. In hub execution most instructions (ALU, NOP, PUSH and POP among them) take their cog-execution figure; hub reads and writes (PUSHA/POPA among them) and hub branches (CALLA and RETA among them) have their own (RDBYTE/RDWORD/RDLONG 9...26, WRBYTE/WRWORD/WRLONG 3...20, JMP/CALL/RET/CALLD to a hub address 13...20, CALLA/CALLB 14...32, RETA/RETB 20...40), and the FIFO instructions cannot be used. A branch to a hub address that is not long-aligned can take one more clock: where timing matters, put ALIGNL before each hub branch target in DAT code (ALIGNL is not allowed in in-line PASM)."
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB EXECUTION (the FIFO spools up instructions for continuous execution; branching to a hub address takes a minimum of 13 clocks, one more if not long-aligned); the pipelined execution description (as little as two clock cycles per instruction when the pipeline is full); EF-128 (a taken branch and the instruction after it, 6 clocks together, cog execution); the FIFO description (the FIFO contains (cogs+11) stages); the register order of method variables (parameters, then return values, then locals, from $1E0): CP-053 (inline variable registers) and Parallax Spin2 Interpreter v55 (2026.05.07), inline entry (loads the first 16 local variables from hub RAM into the buffer registers at $1E0); WAITX waits 2 + D clocks: P2 Instructions v35 Rev B/C Silicon, WAITX row; hub-execution figures: the same document, Hub Exec column; EF-150; compiler refusals and the decoded jump word: CP-046 (CALL operands), CP-047 (VAR name in DAT), CP-048 (9-bit immediate range), CP-049 (WAITCNT, cnt, par), CP-051 (IF with THEN), CP-052 (hub-to-cog jump words)"

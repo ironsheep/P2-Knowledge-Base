@@ -13,7 +13,7 @@ blocks:
     wrap: spin2-method
     assumes: [start_time, end_time]
   - at: examples[2].code
-    fp: "e832249e852601bc"
+    fp: "a4ad27397c658b70"
     compile: fragment
     wrap: spin2-method
     assumes: [timer1, handle_timer1()->1/0, period1, timer2, handle_timer2()->1/0, period2]

@@ -89,13 +89,13 @@ notes:
   - "$$ exists only inside a DITTO block (v50+) and iterates from 0 to count - 1"
   - "V50+: DITTO usage requires {Spin2_v50} version directive"
   - "$ is the current origin: the cog register address in cog-exec (ORG) code, stepping by 1 per instruction, or the hub address in hub-exec (ORGH) code, stepping by 4"
-  - "To branch within a DITTO block use $ (origin), e.g. TJZ reg,#$+5; no symbols are allowed within the block"
+  - "To branch within a DITTO block use $ (origin), e.g. TJZ reg,#$+5; no symbols may be defined within the block"
   - "Constant expressions have FLOAT(), ROUND() and TRUNC() and the float operators but no trigonometric functions; build a sine table at run time with QSIN()"
 
 error_messages:
-  - "'$$' (DITTO index) is only allowed within a DITTO block, inside a DAT block"
+  - '"$$" (DITTO index) is only allowed within a DITTO block, inside a DAT block'
 
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks (DAT Cog-exec; DITTO, v50)"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks (DAT Cog-exec; DITTO, v50); error text: PNut-TS 1.55.13 compile"
 
 related:
   - language/spin2/special-symbols/dollar.yaml

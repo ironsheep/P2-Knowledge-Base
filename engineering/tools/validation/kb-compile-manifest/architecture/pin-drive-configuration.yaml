@@ -12,3 +12,8 @@ blocks:
     compile: fragment
     wrap: spin2-method
     assumes: [pin, level]
+  - at: output_compositions.open_drain_spin2
+    fp: "e8a8126412c50cc0"
+    compile: fragment
+    wrap: spin2-method
+    assumes: [pin, level]

@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: syntax
-    fp: "943857a4ab2dbbbc"
+    fp: "83502052f1c02bd8"
     compile: not-code
     reason: "`syntax:` TEMPLATE: the words `condition`, `statements` are placeholders for user parts (not names of anything), so the block is not a compilable statement; the page's concrete form is its `examples:` entry"
   - at: examples[0]

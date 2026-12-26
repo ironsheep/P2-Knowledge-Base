@@ -79,7 +79,7 @@ neighbour_capture_composition:
   configuration:
     smart_pin_mode_field: "%SSSSS = %00000 (smart pin off, the default)"
     a_input_selector_field: "%AAAA, D[31:28] of the WRPIN D operand"
-    a_input_values: "0xxx true, 1xxx inverted; x000 this pin's read state (default); x001, x010, x011 relative +1, +2, +3 pin's read state; x100 this pin's OUT bit from cogs, ANDed with DIR; x101, x110, x111 relative -3, -2, -1 pin's read state"
+    a_input_values: "0xxx true, 1xxx inverted; x000 this pin's read state (default); x001, x010, x011 relative +1, +2, +3 pin's read state; x100 this pin's OUT bit from cogs; x101, x110, x111 relative -3, -2, -1 pin's read state. In the logic and Schmitt pin modes the x100 selector reads this pin's OUT bit only while its DIR is high. Set DIR and OUT from the same cog."
     b_input_selector_field: "%BBBB, D[27:24], with the same values as %AAAA"
     input_logic_field: "%FFF, D[23:21], applied after the A and B selectors: 000 = A, B (default); 001 = A AND B, B; 010 = A OR B, B; 011 = A XOR B, B; 100..111 = A, B both filtered using global filt0..filt3 settings"
     dir_with_smart_pin_off: "With the smart pin off, DIR enables the pin's output."
@@ -146,7 +146,7 @@ base_pin:
     pin_32: "D[19:16] = %0001 with D[31:28] = %1111"
   base_reads: "An aligned 2-pin or 4-pin capture base reads the pins the base names."
   composition_with_plus_and_or:
-    x_imm_4x8_1dac8: "X_IMM_4X8_1DAC8 + X_PINS_ON + 20<<17 + $FFFF assembles to $60B6_FFFF where base 16 assembles to $60AE_FFFF: D[19:16] becomes %0110 (X_IMM_4X8_4DAC2) and D[22:20] becomes %011, so the command drives P24..P31, not P16..P23. The same terms joined with `|` give the word of base 16. `|` binds before `+`, so a `+` ahead of the pin term still carries even when the pin term is joined with `|`. Join the whole command word with `|` and give it an aligned base."
+    x_imm_4x8_1dac8: "X_IMM_4X8_1DAC8 + X_PINS_ON + 20<<17 + $FFFF assembles to $60B6_FFFF where base 16 assembles to $60AE_FFFF: D[19:16] becomes %0110 (X_IMM_4X8_4DAC2) and D[22:20] becomes %011, so the command drives P24..P31, not P16..P23. The same terms joined with `|` give the word of base 16. `|` binds before `+`, so a `+` ahead of the pin term still carries even when the pin term is joined with `|`. The base pin must be a multiple of 8."
     adc_capture_family: "The ADC capture mode X_1ADC8_0P_1DAC8_WFBYTE has no pin field and shows the same carry from adc_pin<<17 into D[19:16]: architecture/streamer/modes-reference.yaml field_notation_caveat_second_proof."
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER (the mode table templates; \"For modes which involve less than 8 pins, lower-order %p bit(s) in D[19:19..17] are used to further resolve the pin number(s)\"); EF-268; EF-065; EF-059"
 
@@ -164,9 +164,9 @@ measurement_hygiene:
   source: "EF-057, EF-187, EF-188; Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (the DEBUG_COGS row of the debug symbols table)"
 
 displaying_a_capture:
-  debug_logic_window: "LOGIC is a logic analyzer with single and multi-bit labels and 1..32 channels that can trigger on a pattern. TRIGGER mask match sample_offset triggers on (data & mask) = match, and HOLDOFF sets the minimum number of samples required from trigger to trigger. Numerical data is applied LSB-first to the channels. The packed-data mode LONGS_2BIT unpacks two-bit sample sets from longs."
+  debug_logic_window: "LOGIC is a logic analyzer with single and multi-bit labels and 1..32 channels that can trigger on a pattern. TRIGGER mask match sample_offset triggers when the data bits selected by mask equal the same bits of match (match bits outside mask are ignored), and HOLDOFF sets the minimum number of samples required from trigger to trigger. Numerical data is applied LSB-first to the channels. The packed-data mode LONGS_2BIT unpacks two-bit sample sets from longs."
   detail_home: "language/spin2/debug-displays/logic.yaml"
-  source: "Parallax Propeller 2 Spin2 Language Documentation v55, Graphical DEBUG Displays, LOGIC Display"
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, Graphical DEBUG Displays, LOGIC Display; PNut DebugDisplayUnit LOGIC_Update (trigger test ((t xor match) and mask) = 0)"
 
 capture_behaviour:
   in_signal_contrast: "A plain pin whose A input is routed from a neighbour carries that neighbour's level, and a pin running a smart-pin mode presents the smart pin's completion flag on its own lane."
@@ -180,7 +180,7 @@ capture_behaviour:
     One sample per clock is sustained in the 4-, 8-, 16- and 32-pin modes. In the
     32-pin mode the capturing cog makes no hub access of its own until the capture
     ends (wait with WAITXFI).
-  stopping_the_cog_afterwards: "A cog that has been writing hub RAM through WRFAST and then stops itself executes WAITX #20 before the COGSTOP, so that the FIFO's last data reaches hub RAM."
+  stopping_the_cog_afterwards: "A cog that has been writing hub RAM through WRFAST and then stops itself executes WAITX #20 before the COGSTOP, so that the FIFO's last data reaches hub RAM. After a write sequence, execute a waiting WRFAST #0,#0 (or a RDFAST with D[31]=0) before telling another cog the data is written: it waits for the previous WRFAST to finish."
   sample_alignment: >-
     In an 8-pin capture at one sample per clock, a pin raised by a DRVH issued d
     clocks after the XINIT starts (d negative if issued before it) first reads high
@@ -188,11 +188,11 @@ capture_behaviour:
   filter_delay: >-
     A %FFF filter of N flipflops delays its lane against an unfiltered lane, rising
     and falling edges alike. At timing tap 0 (every clock) the delay is N + 1 clocks.
-    At timing tap T = 1..22 it is (N - 1) x 2^T + 2 up to N x 2^T + 1 clocks, the
+    At timing tap T = 1..22 it is about (N - 1) x 2^T + 2 up to N x 2^T + 1 clocks, the
     value set by where in the tap period the edge arrives. filt1, filt2 and filt3
     delay as filt0 does at the same length and tap. After reset filt0 is 2 flipflops at tap 0, filt1 3 at
     tap 5, filt2 5 at tap 19 and filt3 8 at tap 22, until HUBSET changes them.
-  source: "EF-267, EF-268 (lane order, packing, routed waveform and 4-, 8- and 16-pin rates on P16..P31); EF-228 (32-pin lane order); EF-427 (32-pin rate); EF-372 (sample alignment); EF-270, EF-273, EF-274, EF-271, EF-382 (filter delay and the reset filters; at taps 8..22 the delay bounds hold to within one sample); stopping_the_cog_afterwards: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), HUB RAM, FAST SEQUENTIAL FIFO INTERFACE (WAITX #20 before COGSTOP)"
+  source: "EF-267, EF-268 (lane order, packing, routed waveform and 4-, 8- and 16-pin rates on P16..P31); EF-228 (32-pin lane order); EF-427 (32-pin rate); EF-372 (sample alignment); EF-270, EF-273, EF-274, EF-271, EF-382 (filter delay and the reset filters; at taps 8..22 the delay bounds hold to within one sample); stopping_the_cog_afterwards: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), HUB RAM, FAST SEQUENTIAL FIFO INTERFACE (WAITX #20 before COGSTOP; with D[31]=0, RDFAST and WRFAST wait for any previous WRFAST to finish)"
 
 related:
   - architecture/smart_pins.yaml

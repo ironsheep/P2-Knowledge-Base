@@ -5,9 +5,11 @@ members:
   POLLCT2: Check if counter 2 event flag is set
   POLLCT3: Check if counter 3 event flag is set
 shared_documentation:
-  explanation: These instructions are part of the Counter Event Poll Instructions
-    family.
-  timing_details: See individual instructions for specific timing.
+  explanation: >-
+    POLLCTx copies its CTx event flag into C and/or Z and clears it. While CT is less
+    than 2^31 clocks past the target, the flag is set again at once after a clear, so
+    a later poll still reads 1 until ADDCTx sets a new target.
+  timing_details: "POLLCTx: 2 clocks"
   addressing: null
 related_instructions:
 - ADDCT1
@@ -22,7 +24,8 @@ examples:
     GETCT   target
     ADDCT1  target, ##1_000_000
     ' ... do work ...
-    POLLCT1 wc                 ' C = 1 if the CT1 event flag was set (the flag is cleared)
+    POLLCT1 wc                 ' C = 1 if the CT1 event flag was set
+    if_c    addct1  target, ##1_000_000   ' next target: until then the flag is set again at once
     if_c    jmp #timeout_handler
 created: '2025-09-19T15:11:04.920168'
-source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, POLLCT1/2/3, p.111"
+source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, POLLCT1/2/3, p.111; clock count: P2 Instructions v35 - Rev B/C Silicon, Sheet1 (POLLCT1); flag set while CT is past the target: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS; measured for POLLCT1: EF-383"

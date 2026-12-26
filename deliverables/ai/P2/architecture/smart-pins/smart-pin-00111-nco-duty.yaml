@@ -29,6 +29,7 @@ y_register:
   function: "Value added into Z"
   Y[31:0]: "Added into Z[31:0] at each base period"
   zero: "Y = 0 gives no output and raises no IN."
+  density: "Over many base periods the NCO duty pin is high on Y / $1_0000_0000 of them; it is pulse density, not fixed-period PWM (use %01000 or %01001 for that)."
 
 z_register:
   function: "32-bit accumulator"
@@ -38,17 +39,17 @@ in_flag: "Raised on each Z overflow"
 
 out_signal: "Overridden by Z overflow state"
 
-reset_state: "During reset (DIR=0), IN is low and the output is low."
+reset_state: "During reset (DIR=0), IN is low, the output is low and Z[15:0] is set to zero."
 
 # Complete Spin2 Example
 spin2_complete: |
   CON
-    PWM_PIN = 16
+    DUTY_PIN = 16
     _clkfreq = 200_000_000
-    
+
   PUB main()
     ' NCO duty output
-    nco_duty(PWM_PIN, 25)      ' Y = 25 / 100 of 2^32
+    nco_duty(DUTY_PIN, 25)     ' Y = 25 / 100 of 2^32
     REPEAT                     ' stay running: the NCO needs DIR high
 
   PUB nco_duty(pin, percent) | mode, y_value
@@ -70,11 +71,11 @@ spin2_complete: |
 
     y_value := level << 24      ' Level in Y[31:24]
 
-    PINCLEAR(PWM_PIN)
-    WRPIN(PWM_PIN, mode)
-    WXPIN(PWM_PIN, 256)         ' 256 clock base period
-    PINHIGH(PWM_PIN)            ' DIR high
-    WYPIN(PWM_PIN, y_value)     ' then write Y
+    PINCLEAR(DUTY_PIN)
+    WRPIN(DUTY_PIN, mode)
+    WXPIN(DUTY_PIN, 256)        ' 256 clock base period
+    PINHIGH(DUTY_PIN)           ' DIR high
+    WYPIN(DUTY_PIN, y_value)    ' then write Y
 
 # Complete PASM2 Example
 pasm2_complete: |
@@ -87,7 +88,7 @@ pasm2_complete: |
 
   ' Set specific duty cycle
   set_duty
-          MOV   pin, pwm_pin
+          MOV   pin, duty_pin
           DIRL  pin
           WRPIN nco_duty_mode, pin
           WXPIN base_period, pin     ' Set base
@@ -102,7 +103,7 @@ pasm2_complete: |
   
   ' Step Y upward
   duty_ramp
-          MOV   pin, pwm_pin
+          MOV   pin, duty_pin
           DIRL  pin
           WRPIN nco_duty_mode, pin
           WXPIN ##1000, pin
@@ -123,7 +124,7 @@ pasm2_complete: |
           RDBYTE temp, ptra
           SHL   temp, #24            ' Level in Y[31:24]
 
-          MOV   pin, pwm_pin
+          MOV   pin, duty_pin
           WYPIN temp, pin
 
           ADD   index, #1
@@ -136,7 +137,7 @@ pasm2_complete: |
                 BYTE  255,196,144,100,64,36,16,4
 
   ' Pin and mode configuration
-  pwm_pin       LONG  16
+  duty_pin      LONG  16
   nco_duty_mode LONG  P_NCO_DUTY | P_OE
 
   ' Variables
@@ -160,7 +161,8 @@ vs_nco_freq: |
 sources:
   - "operation, x_register, y_register, z_register, in_flag, out_signal, reset_state, accumulator, vs_nco_freq: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%00110 NCO frequency and %00111 NCO duty)"
   - "y_register.zero: EF-098 (%00111 with Y = 0 gives no output and raises no IN)"
-  - "x_register.reset_phase: EF-232, EF-337"
+  - "y_register.density: Parallax Propeller 2 (P2X8C4M64P) Hardware Manual, NCO Duty (%00111) (Y added to Z each base period, pin reflects Z overflow); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%01000 and %01001 PWM)"
+  - "x_register.reset_phase: EF-232, EF-337; reset_state (Z[31:16] is kept through DIRL): EF-337"
   - "examples (FRAC and QFRAC forms): Parallax Propeller 2 Spin2 Language Documentation v55, FRAC; instruction CSV QFRAC"
 
 hub_symbols: "Fragments here that use a hub symbol as an immediate assume a PASM-only file, where hub addresses are absolute. In a Spin2 object, DAT hub addresses are relative to the object: see language/spin2/integration/spin2-pasm2-integration.yaml hub_address_resolution."

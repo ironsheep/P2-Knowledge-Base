@@ -2,7 +2,11 @@ keyword: "TO"
 type: keyword
 category: "Control Flow"
 description: |
-  Ending value in REPEAT loop range
+  Ending value in REPEAT loop range. The loop counts down when the TO value is
+  below the FROM value.
+related:
+  - language/spin2/constructs/repeat.yaml
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, REPEAT"
 syntax: |
   REPEAT variable FROM start TO end
     statements

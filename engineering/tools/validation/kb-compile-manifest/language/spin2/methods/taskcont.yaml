@@ -6,7 +6,7 @@ blocks:
     fp: "641827ae0a30d6f0"
     compile: program
   - at: examples[1].code
-    fp: "50312101aec7e490"
+    fp: "7bd5a9b6c2be1348"
     compile: fragment
     wrap: spin2-top
     assumes: [worker1, worker2, prepare_data()->1/0]

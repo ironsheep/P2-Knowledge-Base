@@ -12,7 +12,7 @@ encoding:
   z: —
   clocks: '4 / 13...20'
 timing:
-  cycles: '4 to a cog or LUT target; 13...20 to a hub target'
+  cycles: '4 from cog or LUT code to a cog or LUT target; 13...20 to a hub target'
   type: variable
   notes: "JMP #\\ from hub code to a cog target takes 4. A branch to a hub address that is not long-aligned can take one more clock: where timing matters, put ALIGNL before each hub branch target."
 description: 'JMP #{\}A jumps to A: if R = 1 then PC += A, else PC = A, and "\" forces R = 0. JMP D jumps to D: PC = D[19:0]; WC or WCZ also sets C = D[31], and WZ or WCZ sets Z = D[30].'
@@ -20,7 +20,7 @@ notes:
 - "# is relative when cog code references cog labels or hub code references hub labels. Crossing between cog and hub is always absolute, and the assembler forces it."
 - "In a Spin2 object, hub code must reach hub labels with relative addressing (JMP #label): JMP #\\label, and a JMP #label from cog code, do not reach a hub label."
 - "A taken JMP inside a REP block cancels the REP."
-- "In a SKIPF or EXECF sequence, after JMP #\\label or JMP D the first instruction executed must not be skipped; if it might be, end the pattern before the JMP."
+- "In a SKIPF or EXECF sequence, after JMP #\\label or JMP D the pattern must not skip the first instruction at the target; if it might, end the pattern before the JMP."
 flags_affected:
   C: With WC or WCZ (JMP D), set to D[31]
   Z: With WZ or WCZ (JMP D), set to D[30]

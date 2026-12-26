@@ -11,8 +11,8 @@ timing:
   type: fixed
 description: Pop the hardware stack (K) into D.
 notes:
-- "The stack has 8 levels. Popping more than was pushed returns the bottom entry again."
-- "_RET_ POP D moves the stack once: it returns to the instruction after the CALL, writes the return address to D and leaves the stack one level lower."
+- "The stack has 8 levels. A pop moves every entry up one and the bottom level keeps its value: an extra pop returns the older entry below, and past the 8th level the bottom value again."
+- "In cog code, _RET_ POP D moves the stack once: it returns to the instruction after the CALL, writes the return address to D and leaves the stack one level lower."
 flags_affected:
   C: With WC or WCZ, set to K[31] (bit 31 of the popped value)
   Z: With WZ or WCZ, set if the result is zero

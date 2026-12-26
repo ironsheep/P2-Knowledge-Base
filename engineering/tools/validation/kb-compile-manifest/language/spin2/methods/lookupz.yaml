@@ -26,7 +26,7 @@ blocks:
     wrap: spin2-method
     assumes: [char, value]
   - at: common_patterns[1].code
-    fp: "a70f3f293fd31037"
+    fp: "86f5bb0ed23384cf"
     compile: fragment
     wrap: spin2-method
     assumes: [speed, index]

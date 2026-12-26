@@ -13,7 +13,8 @@ description: >-
   Stop streamer immediately. XSTOP is an alias for XINIT #0,#0. All streamer DAC
   overrides and streamer pin outputs cease.
   If XSTOP stops a running command, the streamer-finished (XFI) flag reads set. On
-  an idle streamer it raises no XFI, so do not WAITXFI after XSTOP.
+  an idle streamer do not count on it to set the flag, so do not WAITXFI after XSTOP
+  or after any other XINIT with a count of 0.
 sources:
   - "description (alias; outputs cease): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER"
   - "description (XFI after XSTOP): EF-327, EF-375"

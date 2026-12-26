@@ -2,7 +2,6 @@ component: P2 Eval Serial Host Add-on Board
 part_number: "64006B"
 series: "P2 Eval Add-on Boards (#64006)"
 manufacturer: "Parallax Inc."
-status: "active_production"
 p2kb_key: "p2kbHwAddonSerialHost"
 category: addon
 aliases:
@@ -39,7 +38,7 @@ pin_group:
   five_volt_caution: "Do not use base_pin 24 or 56: on the P2 Eval Board (Rev C) and on the P2 Edge carriers, the P24-P31 and P56-P63 headers have no 5 V pin, and this board needs 5 V to function."
 
 signal_map:
-  source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Serial Host Add-on Board (#64006B), I/O Pin table, p.3"
+  source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Serial Host Add-on Board (#64006B), I/O Pin table, p.3; usb_pin_pairing_note and code_patterns USB mode: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), %11011 = USB host or device, full-speed (12Mbps) or low-speed (1.5Mbps)"
   pins:
     - {offset: 0, signal: "Blue LED", direction: out, notes: "1 kOhm series resistor. Assert high to light. Use PWM for brightness control."}
     - {offset: 1, signal: "Serial channel 1 : Enable", direction: out, notes: "Active high. Drive high to enable the channel-1 5 V output."}
@@ -51,9 +50,10 @@ signal_map:
     - {offset: 7, signal: "Serial channel 2 : Data D+", direction: bidir, notes: "USB host channel 2, positive half of the differential pair."}
   usb_pin_pairing_note: >-
     Each channel's D-/D+ occupy an adjacent even/odd pin pair (offsets 2/3 and
-    6/7), which is the ordering the P2 USB smart-pin mode requires. WRPIN the USB
-    mode to both pins of the pair; WXPIN, which selects host or device, full or low
-    speed, and the baud rate, goes to the even pin.
+    6/7), which is the ordering the P2 USB smart-pin mode requires. WRPIN
+    P_USB_PAIR | P_OE (%1_11011_0) to both pins of the pair (without P_OE the
+    pair only listens); WXPIN, which selects host or device, full or low speed,
+    and the baud rate, goes to the even pin.
 
 usb_host_capabilities:
   source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Serial Host Add-on Board (#64006B), p.3; host 5 V switching: Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 3. ACC HDR Male Header, p.5; P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, 10. ACC ON/OFF Header, p.5; P2 Edge Breakout Board (#64029) v1.0 03/01/2023, 5. Power Header, p.5"
@@ -77,7 +77,7 @@ development_workflow:
   steps:
     - "Switch on the host's accessory-header 5 V (see usb_host_capabilities.requires_5v)."
     - "On the P2 Eval Board, connect a supply to the AUX USB socket (2000 mA limit): the board may need more than the PC USB socket's 500 mA."
-    - "Plug the board onto one 2x6 accessory header that has a 5 V pin (not P24-P31 or P56-P63); it uses that header's eight I/O pins (offsets 0-7)."
+    - "Plug the board onto one 2x6 accessory header that has a 5 V pin (not P24-P31 or P56-P63 on Eval Board Rev C and the Edge carriers); it uses that header's eight I/O pins (offsets 0-7)."
     - "Enable the desired USB ports by driving base+1 (channel 1) and/or base+5 (channel 2) high."
     - "Drive base+0 and base+4 high to light the per-channel activity LEDs, or use PWM on them for brightness."
     - "Implement USB host signalling on the D-/D+ pairs at base+2/base+3 and base+6/base+7."
@@ -104,7 +104,7 @@ code_patterns:
       ' USB data pins (requires USB host protocol implementation in software)
       ' Channel 1: base+2 (D-), base+3 (D+)
       ' Channel 2: base+6 (D-), base+7 (D+)
-      ' Smart Pin modes can be used for USB signaling.
+      ' Smart-pin mode %11011 (P_USB_PAIR | P_OE) does the USB signaling on each pair.
 
 advantages:
   - "True USB host capability (not just device)"
@@ -126,7 +126,6 @@ applications:
     - "USB mouse input"
 
 educational:
-  complexity_level: "advanced"
   concepts_taught:
     - "USB host vs device concepts"
     - "USB power management and current limiting"
@@ -141,6 +140,9 @@ educational:
     - "Multi-device arbitration"
 
 source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Serial Host Add-on Board (#64006B), p.3"
+
+see_also:
+  - architecture/smart-pins/smart-pin-11011-usb-host-device.yaml
 
 availability:
   vendor: "Parallax Inc."

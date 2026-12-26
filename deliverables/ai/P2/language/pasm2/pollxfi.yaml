@@ -9,8 +9,8 @@ description: >-
   cleared by XINIT, XZERO, XCONT, POLLXFI, WAITXFI, JXFI and JNXFI. A perpetual
   ($FFFF) command with nothing buffered does not run out.
   XSTOP (XINIT #0,#0) differs: after it stops a running command the flag reads set,
-  and on an idle streamer it raises none, so do not wait for XFI after XSTOP. Do not
-  wait for XFI after any other XINIT with a count of 0 either.
+  but on an idle streamer do not count on it to set the flag, so do not wait for XFI
+  after XSTOP or after any other XINIT with a count of 0.
   A COGINIT of a cog that has already run keeps the flag; XINIT, XZERO or XCONT
   clears it (for XSTOP, see above).
 result: Streamer-finished event flag is optionally copied into C and/or Z, then it
@@ -37,7 +37,7 @@ sources:
   - "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Event instructions, p.43 (POLLXFI {WC/WZ/WCZ}, 2 clocks)"
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, POLLXFI, pp.114-115 (Result line, WC / WZ / WCZ parameter, encoding row 000001011 / 000100100, write none, C and Z XFI Event, 2 clocks, Related list on p.114; the copy-then-clear explanation, the set condition (the streamer runs out of commands to process) and the clearing list XINIT, XZERO, XCONT, POLLXFI, WAITXFI, JXFI, JNXFI on p.115)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (the POLLxxx instructions simultaneously return their event-occurred flag into C and/or Z and clear it unless it is set again by the event sensor; POLLXFI event flag: cleared on XINIT / XZERO / XCONT, set whenever the streamer runs out of commands, also cleared on POLLXFI / WAITXFI / JXFI / JNXFI), instruction encoding listing (EEEE 1101011 CZ0 000001011 000100100 POLLXFI {WC/WZ/WCZ})"
-  - "EF-327 (XSTOP of a running command raises XFI; of an idle streamer, none), EF-375 (count-0 XINIT on an idle streamer raises no XFI), EF-149 (COGINIT keeps the flag); perpetual commands: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER"
+  - "EF-327 (XSTOP of a running 1000-rollover command left XFI set; of an idle streamer XFI read clear), EF-375 (count-0 XINIT on an idle streamer raised no XFI within about 2,000 clocks), EF-149 (COGINIT keeps the flag); perpetual commands: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER"
 documentation_level: comprehensive
 last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'

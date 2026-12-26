@@ -31,3 +31,7 @@ blocks:
     fp: "1081be1f4e92207d"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
+  - at: idioms[3].context
+    fp: "15e78539924df078"
+    compile: not-code
+    reason: "YAML description prose (English sentences), not code; wrapped lines begin with the instruction names SETD and AUGD"

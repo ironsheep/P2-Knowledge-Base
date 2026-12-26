@@ -42,7 +42,7 @@ idioms:
     examples:
       - "data ROL 4"
       - "value ROL 1"
-    context: Circular shift left
+    context: "Circular shift left. Shift and rotate counts are taken modulo 32"
 
   - name: bit_rotate_right
     pattern: "{value} ROR {count}"
@@ -50,7 +50,7 @@ idioms:
     examples:
       - "data ROR 4"
       - "value ROR 1"
-    context: Circular shift right
+    context: "Circular shift right. Shift and rotate counts are taken modulo 32"
 
   - name: bit_reverse
     pattern: "{value} REV {top_bit}"
@@ -63,4 +63,4 @@ idioms:
 related:
   - language/spin2/concepts/operators.yaml
 
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, operators (>>, &, |, !, ROL, ROR, REV with their priorities) and bitfields (.[bit], .[msbit..lsbit])"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, operators (>>, &, |, !, ROL, ROR, REV with their priorities) and bitfields (.[bit], .[msbit..lsbit]); Parallax Spin2 Interpreter v55 (2026.05.07), shift and rotate operators run as SHL, SHR, ROL, ROR (count bits 4..0)"

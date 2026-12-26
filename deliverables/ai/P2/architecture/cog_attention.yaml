@@ -31,7 +31,7 @@ architecture:
   attention_flags:
     per_cog: 1
     states: ["clear", "set"]
-    cleared_on_cog_start: "A strobe sent before the receiving cog is running is lost: have the new cog report that it is running before you signal it. Once running, the flag stays set until the cog consumes it, so the receiver need not be waiting when the strobe arrives."
+    cleared_on_cog_start: "A strobe sent before the receiving cog is running is lost. Once running, the flag stays set until the cog consumes it, so the receiver need not be waiting when the strobe arrives."
 
   signaling_modes:
     - mode: "unicast"
@@ -129,6 +129,10 @@ instructions:
     source: >-
       Parallax Propeller 2 Documentation v35 (Rev B/C silicon), COG ATTENTION and
       EVENTS; encoding: Assembly Language (instruction encodings).
+    operation: |
+      IF attention-requested event flag is clear THEN jump to S/#
+      The flag is cleared whether or not the branch is taken, unless the event
+      sensor is setting it again on the same clock.
     usage_example: |
       JNATN   #keep_working   ' Branch if no attention has been requested
 
@@ -304,24 +308,15 @@ common_applications:
   - application: "shutdown_coordination"
     description: "Coordinate orderly system shutdown"
     complexity: "advanced"
-    example: "The master signals shutdown with COGATN; each cog cleans up (LOCKRET the locks it allocated) and writes its own hub flag before stopping, and the master waits for all the flags."
+    example: "The master signals shutdown with COGATN; each cog cleans up (LOCKRET returns a lock that is no longer needed), writes its own hub flag and stops, and the master waits for all the flags."
 
 best_practices:
   - practice: "clear_after_check"
     description: "POLLATN WC (or WZ, WCZ) copies the attention flag into C and/or Z and clears the flag, unless the event sensor is setting it again"
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), EVENTS (POLLxxx instructions simultaneously return their event-occurred flag into C and/or Z and clear it, unless it is being set again by the event sensor); Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, POLLATN, p.111"
 
-  - practice: "avoid_polling_loops"
-    description: "Use WAITATN or interrupts instead of tight polling"
-    rationale: "During a wait the pipeline is stalled; no instructions execute in the cog until the wait condition ends"
-    source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, WAITATN, p.139 (during a wait, the pipeline is stalled)"
-  
-  - practice: "document_signal_meanings"
-    description: "Clearly define what each ATN signal means"
-    rationale: "Prevents confusion in multi-COG systems"
-  
   - practice: "use_with_mailboxes"
-    description: "Combine ATN with hub mailboxes for rich communication"
+    description: "Where several cogs may request one cog's attention, a messaging structure in hub RAM may be needed to differentiate the requests"
     rationale: "ATN for notification, mailbox for data"
 
 performance_characteristics:
@@ -329,7 +324,7 @@ performance_characteristics:
 
   response_latency:
     polling: "Varies with polling frequency"
-    waiting: "From the start of the COGATN to the start of the instruction after a WAITATN that was already waiting: 4 clocks"
+    waiting: "In cog execution, from the start of the COGATN to the start of the instruction after a WAITATN that was already waiting: 4 clocks"
     interrupt: "A cog ISR's first instruction runs 8 to 9 clocks after the COGATN starts, while the main code runs 2-clock instructions"
   source: "EF-204, EF-422"
   
@@ -346,7 +341,7 @@ comparison_to_alternatives:
   
   vs_locks:
     attention: "Signaling only, no mutual exclusion"
-    locks: "Mutual exclusion, heavier weight"
+    locks: "Mutual exclusion"
   
   vs_events:
     attention: "Event 14: one flag per cog, set by a COGATN"
@@ -373,10 +368,6 @@ debugging_tips:
       IF_C    GETCT   ct
       IF_C    WRLONG  ct, atn_log_ptr
       IF_C    ADD     atn_log_ptr, #4
-  
-  - tip: "verify_cog_masks"
-    description: "Test signal masks before deployment"
-    importance: "Ensures correct COG targeting"
 
 aliases:
   - "attention"

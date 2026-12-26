@@ -4,10 +4,10 @@ category: register_economy
 
 free_registers:
   inline_and_called_pasm_in_a_spin2_cog:
-    - "$000..$11F: your PASM code and data (inline ORG code loads here). In a program that uses TASKSPIN, keep out of $100..$11F: the task pointers are there, filled from $11F downward"
+    - "$000..$11F: your PASM code and data (inline ORG code loads here). In a program that uses TASKSPIN, do not load over the task pointers: they sit in $100..$11F, filled from $11F downward (task n's at $11F-n)"
     - "$1D8..$1DF: PR0..PR7, shared with the Spin2 code of the same cog"
     - "$1E0..$1EF: in inline PASM these hold the method's first 16 long variables and are written back to them; in CALLed code they are scratch that Spin2 will likely rewrite"
-    - "PA, PB, PTRA, PTRB: working registers for inline or CALLed code (an interrupt service routine that runs while Spin2 runs must not change them)"
+    - "PA, PB, PTRA, PTRB: working registers for inline or CALLed code (an interrupt saves none of them, so what a service routine leaves in them is what the Spin2 interpreter finds)"
     - "$1F0..$1F5: IJMPx/IRETx, usable only if this cog runs no interrupt service routine"
     - "$1FA..$1FF are not working storage: DIRx and OUTx control pins, INA and INB read them"
     - "LUT $000..$00F"
@@ -17,7 +17,7 @@ free_registers:
     - "$000..$1EF: general purpose (code and data)"
     - "$1F0..$1F7: general purpose unless the associated function (interrupts, CALLD/CALLPA/CALLPB to PA/PB, LOC, XBYTE) is used"
     - "LUT RAM $000..$1FF: data reached with RDLUT and WRLUT"
-  source: "Parallax Propeller 2 Spin2 Language Documentation v55, inline PASM and CALL register areas, TASKSPIN (task pointers); Parallax Spin2 Interpreter v55, inline and call_ (the PASM code can use pa/pb/ptra/ptrb; the interpreter saves and restores what it needs); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COG RAM, DUAL-PURPOSE REGISTERS, XBYTE"
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, inline PASM and CALL register areas, TASKSPIN (task pointers); Parallax Spin2 Interpreter v55, taskptr and taskid_ (task n's pointer is at $11F-n), inline and call_ (the PASM code can use pa/pb/ptra/ptrb; the interpreter saves and restores what it needs); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COG RAM, DUAL-PURPOSE REGISTERS, XBYTE; an interrupt saves none of PA, PB, PTRA, PTRB: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (the branch is a CALLD that saves C, Z and the return address), and P2 hardware verification, EF-160 (INT1)"
 
 idioms:
   - name: dead_on_arrival_scratch_long
@@ -40,7 +40,7 @@ idioms:
         ' them as scratch: zeroa accumulates the download checksum, and is 0
         ' again afterwards if the checksum passes.
                 rdfast  #0,#0                   'verify checksum
-                rep     #2,s
+                rep     #2,s                    'a REP count of 0 repeats without end
                 rflong  v
                 add     zeroa,v         wz      '(if checksum passes, zeroa = 0 afterwards)
         if_nz   jmp     #stop                   'if checksum failed, float spi pins and stop clock
@@ -58,11 +58,6 @@ idioms:
       written. Zero on entry holds only when the image is loaded fresh for each
       run (COGINIT, or inline ORG code); code that stays in registers and is
       called again keeps the last value.
-    caveats:
-      - "Names should make the dual purpose evident (or comments must)"
-      - "Order of operations is load-bearing — a maintainer changing the code must understand the scratch-vs-real boundary"
-      - "Best used in self-contained tight code (cog images, ISR-like sequences) where the full lifetime is visible at once"
-      - "AVOID in large or evolving code where reasoning about the scratch boundary becomes brittle"
     source: "Parallax SPI Flash Programmer and Boot Loader v51, Programmer ('Get number of bytes, add $400 zero bytes after download, verify checksum'; 'Write settings into loader') and Loader Data (zeroa/zerob/zeroc '(used by programmer as long 0)'); the example writes the listing's @zeroa/4 cog-register operands as plain labels; inline code is reloaded on each call: Parallax Propeller 2 Spin2 Language Documentation v55, inline PASM procedure"
 
   - name: aliased_register
@@ -97,9 +92,9 @@ idioms:
       - "mov pb, accumulator   ' PB now holds my running total"
     context: |
       Particularly useful for short helpers called from a single caller
-      whose convention is known. Document the deviation from normal use.
+      whose convention is known.
     caveats:
-      - "Documents an implicit contract with the caller: fragile if the convention changes"
+      - "The routine overwrites PB: a value a caller passes in PB, or keeps there across the call, is lost"
       - "CALLPA, CALLPB, CALLD to PA/PB and LOC PA/PB overwrite the register, and XBYTE writes PA and PB on every bytecode"
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), DUAL-PURPOSE REGISTERS (PA/PB: CALLD-imm return, CALLPA/CALLPB parameter, LOC address) and XBYTE (bytecode written to PA, FIFO pointer to PB)"
 

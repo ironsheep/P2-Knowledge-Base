@@ -1,4 +1,8 @@
 # engineering/tools/validation/kb-compile-manifest/architecture/p2-architecture-mental-model.yaml
 # ENH-03 compile manifest. LEGALITY ONLY: a pass proves pnut-ts accepts the block in the
 # context declared here, never that the code is correct (F-381, F-312).
-blocks: []
+blocks:
+  - at: inter_cog_communication.lut_sharing.description
+    fp: "6b3ff24b06eb8ae2"
+    compile: not-code
+    reason: "English description of paired-cog lookup RAM sharing that names SETLUTS, WRLUT and RDLUT; no statement to compile"

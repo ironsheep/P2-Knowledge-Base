@@ -2,7 +2,8 @@ keyword: "PUB"
 type: keyword
 category: "Block Structure"
 description: |
-  Public method declaration - accessible from other objects
+  Public method declaration - available to the parent object, as well as to the
+  object it is defined in
 syntax: |
   PUB method_name(parameters) : return_variables | local_variables
     statements
@@ -11,3 +12,6 @@ examples:
     PUB start(pin) : success
       configure_pin(pin)
       success := TRUE
+notes:
+  - "When the first PUB method of the top-level file returns and its cog has no other task, running or halted, the cog stops and releases its pins: to keep this cog's pins driven, end that method in a loop (REPEAT)"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, PUB and PRI Blocks (the first PUB), REPEAT (the cog stops and ceases driving its I/O's), Version History v47 (top-level returns execute TASKSTOP(-1)); EF-105"

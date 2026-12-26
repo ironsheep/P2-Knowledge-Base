@@ -6,7 +6,7 @@ description: |
   channels). It shows MAGNITUDE only (phase is computed but not displayed here), and
   has NO measurement features: no THD/SNR/bandwidth, no peak-frequency detection, no
   harmonic analysis, no averaging, no waterfall (that is the separate SPECTRO window),
-  and no markers/cursors. The only window function is a fixed Hanning -- it is not selectable.
+  and no markers or measurement cursors. The only window function is a fixed Hanning -- it is not selectable.
 documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, FFT Display"
 documentation_level: comprehensive
 source: "Parallax Propeller 2 Spin2 Language Documentation v55, Graphical DEBUG Displays, FFT Display and Packed-Data Modes; PNut DebugDisplayUnit FFT_Configure, FFT_Update and FFT_Draw; EF-004; EF-026; EF-043; EF-047; EF-049; EF-051"
@@ -21,6 +21,7 @@ syntax:
   create: "DEBUG(`FFT MyFFT <config directives>)   ' config keys ONLY on the create line"
   channel_setup: "DEBUG(`MyFFT <channel-def strings>)   ' SEPARATE message after create -- declare at least one channel before streaming, or the window displays nothing"
   update: "DEBUG(`MyFFT <sample longs / directives>)   ' reference the window by name"
+  several_windows: "DEBUG(`MyFFT MyScope `(k))   ' one message can feed several windows the same data"
 
 configuration_directives:
   note: "Accepted at window creation."
@@ -43,11 +44,11 @@ channel_definition:
   grammar: "'name' {mag {max {y_size {y_base {legend {color}}}}}}. The values are positional: to give a color, give every value before it, e.g. 'FFT' 0 1000 180 10 15 YELLOW."
   fields:
     mag: "magnification, 0..11 (default 0): multiplies the plotted magnitude by 2^mag, so a higher mag makes the trace taller"
-    max: "amplitude drawn at full height, 1..$7FFFFFFF (default $7FFFFFFF). At the default, ordinary samples draw as a flat line, so set max to about your samples' peak amplitude."
+    max: "amplitude drawn at full height, 1..$7FFFFFFF (default $7FFFFFFF). At the default, without LOGSCALE, ordinary samples draw as a flat line, so set max to about your samples' peak amplitude."
     y_size: "channel height in pixels (default = window height)"
     y_base: "baseline offset in pixels (default 0)"
     legend: "%abcd (default 0): a = max legend text, b = min legend text (always +0), c = line at max, d = line at min"
-    color: "trace color, named {brightness 0..15} or RGB24 (default: a different color per channel)"
+    color: "trace color, named or RGB24; ORANGE..GRAY accept an optional brightness 0..15, BLACK and WHITE take none (default: a different color per channel)"
 
 display_directives:
   note: "Accepted when streaming to the named window."
@@ -83,7 +84,7 @@ not_supported:
   - "No measurements -- no THD, SNR, bandwidth, peak-frequency detection, or harmonic analysis (these do not exist in the P2 FFT)."
   - "No averaging modes."
   - "No waterfall / time-frequency view -- that is the separate SPECTRO window."
-  - "No markers or measurement cursors. The only 'zoom' is the SAMPLES first/last bin range."
+  - "No markers or measurement cursors: the only cursor readout is the mouse position in pixels from the plot origin (HIDEXY hides it). The only 'zoom' is the SAMPLES first/last bin range."
   - "No selectable window function -- the window is a FIXED Hanning."
   - "Magnitude only -- phase is computed internally but NOT displayed by the FFT window."
   - "No calibrated dB or power-spectral-density normalization -- LOGSCALE is log of arbitrary power units."
@@ -93,7 +94,6 @@ notes:
   - "The FFT redraws every RATE sample-sets once the SAMPLES buffer fills."
   - "SAMPLES is truncated down to a power of two; 2048 is the maximum FFT size."
   - "Channel color/scale are set per channel-def; COLOR sets window back + grid only."
-
 related:
   - language/spin2/statements/debug.yaml
   - language/spin2/debug-commands/debug.yaml

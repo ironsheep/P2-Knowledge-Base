@@ -35,7 +35,7 @@ functionality:
     
   bit_states:
     high_state: "DIR = 1: output (drive)"
-    low_state: "DIR = 0: input (float)"
+    low_state: "DIR = 0: input (this cog does not drive)"
     dac_exception: "DAC modes use DIR as 0: disable, 1: enable"
     
   pin_control:
@@ -59,7 +59,7 @@ instruction_access:
     set_output: "DRVH #pin_num (sets DIR bit and drives high)"
     drive_low: "DRVL #pin_num (sets DIR bit and drives low)"
     set_input: "DIRL #pin_num (clears DIR bit: pin becomes an input)"
-    float_pin: "FLTL #pin_num (OUT bit = 0 and DIR bit = 0: the pin floats)"
+    float_pin: "FLTL #pin_num (OUT bit = 0 and DIR bit = 0: this cog stops driving; another cog can still drive the pin)"
     
   register_ops:
     read_dira: "MOV result, DIRA"
@@ -76,14 +76,14 @@ usage_patterns:
   selective_outputs:
     code: |
       MOV     DIRA, ##%00000111     ' P2, P1, P0 as outputs
-      MOV     DIRB, #0              ' All P63..P32 as inputs
+      MOV     DIRB, #0              ' All P63..P32 released by this cog (P62 is serial TX)
     description: "Mixed I/O configuration"
     
   pin_manipulation:
     code: |
       DRVH    #5                    ' Set P5 as output, drive high
       DRVL    #10                   ' Set P10 as output, drive low  
-      FLTL    #15                   ' Float P15 (OUT and DIR bits cleared)
+      FLTL    #15                   ' P15: this cog stops driving (OUT and DIR bits cleared)
     description: "Individual pin direction control"
 
 bit_operations:
@@ -103,13 +103,13 @@ bit_operations:
     description: "Toggle pin direction"
 
 power_considerations:
-  input_mode: "DIR = 0: input (float)"
-  pin_current: "Max. allowable current per I/O pin: +/-30 mA. Vol (VDD = 3.3 V): 15 mV sinking 1 mA, 160 mV sinking 10 mA, 510 mV sinking 30 mA. Voh relative to Vxxyy: -6 mV sourcing 1 mA, -170 mV sourcing 10 mA, -580 mV sourcing 30 mA"
+  input_mode: "DIR = 0: input (this cog does not drive)"
+  pin_current: "Max. allowable current per I/O pin: +/-30 mA. Vol (Vxxyy = 3.3 V): 15 mV sinking 1 mA, 160 mV sinking 10 mA, 510 mV sinking 30 mA. Voh relative to Vxxyy: -6 mV sourcing 1 mA, -170 mV sourcing 10 mA, -580 mV sourcing 30 mA"
   input_leakage: "Iil, IO pin Vin = GND or Vio: +/-0.1 uA typical, +/-10 uA maximum"
   source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Mode table (DIR), p.24; DC Characteristics, pp.47-48"
 
 initialization:
-  power_on_reset: "While RESn is low, all cogs are disabled and the I/O pins are floating: the DIR bits are low. The program started after a reset finds DIRA and DIRB at 0."
+  power_on_reset: "While RESn is low, all cogs are disabled and the I/O pins are floating: the DIR bits are low. A program started by COGINIT (a serial load, or the application a flash loader starts) finds DIRA and DIRB at 0; a flash boot image, which the boot ROM enters with JMP #0, finds DIRB bits 28 and 29 set (P60 SPI clock and P61 chip select, driven low)."
   all_cogs_terminated: "With all the cogs terminated, all I/O pin DIR bits are naturally low (input)"
   cog_start: "A program started by COGINIT reads DIRA = 0 and DIRB = 0. What COGINIT does to cog state, piece by piece, is in architecture/cog_state.yaml"
 
@@ -136,10 +136,14 @@ related_registers:
   smart_pin_config: "Smart pin configuration affects DIR behavior"
 
 see_also:
-  - "OUTA/OUTB Output State Registers"
-  - "INA/INB Input State Registers"
-  - "Smart Pin Configuration"
-  - "Pin driving instructions (DRVH/DRVL/FLTL)"
+  - "language/spin2/registers/outa.yaml"
+  - "language/spin2/registers/outb.yaml"
+  - "language/spin2/registers/ina.yaml"
+  - "language/spin2/registers/inb.yaml"
+  - "architecture/smart_pins.yaml"
+  - "language/pasm2/drvh.yaml"
+  - "language/pasm2/drvl.yaml"
+  - "language/pasm2/fltl.yaml"
   - "architecture/cog_state.yaml"
 
-source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), COGS, COG RAM (Special-Purpose Registers); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Shutdown, p.12 (DIR bits with all the cogs terminated); SMART PINS (DIR and OUT bits OR'd); EF-113, EF-145 (COGINIT), EF-114 (OUT gated by the cog's own DIR); Parallax ROM booter v33j (the serial loader starts the program with COGINIT); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, p.6 (P58-P63 serve in the boot process) and p.11 (the boot pattern on P59-P61, host serial on P62 and P63)"
+source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), COGS, COG RAM (Special-Purpose Registers), and SMART PINS (DIR and OUT bits OR'd); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Shutdown, p.12 (DIR bits with all the cogs terminated); EF-113, EF-145 (COGINIT), EF-114 (OUT gated by the cog's own DIR); Parallax ROM booter v33j (the serial loader starts the program with COGINIT; reset_pins keeps the SPI pins' DIR bits and a flash image is entered with JMP #0); Parallax SPI Flash Programmer and Boot Loader v51, Loader (COGINIT #0,#$00000 starts the application); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, p.6 (P58-P63 serve in the boot process) and p.11 (the boot pattern on P59-P61, host serial on P62 and P63); P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10 (P40-P57 go to the on-module RAM)"

@@ -14,9 +14,13 @@ description: |
   that increments every clock, cleared on reset.
   Without WC: D receives the lower 32 bits of the 64-bit counter.
   With WC:    D receives the upper 32 bits of the 64-bit counter.
-  GETCT WC followed by GETCT reads the full 64-bit value, except in a cog whose group of
-  four has missed a wrap of the lower long. The WC bit selects the upper or lower half;
-  C = same.
+  To read the full 64-bit value, follow GETCT WC directly with GETCT: the upper long is
+  read 2 clocks ahead to match, and no INT1, INT2 or INT3 branch can come between.
+  (Except in a cog whose group of four has missed a wrap of the lower long; see
+  silicon_errata.) The WC
+  bit selects the upper or lower half; C = same.
+sources:
+  - "64-bit read pair: P2 hardware verification, EF-156 (no interrupt branch between GETCT WC and the next GETCT; CT1 on INT1, cog execution) and EF-292 (the pair read across a wrap; cogs 0-3); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (GETCT+WC must not be executing for an interrupt branch)"
 flags_affected:
   C: Same (WC selects upper/lower 32 bits of the counter)
   Z: No effect
@@ -44,3 +48,5 @@ oneliner: Get CT[31:0], or CT[63:32] if WC, into D
 aliases:
 - GETCT WC stale upper long
 - GETCT Returns a Stale Upper Long
+- 64-bit counter behind by 21 seconds
+- 64-bit counter wrong after a late cog start

@@ -23,7 +23,7 @@ repository_mode:
   y_register: "No Y parameter: WXPIN writes the long and RDPIN/RQPIN read it; a WYPIN still acknowledges the pin."
   z_register: "Reads back stored value (RDPIN/RQPIN). C is bit 31 of the long in this mode, so the Spin2 RDPIN() and RQPIN() methods return the whole long."
   in_flag: "Raised when WXPIN writes the long (DIR=1)"
-  reset: "During reset (DIR=0), WXPIN instructions are ignored and IN is low: write the long after DIR is raised. A stored value, as RQPIN reads it, is still there after DIRL, WRPIN #0, or a cog stop and another cog's start, so do not count on any of these to clear it."
+  reset: "During reset (DIR=0), WXPIN instructions are ignored and IN is low: write the long after DIR is raised. PINSTART writes X before it raises DIR, so in repository mode its Xval is lost: pass 0 and issue WXPIN after PINSTART. A stored value, as RQPIN reads it, is still there after DIRL, WRPIN #0, or a cog stop and another cog's start, so do not count on any of these to clear it."
   multi_cog_access: "Cogs that execute WRPIN, WXPIN, WYPIN, RDPIN or AKPIN on this pin must do so at different times; any number of cogs can read it at once with RQPIN"
 
 # Parameters - DAC Noise Mode
@@ -155,5 +155,6 @@ related:
 sources:
   - "dac_noise_mode.adc_enable, z_register: EF-071, EF-220, EF-221; output enable by TT bit 0 and the TT = %1x row: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS, %TT table"
   - "repository_mode.reset (value kept), z_register (C is bit 31): EF-399, EF-431"
+  - "repository_mode.reset (PINSTART's Xval): Parallax Spin2 interpreter v55 (pinstart_ writes WXPIN before DIRH); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%00001..%00011 long repository, WXPIN ignored during reset)"
   - "operation, repository_mode, dac_noise_mode, multi_cog_access, examples: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (acknowledge instructions, multi-cog bus) and SMART PIN MODES (%00001..%00011 long repository; %00001 DAC noise)"
   - "repository_use (Spin2 RDPIN() bit 31): Parallax Propeller 2 Spin2 Language Documentation v55, smart pin methods (RDPIN (Pin) : Zval, Zval[31] = C flag from RDPIN, other bits are RDPIN data); EF-431"

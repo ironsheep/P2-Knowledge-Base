@@ -24,7 +24,7 @@ syntax:
   with_type_and_index:
     form: "@@TYPE[@table][index]"
     returns: "Resolved absolute address from pointer table"
-    description: "Common pattern for lookup tables storing @ addresses"
+    description: "Pattern for lookup tables storing @ addresses"
     examples:
       - "@@WORD[@stringTable][i]  - resolve WORD-sized pointer"
       - "@@LONG[@pointerTable][i] - resolve LONG-sized pointer"
@@ -59,9 +59,9 @@ examples:
         
       PUB printString(index)
         ' @@STRLIST[index] converts offset to absolute address
-        debug(zstr(@@STRLIST[index]))
+        debug(zstr_(@@STRLIST[index]))
     description: |
-      Classic string table pattern. @STRx stores offsets, @@STRLIST[i]
+      String table pattern. @STRx stores offsets, @@STRLIST[i]
       retrieves absolute addresses.
     source: "Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks (DAT Data Pointers)"
     
@@ -114,7 +114,7 @@ examples:
       Complex @@ expression pattern:
       1. @pointerTable - get address of the table
       2. LONG[...][index] - read the LONG at that index
-      3. @@ - add program base to convert to hub address
+      3. @@ - add this object's base to convert to a hub address
     
   - code: |
       DAT
@@ -163,7 +163,7 @@ notes:
   - "Use @@ when reading @ values that were stored in DAT sections"
   - "Direct @ usage in PUB/PRI code doesn't need @@ conversion"
   - "In PASM-only programs, addresses are already absolute"
-  - "Common pattern: DAT stores @symbol, code uses @@symbol_table[i]"
+  - "Pattern: DAT stores @symbol, code uses @@symbol_table[i]"
   - "Word-sized pointers (WORD @symbol) assume addresses under 64KB"
 
 common_mistakes:

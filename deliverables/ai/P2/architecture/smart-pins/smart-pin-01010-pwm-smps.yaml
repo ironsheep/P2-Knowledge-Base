@@ -62,10 +62,13 @@ code_examples:
       ' PASM2 equivalent
         org
         dirl    #smps_out
+        ' feedback inputs: A = P21 (v_sense, P_PLUS1_A), B = P19 (i_sense, P_MINUS1_B)
         wrpin   ##P_PWM_SMPS | P_OE | P_PLUS1_A | P_MINUS1_B, #smps_out
         wxpin   ##$0100_0019, #smps_out
         dirh    #smps_out
         wypin   #$80, #smps_out                  ' Set duty cycle once
+      .stay
+        jmp     #.stay                           ' stay running: the PWM needs DIR high
 
 common_applications:
   - "Switch-mode power supply: the output drives the gate of the switcher FET; when the FET turns off, the inductor on its drain shoots high and the power pulse is captured by a diode into a capacitor, which is the SMPS final output"
@@ -92,4 +95,5 @@ notes:
 
 sources:
   - "operation, timing, registers, flags, common_applications, notes: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%01010 PWM switch-mode power supply with voltage and current feedback, with its WXPIN, WYPIN, 'A' input and 'B' input paragraphs)"
+  - "code_examples (A = own pin +1, B = own pin -1): Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Symbols for Smart Pin Configuration (P_PLUS1_A, P_MINUS1_B)"
   - "code_examples (level-comparison level field): Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Modes, p.24 (M = 1100_CDDDDDDDD: Pin > D, D = DAC level); Parallax Propeller 2 Spin2 Language Documentation v55, P_LEVEL_A"

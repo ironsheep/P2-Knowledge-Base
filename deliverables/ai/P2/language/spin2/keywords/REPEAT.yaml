@@ -2,7 +2,14 @@ keyword: "REPEAT"
 type: keyword
 category: "Control Flow"
 description: |
-  Loop construct with various forms
+  Loop construct with various forms. REPEAT var FROM a TO b counts down when b
+  is below a, and STEP gives the size only (its sign is ignored). A WHILE or
+  UNTIL after the body goes on its own line at REPEAT's indentation, and the
+  body then runs at least once. REPEAT 0 skips the body, but REPEAT 0 WITH i
+  does not.
+related:
+  - language/spin2/constructs/repeat.yaml
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, REPEAT; Parallax Spin2 Interpreter v55 (2026.05.07), REPEAT-var routines"
 syntax: |
   REPEAT
   REPEAT count

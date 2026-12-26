@@ -7,10 +7,10 @@ encoding:
   z: —
   clocks: '3...10 *'
 timing:
-  cycles: '3...10 (cog or LUT exec) / 3...20 (hub exec), +1 if the long crosses a hub long'
+  cycles: '3...10 (cog or LUT exec, with the FIFO idle) / 3...20 (hub exec), +1 if the long crosses a hub long'
   type: variable
   source: "P2 Instructions v35 - Rev B/C Silicon, WMLONG row (clocks 3...10 * / 3...20 *; footnote '+1 if crosses hub long'); Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.155"
-description: Write only the non-$00 bytes of D[31:0] to hub address {#}S/PTRx; a $00 byte leaves the hub byte unchanged. D is a register (there is no immediate-D form). A prior SETQ/SETQ2 invokes a cog/LUT block transfer.
+description: Write only the non-$00 bytes of D[31:0] to hub address {#}S/PTRx; a $00 byte leaves the hub byte unchanged. D is a register (there is no immediate-D form). A SETQ/SETQ2 directly before invokes a cog/LUT block transfer.
 flags_affected:
   C: No effect
   Z: No effect
@@ -18,16 +18,20 @@ block_transfer:
   note: >-
     SETQ #(n-1) directly before WMLONG writes n longs from cog registers starting at D;
     SETQ2 #(n-1) writes them from lookup RAM starting at address D. The $00-byte rule
-    applies to every long. Write the SETQ directly before WMLONG (an ALTx, or the AUGS
-    that ## adds, between keeps the block). With PTRx, the index is replaced by the block
-    size: PTRx++ and PTRx-- move PTRx by n*4, ++PTRx and --PTRx start n*4 away, and PTRx
-    alone has no offset.
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST BLOCK MOVES, RANDOM ACCESS INTERFACE; EF-134"
+    applies to every long. Put SETQ/SETQ2 directly before WMLONG: with any other
+    instruction between, do not count on a block transfer. An ALTx, or the AUGS that ##
+    adds, keeps the block but breaks the PTRx step. With PTRx, the index is replaced by
+    the block size: PTRx++ and PTRx-- move PTRx by n*4, ++PTRx and --PTRx start n*4 away,
+    and PTRx alone has no offset.
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), KNOWN SILICON BUGS, FAST BLOCK MOVES, RANDOM ACCESS INTERFACE; EF-134"
+crossing:
+  note: "A long that crosses a hub long boundary (address not a multiple of 4) is not atomic: another cog can read it half old and half new. Keep longs shared between cogs long-aligned, or guard them with a lock."
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), RANDOM ACCESS INTERFACE (WMLONG writes longs like WRLONG); EF-389, EF-417 (both run with WRLONG and WRWORD)"
 notes:
 - "Do not use a SETQ + WMLONG block to save $1F8..$1FF; copy those registers with their own MOV or WRLONG."
 silicon_errata:
   setq_block_ptrx_delta:
-    description: "An ALTx, AUGS or AUGD between SETQ/SETQ2 and this WMLONG (including the AUGS that a ## operand adds) cancels the block-size handling of a PTRx expression. Every long still transfers, but PTRx moves only by the plain expression's amount (+4 for ptra++, +12 for ptra++[3], +24 for ptra++[##24]), not n*4; after an ALTD a ++PTRx or --PTRx form starts one long from PTRx, not n longs. Keep SETQ directly before the transfer. If the transfer itself needs a ## operand (PTRx++[##n]), give it plain PTRA/PTRB and add the block size to the pointer afterwards, e.g. SETQ #16-1, then WMLONG buffer,PTRA, then ADD PTRA,#64."
+    description: "An ALTx, AUGS or AUGD between SETQ/SETQ2 and this WMLONG (including the AUGS that a ## operand adds) cancels the block-size handling of a PTRx expression. Every long still transfers, but PTRx moves only by the plain expression's amount (+4 for ptra++, +12 for ptra++[3], +24 for ptra++[##24]), not n*4; after an ALTD a ++PTRx or --PTRx form starts one long from PTRx, not n longs. Keep SETQ directly before the transfer. If the transfer itself needs a ## operand (PTRx++[##n]), with plain PTRA/PTRB instead, an ADD of the block size afterwards leaves the pointer past the block, e.g. SETQ #16-1, then WMLONG buffer,PTRA, then ADD PTRA,#64."
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), KNOWN SILICON BUGS; EF-067, EF-133, EF-134, EF-135"
   after_no_wait_rdfast:
     description: "Start a WMLONG at least 16 clocks after a no-wait RDFAST (D[31]=1) starts, or use the waiting RDFAST (D[31]=0). Full account: language/pasm2/rdfast.yaml silicon_errata."

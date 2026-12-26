@@ -4,11 +4,10 @@ description: |
   PLOT is the P2 DEBUG vector/raster drawing canvas. It is NOT a chart/series
   plotter -- it has no line/scatter/bar-chart, auto-scaling, statistical-overlay,
   or data-export features. Instead, its update phase is a full 2-D drawing command
-  set (points, lines, shapes, text, sprites, layered bitmaps), making it the most
-  capable of the nine DEBUG display windows.
+  set (points, lines, shapes, text, sprites, layered bitmaps).
 documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, PLOT Display"
 documentation_level: comprehensive
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, Graphical DEBUG Displays and PLOT Display; PNut DebugDisplayUnit PLOT_Configure, PLOT_Update, AngleTextOut, SendMousePos and KeySave; EF-028; EF-031; EF-032; EF-043; EF-047; EF-048; EF-049; EF-051; EF-061"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Graphical DEBUG Displays and PLOT Display (the hub RAM example sends ORIGIN once, before a loop that sends CLEAR on every pass); PNut DebugDisplayUnit PLOT_Configure, PLOT_Update, AngleTextOut, SendMousePos and KeySave; EF-028; EF-031; EF-032; EF-043; EF-047; EF-048; EF-049; EF-051; EF-061"
 
 aliases:
   - plot
@@ -26,6 +25,7 @@ aliases:
 syntax:
   create: "DEBUG(`PLOT MyPlot <config directives>)"
   update: "DEBUG(`MyPlot <drawing directives>)   ' subsequent messages reference the window by name"
+  several_windows: "DEBUG(`WinA WinB `(value))   ' one message can feed several windows the same data"
 
 configuration_directives:
   note: "Accepted at window creation. Send every other directive after the window exists."
@@ -51,7 +51,7 @@ display_directives:
     PRECISE: "PRECISE -- toggle precise mode, in which the line size and the x,y of DOT and LINE are in 256ths of a pixel. Off by default."
     LINESIZE: "LINESIZE n -- line size in pixels for DOT and LINE (default 1)"
   geometry:
-    ORIGIN: "ORIGIN {x y} -- set drawing origin (no args = use current position)"
+    ORIGIN: "ORIGIN {x y} -- set drawing origin (no args = use current position). It stays set after CLEAR."
     SET: "SET x y -- set the current pen position (polar-converted when POLAR is active)"
     DOT: "DOT {linesize {opacity}} -- plot a dot at the current position (defaults: the LINESIZE and OPACITY settings); the current position stays"
     LINE: "LINE x y {linesize {opacity}} -- line from the current position to x,y (defaults: the LINESIZE and OPACITY settings); x,y becomes the current position"

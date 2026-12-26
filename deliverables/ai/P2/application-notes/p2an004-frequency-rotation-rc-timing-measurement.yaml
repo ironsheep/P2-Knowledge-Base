@@ -45,8 +45,10 @@ summary: |
   period count, give the frequency; MULDIV64 does the multiply-divide); and R3 a drop-in
   quadrature-knob instrument (P_QUADRATURE %01011, continuous totalizer X=0) with detent
   normalization, preset, range clamp, and a debounced button. The encoder self-verifies with two
-  jumper wires and a known-answer detent count; calibrate the RC and light recipes against your own
-  sensor.
+  jumper wires and a known-answer detent count; the light recipe's figure rests on the sensor's
+  typical output (250 kHz at 430 uW/cm^2 and 635 nm, with a 5 V supply at 25 C; limits 200 to
+  300 kHz).
+# source: TAOS TSL235R Light-to-Frequency Converter, TAOS038E (September 2007), Operating Characteristics, p.2
 audience: [human, agent]
 
 # ---- CONSUMPTION TIER: the composition recipe (LINKS to existing KB primitives) ----
@@ -77,12 +79,12 @@ runnable_code:
   examples_zip: "P2AN004-src.zip"        # published beside the PDF
   recipes:
     - {id: rc-decay-reader,     file: rc-decay-reader.spin2,     note: "R1 — time a capacitor's discharge through a resistive/capacitive sensor (P_HIGH_TICKS)"}
-    - {id: light-to-freq-reader, file: light-to-freq-reader.spin2, note: "R2 — reciprocal frequency counter turns a TSL235R's output frequency into an irradiance. Do not copy its counter start (two PINSTART calls: start both pins together, see r2_reciprocal), its wait on IN with no timeout, or its fraction print, which shows x.05 as x.5: print two digits"}
+    - {id: light-to-freq-reader, file: light-to-freq-reader.spin2, note: "R2 — reciprocal frequency counter turns a TSL235R's output frequency into an irradiance. Do not copy its counter start (two PINSTART calls: start both pins together, see r2_reciprocal) or its fraction print, which shows x.05 as x.5: print two digits. Its wait on IN has no timeout: with no input signal it never returns"}
     - {id: quadrature-knob,     file: quadrature-knob.spin2,     note: "R3 — drop-in encoder knob (detent normalize, preset, clamp, debounced button) with a two-jumper self-test"}
   toolchain: "pnut-ts, _clkfreq = 200_000_000; all three recipes use debug() so compile with -d"
 
 key_parameters:
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES (%10001, %01011, %10101, %10111); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics (PLL row), p.48; measurement_ceiling, counts to clkfreq/2: EF-425"
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES (%10001, %01011, %10101, %10111); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics (PLL row), p.48; measurement_ceiling, counts to clkfreq/2: EF-425; r2_tsl235r: TAOS TSL235R Light-to-Frequency Converter, TAOS038E (September 2007), Description (output frequency proportional to irradiance), p.1, and Operating Characteristics, p.2"
   r1_mode: "P_HIGH_TICKS (%10001) — Z = duration of the high state in clocks; IN raised on the high->low crossing only; RC_MODE = P_HIGH_TICKS | P_SCHMITT_A | P_OE | P_LOW_FLOAT"
   r1_mechanism: "pinh charges the node through the circuit's series resistor; pinf (DIR low) resets the accumulator; pinl (OUT=0, DIR high) floats the pin via P_LOW_FLOAT and starts timing; RDPIN reads the latched high-tick count. us = clocks / (clkfreq / 1_000_000)"
   r2_reciprocal: "the frequency is computed from the period count and the elapsed clocks (MULDIV64(periods, clkfreq, ticks)); P_COUNTER_TICKS on SIG_PIN (default-local A/B) + P_COUNTER_PERIODS on SIG_PIN+1 routed back one pin (P_MINUS1_A | P_MINUS1_B) over the same X window; both raise IN when the period-aligned window closes. Configure both pins with DIR low (PINFLOAT, then WRPIN, WXPIN and WYPIN), then raise both DIR bits with one PINLOW(SIG_PIN ADDPINS 1). Two PINSTART calls start the two windows at different times"
@@ -96,24 +98,26 @@ prerequisites:
   - "P2 32-bit integer / fixed-point model (no floating-point hardware)"
 
 gotchas:
-  source: "Pin-drive semantics from the Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Modes (Pin Mode Legend), p.24 (documentary, and the authority for the pin-drive statements here; EF-063 and EF-064 corroborate the mechanism only incidentally, as rig apparatus for a streamer-fed DAC %TT finding and a streamer pin-placement finding; neither is a drive-strength finding); A/B input selectors from Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (the %AAAA and %BBBB input selectors), and SMART PIN MODES, %10101 to %10111 (the window closes only when a period completes); EF-017 (an input that never rises leaves the window open and IN low); EF-277 (the OUT-bit selector reads high only with DIR high)"
+  source: "Pin-drive semantics from the Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Modes (Pin Mode Legend), p.24; A/B input selectors from Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (the %AAAA and %BBBB input selectors), and SMART PIN MODES, %10101 to %10111 (the window closes only when a period completes); EF-017 (an input that never rises leaves the window open and IN low); EF-277 (the OUT-bit selector reads high only with DIR high); EF-278 (the own-OUT selector, two cogs, one pin, model fitted after the reading); the TSL235R item: TAOS TSL235R Light-to-Frequency Converter, TAOS038E (September 2007), Absolute Maximum Ratings, Recommended Operating Conditions, Electrical Characteristics and Operating Characteristics, p.2, and APPLICATION INFORMATION, Power-supply considerations, p.5"
   items:
     - flag: pitfall
       text: "To measure one signal on its own pin, use the bare mode constant: the A and B inputs both default to this pin's read state. Add P_MINUS1_A | P_MINUS1_B when the signal is on the pin below (the reciprocal-periods cell), or P_PLUS1_B when B is on the pin above (quadrature)."
     - flag: pitfall
       text: "An RC-discharge measurement uses P_LOW_FLOAT. The low side's drive is a selectable rung of the same eight-rung ladder as the high side, and Float is one of those rungs: with it selected, when OUT goes low the pin stops driving and the capacitor discharges through the sensor. With any other low-side rung the pin drives the node toward ground."
     - flag: pitfall
-      text: "An open sensor, or too short a charge, hangs a poll loop that waits on a high-to-low crossing: if the node never falls, IN is never raised and the RDPIN is never reached. The symptom is a hang, not a maximum reading. The frequency counter hangs the same way with no input signal: its window never closes, so a test for ticks = 0 after the wait is never reached. Give every wait on IN a timeout."
+      text: "An open sensor, or too short a charge, hangs a poll loop that waits on a high-to-low crossing: if the node never falls, IN is never raised and the RDPIN is never reached. The symptom is a hang, not a maximum reading. The frequency counter hangs the same way with no input signal: its window never closes, so a test for ticks = 0 after the wait is never reached. A PASM2 wait for an event can be bounded: a SETQ right before a WAITSEx supplies a CT target that ends the wait (with WC, C is set if it timed out)."
     - flag: pitfall
-      text: "P_PLUS1_B reads the B input from 'relative +1 pin's read state', so a quadrature encoder's B line must sit on the pin immediately above A -- or pick the routing modifier that matches the wiring (the selectors cover relative -3..+3 and this pin's OUT bit, which reads high only while the pin's DIR is high too)."
+      text: "P_PLUS1_B reads the B input from 'relative +1 pin's read state', so a quadrature encoder's B line must sit on the pin immediately above A -- or pick the routing modifier that matches the wiring (the selectors cover relative -3..+3 and this pin's OUT bit). In the logic and Schmitt pin modes the selector reads this pin's OUT bit only while its DIR is high. Set DIR and OUT from the same cog."
     - flag: tip
       text: "Detent normalization is a property of the encoder, not of the P2: a 4-counts-per-detent encoder needs the count shifted right by 2, an un-detented one needs no shift."
     - flag: hardware
-      text: "Take sensor-specific electrical figures (supply range, dark output, decoupling) from the sensor's own datasheet, the TSL235R-LF Light-to-Frequency Converter Datasheet."
+      text: "TSL235R: supply 2.7 to 5.5 V (absolute maximum 6 V); decouple its power lines with a 0.01 to 0.1 uF capacitor with short leads close to the part; dark output 0.4 Hz typical, 10 Hz maximum (5 V supply, 25 C). Powered from 5 V its high output is at least 4 V (at 4 mA of load), and P2 I/O pins are 3.3 V logic, not 5 V tolerant (architecture/io_pin_timing.yaml)."
 
 sources:
   - "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, measurement modes %10001 (P_HIGH_TICKS), %10101 (P_COUNTER_TICKS), %10111 (P_COUNTER_PERIODS), %01011 (P_QUADRATURE), and the A/B input routing modifiers (period = A-input rise to B-input rise)"
   - "Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Methods (PINSTART, WRPIN, RDPIN, MULDIV64, and the pin-control methods pinh/pinl/pinf/pinw/pinread)"
+  - "summary (the sensor's typical output) and the TSL235R gotcha (supply, decoupling, dark output, output high level): TAOS TSL235R Light-to-Frequency Converter, TAOS038E (September 2007), Absolute Maximum Ratings, Recommended Operating Conditions, Electrical Characteristics and Operating Characteristics, p.2; APPLICATION INFORMATION, Power-supply considerations, p.5"
+  - "the bounded event wait: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), EVENTS"
 
 community_examples:
   - "OBEX #2831 P2_rctime (phonoclese) — an RC-decay reader, incl. a REGEXEC background-ISR pattern (org $1B0, RETI1)"

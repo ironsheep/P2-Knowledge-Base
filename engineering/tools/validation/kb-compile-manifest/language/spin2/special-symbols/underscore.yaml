@@ -12,3 +12,13 @@ blocks:
     compile: fragment
     wrap: spin2-method
     assumes: [mask]
+  - at: examples[2]
+    fp: "16fc81af5c5a8c94"
+    compile: fragment
+    wrap: spin2-method
+    assumes: [b, method2()->2/0]
+  - at: examples[3]
+    fp: "8731d40741c7190e"
+    compile: fragment
+    wrap: spin2-method
+    assumes: [e, method5()->5/0]

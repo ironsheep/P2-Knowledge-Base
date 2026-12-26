@@ -23,10 +23,10 @@ description: >-
   After a SETPAT D,S the flag is set when the condition selected by the C and Z
   values at SETPAT becomes true: (INA & D) != S with C=0 and Z=0; (INA & D) == S
   with C=0 and Z=1; (INB & D) != S with C=1 and Z=0; (INB & D) == S with C=1 and
-  Z=1. A condition that is already true when SETPAT executes does not set it, and
-  one that stays true does not set it again after it is cleared, so WAITPAT does
-  not return merely because the pins match; to act on the present pin state, read
-  INA or INB.
+  Z=1. A condition that is already true when SETPAT executes does not set it. Do
+  not count on one that stays true to set it again after it is cleared, or on
+  WAITPAT returning merely because the pins match; to act on the present pin state,
+  read INA or INB.
   It is cleared by SETPAT, POLLPAT, WAITPAT, JPAT and JNPAT. A COGINIT of a cog
   that has already run keeps the flag; SETPAT clears it.
 flags_affected:
@@ -45,7 +45,7 @@ sources:
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, WAITPAT, pp.141-142 (Result line, WC / WZ / WCZ parameter, encoding row 000011000 / 000100100, write none, C and Z Timeout Abort, 2+ clocks, Related list, wait-then-clear explanation, SETQ timeout, C and Z set if a timeout occurred before the event and cleared if the event occurred before the timeout, pipeline stalled during a wait, set condition and clearing list)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (WAITxxx waits for the event flag and then clears it unless it is set again by the event sensor; a SETQ right before supplies a future CT target that ends the wait prematurely, and with WAITxxx WC, C is set if the timeout occurred before the event and otherwise cleared; POLLPAT / WAITPAT event flag: cleared on SETPAT, set by the SETPAT match or mismatch condition on INA or INB, also cleared on POLLPAT / WAITPAT / JPAT / JNPAT), and instruction encoding listing (EEEE 1101011 CZ0 000011000 000100100 WAITPAT {WC/WZ/WCZ})"
   - "EF-020 (SETQ plus WAITSEx releases on whichever of event and timeout comes first and reports it in C, and with no SETQ a WCZ wait clears C and Z; the ledger states the mechanism is shared by the wait family)"
-  - "EF-193, EF-194 (the flag is raised when the condition goes from false to true; an already-true or continuing condition raises nothing)"
+  - "EF-193, EF-194 (the flag is raised when the condition goes from false to true; an already-true condition raises nothing; a continuing one set nothing within 32 clocks)"
   - "EF-216 (COGINIT of a cog that has run keeps the flag)"
 documentation_level: comprehensive
 last_updated: '2025-09-19'

@@ -7,6 +7,10 @@ description: >-
   and toggles their output level(s) to the opposite state. All other pins are left
   unchanged.
 
+  Cogs' DIR and OUT bits are OR'd: clearing DIR clears only this cog's bit and
+  another cog can still drive; where both cogs hold DIR high the pin takes each
+  cog's DIR AND OUT, ORed, so a high from either wins.
+
   Dest[5:0] indicates the pin number (0-63). For a range of pins, Dest[5:0] indicates
   the base pin number (0-63) and Dest[10:6] indicates how many contiguous pins beyond
   the base should be affected (1-31).
@@ -21,8 +25,8 @@ description: >-
 
   A prior SETQ overrides Dest[10:6], with the low five bits of its value, only
   when it immediately precedes FLTNOT (an ALTx, or the AUGD that ##Dest adds, between
-  keeps the override). With any other instruction between them, even a cancelled
-  or skipped one, FLTNOT uses its own Dest[10:6]. Write the SETQ directly before FLTNOT.
+  keeps the override). With any other instruction between them, even one cancelled
+  by its condition or by SKIP, FLTNOT uses its own Dest[10:6]. Write the SETQ directly before FLTNOT.
 
   On a pin in a smart pin mode, the DIR = 0 written here holds the smart pin in
   reset; it does not disable an output that %TT in WRPIN enables. In some smart pin
@@ -64,6 +68,7 @@ encoding_notes:
 - New DIRx state is not data-forwarded; the next pipelined instruction sees the old state. Put any instruction that reads or modifies DIRx at least two instructions after FLTNOT.
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, FLTNOT, p.85"
 sources:
+  - "cogs' DIR and OUT bits are OR'd: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS; P2 hardware verification, EF-105, EF-277, EF-278"
   - "P2 Instructions v35 - Rev B/C Silicon, row 372 (FLTNOT {#}D {WCZ}: toggle OUT bits of pins D[10:6]+D[5:0]..D[5:0], DIR bits = 0; wraps within OUTA/OUTB; prior SETQ overrides D[10:6]; C,Z = OUT bit; write DIRx* + OUTx; 2 clocks)"
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, FLTNOT, p.85 (encoding table and footnote 1; Dest[5:0], Dest[10:6], the 9-bit literal range of Dest[8:6], ##Dest, the wrap within DIRA or DIRB and OUTA or OUTB, DIRL followed by OUTNOT, C and Z set to the original OUTx base bit, 2 clocks)"
   - "description (prior SETQ overrides D[10:6]): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), list of changes (DIRx/OUTx/FLTx/DRVx span of pins, +D[10:6]; prior SETQ overrides D[10:6]); the manual's FLTNOT text says a SETQ immediately preceding substitutes its Dest[4:0] in place of value bits[10:6]"

@@ -8,11 +8,20 @@ implementation: |
     long mailbox_data
     long mailbox_result
     
-  PUB send_command(cmd, data) : result
+  PUB send_command(cmd, data) : result    ' one calling cog at a time (more: lock it); cmd <> 0
     mailbox_data := data
     mailbox_cmd := cmd
-    repeat while mailbox_cmd
+    repeat while mailbox_cmd              ' needs consumer_loop() running in another cog
     result := mailbox_result
+
+  PRI consumer_loop()                     ' run in another cog (COGSPIN)
+    repeat
+      if mailbox_cmd
+        mailbox_result := handle_command(mailbox_cmd, mailbox_data)
+        mailbox_cmd := 0
+
+  PRI handle_command(cmd, data) : result  ' yours: do the work of cmd
+    result := data
 resources:
   memory: "12+ bytes per mailbox"
   locks: "optional"
@@ -24,12 +33,13 @@ status: "superseded"
 superseded_by: "non-blocking latest-wins command mailbox: p2kbSpin2Spin2LatestWinsMailbox"
 
 note: >
-  This is the minimal BLOCKING mailbox — the sender busy-waits on
-  `repeat while mailbox_cmd`, which stalls a real-time loop. For control-loop
-  use, prefer the non-blocking latest-wins mailbox (args-first, seq-bumped-
-  last, with a seq/ack handshake). The seam this realizes is a data-flow
-  contract. Kept resolving for reference and existing inbound links.
+  This is the minimal BLOCKING mailbox: send_command() waits on
+  `repeat while mailbox_cmd`, so the calling cog does nothing else until the other
+  cog has carried the command out. The non-blocking latest-wins mailbox (args first,
+  seq bumped last, with a seq/ack handshake) does not wait:
+  p2kbSpin2Spin2LatestWinsMailbox. The seam this realizes is a data-flow contract.
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, VAR, REPEAT, Built-In Methods (COGSPIN)"
 
 see_also:
   - "Force 2 — data-flow contracts (the seam this realizes): p2kbArchDataFlowContracts"
-  - "Latest-wins command mailbox, non-blocking (the recommended replacement): p2kbSpin2Spin2LatestWinsMailbox"
+  - "Latest-wins command mailbox, the non-blocking form: p2kbSpin2Spin2LatestWinsMailbox"

@@ -17,32 +17,32 @@ flags_affected:
   C: No effect
   Z: No effect
 documentation_level: comprehensive
-documentation_source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST SEQUENTIAL FIFO INTERFACE (waiting and no-wait RDFAST forms); Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.154 (RDFAST clocks: 2 or WRFAST finish + 10...17); hardware-verified on Rev C silicon: the 10-17 clock waiting form and the 8-15 clock no-wait first-read window (EF-073); the 16-clock spacing and the read and write widths covered (EF-074, EF-077, EF-084, EF-086, EF-087, EF-088; spacing tested with WAITX and NOPs only)"
+documentation_source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST SEQUENTIAL FIFO INTERFACE (waiting and no-wait RDFAST forms); Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.154 (RDFAST clocks: 2 or WRFAST finish + 10...17); hardware-verified on Rev C silicon: the 10-17 clock waiting form and the 8-15 clock no-wait first-read window (EF-073); the 16-clock spacing and the read and write widths covered (EF-074, EF-077, EF-084, EF-086, EF-087, EF-088; spacing tested with WAITX and NOPs only); the RDLONG beside a pulling streamer: EF-302"
 examples:
 - name: Fast Checksum Calculation
   description: Verify application checksum by summing FIFO-read longs
   code: "' Verify application checksum\n        rdfast  #0, #0                  ' Sum\
-    \ all application longs\n        rep     #2, app_longs2\n        rflong  x\n\
+    \ all application longs\n        rep     #2, app_longs2      ' a count of 0 repeats forever\n        rflong  x\n\
     \        add     app_sum, x        wz    ' z=1 if verified\n"
-  source: "Parallax SPI Flash Programmer and Boot Loader v51, Loader, Verify application checksum"
+  source: "Parallax SPI Flash Programmer and Boot Loader v51, Loader, Verify application checksum; a REP count of 0: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION REPEATING"
 - name: Block Copy with FIFO
   description: Fast block copy using FIFO for reading
   code: "' Copy block using FIFO read and sequential write\n        rdfast  #0, source_addr\
     \          ' Start FIFO read\n        mov     ptrb, dest_addr          ' Destination\
-    \ pointer\n        mov     count, block_size\n        \n.copy   rflong  temp \
+    \ pointer\n        mov     count, block_size   wz\nif_z    jmp     #.done                  ' Nothing to copy\n        \n.copy   rflong  temp \
     \                    ' Read via FIFO\n        wrlong  temp, ptrb++           \
-    \  ' Write and increment\n        djnz    count, #.copy\n"
+    \  ' Write and increment\n        djnz    count, #.copy\n.done\n"
 - name: CRC Calculation
   description: Calculate CRC over memory region
   code: "' CRC-16 calculation over data\n        rdfast  #0, data_addr           \
     \ ' Start FIFO\n        mov     crc, ##$FFFF             ' Initial CRC value\n\
-    \        mov     count, data_length\n        \n.crc_loop\n        rfbyte  data\
+    \        mov     count, data_length  wz\nif_z    jmp     #.crc_done              ' No data\n        \n.crc_loop\n        rfbyte  data\
     \                     ' Get next byte\n        xor     crc, data             \
     \   ' XOR with CRC low byte\n        mov     bit_count, #8            ' Process\
     \ 8 bits\n        \n.bit_loop\n        shr     crc, #1             wc   ' Shift\
     \ right, get bit\nif_c    xor     crc, ##$A001             ' Apply polynomial\
     \ if bit set\n        djnz    bit_count, #.bit_loop\n        djnz    count, #.crc_loop\n\
-    \        \n        xor     crc, ##$FFFF             ' Final XOR\n        ret\n"
+    \        \n.crc_done\n        xor     crc, ##$FFFF             ' Final XOR\n        ret\n"
 related_instructions:
 - RFBYTE: Read byte via FIFO
 - RFWORD: Read word via FIFO
@@ -59,6 +59,7 @@ notes:
 - "Wrapping requires a long-aligned start address (S ends in %00), since there is no extra cycle in which to read a portion of a long in an extra hub RAM slice."
 - "D and S layout: D[31] = no-wait flag; D[13:0] = %00_0000_0000_0000 for limited reading (no wrap) or %BB_BBBB_BBBB_BBBB for a wrapping block count; S[19:0] = start address, with S[1:0] = %00 when wrapping."
 - "The FIFO serves one of hub execution, streamer use or software use at a time."
+- "While the streamer is pulling data from hub through the FIFO, it can make a single RDLONG take longer (8 or 16 clocks at one long every 2 clocks). A SETQ block also takes longer then; its clocks with the FIFO idle: language/pasm2/concepts/setq_block_ops.yaml (performance)."
 
 silicon_errata:
   no_wait_rdfast_releases_next_hub_op:

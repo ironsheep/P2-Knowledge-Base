@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: implementation
-    fp: "530918c2e7b99037"
+    fp: "1ae064878b0a2180"
     compile: fragment
     wrap: spin2-top
     assumes: [write_block()->1/2]

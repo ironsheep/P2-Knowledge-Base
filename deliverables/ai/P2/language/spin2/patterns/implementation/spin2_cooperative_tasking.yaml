@@ -4,16 +4,17 @@ version_directive: "{Spin2_v47}"
 source: "Parallax Propeller 2 Spin2 Language Documentation v55, Document Status (v47: cooperative multitasking, up to 32 tasks per cog) and Spin2 version directive; Spin2 interpreter v55, TASKSPIN; EF-023; EF-120 (COGSPIN result with no cog free)"
 description: |
   Multiple cooperative tasks (coroutines) running inside ONE cog, sharing one bus or
-  resource, each at its own cadence. This is the resolution of the Force 1 x Force 3
-  tension: when several devices on one bus want different cadences (servos 50 Hz, IMU
-  100 Hz, battery 1 Hz), Force 1 forbids splitting the bus across cogs, so the cadences
-  are separated as tasks WITHIN the single owning cog instead.
+  resource, each at its own cadence. Several devices on one bus may want different cadences
+  (servos 50 Hz, IMU 100 Hz, battery 1 Hz): here the cadences are separate tasks WITHIN the
+  one cog that drives the bus, not separate cogs. In the KB's decomposition method this is
+  the Force 1 x Force 3 case.
   A cog runs up to 32 tasks, and the code that launches the others is one of them. Each
-  task yields with tasknext(); a task always COMPLETES its bus transaction before
-  yielding, so the bus stays coherent with no lock.
+  task yields with tasknext(); here each task calls it only after its bus writes are done, so
+  no sibling task runs in the middle of them and no lock is needed between the tasks, provided
+  the methods it calls for that work do not call tasknext() themselves.
 
   REQUIRES the {Spin2_v47} version directive (or a later version) before any code in the
-  source file; putting it on the first line is the simple habit. Without it the compiler
+  source file. Without it the compiler
   does not recognize TASKSPIN and TASKNEXT.
 
   Launch sibling tasks with taskspin(NEWTASK, ...); one routine becomes the steady-state
@@ -26,7 +27,7 @@ description: |
 
 when_use:
   - "One bus / shared resource must serve multiple cadences (one owner, many rates)"
-  - "Force 1 forbids splitting the resource but Force 3 wants the cadences separated"
+  - "Several cadences must stay in the one cog that drives the bus (the Force 1 x Force 3 case, see see_also)"
   - "Cooperative (not preemptive) concurrency is acceptable -- tasks yield voluntarily"
 
 implementation: |
@@ -72,6 +73,8 @@ implementation: |
     repeat
       if (getct() - nextFrameCt) >= 0
         nextFrameCt += frameTicks
+        if (getct() - nextFrameCt) >= 0             ' a whole frame late: start the schedule afresh
+          nextFrameCt := getct() + frameTicks
         advanceFrame()                              ' completes ALL its bus writes...
       tasknext()                                    ' ...BEFORE yielding -> bus stays coherent, no lock
 
@@ -81,6 +84,8 @@ implementation: |
     repeat
       if (getct() - nextSenseCt) >= 0
         nextSenseCt += senseTicks
+        if (getct() - nextSenseCt) >= 0             ' a whole period late: start the schedule afresh
+          nextSenseCt := getct() + senseTicks
         refreshAttitude()                           ' a different cadence, same bus
       tasknext()
 
@@ -90,12 +95,12 @@ implementation: |
       tasknext()
 
 anti_patterns:
-  - "Adding a SECOND cog on the same bus to get a second cadence -- violates Force 1 (no hardware arbitrates the bus, so the two cogs' transactions can collide)."
+  - "Adding a SECOND cog on the same bus to get a second cadence -- the DIR and OUT bits of all cogs are OR'd before they reach the pins, so the pins do not keep the two cogs' transactions apart."
   - "A loop or a wait (WAITMS, an unbounded poll) with no tasknext() in it -- no other task in the cog runs until it ends."
   - "Two tasks sharing one stack array -- give every task its own."
-  - "A stack that is too small -- nothing checks for overflow; it overwrites the variables declared after it, here the next task's stack. Measure the high-water mark."
+  - "A stack that is too small -- nothing checks for overflow; it overwrites the variables declared after it, here the next task's stack. application-notes/p2an006-sizing-cog-task-stacks.yaml shows how to measure how much a stack uses."
   - "Yielding (tasknext) in the MIDDLE of a bus transaction -- another task can interleave and corrupt the protocol; always complete the transaction first."
-  - "Using cooperative tasks for a hard-real-time cadence that cannot tolerate a sibling's worst-case run time between yields -- then the device does not truly share the timing domain; re-cut it onto its own cog or smart pin."
+  - "A cadence that cannot wait for the other tasks -- a task here starts its work only after the others reach tasknext(), so it can start late by as long as they run between yields."
 
 resources:
   memory: "one stack per task (size TASK_STACK_LONGS for the deepest call chain, e.g. CORDIC IK)"
@@ -117,5 +122,5 @@ related:
 
 see_also:
   - "The Force 1 x Force 3 tension this resolves: p2kbArchRateAdaptation"
-  - "Force 1 -- one owning cog per bus (why you cannot split it): p2kbArchResourceOwnership"
+  - "Force 1 -- one owning cog per bus: p2kbArchResourceOwnership"
   - "Where this is chosen in the routine (step 5): p2kbArchFirstContactProcedure"

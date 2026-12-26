@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: usage_pattern.code
-    fp: "20acf701290d2991"
+    fp: "30408ba6f0e61ec0"
     compile: fragment
     wrap: pasm2-dat
     assumes: [buffer_addr=con, frequency_value=con, mode_command=con, next_command=con]

@@ -48,7 +48,7 @@ syntax_variants:
 - 'CALL #\Addr'
 - CALL Dest {WC|WZ|WCZ}
 timing:
-  cycles: '4 to a cog or LUT target; 13...20 to a hub target'
+  cycles: '4 from cog or LUT code to a cog or LUT target; 13...20 to a hub target'
   type: variable
   notes: "A branch to a hub address that is not long-aligned can take one more clock: where timing matters, put ALIGNL before each hub branch target."
 notes:

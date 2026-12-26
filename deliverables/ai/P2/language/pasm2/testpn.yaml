@@ -55,10 +55,12 @@ sources:
   - "P2 Instructions v35 - Rev B/C Silicon, rows 342, 344, 346 and 348 (TESTPN {#}D with WC/WZ, ANDC/ANDZ, ORC/ORZ, XORC/XORZ: test !IN bit of pin D[5:0] and write, AND, OR or XOR it into C/Z; 2 clocks)"
   - "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin & Smart Pin Instructions, p.40 (TESTPN {#}D with WC/WZ, ORC/ORZ, ANDC/ANDZ and XORC/XORZ, 2 clocks)"
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, TESTP / TESTPN, p.136 (the four TESTPN syntax lines, Result line, Dest and required-effect parameters, the four TESTPN encoding rows 001000001 / 001000011 / 001000101 / 001000111, write none, C and Z columns, 2 clocks, Related TESTB and TESTBN, Dest[5:0] pin number 0-63, the WC/WZ, ANDC/ANDZ, ORC/ORZ and XORC/XORZ explanations)"
+  - "notes (one 2-clock instruction before the first TESTPN after an acknowledge): EF-342 (run with TESTP); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), I/O PIN TIMING (TESTP / TESTPN read the pin state registered two clocks before the instruction starts, fresher than the INx registers, which reflect the pins registered three clocks before; TESTPN {#}D reads pin D bit in !INx and affects C or Z), SMART PINS (in smart pin modes the IN bit serves as a flag), and instruction encoding listing (EEEE 1101011 CZL DDDDDDDDD 001000001 / 001000011 / 001000101 / 001000111 TESTPN D/#, and the same four codes for DIRH, DIRNC, DIRNZ and DIRNOT D/# {WCZ}, used by encoding_notes)"
 documentation_level: comprehensive
 notes:
 - On a pin in a smart-pin mode the IN bit that TESTPN inverts serves as a flag. See architecture/smart_pins.yaml
+- "After WRPIN, AKPIN, RDPIN, WYPIN or WXPIN to a smart pin whose IN is high, put one 2-clock instruction before the first TESTPN of that pin: a test started 2 clocks after can still see IN high."
 encoding_notes:
 - "TESTPN uses the S-field codes 001000001 (WC or WZ), 001000011 (ANDC or ANDZ), 001000101 (ORC or ORZ) and 001000111 (XORC or XORZ), the same codes as DIRH, DIRNC, DIRNZ and DIRNOT. They are separate instructions that take different effects: TESTPN requires one of the eight effects, and the DIRx instructions take no effect or WCZ."
 last_updated: '2025-09-19T16:04:16.995105'

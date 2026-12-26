@@ -215,8 +215,7 @@ pitfalls:
       x := 10      ' Assignment
 
   - pitfall: "missing_else"
-    description: "Forgetting ELSE in ELSEIF chains"
-    consideration: "Always consider if final ELSE is needed"
+    description: "Without ELSE, no branch runs when every condition is false"
 
   - pitfall: "indentation_errors"
     description: "A statement indented less than the body ends the IF block; a statement indented more than the first body line stays in the block"
@@ -229,9 +228,10 @@ pitfalls:
         statement1
         statement2       ' Same indent - both in IF block
 
-  - pitfall: "deeply_nested_conditionals"
-    description: "Deeply nested conditionals are hard to read and maintain"
-    wrong: |
+alternatives:
+  - alternative: "deeply_nested_conditionals"
+    description: "The second form reaches the same calls with early returns and less nesting, when nothing follows the block in the method"
+    first_form: |
       IF a > 0
         IF b > 0
           IF c > 0
@@ -245,8 +245,8 @@ pitfalls:
             do_fourth()
       ELSE
         handle_non_positive_a()
-    correct: |
-      ' Use early returns or CASE to flatten
+    second_form: |
+      ' The same choices with early returns
       IF a <= 0
         handle_non_positive_a()
         RETURN
@@ -265,10 +265,9 @@ pitfalls:
 
 performance:
   evaluation_order: "Conditions are evaluated top to bottom; the first IF/ELSEIF whose condition is non-zero (IFNOT/ELSEIFNOT: zero) runs. AND/OR evaluate both operands, left first."
-  optimization_tips:
-    - "Put most likely condition first in ELSEIF chains"
-    - "Use CASE for multiple equality tests on same variable"
-    - "Consider lookup tables for complex mappings"
+  alternatives:
+    - "CASE compares one target against a list of matches (language/spin2/constructs/case.yaml)"
+    - "LOOKUP and LOOKDOWN map between an index and a list of values (language/spin2/concepts/table_lookup.yaml)"
 
 related:
   - language/spin2/constructs/case.yaml

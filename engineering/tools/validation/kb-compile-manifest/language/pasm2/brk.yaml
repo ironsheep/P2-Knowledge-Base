@@ -3,16 +3,13 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "d02e6bbb9e28a538"
-    compile: fragment
-    wrap: pasm2-dat
-    assumes: [value, limit, LIMIT_EXCEEDED=con]
+    fp: "d2c0677f4de4fb29"
+    compile: program
   - at: examples[1].code
-    fp: "d8e4e90e369cbb57"
+    fp: "26fe3fa96f1b3fcf"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [state]
   - at: examples[2].code
-    fp: "b41bbd13fb7484ef"
+    fp: "a398a752d6482885"
     compile: fragment
     wrap: pasm2-dat

@@ -19,8 +19,9 @@ result: >-
 parameters:
 - Dest is a register containing the signed value to limit to a maximum of signed
   Src, and is where the result is written.
-- Src is a register, 9-bit literal, or 32-bit augmented literal whose signed
-  value is the upper limit to force upon Dest.
+- "Src is a register, 9-bit literal, or 32-bit augmented literal whose signed
+  value is the upper limit to force upon Dest. A #literal is 0..511; use
+  ##Value for a negative limit."
 - WC, WZ, or WCZ are optional effects to update flags.
 flags_affected:
   C: Set if limit was enforced

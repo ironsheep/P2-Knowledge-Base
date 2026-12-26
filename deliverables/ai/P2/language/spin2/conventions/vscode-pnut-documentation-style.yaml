@@ -5,8 +5,7 @@ source: "Parallax Propeller 2 Spin2 Language Documentation v55, Comments"
 summary: >-
   Spin2 has two documentation-comment forms, a double apostrophe and double braces,
   and two ordinary-comment forms, a single apostrophe and single braces. Comment text in
-  either documentation form goes into the documentation file; text in the ordinary forms
-  does not.
+  either documentation form goes into the documentation file.
 
 description: |
   Text in the two documentation forms goes into the documentation file. For layout

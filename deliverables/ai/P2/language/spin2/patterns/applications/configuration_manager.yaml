@@ -3,21 +3,30 @@ when_use:
   - "System settings storage"
   - "Runtime configuration"
 implementation: |
+  CON
+    CONFIG_LONGS = 8
+    DEFAULT_BAUD = 115_200
+    DEFAULT_PINS = 0
+
   DAT
-    config_data
-      long DEFAULT_BAUD
-      long DEFAULT_PINS
-      byte "DeviceName", 0
-      
+    config_data   long DEFAULT_BAUD, DEFAULT_PINS, 0[CONFIG_LONGS - 2]
+
   PUB load_config(addr) : success
-    longmove(@config_data, addr, 32)
-    success := validate_config()
-    
+    ' addr: hub address of CONFIG_LONGS longs; a block that fails the check is not copied
+    success := validate_config(addr)
+    if success
+      longmove(@config_data, addr, CONFIG_LONGS)
+
   PUB get_setting(index) : value
-    value := long[@config_data][index]
+    if index +< CONFIG_LONGS
+      value := long[@config_data][index]
+
+  PRI validate_config(addr) : ok
+    ok := long[addr][0] > 0                ' your checks: here, a baud rate above 0
 resources:
-  memory: "128+ bytes"
-  storage: "EEPROM/Flash"
+  memory: "CONFIG_LONGS longs of DAT"
+  storage: "hub RAM only (DAT); saving to and loading from EEPROM or flash is your own code"
 combines_with:
   - "data_logger"
   - "error_handling"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, DAT, Built-In Methods (LONGMOVE: a count of longs), Operators (+<)"

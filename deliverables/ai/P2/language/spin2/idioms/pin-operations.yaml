@@ -23,12 +23,12 @@ idioms:
 
   - name: pin_float
     pattern: "pinfloat({pin})"
-    description: Set DIR low, which stops driving a pin that has no smart pin mode
+    description: Clear this cog's DIR bit, which stops this cog driving a pin that has no smart pin mode (another cog can still drive it)
     examples:
       - "pinfloat(apin)"
       - "pinfloat(pin_rst)"
       - "pinfloat(0)"
-    context: "The pin's WRPIN mode stays set. A smart pin is held in reset while DIR is low, and with P_OE in its mode it still drives the pin: use PINCLEAR to release it, which also clears the mode"
+    context: "The pin's WRPIN mode stays set. A smart pin is held in reset while DIR is low, and with P_OE in its mode it still drives the pin: use PINCLEAR to release it, which also clears the mode. PINCLEAR clears only this cog's DIR and OUT"
 
   - name: smart_pin_start
     pattern: "pinstart({pin}, {mode}, {x}, {y})"
@@ -41,7 +41,7 @@ idioms:
 
   - name: pin_range_access
     pattern: "pin<action>({top}..{bottom})"
-    description: Operate on a range of pins with one call; the range is written Top..Bottom
+    description: Operate on a range of pins with one call; the range is written Top..Bottom and stays inside P0..P31 or P32..P63 (it wraps within that block)
     examples:
       - "value := pinread(7..0)"
       - "pinlow(15..8)"
@@ -64,4 +64,4 @@ related:
   - language/spin2/methods/pinclear.yaml
   - language/spin2/methods/pintoggle.yaml
 
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, Pin Methods (PINLOW, PINHIGH, PINTOGGLE, PINFLOAT, PINREAD, PINWRITE, PINSTART: DIR=0, WRPIN, WXPIN, WYPIN, DIR=1; PINCLEAR) and pinfields (Top..Bottom); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (DIR low holds a smart pin in reset; %TT: in a smart pin mode the output is enabled or disabled regardless of DIR)"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Pin Methods (PINLOW, PINHIGH, PINTOGGLE, PINFLOAT, PINREAD, PINWRITE, PINSTART: DIR=0, WRPIN, WXPIN, WYPIN, DIR=1; PINCLEAR) and pinfields (Top..Bottom); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (DIR low holds a smart pin in reset; DIR and OUT bits are OR'd over the cogs; %TT: in a smart pin mode the output is enabled or disabled regardless of DIR)"

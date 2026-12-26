@@ -6,6 +6,12 @@ description: |
 syntax: |
   REPEAT UNTIL condition
     statements
+  REPEAT
+    statements
+  UNTIL condition      ' on its own line at REPEAT's indentation: the body runs at least once
+related:
+  - language/spin2/constructs/repeat.yaml
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, REPEAT"
 examples:
   - |
     REPEAT UNTIL sensor_triggered

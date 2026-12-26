@@ -7,11 +7,11 @@ description: |
 
 selection_criteria:
   use_when:
-    - "Messages must still arrive when one link is down"
+    - "A kind of message needs a second link to go by when the first is down"
     - "Two kinds of traffic belong on different links, such as commands on one and logs on the other"
   avoid_when:
-    - "One link is enough: use language/spin2/patterns/applications/single_communication.yaml"
-    - "The two links go to different partners that share nothing: use one single_communication loop for each"
+    - "One link is enough and this device only answers requests: use language/spin2/patterns/applications/single_communication.yaml"
+    - "The two links go to different partners that share nothing, and this device only answers each one: use one language/spin2/patterns/applications/single_communication.yaml loop for each"
 
 implementation_template: |
   ' "radio_link" and "wire_link" are placeholders. Both offer the same methods, none of which waits:
@@ -132,14 +132,14 @@ implementation_template: |
     ' act on the message here
 
 design_rules:
-  - "When both links are down, put the outputs in a safe state after a time limit, as check_link() does in language/spin2/patterns/applications/single_communication.yaml."
-  - "An accepted send means queued, not delivered. For a command that must arrive, have the partner answer with the session and the message number, also when is_new() drops the message as a second copy. Send the same number again until the answer comes, and hold back newer messages meanwhile: is_new() drops a number more than 31 behind the newest."
+  - "This template does nothing to outputs when both links are down; check_link() in language/spin2/patterns/applications/single_communication.yaml puts a setpoint back to a safe value when its host goes quiet."
+  - "An accepted send means queued, not delivered: this template sends no answer and sends nothing again. is_new() drops a message that arrives more than 31 numbers behind the newest."
+  - "watch_link() starts a link that is down again only once every RETRY_PERIOD_MS, which is set longer than the slowest link needs to connect."
+  - "watch_link() runs for both links on every pass; up[] is set only there, so nothing is ever sent on a link that is not watched; receive_from() reads a link whether it is up or not."
 
 anti_patterns:
   - "Sending on both links without a message number -- the partner acts on the command twice."
   - "Dropping every message with a lower number than the newest -- a message that went only by the slower link can arrive late and still be new. Keep a short history, as is_new() does."
-  - "Restarting a failed link on every pass of the main loop -- it never gets the time to connect. Use a retry interval."
-  - "Watching only the main link -- a dead back-up is then found on the day it is needed."
 
 related:
   - language/spin2/patterns/applications/single_communication.yaml

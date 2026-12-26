@@ -3,7 +3,7 @@ type: constant
 category: Debug Constants
 
 introduced_in_version: "v46"  # edition of introduction; NOT an enforced compiler gate (boundary-probed)
-documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, Symbols you can define to modify DEBUG behavior (DEBUG_MASK) and version history v46; object parameters override child CON symbols (version history); CP-014 (setting a child's DEBUG_MASK in OBJ); CP-015 (plain DEBUG() compiled under DEBUG_MASK = 0); CP-025 (debug[N]() with no DEBUG_MASK is a compile error, with the compiler's message)"
+documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, Symbols you can define to modify DEBUG behavior (DEBUG_MASK, DEBUG_DISABLE) and version history v46; object parameters override child CON symbols (version history); CP-014 (setting a child's DEBUG_MASK in OBJ); CP-015 (plain DEBUG() compiled under DEBUG_MASK = 0); CP-025 (debug[N]() with no DEBUG_MASK is a compile error, with the compiler's message); DEBUG output commands (names ending in _ give value-only output) and DEBUG_COGS (selects which cogs have debug interrupts enabled)"
 
 aliases:
   - DEBUG_MASK
@@ -78,24 +78,24 @@ examples:
         DEBUG[0]("Processing...")              ' Only in DEBUG_BUILD
         status := do_work()
         if status < 0
-          DEBUG[3]("Error: ", sdec(status))    ' Always compiled
+          DEBUG[3]("Error: ", sdec_(status))   ' Always compiled
     description: "Conditional debug levels using preprocessor"
     
   - code: |
       CON
-        ' Per-cog debug control
-        COG_DEBUG_MASK = %00000111             ' Cogs 0, 1, 2 enabled
-        DEBUG_MASK = COG_DEBUG_MASK
-      
-      PUB cog0_main()
-        DEBUG[0]("Cog 0 running")              ' Compiled
-        
-      PUB cog1_main()
-        DEBUG[1]("Cog 1 running")              ' Compiled
-        
-      PUB cog3_main()
-        DEBUG[3]("Cog 3 running")              ' NOT compiled
-    description: "Multi-cog debug channel assignment"
+        ' One channel per role; which cogs print is set by DEBUG_COGS
+        ROLE_CHANNELS = %00000111              ' Channels 0, 1, 2 compiled
+        DEBUG_MASK = ROLE_CHANNELS
+
+      PUB motor_role()
+        DEBUG[0]("Motor role running")         ' Compiled
+
+      PUB sensor_role()
+        DEBUG[1]("Sensor role running")        ' Compiled
+
+      PUB logger_role()
+        DEBUG[3]("Logger role running")        ' NOT compiled
+    description: "One channel per role; to choose which cogs print, use DEBUG_COGS"
     
   - code: |
       CON
@@ -112,19 +112,19 @@ examples:
 
 usage_patterns:
   - pattern: "Category separation"
-    description: "Use channels for different subsystems (init, comms, errors)"
+    description: "Channels for different subsystems (init, comms, errors)"
   - pattern: "Verbosity levels"
-    description: "Use channels for different log levels (error, warning, info)"
-  - pattern: "Cog-specific debug"
-    description: "Assign one channel per cog for multi-cog debugging"
+    description: "Channels for different log levels (error, warning, info)"
+  - pattern: "Per-role channels"
+    description: "One channel per role; a channel does not select a cog. DEBUG_COGS selects which cogs print (debug_cogs_interaction)"
   - pattern: "Build configurations"
-    description: "Change DEBUG_MASK based on build type (debug vs release)"
+    description: "DEBUG_MASK set by build type (debug or release)"
 
 compilation_behavior:
   - "DEBUG[n] with bit n NOT set: The statement is not compiled"
   - "DEBUG[n] with bit n SET: Statement compiled normally"
   - "Without DEBUG_MASK defined: DEBUG[n] syntax is an error"
-  - "Plain DEBUG() (no channel): Always compiled, ignores DEBUG_MASK; it is compiled even with DEBUG_MASK = 0"
+  - "Plain DEBUG() (no channel): Not gated by DEBUG_MASK; it is compiled even with DEBUG_MASK = 0 (a non-zero DEBUG_DISABLE removes all DEBUG statements in the file)"
 
 notes:
   - "No {Spin2_v##} version directive required"
@@ -132,7 +132,6 @@ notes:
   - "Channel numbers must be 0-31"
   - "DEBUG_MASK belongs to the file that defines it. A parent can set a child object's mask where it declares the object, like any other overridable constant: OBJ drv : \"driver\" | DEBUG_MASK = %1"
   - "A statement on an unset channel is not compiled"
-  - "Use constants to name channels for readability"
   - "Plain DEBUG() without channel index ignores the mask"
   - "Useful for reducing code size in release builds"
 
@@ -160,12 +159,15 @@ debug_cogs_interaction:
       DEBUG_MASK = %0011          ' Compile debug[0] and debug[1]
       DEBUG_COGS = %00000101      ' Only cogs 0 and 2 can output
 
+    VAR
+      long stack[64]              ' Stack for the second cog
+
     PUB main()                    ' Runs on cog 0
       debug[0]("Cog 0 channel 0") ' OUTPUT: compiled AND cog 0 enabled
       debug[1]("Cog 0 channel 1") ' OUTPUT: compiled AND cog 0 enabled
       debug[2]("Cog 0 channel 2") ' NO CODE: not compiled (bit 2 not in DEBUG_MASK)
 
-      cogspin(NEWCOG, worker(), @stack)  ' Starts on cog 1
+      cogspin(1, worker(), @stack)       ' Starts worker() in cog 1
 
     PRI worker()                  ' Runs on cog 1
       debug[0]("Cog 1 channel 0") ' NO OUTPUT: compiled but cog 1 not in DEBUG_COGS

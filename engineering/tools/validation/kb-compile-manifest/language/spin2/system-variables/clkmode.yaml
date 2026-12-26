@@ -14,7 +14,3 @@ blocks:
     fp: "5257285316ffca5b"
     compile: fragment
     wrap: spin2-method
-  - at: description
-    fp: "3b65953446089966"
-    compile: not-code
-    reason: "YAML description prose (English sentences), not code"

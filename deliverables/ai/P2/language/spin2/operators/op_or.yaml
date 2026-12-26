@@ -4,14 +4,14 @@ category: Logical
 description: |
   Logical OR, the word spelling of `||`: x OR y is -1 when x <> 0 or y <> 0, otherwise
   0 (it returns 0 or -1). It is not the bitwise OR (use `|`), and it is not the PASM2
-  instruction OR, which ORs two registers bit by bit.
+  instruction OR, which is bitwise.
 priority: 15
 term_form: "x OR y"
-assign_form: "var ||= y (the symbol spelling; the Spin2 operator table lists no word-spelled assignment form)"
+assign_form: "var ||= y (OR= is also accepted and compiles to the same bytes)"
 block_usage: "Term in all blocks; assignment form in PUB/PRI only"
 examples:
   - "IF error OR timeout\n  ABORT"
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators; OR=: PNut-TS 1.55.13 compile; PASM2 OR: Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, instruction table, OR, p.37"
 aliases:
   - "OR"
   - "logical or"

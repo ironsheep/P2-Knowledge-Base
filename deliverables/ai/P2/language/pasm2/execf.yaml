@@ -13,15 +13,19 @@ description: 'Jump to D[9:0] in cog/LUT and, at the same time, set the SKIPF pat
 notes:
 - "Build D as (pattern << 10) | target: the target is a cog or LUT address (D[9:0]) and the 22-bit pattern is used LSB-first, bit 0 applying to the instruction at the target."
 - "SKIPF rules apply from the target on: see language/pasm2/skipf.yaml (cancelled first and 8th-in-a-row instructions, CALL forms inside the sequence, REP, not in interrupt service routines)."
+- "A taken EXECF inside a REP block cancels the REP."
 timing:
   cycles: 4
   type: fixed
+  source: "P2 Instructions v35 - Rev B/C Silicon, Sheet1 (EXECF row, 4 clocks)"
 flags_affected:
   C: No effect
   Z: No effect
 syntax_variants:
 - EXECF {#}D
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.153, and its instruction list ('Execute fast; jump to Cog RAM and set SKIPF pattern'); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION SKIPPING ('The EXECF instruction performs a JMP and a SKIPF at the same time, getting a 10-bit branch address from D[9:0] and a 22-bit skip pattern from D[31:10]')"
+sources:
+  - "REP cancelled by a taken EXECF: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION REPEATING (any branch within the repeating block cancels REP)"
 documentation_level: enhanced
 last_updated: '2025-09-19T16:04:16.915391'
 category: Branch

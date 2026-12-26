@@ -2,8 +2,12 @@ keyword: "RETURN"
 type: keyword
 category: "Control Flow"
 description: |
-  Return from method with optional value
-syntax: "RETURN [value]"
+  Return from method with optional values. A method can return 0 to 15 result longs;
+  a bare RETURN returns the current values of the result variables.
+syntax: "RETURN [value {, value ...}]"
+related:
+  - language/spin2/constructs/method_definition.yaml
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, PUB and PRI Blocks; Parallax Spin2 Interpreter v55 (2026.05.07), RETURN (without arguments it returns the results in the stack)"
 examples:
   - "RETURN"
   - "RETURN result"

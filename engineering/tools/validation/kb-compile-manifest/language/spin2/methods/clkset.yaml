@@ -7,11 +7,11 @@ blocks:
     compile: fragment
     wrap: spin2-method
   - at: examples[1].code
-    fp: "ad9adee0a39b2525"
+    fp: "01a4e2c03b38c11d"
     compile: fragment
     wrap: spin2-method
   - at: examples[2].code
-    fp: "492ca4b7e8cebc77"
+    fp: "1e28b1637124b94b"
     compile: fragment
     wrap: spin2-method
-    assumes: [battery_low]
+    assumes: [use_rcfast]

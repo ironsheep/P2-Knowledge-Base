@@ -1,5 +1,5 @@
 # Spin2 Floating-Point Operations
-# Critical for: Sensor data, scientific calculations, control systems
+# Critical for: Sensor data, scientific calculations
 
 name: Floating-Point Operations
 category: concepts
@@ -8,10 +8,11 @@ type: language_feature
 description: |
   Spin2 supports IEEE-754 single-precision (32-bit) floating-point numbers.
   There is no hardware FPU: the Spin2 interpreter performs float operations
-  (using the CORDIC solver for multiply, divide, square root, log and exp).
-  Use them for sensor data, scientific calculations, and control systems.
+  (using the CORDIC solver for multiply, divide, square root, log and exp),
+  so they are slower than integer operations.
 
 key_points:
+  - "Use integer (fixed-point) math in time-critical code and in PASM2, which has no float instructions"
   - "Floats stored in 32 bits (same size as LONG)"
   - "IEEE-754 single precision (~7 decimal digits precision)"
   - "Float operators use '.' suffix to distinguish from integer operators; in PUB/PRI code the plain operators treat the bits of a float as an integer"
@@ -101,26 +102,19 @@ special_results:
   "0.0 /. 0.0": "NaN"
   "x /. 0.0 (any x)": "NaN (a zero denominator gives NaN, not Infinity)"
   "fsqrt(-x)": "NaN"
-  "Overflow": "A result too large for single precision comes out as a NaN or as an infinity, so NAN() alone does not detect overflow: range-check the operands"
-  "Underflow": "Results below about 1.2e-38 lose precision, and the smallest become 0"
+  "Overflow": "A result too large for single precision comes out as a NaN or as an infinity, so NAN() alone does not detect overflow"
+  "Underflow": "Results below about 1.2e-38 lose precision, and the smallest become 0; EXP2, EXP10, EXP and POW instead return NaN, not 0.0, when the base-2 exponent of the result is -256.0 or below"
   nan_value: "Divide by zero, square root of a negative value and logarithm of a non-positive value give the long $FFFF_FFFF; any comparison with a NaN operand (<. >. <>. ==. <=. >=.) is false"
 
 performance_comparison:
   note: |
-    A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
+    A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, or time a sequence with GETCT() before and after. The instructions of an ORG..END in-line PASM block run from cog registers at their PASM2 clock counts.
 
 when_to_use:
   use_float:
     - "Sensor data with decimal values"
     - "Scientific calculations"
-    - "When precision matters more than speed"
-    - "Complex formulas (easier to read/write)"
-  
-  use_fixed_point:
-    - "Time-critical code"
-    - "PASM routines"
-    - "Simple scaling operations"
-    - "When you control the value range"
+    - "When values are fractional or span a wide range"
 
 patterns:
   temperature_conversion:
@@ -157,21 +151,21 @@ anti_patterns:
 
       PUB is_zero(value) : zero
         zero := fabs(value) <. EPSILON
-    reason: "Float precision limits make exact equality unreliable"
+    reason: "Each float operation rounds its result, so a computed value need not equal the exact one: ten additions of 0.1 do not give 1.0"
 
   accumulating_errors:
     wrong: |
       sum := 0.0
       if count > 0                  ' REPEAT 0 TO -1 would count down
         repeat i from 0 to count - 1
-          sum := sum +. samples[i]  ' Error grows!
-    correct: "Use Kahan summation or integer accumulation"
-    reason: "Small errors compound with repeated operations"
+          sum := sum +. samples[i]  ' each addition rounds
+    correct: "If the samples are integers, add them in an integer and convert the total once"
+    reason: "A float sum carries the rounding of every addition"
 
   unnecessary_conversion:
     wrong: "result := round(float(value) *. 2.0)"
     correct: "result := value * 2"
-    reason: "Use integer math when result is integer"
+    reason: "value * 2 gives the result with no conversion to float and back"
 
   float_in_tight_loops:
     wrong: |
@@ -182,7 +176,7 @@ anti_patterns:
       repeat i from 0 to 999
         int_sum += i
       sum := float(int_sum)
-    reason: "Convert once, not repeatedly"
+    reason: "The first form converts on every pass; the second converts once"
 
   mixing_operators:
     wrong: "result := a +. b * c  ' Integer multiply!"
@@ -199,13 +193,15 @@ anti_patterns:
         handle_error()
       else
         use_result(result)
-    reason: "Invalid operations produce NaN"
+    reason: "Invalid operations give $FFFF_FFFF (NaN); NAN() detects it"
 
 sources:
-  - "operators and float constants: Parallax Propeller 2 Spin2 Language Documentation v55, Operators and Math Methods (NAN)"
+  - "operators and float constants: Parallax Propeller 2 Spin2 Language Documentation v55, Operators and Math Methods (NAN); compile check (PNut-TS v1.55.13): a CON adding ten 0.1 with +. gives $3F80_0001, and 1.0 is $3F80_0000"
   - "FLOAT, ROUND, TRUNC, comparisons, divide/square root/logarithm results, overflow and underflow: Parallax Spin2 Interpreter v55 (2026.05.07), float_, round_, frel_, fdiv_, fsqrt_, flog_, unpackf, packf"
+  - "float operations performed in software, and EXP/POW of a vanishing result: Parallax Spin2 Interpreter v55 (2026.05.07), floating-point hub bytecodes (fadd_, fmul_, unpackf, packf), fpow_ and fexp_"
   - "logarithm, exponential and POW operators: Parallax Propeller 2 Spin2 Language Documentation v55, Spin2 Version History (v51); POW level: CP-006"
   - "timing: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), THE COG -to- HUB RAM INTERFACE; P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 Interpreter v55 (2026.05.07), hub bytecodes"
+  - "Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG..END code is loaded into cog registers and runs from them)"
 
 related:
   - language/spin2/methods/float.yaml

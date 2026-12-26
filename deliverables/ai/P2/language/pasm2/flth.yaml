@@ -13,6 +13,10 @@ description: >-
   FLTH sets the I/O pin(s) designated by Dest to the input direction
   and to a high output level. All other pins are left unchanged.
 
+  Cogs' DIR and OUT bits are OR'd: clearing DIR clears only this cog's bit and
+  another cog can still drive; where both cogs hold DIR high the pin takes each
+  cog's DIR AND OUT, ORed, so a high from either wins.
+
   Dest[5:0] indicates the pin number (0-63). For a range of pins, Dest[5:0] indicates
   the base pin number (0-63) and Dest[10:6] indicates how many contiguous pins beyond
   the base should be affected (1-31).
@@ -27,8 +31,8 @@ description: >-
 
   A prior SETQ overrides Dest[10:6], with the low five bits of its value, only
   when it immediately precedes FLTH (an ALTx, or the AUGD that ##Dest adds, between
-  keeps the override). With any other instruction between them, even a cancelled
-  or skipped one, FLTH uses its own Dest[10:6]. Write the SETQ directly before FLTH.
+  keeps the override). With any other instruction between them, even one cancelled
+  by its condition or by SKIP, FLTH uses its own Dest[10:6]. Write the SETQ directly before FLTH.
 
   On a pin in a smart pin mode, the DIR = 0 written here holds the smart pin in
   reset; it does not disable an output that %TT in WRPIN enables. In some smart pin
@@ -55,6 +59,7 @@ encoding_notes:
 - New DIRx state is not data-forwarded; the next pipelined instruction sees the old state. Put any instruction that reads or modifies DIRx at least two instructions after FLTH.
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, FLTH / FLTL, p.84"
 sources:
+  - "cogs' DIR and OUT bits are OR'd: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS; P2 hardware verification, EF-105, EF-277, EF-278"
   - "description (prior SETQ overrides D[10:6]): P2 Instructions v35 - Rev B/C Silicon, row 366 (FLTH: OUT bits of pins D[10:6]+D[5:0]..D[5:0] = 1; DIR bits = 0; wraps within OUTA/OUTB; prior SETQ overrides D[10:6]; C,Z = OUT bit; write DIRx* + OUTx; 2 clocks); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), list of changes (DIRx/OUTx/FLTx/DRVx span of pins, +D[10:6]; prior SETQ overrides D[10:6])"
   - "description (an ALTx between the SETQ and the instruction keeps the override): Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, ALTB, p.38 and ALTD, p.39 (SETQ / SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction); the immediately-preceding rule and the separated, cancelled and skipped cases (immediate operand, cog execution): EF-138; AUGD keeps the Q value: Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, AUGD; DIR and output enable in smart pin modes: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS; three-clock latency: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), I/O PIN TIMING"
   - "description (Dest forms, the wrap within DIRA or DIRB and OUTA or OUTB, DIRL followed by OUTH, WCZ rule, parameters) and encoding_notes (not data-forwarded): Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, FLTH / FLTL, p.84 (encoding row 001010001, write DIRx and OUTx, C and Z Orig OUTx base bit, 2 clocks)"

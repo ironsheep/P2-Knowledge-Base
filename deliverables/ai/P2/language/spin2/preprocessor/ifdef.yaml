@@ -54,7 +54,7 @@ examples:
       
       PUB log_message(p_msg)          ' p_msg: address of a zero-terminated string
       #IFDEF DEBUG_BUILD
-          debug(zstr(p_msg))
+          debug(zstr_(p_msg))
       #ELSE
           ' Release build - no debug overhead
       #ENDIF

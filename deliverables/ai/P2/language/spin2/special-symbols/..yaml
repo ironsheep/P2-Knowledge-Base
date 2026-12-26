@@ -2,7 +2,9 @@ symbol: "."
 type: special_symbol
 category: "Special"
 description: |
-  Decimal point or object method access
+  Decimal point, and member selection: an object's method or constant
+  (obj.method(), obj.CONST), a structure member, a .BYTE/.WORD/.LONG size, or a
+  .[bitfield]
 examples:
   - "float_val := 3.14"
   - |
@@ -11,3 +13,5 @@ examples:
 
     PUB go()
       child.method()
+  - "x.[7..0] := 0"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, OBJ, Data structures, Variables (size overrides and bitfields)"

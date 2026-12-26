@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: implementation_template
-    fp: "2b6c6f89e8f13d58"
+    fp: "cc64f66e64e3730e"
     compile: fragment
     wrap: spin2-top
     assumes: [imu.start(0), imu.read(0)->4, baro.read(0)->2, gps.read(0)->2]

@@ -17,15 +17,15 @@ blocks:
     wrap: pasm2-dat
     assumes: [spi_di]
   - at: idioms[2].pattern
-    fp: "f01e96748520f7eb"
+    fp: "ce47c8fc0dfedde9"
     compile: not-code
     reason: "`pattern:` TEMPLATE with `{placeholder}` fields (e.g. `{interface_base}`, `{count - 1}`); the braces are fill-in marks, not source; the page's concrete forms are its `examples:` entries"
   - at: idioms[2].examples[0]
-    fp: "c617cf3f7404fd20"
+    fp: "26f8d3f8e5ad47e2"
     compile: fragment
     wrap: pasm2-dat
     assumes: [spi_di=con]
   - at: idioms[1].context
-    fp: "12243df415a3fcc7"
+    fp: "1b0219843e09db00"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"

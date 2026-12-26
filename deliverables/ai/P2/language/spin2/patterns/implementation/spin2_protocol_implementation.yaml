@@ -1,8 +1,15 @@
 pattern_id: "protocol_implementation"
 when_use:
-  - "SPI/I2C/UART communication"
-  - "Custom protocol needs"
+  - "SPI: an 8-bit transfer, most significant bit first, bit-banged on four pins"
 implementation: |
+  CON
+    CS = 0, MOSI = 1, CLK = 2, MISO = 3    ' set for your wiring: OUTA and INA reach P0..P31 only
+
+  PUB start_spi()                          ' call in the cog that calls spi_transfer(): DIR is per cog
+    pinhigh(CS)
+    pinlow(CLK)
+    pinlow(MOSI)
+
   PUB spi_transfer(data) : result | i
     outa.[CS] := 0
     repeat i from 7 to 0
@@ -12,8 +19,9 @@ implementation: |
       outa.[CLK] := 0
     outa.[CS] := 1
 resources:
-  pins: "3-4 per protocol"
-  cogs: "0-1"
+  pins: "4 (CS, MOSI, CLK, MISO)"
+  cogs: "0 (runs in the calling cog)"
 combines_with:
   - "buffer_management"
   - "error_handling"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Methods (PINHIGH, PINLOW: set DIR), Registers (OUTA, INA); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), I/O PIN TIMING registers (OUTA and INA hold P31..P0)"

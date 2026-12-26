@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: implementation
-    fp: "b596d27cec2fcd3a"
+    fp: "1634bb92f55cd545"
     compile: fragment
     wrap: spin2-top
-    assumes: [try_read()->1/1, ERROR=con, DEFAULT_VALUE=con]
+    assumes: [try_read()->1/1]

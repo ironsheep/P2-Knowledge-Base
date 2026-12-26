@@ -13,8 +13,8 @@ shared_documentation:
     RESI0 = CALLD INA,INB WCZ. The CALLD with WCZ signals the cog that the interrupt
     is complete. RESI0 is for a debug ISR located permanently in cog registers. A debug
     ISR entered through the cog's ROM routine at $1F8 leaves with JMP #$1FD instead.
-  source: "explanation: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (RETIx and RESIx as CALLD) and DEBUG INTERRUPT (table 24; RESI0 implies that the ROM entry and exit routines are not used); Assembly Language (instruction aliases: RESI3 = CALLD $1F0,$1F1 WCZ ... RESI0 = CALLD INA,INB WCZ)"
-  timing_details: See individual instructions for specific timing.
+  source: "explanation: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (RETIx and RESIx as CALLD) and DEBUG INTERRUPT (table 24; RESI0 implies that the ROM entry and exit routines are not used); Assembly Language (instruction aliases: RESI3 = CALLD $1F0,$1F1 WCZ ... RESI0 = CALLD INA,INB WCZ); clock counts: P2 Instructions v35 - Rev B/C Silicon, Sheet1 (RESI1: 4 or 13...20), set by the return target: EF-152, EF-153"
+  timing_details: "RESIx: 4 clocks from cog or LUT code to a cog or LUT target; 13...20 to a hub target"
   addressing: null
 related_instructions:
 - RETI0

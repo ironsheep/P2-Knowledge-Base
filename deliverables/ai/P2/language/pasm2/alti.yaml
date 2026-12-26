@@ -26,7 +26,7 @@ usage_notes: 'The instruction following ALTI is shielded from interrupt
   together, and give them the same IF_ condition'
 silicon_errata:
   block_transfer_ptrx_delta:
-    description: "An ALTx, ALTI included, between SETQ/SETQ2 and a block RDLONG/WRLONG/WMLONG with PTRx: every long transfers, but PTRx steps only by the plain expression (+4 for ptra++, +12 for ptra++[3]), not past the block. Use ptra or ptra++ there and advance PTRx yourself: for a block of n longs add (n-1)*4 more after ptra++, or n*4 with plain ptra. Full account: architecture/silicon_errata.yaml."
+    description: "An ALTx, ALTI included, between SETQ/SETQ2 and a block RDLONG/WRLONG/WMLONG with PTRx: every long transfers, but PTRx steps only by the plain expression (+4 for ptra++, +12 for ptra++[3]), not past the block. With ptra++ there, an ADD of (n-1)*4 to the pointer after the transfer leaves it at the end of the n-long block; with plain ptra the ADD is n*4. Full account: architecture/silicon_errata.yaml."
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), KNOWN SILICON BUGS; EF-067, EF-131"
   immediate_src_after_augs:
     description: "An ALTI with an immediate #S placed between an AUGS and the instruction the AUGS was written for also uses the AUGS value, but does not cancel it, so the intended target still receives it as well. Give an ALTI in that position a register S, not an immediate #S. Full account: architecture/silicon_errata.yaml."

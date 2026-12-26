@@ -61,26 +61,35 @@ code_examples:
         pinstart(signal_pin, P_COUNTER_PERIODS, window_clks, %00)
 
         repeat
-          repeat until pinread(signal_pin)       ' Wait for measurement complete
+          repeat until pinread(signal_pin)       ' Wait for measurement complete: never ends if nothing arrives on the pin
 
           period_count := rdpin(signal_pin) & $7FFF_FFFF   ' Periods completed in the window; clear bit 31, where RDPIN() puts C
 
           ' Not a frequency: the window runs past X to the end of a period.
           ' For frequency take the clocks from a %10101 pin (next example).
-          debug("Periods: ", udec(period_count))
+          debug("Periods: ", udec_(period_count))
+
+      ' Wait with a time limit: if wait_in(signal_pin, 1000) replaces a bare wait
+      PUB wait_in(pin, wait_ms) : ready | t
+        ' ready = FALSE if IN has not risen within wait_ms
+        t := getms()
+        repeat until pinread(pin)
+          if getms() - t >= wait_ms
+            return FALSE
+        ready := TRUE
 
       DAT
       ' PASM2 example - period count over a window of at least clkfreq clocks
         org
         dirl    #signal_pin                      ' Reset smart pin
         wrpin   ##P_COUNTER_PERIODS, #signal_pin
-        rdlong  clkf, #$44                       ' clkfreq lives at hub long $44
+        rdlong  clkf, #$44                       ' hub $44 holds clkfreq only under Spin2 code; a PASM-only program uses ##clkfreq_
         wxpin   clkf, #signal_pin                ' Window of at least clkfreq clocks
         wypin   #%00, #signal_pin                ' Rise to rise
         dirh    #signal_pin                      ' Start measurement
       .loop
         testp   #signal_pin wc                   ' Check IN flag
-        if_nc   jmp #.loop                       ' Wait for complete
+        if_nc   jmp #.loop                       ' Wait for complete: never ends if nothing arrives on the pin
         rdpin   periods, #signal_pin             ' Whole periods in the window
         jmp     #.loop                           ' Next measurement begins
 
@@ -118,7 +127,7 @@ code_examples:
 
         repeat
           ' Wait for all three measurements to complete
-          repeat until pinread(pin_base+0) and pinread(pin_base+1) and pinread(pin_base+2)
+          repeat until pinread(pin_base+0) and pinread(pin_base+1) and pinread(pin_base+2)   ' never ends if nothing arrives on the pin
 
           ' Each read clears bit 31, where RDPIN() puts C; Z is limited to $8000_0000
           periods := rdpin(pin_base+0) & $7FFF_FFFF   ' Complete A-periods in window
@@ -130,7 +139,7 @@ code_examples:
             freq := MULDIV64(periods, _clkfreq, ticks)  ' periods * clkfreq / ticks
             duty := MULDIV64(highs, 100, ticks)         ' highs * 100 / ticks (percent)
 
-            debug("Freq: ", udec(freq), "Hz, Duty: ", udec(duty), "%")
+            debug("Freq: ", udec_(freq), "Hz, Duty: ", udec_(duty), "%")
 
 related_modes:
   - "Mode %10101 (P_COUNTER_TICKS): same X window; Z = time (pair for frequency)"
@@ -169,3 +178,4 @@ sources:
   - "code_examples (route both inputs of a cell watching another pin): EF-017"
   - "code_examples (clkfreq as a hub long): Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup (the clkfreq hub variable at LONG[$44], read from PASM as RDLONG x,#@clkfreq)"
   - "notes (Y written while DIR is low): EF-097"
+  - "code_examples (a wait on IN with no time limit; wait_in): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%10111: IN is raised when X clocks have elapsed and the period in progress completes); EF-017; GETMS and debug() underscore formatter: Parallax Propeller 2 Spin2 Language Documentation v55"

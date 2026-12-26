@@ -8,7 +8,7 @@ documentation_source: "CP-013 (the exported symbol is defined in the child objec
 description: |
   Exports the PRESENCE of a preprocessor symbol to the rest of the compilation.
   Normally a preprocessor symbol takes effect only in the file that defined it and
-  the files it #INCLUDEs; #PRAGMA EXPORTDEF makes the symbol defined in the child objects named in OBJ
+  the files joined to it by #INCLUDE, both ways; #PRAGMA EXPORTDEF makes the symbol defined in the child objects named in OBJ
   and their descendants, the way -D SYMNAME does for every file. The difference is the
   file that holds the pragma: with -D the symbol is defined in that top file too, but
   the pragma does not define it there.
@@ -34,7 +34,7 @@ behavior:
   - "Symbol propagates to the entire dependency tree"
   - "PRESENCE only -- the symbol's value, if it has one, does NOT cross into the other files"
   - "The pragma exports; it does not define the symbol in the file that holds it"
-  - "Command-line -U blocks the export, keeping the symbol private to the file that defined it"
+  - "Command-line -U blocks the export, keeping the symbol in the file that defined it and the files joined to it by #INCLUDE"
   - "A symbol may be exported only once -- if #PRAGMA EXPORTDEF appears more than once for the same symbol, only the first takes effect"
   - "If the symbol was defined on the command line with -D, the pragma has no additional effect -- it is already defined everywhere"
 

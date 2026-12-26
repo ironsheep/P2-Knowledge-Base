@@ -93,7 +93,7 @@ examples:
     description: "Bell character for alerts"
 
 restrictions:
-  - unknown_escape: "An unrecognized escape such as \\d is kept verbatim: @\\\"a\\db\" holds a, \\, d, b. Use only the escapes in the table."
+  - unknown_escape: "An unrecognized escape such as \\d is kept verbatim: @\\\"a\\db\" holds a, \\, d, b."
   - escape: "\\x00"
     note: "\\x00 does not compile: STRING characters must range from 1 to 255 (m513). The escapes run \\x01 to \\xFF; to put a zero byte inside data, end the string and add the byte (for example a DAT BYTE list)."
 
@@ -122,7 +122,6 @@ notes:
   - "An unrecognized escape such as \\d is kept verbatim"
   - "\\x00 does not compile (m513)"
   - "Escape strings are null-terminated like standard strings"
-  - "Use standard strings when no escapes needed (simpler)"
 
 related:
   - language/spin2/debug-commands/debug.yaml

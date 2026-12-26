@@ -7,11 +7,11 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
   - at: usage_patterns.selective_outputs.code
-    fp: "8daab39acacf92d2"
+    fp: "826dd1c899d1ef66"
     compile: fragment
     wrap: pasm2-dat
   - at: usage_patterns.pin_manipulation.code
-    fp: "99bf17fdad1e1c05"
+    fp: "9ecac1f2e78e026a"
     compile: fragment
     wrap: pasm2-dat
   - at: bit_operations.set_multiple_outputs.code

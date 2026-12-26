@@ -30,14 +30,13 @@ parameters:
       WARNING - a NEGATIVE value is a legal pin field, not a "no pin" marker.
       -1 is all ones: base pin 63 with 31 additional pins, which wraps within the
       upper port and therefore means P32..P63. PINFLOAT(-1) acts on half the chip.
-      The -1-as-no-pin idiom is near-universal in driver code, so a pin held in a
-      variable is checked before use: `if pin >= 0`. Note the guard itself must be a
-      SIGNED compare - see language/spin2/operators/op_gteq.yaml.
+      If a variable uses -1 to mean no pin, test it before the call: `if pin >= 0`.
+      That is a signed compare, see language/spin2/operators/op_gteq.yaml.
 returns: "none"
 
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, or time a sequence with GETCT() before and after. The instructions of an ORG..END in-line PASM block run from cog registers at their PASM2 clock counts.
   underlying_pasm: "FLTL"
   underlying_pasm_timing: "2 clocks (fixed)"
   pin_propagation: "+3 clocks after instruction completes before pin physically transitions to high-impedance state"
@@ -66,7 +65,7 @@ underlying_pasm:
   instruction: "FLTL"
   description: "Internally uses FLTL instruction which sets DIR=0 and OUT=0"
 
-source: "Parallax Spin2 interpreter v55 (PINFLOAT runs fltl); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (cogs' DIR and OUT are OR'd; %TT governs output enable in smart pin modes), I/O PIN TIMING; P2 Instructions v35, FLTL; hub-slice timing: interpreter v55"
+source: "Parallax Spin2 interpreter v55 (PINFLOAT runs fltl); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (cogs' DIR and OUT are OR'd; %TT governs output enable in smart pin modes), I/O PIN TIMING; P2 Instructions v35, FLTL; hub-slice timing: interpreter v55; in-line PASM: Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG..END code is copied into cog registers and run there); clock counts: P2 Instructions v35 - Rev B/C Silicon"
 
 common_uses:
   - "Release shared bus lines"
@@ -88,7 +87,6 @@ notes:
   - "A drive-strength selection (P_HIGH_*/P_LOW_*) applies only while the pin drives, so floating the pin makes it inactive - see architecture/pin-drive-configuration.yaml"
   - "This cog no longer drives the pin"
   - "On a pin in a smart pin mode, the DIR = 0 written here holds the smart pin in reset; it does not disable an output that %TT in WRPIN enables"
-  - "Essential for bidirectional communication protocols"
   - "Multiple pins can be floated simultaneously"
 
 see_also:

@@ -28,8 +28,11 @@ flags_affected:
 syntax_variants:
 - JQMT {#}S
 timing:
-  cycles: '2 if not taken; if taken, 4 (cog/LUT) or 13...20 (hub-exec)'
+  cycles: '2 if not taken; if taken, 4 from cog or LUT code to a cog or LUT target, 13...20 to a hub target'
   type: variable
+  source: "P2 hardware verification, EF-152, EF-153 (the target of a taken branch sets its cost; measured on JMP and CALLD); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION REPEATING (a branch within the block cancels the REP)"
+notes:
+- "A taken JQMT inside a REP block cancels the REP."
 encoding:  # [bits|write|c|z|clocks] See language/pasm2/concepts/instruction_encoding_key.yaml
 - bits: EEEE 1011110 01I 000001111 SSSSSSSSS
   write: PC
@@ -44,9 +47,9 @@ anti_patterns:
     In Cog execution it misses its label: the offset field is added to PC as a
     positive number, so execution goes to Hub RAM at PC plus the field. In Hub
     execution it lands on its label. In Cog and LUT code use a #Label within -256
-    to +255 instructions; for a farther target, replace JQMT by JNQMT #past
-    followed by JMP #target, with the label past after the JMP. An IF_ condition
-    on the JQMT goes on both lines.
+    to +255 instructions; for a farther target, JNQMT #past followed by JMP #target,
+    with the label past after the JMP, goes to target when JQMT #target would. An
+    IF_ condition on the JQMT goes on both lines.
   source: "P2 hardware verification, EF-136, EF-137 (backward ##label: Cog misses, landing in hub at PC plus the field; Hub lands on the label); CP-031 (the ## S-branch assembles an AUGS word plus the instruction, an 18-bit offset field; shown for DJNZ and TJZ of the family); CP-056 (a backward ##label assembles for all 47 S-branch instructions as AUGS plus the instruction with an 18-bit field that counts longs, -303 for this distance; a register Src assembles with no AUGS for DJNZ, TJS and JINT, assembled only, not run on the board); Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, JQMT / JNQMT, pp.93-94 (##Label given as a 20-bit signed offset, -524288 to +524287)"
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, JQMT / JNQMT, pp.93-94"
 sources:
@@ -55,7 +58,7 @@ sources:
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, JQMT / JNQMT, pp.93-94 (encoding row 000001111, write PC, clocks 2 or 4 / 2 or 13-20, footnote 1; the CORDIC-read-but-empty flag; absolute address in a register of 20 bits, #Label 9-bit signed offset -256 to +255 instructions, offsets relative to the instruction following, in whole instructions in cog/LUT mode and times 4 in hub mode; the manual's text gives the ## offset as 20-bit)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (Jxxx/JNxxx: the event-occurred flag is cleared whether or not a branch occurs, unless set again by the event sensor; JQMT/JNQMT jump if the CORDIC-read-but-no-results event flag is set/clear), POLLQMT event flag (set whenever GETQX/GETQY executes without any CORDIC results available or in progress; also cleared on JQMT); instruction encoding listing (EEEE 1011110 01I 000001111 SSSSSSSSS JQMT S/#rel9)"
   - "CP-031, shown for DJNZ and TJZ of the same S-branch family (the 9-bit S field is in instructions in cog and times four in hub; the ## S-branch assembles an AUGS word plus the instruction, an 18-bit offset field)"
-  - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, p.31, Clocks column ('# or #' is not branching / branching) and p.50, AUGS (a ## operand costs 2 extra clocks)"
+  - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, p.31, Clocks column ('# or #' is not branching / branching) and p.51, AUGS (a ## operand costs 2 extra clocks)"
 documentation_level: comprehensive
 last_updated: '2025-09-19T16:04:17.119474'
 oneliner: Jump if CORDIC-read-but-empty event flag is set

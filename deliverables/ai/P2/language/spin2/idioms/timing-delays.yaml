@@ -10,8 +10,8 @@ idioms:
       - "waitms(1)"
       - "waitms(10)"
       - "waitms(100)"
-    context: The cog does nothing else meanwhile. The delay must not exceed $8000_0000 clocks (about 10.7 s at 200 MHz)
-    source: "Parallax Propeller 2 Spin2 Language Documentation v55, Timing Methods (WAITMS duration limit); the seconds are computed, 2^31 / 200 MHz"
+    context: "The method waits here: no other task in the cog runs meanwhile (interrupt routines still do). The delay must not exceed $8000_0000 clocks (about 10.7 s at 200 MHz)"
+    source: "Parallax Propeller 2 Spin2 Language Documentation v55, Timing Methods (WAITMS duration limit), IN-LINE PASM CODE (interrupts run while Spin2 runs); Parallax Spin2 Interpreter v55 (the pwct wait loop contains no task switch); the seconds are computed, 2^31 / 200 MHz"
 
   - name: delay_microseconds
     pattern: "waitus({us})"

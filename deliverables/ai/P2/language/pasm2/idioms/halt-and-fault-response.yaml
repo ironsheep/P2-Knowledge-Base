@@ -22,12 +22,13 @@ idioms:
     related_instruction: language/pasm2/hubset.yaml
 
   - name: pin_float_on_fault
-    pattern: "fltl #{base_pin} addpins {count}"
+    pattern: "fltl #{base_pin} addpins {pin_count - 1}"
     description: |
       Float a range of pins as part of a fault response, releasing this cog's
       drive on a multi-pin interface (e.g., an SPI bus) in a single
-      instruction. ADDPINS N affects N+1 contiguous pins; FLTL clears their
-      DIR and OUT bits.
+      instruction. ADDPINS N affects N+1 contiguous pins (3 pins are
+      addpins 2); FLTL clears their DIR and OUT bits. #base addpins n works
+      for n up to 7, ## above that, and the span stays inside one 32-pin port.
     examples:
       - "fltl #spi_di addpins 2    ' float spi_di, spi_ck, spi_cs together (3 pins)"
       - |
@@ -35,6 +36,7 @@ idioms:
         fltl    #spi_di addpins 2
         wrpin   #0, #spi_di addpins 2
     context: |
+      On the boot flash pins, spi_di is P59, spi_ck P60 and spi_cs P61.
       FLTL changes only this cog's DIR and OUT bits. The DIR bits of all cogs
       are OR'd, so a pin that another cog drives stays driven until that cog
       releases it: COGSTOP the other cogs that drive these pins before a HUBSET that
@@ -48,7 +50,8 @@ idioms:
 
   - name: float_then_halt_sequence
     pattern: |
-      fltl #{interface_base} addpins {pin_count}
+      stalli
+      fltl #{interface_base} addpins {pin_count - 1}
       waitx #8
       hubset #%0010
     description: |
@@ -59,18 +62,21 @@ idioms:
     examples:
       - |
         ' On an integrity-check failure:
+        stalli                      ' hold off INT1..INT3 branches
         fltl   #spi_di addpins 2    ' float all 3 SPI output pins
         waitx  #8                   ' let the pins change
         hubset #%0010               ' halt
     context: |
       Use this pattern when a detected integrity failure means no further code
       should execute. COGSTOP any other cog that drives these pins first,
-      before the FLTL.
-    source: "Parallax SPI Flash Programmer and Boot Loader v51, Loader, Verify application checksum (stop: the loader runs FLTL then HUBSET; the WAITX is a margin added here); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), I/O PIN TIMING (three clocks); stopped cog: EF-105"
+      before the FLTL. With interrupts enabled, STALLI before FLTL: it stalls
+      INT1, INT2 and INT3 branches until ALLOWI.
+    source: "Parallax SPI Flash Programmer and Boot Loader v51, Loader, Verify application checksum (stop: the loader runs FLTL then HUBSET; the WAITX is a margin added here); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), I/O PIN TIMING (three clocks) and INTERRUPTS (STALLI holds off interrupt branches until ALLOWI); stopped cog: EF-105; addpins count: Parallax Propeller 2 Spin2 Language Documentation v55, operators (ADDPINS pinfield) and pin fields (wraps if base + extra > 31); boot flash pins P59..P61: Parallax SPI Flash Programmer and Boot Loader v51, CON"
 
 related:
   - language/pasm2/hubset.yaml
   - language/spin2/operators/op_ADDPINS.yaml
   - language/pasm2/idioms/pin-control.yaml
   - language/pasm2/fltl.yaml
+  - language/pasm2/stalli.yaml
   - code-examples/flash-loader-case-study.yaml

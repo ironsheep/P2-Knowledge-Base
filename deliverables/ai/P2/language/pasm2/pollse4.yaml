@@ -34,6 +34,7 @@ sources:
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, POLLSE1/2/3/4, p.114 (Result line, WC / WZ / WCZ parameter, encoding row 000000111 / 000100100, write none, C and Z SE4 Event, 2 clocks, Related list; the flag is set whenever the corresponding configured event occurs; cleared upon SETSEx, POLLSEx, WAITSEx, JSEx or JNSEx)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (the POLLxxx instructions simultaneously return their event-occurred flag into C and/or Z and clear it unless it is set again by the event sensor), Selectable Events (SEn is set whenever the configured event occurs; cleared on matched POLLSEn / WAITSEn / JSEn / JNSEn and when the matched SETSEn is called), instruction encoding listing (EEEE 1101011 CZ0 000000111 000100100 POLLSE4 {WC/WZ/WCZ})"
   - "EF-149 (COGINIT of a cog that has run keeps the flag)"
+  - "EF-289 (the later flag after a WRLUT, run on SE1)"
 documentation_level: comprehensive
 last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'

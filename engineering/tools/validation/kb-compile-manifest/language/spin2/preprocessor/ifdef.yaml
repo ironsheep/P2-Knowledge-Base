@@ -8,7 +8,7 @@ blocks:
     wrap: spin2-top
     assumes: [run_main_loop()->1/0]
   - at: examples[1].code
-    fp: "0bb6c3286d253638"
+    fp: "3cce229f99516c8c"
     compile: program
   - at: examples[2].code
     fp: "47819351f912a6ea"

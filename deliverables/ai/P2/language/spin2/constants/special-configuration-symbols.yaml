@@ -59,12 +59,13 @@ clock_configuration:
       Desired system clock frequency in Hz. The compiler computes the PLL setting
       that achieves it, within _errfreq. Alone, it assumes a 20 MHz crystal.
     silicon_limit: "The PLL is rated 3.33 MHz minimum and 320 MHz maximum; nominal PLL frequency is 180 MHz at up to 105 degC. Keep _clkfreq within the rating: a figure that compiles is not thereby rated."
-    source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics, p.48; Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup"
+    source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics, p.48; Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup; P2 Edge Module Rev D (#P2-EC) v3.0 and P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 documentation, 4. TXCO Oscillator and Revision History (oscillator clock source)"
     example: "CON _clkfreq = 200_000_000  ' 200 MHz using PLL"
     notes:
       - "WAITMS() and WAITUS() scale by the hub variable clkfreq, which starts at the compiled frequency; PASM WAITX counts clocks"
       - "If only _clkfreq specified, compiler assumes 20 MHz crystal"
       - "Combine with _xtlfreq or _xinfreq for non-20MHz input sources"
+      - "A board with an oscillator rather than a crystal declares _xinfreq; see the module's hardware file"
     behavior:
       alone: "PLL from assumed 20 MHz crystal"
       with_xtlfreq: "PLL from specified crystal frequency"
@@ -89,7 +90,7 @@ clock_configuration:
       External clock input frequency in Hz. Use when driving XI pin from an
       external oscillator or clock source instead of a crystal.
     silicon_limit: "Direct drive into XI is rated DC to 200 MHz maximum."
-    source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics, p.48"
+    source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics, p.48; Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, External Crystal, p.8"
     example: "CON _xinfreq = 10_000_000  ' 10 MHz external clock"
     notes:
       - "For external oscillator modules or shared clock sources"
@@ -97,7 +98,7 @@ clock_configuration:
       - "With _clkfreq: enables PLL multiplication"
     use_cases:
       - "Multiple P2 chips sharing a clock source"
-      - "Precise frequency from external oscillator module"
+      - "Higher accuracy than the internal clock, from an external oscillator module"
       - "Synchronization with external system"
 
   _ERRFREQ:
@@ -112,7 +113,6 @@ clock_configuration:
     notes:
       - "Has an effect only together with _clkfreq"
       - "Tighter tolerance may fail if no valid PLL configuration exists"
-      - "Relax tolerance for unusual target frequencies"
     source: "Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup (_errfreq); CP-079 (a lone _errfreq changes nothing)"
 
   _RCFAST:
@@ -123,31 +123,26 @@ clock_configuration:
     notes:
       - "Declare it alone: not together with _clkfreq, _xtlfreq, _xinfreq or _rcslow"
       - "PNut-TS: defining the symbol selects RCFAST whatever value it is given, 0 included"
-      - "Minimal external components"
       - "Not suitable for precise timing requirements"
       - "Cannot be used in a DEBUG (-d) build: the debugger needs a clock of at least 10 MHz derived from a crystal or an external input"
-    source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (to use the debugger, at least a 10 MHz clock derived from a crystal or external input; RCFAST and RCSLOW cannot be used) and Clock Setup (the clock-symbol combinations); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics (RCFAST 20 / 24 / 30 MHz), p.48; CP-029 (clock-setup forms); CP-079 (_rcfast = 0 still counts as defined)"
+    source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (to use the debugger, at least a 10 MHz clock derived from a crystal or external input; RCFAST and RCSLOW cannot be used) and Clock Setup (the clock-symbol combinations); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics (RCFAST 20 / 24 / 30 MHz), p.48; CP-029 (clock-setup forms); CP-079 (_rcfast = 0 still counts as defined); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Minimal Connections, p.7"
     use_cases:
       - "Crystal accuracy not required"
-      - "Minimal BOM cost"
-      - "Power-sensitive applications"
+      - "Circuits with no clock source on XI/XO"
 
   _RCSLOW:
     description: |
-      Use internal RCSLOW oscillator. Extremely low power operation. It is rated
+      Use internal RCSLOW oscillator. Low-power operation. It is rated
       12 to 30 kHz, about 20 kHz typical; the compiled clkfreq_ is 20_000.
     example: "CON _rcslow"
     notes:
       - "Declare it alone: not together with _clkfreq, _xtlfreq, _xinfreq or _rcfast"
       - "PNut-TS: defining the symbol selects RCSLOW whatever value it is given, 0 included"
-      - "Ultra-low power consumption"
-      - "Timing accuracy not critical"
+      - "Fairly low accuracy: not suitable for precise timing requirements"
       - "Cannot be used in a DEBUG (-d) build: the debugger needs a clock of at least 10 MHz derived from a crystal or an external input"
-    source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (to use the debugger, at least a 10 MHz clock derived from a crystal or external input; RCFAST and RCSLOW cannot be used) and Clock Setup; Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics (RCSLOW 12 / 20 / 30 kHz), p.48; CP-079 (_rcslow = 0 still selects RCSLOW)"
+    source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (to use the debugger, at least a 10 MHz clock derived from a crystal or external input; RCFAST and RCSLOW cannot be used) and Clock Setup; Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics (RCSLOW 12 / 20 / 30 kHz), p.48; CP-079 (_rcslow = 0 still selects RCSLOW); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, External Crystal, p.8; Six clock modes, p.3"
     use_cases:
-      - "Sleep modes"
-      - "RTC applications"
-      - "Ultra-low power standby"
+      - "Low-power operation"
 
   compiled_constants:
     description: |
@@ -175,6 +170,7 @@ clock_configuration_rules:
   rule_2:
     description: "_clkfreq alone assumes 20 MHz crystal input"
     example: "_clkfreq = 200_000_000  ' Assumes 20 MHz crystal"
+    note: "A board with an oscillator rather than a crystal declares _xinfreq; see the module's hardware file"
 
   rule_3:
     description: "_xtlfreq or _xinfreq alone runs at that frequency (no PLL)"
@@ -196,8 +192,8 @@ clock_configuration_rules:
 
 clock_configuration_examples:
   source: "Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup (the allowed combinations of clock-setup symbols and their effect); CP-029"
-  common_200mhz:
-    description: "Most common: 200 MHz with default 20 MHz crystal"
+  pll_200mhz:
+    description: "200 MHz with the default 20 MHz crystal"
     code: |
       CON
         _clkfreq = 200_000_000
@@ -215,14 +211,14 @@ clock_configuration_examples:
       CON
         _xtlfreq = 20_000_000  ' No _clkfreq = no PLL
 
-  low_power:
-    description: "Battery-powered without external crystal"
+  rcfast_example:
+    description: "Internal RCFAST oscillator, no external crystal"
     code: |
       CON
         _rcfast         ' internal fast oscillator
 
-  ultra_low_power:
-    description: "Ultra-low power sleep mode"
+  rcslow_example:
+    description: "Internal RCSLOW oscillator, low-power operation"
     code: |
       CON
         _rcslow         ' ~20 kHz internal
@@ -240,7 +236,7 @@ clock_anti_patterns:
     wrong: |
       CON
         _clkfreq = 200_000_000  ' Assumes 20 MHz crystal!
-    note: "Only wrong if your actual crystal is not 20 MHz"
+    note: "Wrong if your actual crystal is not 20 MHz. A board with an oscillator rather than a crystal declares _xinfreq; see the module's hardware file"
     correct: |
       CON
         _xtlfreq = 25_000_000   ' Specify actual crystal
@@ -256,8 +252,7 @@ system_configuration:
 # ============================================================================
 # DEBUG Configuration Symbols
 # ============================================================================
-# The P2 debug system operates at three distinct levels. Understanding this
-# distinction is critical for effective debugging.
+# The P2 debug system operates at three distinct levels.
 
 debug_architecture:
   overview: |
@@ -343,7 +338,7 @@ debug_output_control:
         DEBUG[4]("Channel 4 message")   ' NOT compiled - bit 4 not set
     notes:
       - "No {Spin2_v##} version directive required"
-      - "Standard debug() without channel number is always available"
+      - "debug() without a channel number is not gated by DEBUG_MASK"
       - "Each bit enables corresponding debug[N]() channel"
       - "Mask of 0 disables all numbered channels"
       - "Mask of $FFFF_FFFF enables all 32 channels"
@@ -401,8 +396,8 @@ debug_debugger_control:
       THE DEFAULT IS ALL EIGHT COGS, so a program that never chose gets the interrupt in
       every cog it starts - including a cog running timing-critical work.
       When measuring anything, clear the measuring cog's bit: a measurement by a
-      debug-enabled cog can be corrupted (a BRK or debug() inside a streamer read
-      window holds the read past the end of the burst). See
+      debug-enabled cog can be corrupted (a BRK or debug() that runs inside a
+      streamer read window can hold the read past the end of the burst). See
       architecture/streamer/pin-capture.yaml `measurement_hygiene`.
       A child object compiled with DEBUG_MASK = 0 is NOT removed from the debug
       mechanism by that - DEBUG_MASK is a compile-time code mask, DEBUG_COGS is the
@@ -492,7 +487,7 @@ usage_examples:
       DEBUG[0]("Development message")   ' Compiled - bit 0 set
       DEBUG[1]("Testing message")       ' Compiled - bit 1 set
       DEBUG[2]("This won't compile")    ' NOT compiled - bit 2 not set
-      DEBUG("Always available")         ' Standard debug() always works
+      DEBUG("No channel")               ' Not gated by DEBUG_MASK
       
   debugger_control: |
     CON

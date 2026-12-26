@@ -10,11 +10,11 @@ selection_criteria:
     - "Two or more panels show different content from one program"
     - "Content changes now and then, so panels can be redrawn in turn"
   avoid_when:
-    - "There is one panel: use language/spin2/patterns/applications/display_driver.yaml"
-    - "The picture moves continuously: use language/spin2/patterns/applications/animation_engine.yaml"
+    - "There is one one-bit panel and you only need to plot pixels in a framebuffer: use language/spin2/patterns/applications/display_driver.yaml"
+    - "One display's picture moves continuously: use language/spin2/patterns/applications/animation_engine.yaml"
 
 memory_budget:
-  rule: "Add up the frame buffers before writing the driver code: all buffers, code, variables and stacks share 512 KB of hub RAM, and a -d build loses the top 16 KB of it."
+  rule: "All buffers, code, variables and stacks share 512 KB of hub RAM, and a -d build loses the top 16 KB of it."
   worked: "One 320 x 240 frame at 8 bits a pixel is 76_800 bytes, four are 307_200. At 16 bits a pixel four are 614_400 bytes, which do not fit; one shared buffer (153_600 bytes) does."
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), OVERVIEW (512 KB of hub RAM); Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (the debugging program occupies the top 16 KB of hub RAM); the byte counts are width x height x bytes a pixel"
 

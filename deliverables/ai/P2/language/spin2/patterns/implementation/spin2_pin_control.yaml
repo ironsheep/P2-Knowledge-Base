@@ -3,12 +3,13 @@ when_use:
   - "Direct GPIO manipulation"
   - "Smart pin configuration"
 implementation: |
-  PUB setup_smartpin(pin, mode)
-    wrpin(pin, mode)
-    wxpin(pin, $1000)
-    wypin(pin, 0)
-    pinl(pin)
-    
+  PUB start_smartpin(pin, mode, x, y)
+    ' pinstart holds DIR low while it writes mode, X and Y, then raises DIR.
+    ' Output modes need P_OE in mode. Modes that lose a value pinstart() writes include:
+    '   pulse, transition and async transmit modes: pass y = 0, then wypin() after this call
+    '   long repository (%00001..%00011 without DAC_MODE): pass x = 0, then wxpin() after it
+    pinstart(pin, mode, x, y)
+
   PUB toggle(pin)
     pintoggle(pin)
 resources:
@@ -17,3 +18,4 @@ resources:
 combines_with:
   - "timing_control"
   - "state_machine"
+source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS and SMART PIN MODES (%00001..%00011 long repository, %00100, %00101, %11110); EF-261 (pulse and async transmit: a WYPIN while DIR is low does not start the output), EF-011 (transition); Parallax Spin2 Interpreter v55 (2026.05.07), pinstart_"

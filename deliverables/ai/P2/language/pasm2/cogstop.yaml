@@ -38,7 +38,7 @@ manual_extraction_date: '2025-01-19'
 oneliner: Stop a cog by ID
 notes:
 - "A cog that has been writing to the hub via WRFAST and wants to COGSTOP itself executes WAITX #20 first, to allow time for any lingering FIFO data to be written to the hub."
-- "Stopping a cog releases any lock it holds, but the lock number stays allocated: return it with LOCKRET (any cog may)."
+- "Stopping a cog releases any lock it holds, but the lock number stays allocated until LOCKRET returns it (any cog may)."
 - "The stopped cog's DIR and OUT no longer drive pins. A smart pin's WRPIN mode belongs to the pin, not the cog: a smart pin it configured keeps running while another cog holds its DIR high; when none does, it is held in reset, which zeroes some mode state (Y in pulse and transition modes)."
 related:
 - language/pasm2/coginit.yaml

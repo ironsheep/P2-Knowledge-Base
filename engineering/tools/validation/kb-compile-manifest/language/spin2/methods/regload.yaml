@@ -3,17 +3,17 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "a1da0b2f9f2b19c5"
+    fp: "64935a052fe3d2e2"
     compile: fragment
     wrap: spin2-method
     assumes: [pasm_routines]
   - at: examples[1].code
-    fp: "140de1694814f084"
+    fp: "e227e9e3319e40bd"
     compile: fragment
     wrap: spin2-top
     assumes: [modify_chunk()->0/1]
   - at: examples[2].code
-    fp: "6c325208c9212e2b"
+    fp: "a7f4a66785800770"
     compile: fragment
     wrap: spin2-method
     assumes: [mode, fast_routines, accurate_routines]

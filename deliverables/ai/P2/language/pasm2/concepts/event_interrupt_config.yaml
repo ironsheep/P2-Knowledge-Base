@@ -15,11 +15,12 @@ overview: |
   The debug interrupt provides breakpoints and single-stepping.
 
 interrupt_system:
+  spin2_cog: "In a cog running Spin2, an interrupt routine stays in cog registers $000..$11F. The interpreter uses PA, PB, PTRA and PTRB and reads its bytecodes through the hub FIFO, and an interrupt saves none of them: a routine that leaves PA, PB, PTRA or PTRB changed, or that uses the FIFO, changes what the interpreter is working with. (language/spin2/registers/ijmp1.yaml)"
   interrupt_levels:
     INT0:
       priority: "Highest - above all three program-visible interrupts"
       vector: "IJMP0"
-      return: "RETI0 or RESI0"
+      return: "JMP #$1FD from a debug ISR entered through the ROM routine at $1F8 (the ROM exit restores $000..$00F and returns); a bare RETI0 leaves the debugger program in $000..$00F. RETI0 or RESI0 is for a debug ISR located permanently in cog registers, without the ROM entry and exit routines"
       reserved_use: "The hidden debug interrupt"
       critical_note: >-
         INT0 is NOT a program-visible interrupt level. It is the debug interrupt, inaccessible to
@@ -58,7 +59,7 @@ interrupt_system:
 
     STALLI:
       syntax: "STALLI"
-      operation: "Stall interrupt branches indefinitely until ALLOWI executes"
+      operation: "Stall interrupt branches indefinitely until ALLOWI executes; do not rely on STALLI to hold TRGINT2 or TRGINT3"
       use: "Critical sections"
       
     ALLOWI:
@@ -77,6 +78,7 @@ interrupt_system:
       operation: "Return from an interrupt service routine; the interrupted address, C and Z are restored"
       behavior: "RETIx is the alias CALLD INB,IRETx WCZ (RETI0: CALLD INB,INB WCZ): it jumps to the address saved in IRETx, restores C and Z from it, and clears the cog's interrupt-busy flag so another interrupt of that level can occur. It takes no WC/WZ/WCZ of its own"
       example: "RETI1  ' Return from the INT1 service routine"
+      debug_isr: "A debug ISR entered through the ROM routine at $1F8 leaves by JMP #$1FD, not a bare RETI0 (architecture/debug_interrupt.yaml)"
 
     RESI0_3:
       syntax: "RESI0/1/2/3"
@@ -95,8 +97,8 @@ event_sources:
     7: "SE4 event occurred"
     8: "Pin pattern match or mismatch selected by SETPAT becomes true"
     9: "Hub RAM FIFO interface wrapped and reloaded, established by RDFAST/WRFAST/FBLOCK"
-    10: "Streamer is ready for another command: set when the streamer takes an XCONT or XZERO (a queued one when it takes over, at once on an idle streamer); a lone XINIT, an idle streamer and an empty command buffer do not set it; an XINIT given while a command is still buffered sets it"
-    11: "Streamer ran out of commands, established by XINIT/XZERO/XCONT (after XSTOP do not wait for it: see language/pasm2/jxfi.yaml)"
+    10: "Streamer is ready for another command: set when the streamer takes an XCONT or XZERO (a queued one when it takes over, at once on an idle streamer). Do not count on a lone XINIT, an idle streamer or an empty command buffer to set it; issue an XCONT or XZERO before relying on it. An XINIT given while a command is still buffered sets it"
+    11: "Streamer ran out of commands, established by XINIT/XZERO/XCONT (do not wait for it after XSTOP, or after any other XINIT with a count of 0: see language/pasm2/jxfi.yaml)"
     12: "Streamer NCO rolled over, established by XINIT/XZERO/XCONT"
     13: "Streamer read location $1FF of lookup RAM"
     14: "Attention requested by other cog(s). A COGATN that names this cog's own bit sets its flag and triggers this interrupt too"
@@ -149,7 +151,37 @@ event_operations:
       syntax: "POLLSEx {WC|WZ|WCZ}"
       operation: "Poll selectable event"
 
+    POLLINT:
+      syntax: "POLLINT {WC|WZ|WCZ}"
+      operation: "Poll the interrupt-occurred flag"
+
+    POLLFBW:
+      syntax: "POLLFBW {WC|WZ|WCZ}"
+      operation: "Poll the FIFO block-wrap flag"
+
+    POLLXMT:
+      syntax: "POLLXMT {WC|WZ|WCZ}"
+      operation: "Poll the streamer-empty flag"
+
+    POLLXFI:
+      syntax: "POLLXFI {WC|WZ|WCZ}"
+      operation: "Poll the streamer-finished flag"
+
+    POLLXRO:
+      syntax: "POLLXRO {WC|WZ|WCZ}"
+      operation: "Poll the streamer NCO-rollover flag"
+
+    POLLXRL:
+      syntax: "POLLXRL {WC|WZ|WCZ}"
+      operation: "Poll the streamer lookup-RAM-$1FF-read flag"
+
+    POLLQMT:
+      syntax: "POLLQMT {WC|WZ|WCZ}"
+      operation: "Poll the CORDIC read-with-no-results flag (there is no WAITQMT)"
+
   waiting:
+    timeout: "A SETQ directly before a WAITxxx gives a CT target that ends the wait if the event never comes; with WC, C = 1 on timeout"
+
     WAITINT:
       syntax: "WAITINT"
       operation: "Wait for an interrupt (INT1, INT2 or INT3) to occur; stalls the cog to save power. Do not assume the interrupt service routine has run when WAITINT returns: the next instruction can run before the routine is entered"
@@ -177,6 +209,29 @@ event_operations:
     WAITATN:
       syntax: "WAITATN"
       operation: "Wait for attention signal"
+
+    WAITFBW:
+      syntax: "WAITFBW"
+      operation: "Wait for the FIFO block-wrap flag"
+
+    WAITXMT:
+      syntax: "WAITXMT"
+      operation: "Wait for the streamer-empty flag"
+
+    WAITXFI:
+      syntax: "WAITXFI"
+      operation: "Wait for the streamer-finished flag"
+
+    WAITXRO:
+      syntax: "WAITXRO"
+      operation: "Wait for the streamer NCO-rollover flag"
+
+    WAITXRL:
+      syntax: "WAITXRL"
+      operation: "Wait for the streamer lookup-RAM-$1FF-read flag"
+
+  branching:
+    instructions: "Jxxx S/# jumps if the event flag is set and JNxxx S/# if it is clear, for xxx = INT, CT1..CT3, SE1..SE4, PAT, FBW, XMT, XFI, XRO, XRL, ATN and QMT. The flag is cleared whether or not the branch is taken, unless the source sets it again"
 
 interrupt_context:
   saved_on_interrupt:
@@ -239,6 +294,7 @@ common_patterns:
 
   attention_handler:
     code: |
+      DAT     org
       start   mov     ijmp3, #atn_handler
               setint3 #14                     ' INT3 on attention
       .main   ' main code runs here
@@ -249,7 +305,7 @@ common_patterns:
               pollatn                         ' clear the ATN flag (the branch does not)
               ' process the request; with several requesters, scan every mailbox
               reti3
-    description: "Attention-requested interrupt. The attention event does not identify the requester: the 16 strobe outputs of all cogs are ORed into each cog's one strobe. Where several cogs may request attention, identify the requester through a message in hub RAM: the service routine scans every mailbox, and main code polls them too, because a strobe that arrives while the routine runs raises no new interrupt."
+    description: "Attention-requested interrupt. The attention event does not identify the requester: the 16 strobe outputs of all cogs are ORed into each cog's one strobe. Where several cogs may request attention, a messaging structure in hub RAM may be needed to differentiate the requests. An attention strobe that arrives while the routine runs raises no new interrupt, so the request it announces is seen only if the code looks for it."
 
   critical_section:
     code: |
@@ -257,7 +313,7 @@ common_patterns:
       ' Code protected from INT1, INT2 and INT3 branches
       ' Access shared resources
       ALLOWI           ' Allow interrupt branches
-    description: "Section protected from INT1, INT2 and INT3 branches; debug interrupts are non-stallable. ALLOWI allows the branches even where the caller had stalled them; a REP block (REP #n, #1) shields a short sequence and leaves that setting alone."
+    description: "Section protected from INT1, INT2 and INT3 branches; debug interrupts are non-stallable. ALLOWI allows any stalled and future interrupt branches. A REP block (REP #n, #1) is automatically shielded from interrupts."
 
 priority_and_nesting:
   priority_rules:
@@ -280,10 +336,10 @@ priority_and_nesting:
       returns to the address saved in IRETx.
     entry_overhead_cogexec: "4 clocks to a cog or LUT ISR, whether the interrupted code runs from cog or hub. A CT1 event reaches a cog ISR 8 or 9 clocks after its target (main code running 2-clock instructions)"
     entry_overhead_hubexec: "13...20 clocks to a hub ISR"
-    exit_overhead: "RETIx/RESIx are CALLD instructions: 4 clocks returning to cog or LUT RAM, 13...20 returning to hub RAM"
+    exit_overhead: "RETIx/RESIx are CALLD instructions: 4 clocks from cog or LUT code returning to cog or LUT RAM, 13...20 returning to hub RAM"
     deferral_conditions: "architecture/interrupts.yaml deferral_conditions"
     factors:
-      - "Deferral conditions: ALTxx / CRCNIB / SCA / SCAS / GETCT+WC / GETXACC / SETQ / SETQ2 / XORO32 / XBYTE must not be executing; AUGS and AUGD must not be executing or waiting for their operand instruction; REP and STALLI must not be executing or active; the cog must not be stalled in any WAITx instruction"
+      - "Deferral conditions: ALTxx / CRCNIB / SCA / SCAS / GETCT+WC / GETXACC / SETQ / SETQ2 / XORO32 / XBYTE must not be executing; AUGS and AUGD must not be executing or waiting for their operand instruction; REP and STALLI must not be executing or active (STALLI: do not rely on it either way for TRGINT2 and TRGINT3, language/pasm2/stalli.yaml); the cog must not be stalled in any WAITx instruction"
       - "Priority once the conditions are met: INT1, then INT2, then INT3"
 
 best_practices:
@@ -308,12 +364,20 @@ limitations:
   - "SETQ/SETQ2 shields the next instruction from interruption"
   - "Debug ISR code runs strictly in cog register space"
 
+related:
+  - language/spin2/registers/ijmp1.yaml
+
 sources:
+  - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (the POLLxxx, WAITxxx and Jxxx/JNxxx instruction lists and the SETQ timeout)"
+  - "Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE and CALLING PASM FROM SPIN2 (an interrupt routine stays in cog registers $000..$11F); Parallax Spin2 Interpreter v55 (bytecodes read through RDFAST, so the FIFO is in use; PA, PB, PTRA and PTRB in use)"
+  - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), DEBUG INTERRUPT (JMP #$1FD executes the debug-ISR-exit routine; RETI0 or RESI0 ends a debug interrupt, RESI0 where the debugger code is permanently located in cog registers)"
+  - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (STALLI holds off INT1, INT2 and INT3 branches); P2 Instructions v35 - Rev B/C Silicon, Sheet1 (TRGINT1..3 rows: regardless of STALLI mode); EF-112 (TRGINT1 is held under STALLI; TRGINT2 and TRGINT3 not measured)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (16 events numbered 0..15; ADDCT1 copies D + S into a dedicated CT1 target register and clears the CT-passed-CT1 event flag; PAT and ATN set and clear rules: the ATN flag is set whenever any cogs request attention; WAITINT stalls the cog to save power)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (priorities; IJMPx first, then SETINTx; RETIx and RESIx definitions; NIXINTx only useful in main code after STALLI or in an ISR stopping a lower-level interrupt; branch-deferral conditions; the three interrupt states with same-level events ignored during states 2 and 3)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), DEBUG INTERRUPT (RESI0 = CALLD INA,INB WCZ; GETBRK D WCZ in a debug ISR: C = 1 if from COGINIT; the debug ISR executes strictly in cog register space; the scheme operates without cooperation from the program being debugged)"
   - "P2 Instructions v35 - Rev B/C Silicon, POLLxxx rows ({WC/WZ/WCZ}), CALLD and RETIx/RESIx rows (4 cog/LUT, 13...20 hub), SETQ and SETQ2 rows (next instruction shielded from interrupt)"
   - "EF-099, EF-125 (COGATN with the issuing cog's own bit raises that cog's attention flag and triggers its attention interrupt)"
   - "EF-153, EF-154 (interrupt branch clocks); EF-155, EF-159, EF-160 (what a branch saves; the flag stays set)"
-  - "EF-193, EF-194 (PAT set only on the condition becoming true); EF-195, EF-196 (XMT set only by a taken XCONT or XZERO); EF-285 (WAITINT can return before the ISR is entered); EF-383 (the CT flag is a level)"
+  - "EF-193, EF-194 (PAT set on the condition becoming true; a continuing one set nothing within 32 clocks); EF-195, EF-196, EF-328 (XMT set by a taken XCONT or XZERO, or by an XINIT given while a command is buffered; not by a lone XINIT from idle); EF-285 (WAITINT can return before the ISR is entered); EF-383 (the CT flag is a level); EF-375 (no XFI from a count-0 XINIT on an idle streamer, read to about 2,000 clocks)"
   - "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (LOCK[15] is allocated by the debugger and used among all cogs during their debug interrupts)"
+  - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COG ATTENTION (the 16 attention strobe outputs of all cogs are OR'd together; a messaging structure in hub RAM may be needed to differentiate requests)"

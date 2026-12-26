@@ -20,6 +20,7 @@ examples:
             ORG  0
     entry   jmp  #main
             ' ... some code ...
+    main    jmp  #main           ' your code
 
             ORGF $100            ' Fill with zeros up to address $100
     table   long 1,2,3           ' Table starts exactly at $100
@@ -31,6 +32,7 @@ examples:
             nop
             ORGF $10             ' Advance to $10, filling $02-$0F with zeros
     handler jmp  #process
+    process jmp  #process        ' your code
   description: Place code at a fixed register address
 - code: |
     DAT

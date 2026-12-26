@@ -39,7 +39,7 @@ flags:
 
 code_examples:
   - title: "PWM High-Time Measurement"
-    description: "Measure the total high time over 100 periods (a duty cycle also needs the time of the periods, which mode %10011 measures)"
+    description: "Measure the total high time over 100 periods (the duty cycle is this total divided by the time of 100 periods of the same signal, which mode %10011 measures)"
     code: |
       CON
         _clkfreq = 200_000_000
@@ -52,13 +52,22 @@ code_examples:
 
         repeat
           ' Wait for measurement complete
-          repeat until pinread(pwm_pin)
+          repeat until pinread(pwm_pin)          ' never ends if nothing arrives on the pin
 
           total_high := rdpin(pwm_pin) & $7FFF_FFFF   ' Total clocks A was high; clear bit 31, where RDPIN() puts C
 
           ' Cumulative high time, not period time
-          debug("Total high time: ", udec(total_high), " clocks")
-      
+          debug("Total high time: ", udec_(total_high), " clocks")
+
+      ' Wait with a time limit: if wait_in(pwm_pin, 1000) replaces a bare wait
+      PUB wait_in(pin, wait_ms) : ready | t
+        ' ready = FALSE if IN has not risen within wait_ms
+        t := getms()
+        repeat until pinread(pin)
+          if getms() - t >= wait_ms
+            return FALSE
+        ready := TRUE
+
       DAT
       ' PASM2 example - high time over 10 periods
         org
@@ -69,8 +78,8 @@ code_examples:
         dirh    #pwm_pin                         ' Start measurement
       .loop
         testp   #pwm_pin wc                      ' Check IN flag
-        if_nc   jmp #.loop                       ' Wait for completion
-        rdpin   high_time, #pwm_pin              ' Get total high time
+        if_nc   jmp #.loop                       ' Wait for completion: never ends if nothing arrives on the pin
+        rdpin   high_time, #pwm_pin             ' Get total high time
         ' Process measurement...
         jmp     #.loop                           ' Next measurement starts auto
 
@@ -89,10 +98,10 @@ code_examples:
         pinstart(sig_a_pin, P_PERIODS_HIGHS | P_PLUS1_B, 50, %11)
 
         repeat
-          repeat until pinread(sig_a_pin)        ' Wait for measurement
+          repeat until pinread(sig_a_pin)        ' Wait for measurement: never ends if nothing arrives on the pin
 
           overlap_time := rdpin(sig_a_pin) & $7FFF_FFFF   ' Accumulated time; clear bit 31, where RDPIN() puts C
-          debug("A-high time in 50 spans: ", udec(overlap_time))
+          debug("A-high time in 50 spans: ", udec_(overlap_time))
 
 related_modes:
   - "Mode %10011 (P_PERIODS_TICKS): X periods; Z = time"
@@ -131,3 +140,4 @@ sources:
   - "operation (the sum of the A-input logic-1 times): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%10100 = For X periods, count states: clock cycles or A-input trigger states are counted from each A-input rise/edge to each B-input rise/edge for X periods)"
   - "notes (Spin2 RDPIN() bit 31): Parallax Propeller 2 Spin2 Language Documentation v55, smart pin methods (RDPIN (Pin) : Zval, Zval[31] = C flag from RDPIN, other bits are RDPIN data)"
   - "notes (Y written while DIR is low): EF-097"
+  - "code_examples (a wait on IN with no time limit; wait_in): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%10100: IN is raised upon completion of X periods); GETMS and debug() underscore formatter: Parallax Propeller 2 Spin2 Language Documentation v55"

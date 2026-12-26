@@ -4,25 +4,32 @@ when_use:
   - "Global state management"
 implementation: |
   VAR
-    long shared_data[16]
-    long lock_id
+    long shared_data[16]                  ' call with index 0..15: nothing checks it
+    long lock_plus_1                      ' lock number + 1; 0 = no lock
 
-  PUB start() : ok                        ' call once, before any other method
-    lock_id := LOCKNEW()                  ' allocate one lock (0-15), or $8000_000F if none free
-    ok := lock_id >= 0                    ' if false, do not call write_shared/read_shared:
-                                          ' the failed value selects lock 15 in LOCKTRY
+  PUB start() : ok | id                   ' call before any other method
+    stop()                                ' a second start must not leak the first lock
+    id := LOCKNEW()                       ' one lock (0-15), or $8000_000F if none free
+    if id >= 0
+      lock_plus_1 := id + 1
+      ok := true                          ' if false, do not call write_shared/read_shared
+
+  PUB stop()                              ' after the cogs that use the lock have finished
+    if lock_plus_1
+      LOCKRET(lock_plus_1 - 1)
+      lock_plus_1 := 0
 
   PUB write_shared(index, value)
-    repeat until LOCKTRY(lock_id)         ' acquire — spins until this cog owns the lock
+    repeat until LOCKTRY(lock_plus_1 - 1) ' acquire — spins until this cog owns the lock
     shared_data[index] := value
-    LOCKREL(lock_id)                      ' release on the single exit path
+    LOCKREL(lock_plus_1 - 1)              ' release on the single exit path
 
   PUB read_shared(index) : value
-    repeat until LOCKTRY(lock_id)
+    repeat until LOCKTRY(lock_plus_1 - 1)
     value := shared_data[index]
-    LOCKREL(lock_id)
+    LOCKREL(lock_plus_1 - 1)
 resources:
-  locks: "1 per resource"
+  locks: "1 (it guards shared_data)"
   memory: "shared hub RAM"
 combines_with:
   - language/spin2/patterns/implementation/spin2_cog_management.yaml
@@ -30,4 +37,4 @@ combines_with:
   - language/spin2/methods/locknew.yaml
   - language/spin2/methods/locktry.yaml
   - language/spin2/methods/lockrel.yaml
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Methods (LOCKNEW, LOCKTRY, LOCKREL); EF-298, EF-390 (a failed LOCKNEW stores $F)"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Methods (LOCKNEW, LOCKRET, LOCKTRY, LOCKREL); EF-298, EF-390 (a failed LOCKNEW stores $F)"

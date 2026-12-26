@@ -12,7 +12,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [hub_buffer=con, temp, idx, dest0]
   - at: programming_patterns[1].code
-    fp: "702a3cb4b5f13670"
+    fp: "e31fb57e9655cbb0"
     compile: fragment
     wrap: pasm2-dat
     assumes: [hub_dest=con, temp, idx, src0]

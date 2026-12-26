@@ -61,16 +61,15 @@ state_versus_allocation:
     what: "Whether the lock number is issued at all - what LOCKNEW hands out."
     cleared_by:
       - "LOCKRET, which returns the lock to the unallocated pool; any cog can execute it."
-    note: "Stopping or restarting the holding cog releases the hold only: the lock number is still allocated afterwards. Before a cog stops or is stopped, LOCKRET every lock it allocated; any cog may do it."
+    note: "Stopping or restarting the holding cog releases the hold only: the lock number is still allocated afterwards. When a lock is no longer needed, LOCKRET returns it to the unallocated pool; any cog may do it."
   the_leak: >-
     LOCKNEW reports, with C = 1, when all 16 locks are already allocated, and in a -d
     build the debugger allocates lock 15. A program that allocates locks and does not
     LOCKRET them can run out, and the failure appears at a later LOCKNEW in code that
     never touched the locks that were not returned.
   the_rule: >-
-    Every LOCKNEW needs a LOCKRET on every path out, including error and shutdown paths:
-    LOCKRET returns a lock to the pool. Releasing the lock (LOCKREL) only ends the
-    hold.
+    When no cog will use a lock again, LOCKRET returns it to the pool (any cog may).
+    Releasing the lock (LOCKREL) only ends the hold.
   corroboration: >-
     LOCKREL WC reports the cog ID of the current owner if held, or of the LAST owner if
     released, so a free lock can still read the ID of a stopped cog.
@@ -83,8 +82,8 @@ pattern_prerequisite:
     conditions under which it reports failure - so a pattern that hard-codes a number it
     never allocated spins forever, or in an initialisation barrier never initialises.
   in_the_patterns: >-
-    Each pattern shows the critical section only. Its lock_num is a number LOCKNEW
-    returned, held in a register or a VAR, and LOCKRET'd on every path out. Do not
+    Each pattern except dynamic_lock_allocation shows only the use of the lock: its
+    lock_num is a number LOCKNEW returned, held in a register or a VAR. Do not
     substitute a literal lock number.
   lock_15: >-
     Do not use lock 15 in examples or code: a DEBUG build allocates it for the debugger,
@@ -94,7 +93,7 @@ pattern_prerequisite:
             LOCKNEW lock_num  WC         ' C=1 means none were available
     IF_C    JMP     #no_locks_left       ' handle it; do not proceed with a guess
     ' ... use lock_num in the patterns below ...
-            LOCKRET lock_num             ' on EVERY path out, including errors
+            LOCKRET lock_num             ' when the lock is no longer needed
 
 instructions:
   - instruction: "LOCKTRY"
@@ -124,7 +123,7 @@ instructions:
       Release lock D[3:0]. With WC and a register D, also reports the lock's status in C
       and its current/last owner in D.
     source: >-
-      Parallax Propeller 2 Documentation v35 (Rev B/C silicon), LOCKS, Using Locks; encoding: Assembly Language (instruction encodings).
+      Parallax Propeller 2 Documentation v35 (Rev B/C silicon), LOCKS, Using Locks.
       encoding: P2 Instructions v35 - Rev B/C Silicon, LOCKREL row.
       Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.41.
     operation: |
@@ -153,8 +152,7 @@ instructions:
       With WC: C := 0 if a lock was allocated, 1 if all locks are already allocated.
       A failed LOCKNEW writes D = $F, with or without WC, and $F is also lock 15's
       number: LOCKTRY works on it and LOCKRET frees it, whoever holds it. In a DEBUG
-      build lock 15 is the debugger's. Use WC and test C: it is the only way to see
-      the failure.
+      build lock 15 is the debugger's. Only C, written with WC, shows the failure.
       A cog may allocate more than one lock.
     flags_affected: "C"
     timing: "4...11 clocks, in cog and hub execution"
@@ -226,26 +224,16 @@ programming_patterns:
           IF_C    JMP #.got_lock
           JNCT1   #.try_loop            ' CT has not passed the target yet
           JMP     #.timeout_error
-      
+
       .got_lock
       ' ... protected code ...
           LOCKREL lock_num
-  
-  - pattern: "multi_lock"
-    description: "Take two locks one after the other, releasing the first and starting again if the second is not taken"
-    code: |
-      ' Acquire lock_a, then lock_b (both numbers returned by LOCKNEW)
-      .retry
-          LOCKTRY lock_a WC
-          IF_NC   JMP #.retry
-          LOCKTRY lock_b WC
-          IF_NC   LOCKREL lock_a       ' Release A if B is not taken
-          IF_NC   JMP #.retry
+          JMP     #.done
 
-      ' ... use both resources ...
+      .timeout_error
+      ' ... the lock is not held here: handle the timeout ...
 
-          LOCKREL lock_b               ' Release in any order
-          LOCKREL lock_a
+      .done
 
   - pattern: "dynamic_lock_allocation"
     description: "Allocate locks dynamically at runtime"
@@ -294,18 +282,26 @@ common_applications:
     description: "Synchronize producer/consumer queues"
     complexity: "advanced"
     example: |
-      ' Queue lock for FIFO access. The tail pointer lives in hub RAM (at tail_addr),
-      ' so every producer cog sees the same value.
-      
+      ' Ring buffer in hub RAM, QUEUE_LONGS longs at queue_base, with
+      ' queue_end = queue_base + QUEUE_LONGS * 4. The hub longs at head_addr and
+      ' tail_addr hold hub addresses and start at queue_base. The consumer
+      ' advances head. One slot stays empty, so the queue holds QUEUE_LONGS - 1.
+
       ' Producer adds item
       .produce
           LOCKTRY lock_num WC
           IF_NC   JMP #$-1
           RDLONG  tail, tail_addr
-          WRLONG  item, tail
-          ADD     tail, #4
-          WRLONG  tail, tail_addr
-          LOCKREL lock_num
+          MOV     next_tail, tail
+          ADD     next_tail, #4
+          CMP     next_tail, queue_end  WZ
+          IF_Z    MOV next_tail, queue_base   ' wrap
+          RDLONG  head, head_addr
+          CMP     next_tail, head       WZ    ' Z = 1: the queue is full
+          IF_NZ   WRLONG item, tail           ' the item first
+          IF_NZ   WRLONG next_tail, tail_addr ' then the new tail
+          LOCKREL lock_num                    ' released on both paths
+          IF_Z    JMP #queue_full             ' item was not queued
 
   - application: "initialization_synchronization"
     description: "Ensure single COG performs system initialization"
@@ -317,8 +313,13 @@ common_applications:
           IF_C    CALL #do_initialization
           ' Only the cog that took the lock runs the initialization. It never releases
           ' the lock and keeps running (stopping or restarting it would release it).
-          ' The other cogs continue at once, so they wait for a separate ready flag
-          ' in hub RAM before using what was initialized.
+          ' The other cogs continue at once: this code does not make them wait, so
+          ' initialization may not have finished when they go on.
+
+best_practices:
+  - practice: "short_hold"
+    description: "Keep the work done while holding a lock short, so other cogs are not held up, and release it at once."
+    source: "Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Locks (Semaphores), Lock Usage, p.28"
 
 performance_considerations:
   lock_access_time: "LOCKNEW 4...11 clocks; LOCKTRY/LOCKREL/LOCKRET 2...9 clocks, +2 if WC for LOCKTRY/LOCKREL; the same in cog and hub execution."
@@ -351,12 +352,14 @@ related_topics:
     relationship: "Locks typically protect shared hub RAM structures"
   
   - topic: "events"
-    relationship: "Can combine locks with events for complex synchronization"
-  
+    relationship: "SETSE1..SETSE4 can select hub-lock events (a lock's rise, fall or change): architecture/event_system.yaml"
+
   - topic: "interrupts"
-    relationship: "Locks are semaphore bits with atomic read-modify-write operations"
+    relationship: "A selectable event can be an interrupt source, so a hub-lock event can interrupt a cog: the lock events are in architecture/event_system.yaml"
 
 related:
+  - architecture/event_system.yaml
+  - language/pasm2/concepts/multi_cog_synchronization.yaml
   - language/pasm2/locknew.yaml
   - language/pasm2/lockret.yaml
   - language/pasm2/locktry.yaml

@@ -37,10 +37,10 @@ encoding:
       reorder the data sequence within the individual bytes to top-first when %a = 1.
       The modes with an %a bit are those whose d_19_16 template ends in a: the 1-, 2-
       and 4-pin modes (output and capture) and the RFLONG 1-, 2- and 4-bit LUT modes.
-      Do not use X_ALT_ON with any other mode. Where the template already has
+      X_ALT_ON only sets D[16], which is %a in those modes alone. Where the template already has
       D[16] = 1 it changes nothing; in the Immediate -> LUT modes it sets the low bit
-      of the LUT base %bbbb; in the others it selects a different mode
-      (X_RFBYTE_8P_1DAC8 | X_ALT_ON is X_RFWORD_16P_4DAC4).
+      of the LUT base %bbbb; in the others it does not give the bit-order variant of the
+      same mode (X_RFBYTE_8P_1DAC8 | X_ALT_ON is X_RFWORD_16P_4DAC4).
     "b": "a LUT base-address bit: %bbbb in D[19:16] of the Immediate -> LUT modes gives the LUT base address %bbbb00000 (the RDFAST -> LUT modes take %bbbb from S[3:0])."
   field_notation_caveat: >-
     In 8-pin and wider modes the pin group is D[22:20], in 8-pin steps, so the base
@@ -48,7 +48,7 @@ encoding:
     (template %1110), `+ 20<<17` carries in D[19:16], changes the mode and selects the
     P24..P31 group, while `| 20<<17` gives the word for base 16. `|` binds before
     `+`, so a `+` ahead of the pin term still carries even when the pin term is joined
-    with `|`. Join the whole command word with `|` and give it an aligned base.
+    with `|`.
   field_notation_caveat_second_proof: >-
     The same carry occurs in the ADC modes. In X_1ADC8_0P_1DAC8_WFBYTE (template
     %1111_DDDD_W000_0010) there is no pin field, and the ADC channel is selected by
@@ -136,17 +136,15 @@ categories:
 # How to read a mode row
 row_notation:
   s_operand: "The S/# column of the mode table: <long> is 32 bits of data, bbbb the LUT base in S[3:0], rgb the LUMA8 colour in S[2:0], ss / s- the ADC channel select, <config> the DDS/Goertzel configuration, - not used."
-  pins: "How many pins the mode drives (out) or reads (in)."
+  pins: "How many pins the mode drives (out) or reads (in). Set DIR high (DIRH) on every driven pin: X_PINS_ON supplies output state, not output enable."
   fifo_setup: "An RDFAST mode needs a RDFAST executed beforehand, so that the hub FIFO is ready to deliver data; a mode that records to hub RAM (%w = 1) needs a WRFAST executed beforehand."
   dac_lanes: >-
     The DAC Channels column is labelled $X3_X2_X1_X0, the four DAC channels X3..X0.
     Each letter is one bit of a data value. In the immediate 1DAC1, 1DAC2 and 1DAC4
     modes a repeated letter repeats the value's bits to fill the channel's 8 bits:
     1-bit data gives 0 or 255, 2-bit data 0, 85, 170 or 255, and 4-bit data steps of
-    17. Where exact DAC levels matter and more than one DAC channel is driven with
-    repeated letters, use an 8-bit-per-channel mode (eight different letters per
-    channel). For the order in which values leave a long, see field_notation "a".
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER (the mode table columns S/#, Pins and DAC Channels $X3_X2_X1_X0); repeated letters: EF-423; fifo_setup: STREAMER (the RDFAST and WRFAST sentences)"
+    17. For the order in which values leave a long, see field_notation "a".
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER (the mode table columns S/#, Pins and DAC Channels $X3_X2_X1_X0); repeated letters: EF-423; fifo_setup: STREAMER (the RDFAST and WRFAST sentences); pins (DIR for driven pins): EF-062"
 
 # Complete mode table
 modes:

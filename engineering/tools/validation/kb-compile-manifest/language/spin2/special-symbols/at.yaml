@@ -9,10 +9,10 @@ blocks:
     fp: "f9c5d0472edf91a7"
     compile: program
   - at: examples[2].code
-    fp: "19107ca0d1a38d9a"
+    fp: "d7a2bbf6c2be773d"
     compile: program
   - at: examples[3].code
-    fp: "33a5f269472f39bf"
+    fp: "b8d81472a8eb6569"
     compile: program
   - at: examples[4].code
     fp: "c45440c44d8521f6"
@@ -23,15 +23,15 @@ blocks:
     wrap: spin2-top
     assumes: [child.process(0)]
   - at: examples[6].code
-    fp: "e5a2b124badf4baa"
+    fp: "9f6cc74ddaa9cf8e"
     compile: program
   - at: examples[7].code
-    fp: "eb0ce83e4f7c4d23"
+    fp: "623d08ac871cbb76"
     compile: fragment
     wrap: spin2-top
     spin2_version: 45
   - at: examples[8].code
-    fp: "ac9fffe81af147f9"
+    fp: "49b5c89b325d1c15"
     compile: fragment
     wrap: spin2-top
     spin2_version: 45
@@ -39,7 +39,7 @@ blocks:
     fp: "4d015633d225c069"
     compile: program
   - at: common_patterns.pass_data_to_cog
-    fp: "aa107fce187fff34"
+    fp: "27c39fc3a15421b8"
     compile: fragment
     wrap: spin2-top
     assumes: [cog_code]

@@ -1,24 +1,29 @@
 pattern_id: "communication_handler"
 when_use:
-  - "Serial/network protocols"
+  - "Sending strings and receiving CR-terminated lines through your own tx_char() and rx_char()"
   - "Device-to-device messaging"
 implementation: |
   CON
     BAUD = 115_200
-    
+
+  ' tx_char, rx_char: your methods
   PUB tx_string(str) | char
     repeat while char := byte[str++]
       tx_char(char)
-      
-  PUB rx_line(buffer, max) : len
-    repeat while len < max
-      byte[buffer][len] := rx_char()      ' buffer is the address of a byte buffer
-      if byte[buffer][len] == 13
+
+  PUB rx_line(buffer, max) : len | char
+    ' buffer is the address of a byte buffer of max bytes; the line is zero-terminated
+    if max < 1
+      return
+    repeat while len < max - 1
+      char := rx_char()
+      if char == 13
         quit
-      len++
+      byte[buffer][len++] := char
+    byte[buffer][len] := 0
 resources:
   pins: "2 (RX/TX)"
-  buffers: "256+ bytes"
 combines_with:
   - "buffer_management"
   - "protocol_implementation"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, REPEAT, Variables (BYTE[address][index]); Z-string convention: Methods (STRSIZE)"

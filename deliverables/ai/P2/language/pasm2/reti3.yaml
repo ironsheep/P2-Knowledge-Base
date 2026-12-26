@@ -8,9 +8,10 @@ encoding:
   clocks: '4 / 13...20'
   notes: D is INB ($1FF), which is read-only outside a debug ISR, so nothing is written to D
 timing:
-  cycles: '4 returning to cog or LUT RAM; 13...20 returning to hub RAM'
+  cycles: '4 from cog or LUT code to a cog or LUT target; 13...20 to a hub target'
   type: variable
 notes:
+- "A taken branch inside a REP block cancels the REP."
 - "RETI3 restores only C and Z: the ISR must save and restore any register it changes that the interrupted code uses."
 description: >-
   Return from INT3. (CALLD $1FF,$1F1 WCZ). RETI3 is CALLD INB,IRET3 WCZ: it
@@ -25,6 +26,7 @@ flags_affected:
   Z: Set to IRET3[30], where the INT3 interrupt stored Z
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.153"
 sources:
+  - "notes (a branch cancels a REP): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION REPEATING"
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.153 (RETI3: Return from INT3. (CALLD $1FF,$1F1 WCZ), 4 / 13...20; CALLD D,{#}S: write {C, Z, 10'b0, PC[19:0]} to D, C = S[31], Z = S[30])"
   - "P2 Instructions v35 - Rev B/C Silicon, row 162 (RETI3, EEEE 1011001 110 111111111 111110001, alias, 4 / 13...20) and row 157 (CALLD D,{#}S: C = S[31], Z = S[30])"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (the interrupt stores the C/Z flags and return address in IRETx; RETI3 = CALLD INB,IRET3 WCZ; a CALLD with D = any register, S = IRETx and WCZ clears the cog's interrupt-busy flag for that interrupt, so another interrupt can occur; INB, read-only, makes the CALLD a JMP back to the interrupted code; the interrupt branch is an inserted CALLD IRETx,IJMPx WCZ); DEBUG INTERRUPT (during a debug ISR, INA and INB become readable/writable RAM registers named IJMP0 and IRET0)"

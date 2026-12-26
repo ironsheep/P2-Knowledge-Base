@@ -7,7 +7,7 @@ blocks:
     compile: not-code
     reason: "`syntax:` TEMPLATE: the words `name`, `\"filename\"` are placeholders for user parts (not names of anything), so the block is not a compilable statement; the page's concrete form is its `examples:` entry"
   - at: overrides
-    fp: "9d07b71d835110f3"
+    fp: "10f81204b8f19a91"
     compile: not-code
     reason: "prose with an embedded code excerpt (an `overrides:` text block opening 'A child's overridable CON constants can be set ...'); mixed prose + excerpt, not one compilable unit. The excerpt's concrete forms are the page's `examples:` entries"
   - at: examples[0]
@@ -16,7 +16,7 @@ blocks:
     wrap: spin2-top
     assumes: [serial.__kbstub(0)]
   - at: examples[1]
-    fp: "199d289e4145224a"
+    fp: "94bbad6adbb7d186"
     compile: fragment
     wrap: spin2-top
     assumes: [pca.__kbstub(0)]

@@ -27,7 +27,7 @@ blocks:
     compile: fragment
     wrap: spin2-method
   - at: examples[3].code
-    fp: "315e7b9c2f9babc0"
+    fp: "550c1715e317e3c7"
     compile: program
   - at: examples[4].code
     fp: "ec1f79bf18944f11"
@@ -39,9 +39,9 @@ blocks:
     wrap: spin2-top
     assumes: [run_app()->1/0]
   - at: examples[6].code
-    fp: "a60ee8f77a3a8f6f"
+    fp: "8debcacde4686175"
     compile: fragment
-    wrap: spin2-method
+    wrap: spin2-top
     assumes: [file:utils.spin2, file:serial.spin2]
   - at: examples[7].code
     fp: "dfd246c6711efbd0"

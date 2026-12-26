@@ -53,7 +53,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [state, state0, state1, state2, default]
   - at: ret_prefix_rule.full_semantics
-    fp: "db4d0e3269792129"
+    fp: "61d1bf7e63c60369"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: special_patterns.return_conditions.code
@@ -117,7 +117,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [helper]
   - at: fundamental_concept
-    fp: "6cd8dd19b30d1de5"
+    fp: "2751f65ffd4e0e78"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: ret_prefix_rule.on_branching_instructions

@@ -14,21 +14,22 @@ constants:
 # Operation
 operation: |
   Smart pin disabled. Pin operates as standard I/O with direct control.
-  DIR controls output enable, OUT sets output state, IN reads input.
+  DIR controls output enable, OUT sets output state. IN reads this pin by default;
+  %AAAA, %FFF and the %M pin mode can change what it carries.
   Can still use low-level pin modes (DAC, ADC, comparator, etc).
 
 # Parameters (when smart pin OFF)
 x_register: "Not used by smart pin"
 y_register: "Not used by smart pin"
 z_register: "Not used by smart pin"
-in_flag: "Reflects physical pin state (not smart pin)"
+in_flag: "Reflects this pin's read state by default (not a smart-pin flag); %AAAA, %FFF and the %M pin mode can change what it carries"
 
 # Pin Usage
 pins:
   normal_operation: |
-    DIR=0: Input mode (Hi-Z)
+    DIR=0: this cog does not drive (input); another cog can still drive the pin
     DIR=1: Output mode (drives OUT value; with %TT = 1x the other source drives instead)
-    IN: Always reflects pin state
+    IN: reads this pin by default; %AAAA, %FFF and the %M pin mode can change what it carries
     OUT: Output value when DIR=1
 
 # Complete Spin2 Example
@@ -143,6 +144,8 @@ transition_to_smart: |
 
 sources:
   - "operation, pins, transition_to_smart: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (the %TT table for a smart pin that is off; a smart pin is configured while DIR is low; WRPIN #0 returns a pin to normal mode)"
+  - "IN reads this pin by default (operation, in_flag, pins): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (%AAAA and %FFF selectors; in non-smart-pin modes the resultant A drives IN; %M..M low-level pin control)"
+  - "DIR=0 (another cog can still drive the pin): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (the cogs' DIR and OUT bits are OR'd before going to the pins); EF-105"
   - "low_level_modes and configure_dac (DIR enables the DAC output; the DAC level field): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (pin configuration modes); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Modes, p.24"
 
 related:

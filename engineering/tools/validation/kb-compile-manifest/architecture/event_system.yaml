@@ -2,6 +2,10 @@
 # ENH-03 compile manifest. LEGALITY ONLY: a pass proves pnut-ts accepts the block in the
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
+  - at: critical_distinction.explanation
+    fp: "761fa7d30f28074b"
+    compile: not-code
+    reason: "English explanation listing the wait, poll and branch instruction names; no statement to compile"
   - at: instructions[0].operation
     fp: "557300e690ff4c48"
     compile: not-code
@@ -24,7 +28,7 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
   - at: instructions[12].operation
-    fp: "0666291abcdc412d"
+    fp: "68900b10eb5b2131"
     compile: not-code
     reason: "operation / usage notation (pseudo-code with `:=`, `D[n:m]` fields and English), not Spin2 or PASM2 source (field layout / flag-effect description of the instruction; its facts were read against the silicon doc)"
   - at: instructions[12].usage_example
@@ -46,16 +50,16 @@ blocks:
     wrap: pasm2-dat
     assumes: [mask, pattern, temp]
   - at: event_configurations.timer_events.setup_example
-    fp: "3c4473b240461675"
+    fp: "8677a815edac352a"
     compile: fragment
     wrap: pasm2-dat
     assumes: [timeout]
   - at: programming_patterns[0].code
-    fp: "f2551e61983b26cb"
+    fp: "caa81974416dad72"
     compile: fragment
     wrap: pasm2-dat
   - at: programming_patterns[1].code
-    fp: "4a1459c443f6aec7"
+    fp: "08722cae37ad4d63"
     compile: fragment
     wrap: pasm2-dat
   - at: programming_patterns[2].code
@@ -63,7 +67,7 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
   - at: programming_patterns[3].code
-    fp: "394bda64ec1f727f"
+    fp: "fe9520e6fd3a6b1d"
     compile: fragment
     wrap: pasm2-dat
   - at: event_interrupt_mapping.configuration
@@ -87,7 +91,7 @@ blocks:
     compile: not-code
     reason: "a bare binary value (`%0100`) giving the SETINTx event selector for the row it sits in; a literal with no statement"
   - at: usage_examples[0].implementation
-    fp: "0bfe53b3b6421063"
+    fp: "147e24788541f3bf"
     compile: fragment
     wrap: pasm2-dat
   - at: usage_examples[1].implementation
@@ -95,6 +99,6 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
   - at: usage_examples[2].implementation
-    fp: "cf0527b161956558"
+    fp: "9b37d0fb96e392d7"
     compile: fragment
     wrap: pasm2-dat

@@ -3,15 +3,13 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "25313a3b9dadcd43"
+    fp: "0e70e051a0bf2b14"
     compile: fragment
     wrap: spin2-top
-    assumes: [main]
   - at: examples[1].code
-    fp: "744122c883845d7e"
+    fp: "a99937f9696031e1"
     compile: fragment
     wrap: spin2-top
-    assumes: [process]
   - at: examples[2].code
     fp: "a068ef494b856830"
     compile: program

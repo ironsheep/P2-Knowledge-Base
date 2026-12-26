@@ -3,15 +3,11 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "79fa00cd36dfcb9d"
-    compile: fragment
-    wrap: spin2-method
-    assumes: [adc_value]
+    fp: "448eef6a23a19101"
+    compile: program
   - at: examples[1].code
-    fp: "ec6fdb08919d3626"
-    compile: fragment
-    wrap: spin2-method
-    assumes: [rx_pin, byte_value]
+    fp: "f1ef79744c6c5476"
+    compile: program
   - at: examples[2].code
     fp: "94f1f0e366fa70de"
     compile: fragment

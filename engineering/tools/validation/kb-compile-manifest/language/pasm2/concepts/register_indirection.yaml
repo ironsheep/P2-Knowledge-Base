@@ -33,7 +33,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [index, sum, total, table]
   - at: advanced_features.combined_operations.examples[0]
-    fp: "32983ae1d6738f6b"
+    fp: "85168c644424fda9"
     compile: fragment
     wrap: pasm2-dat
     assumes: [ptrs, dst_reg=con, src_reg=con, count]
@@ -43,7 +43,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [index, lookup_table, result]
   - at: common_patterns.array_copy.code
-    fp: "995e404475df497c"
+    fp: "7f134089af780fe7"
     compile: fragment
     wrap: pasm2-dat
     assumes: [count, src_ptr, dst_ptr, tmp]

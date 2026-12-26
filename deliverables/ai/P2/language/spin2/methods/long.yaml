@@ -40,6 +40,10 @@ examples:
       ' Pass long sequence to method
       calculate(LONG(100_000, 200_000, 300_000))
     description: "Inline long data creation"
+  - code: |
+      ' Float and negative constants, and a BYTE size override inside LONG()
+      p := LONG(1.0, -50, BYTE $FF)
+    description: "Inline data accepts size overrides"
 notes:
   - "LONG is 32 bits (full range of P2 native word size)"
   - "VAR variables are packed in declaration order starting at a long-aligned address; ALIGNL advances the variable pointer to a long boundary"
@@ -47,6 +51,8 @@ notes:
   - "Each array index represents 4 bytes in memory"
   - "Can use @ operator to get address of long variable"
   - "Inline LONG() values must be constants (PNut-TS rejects a variable)"
+sources:
+  - "inline size overrides: Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Methods (inline BYTE/WORD/LONG data); PNut-TS v1.55.13 compile"
 related:
   - language/spin2/methods/byte.yaml
   - language/spin2/methods/word.yaml

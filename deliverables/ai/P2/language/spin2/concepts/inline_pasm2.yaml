@@ -1,19 +1,12 @@
 concept: inline_pasm2
-title: Inline PASM2 in Spin2 Methods (redirect stub)
+title: Inline PASM2 in Spin2 Methods
 category: hybrid_programming
 description: |
-  Canonical entry redirected to language/spin2/constructs/inline_pasm.yaml.
-  Both keys (p2kbSpin2InlinePasm and p2kbSpin2InlinePasm2) are kept indexed
-  for back-compat with existing references; this stub eliminates content
-  drift between the two locations.
-documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE; Document Status (v47: task pointers build downward in the last 32 free cog registers, from $11F..$100) (key_facts_summary.multitasking_caveat)"
+  The full entry on inline PASM2 is language/spin2/constructs/inline_pasm.yaml.
+documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE; Document Status (v47: task pointers build downward in the last 32 free cog registers, from $11F..$100); Parallax Spin2 Interpreter v55 (2026.05.07), taskspin_ and taskid_ (task n's pointer is at $11F-n) (key_facts_summary.multitasking_caveat)"
 documentation_level: stub
 created: 2025-09-09
 updated: 2026-04-29
-
-status: |
-  Redirect stub. All authoritative content on inline PASM2 is in
-  language/spin2/constructs/inline_pasm.yaml.
 
 key_facts_summary:
   execution_mode: |
@@ -26,13 +19,13 @@ key_facts_summary:
     runs as hub-exec (no cog-RAM copy of code); the 16-long variable buffer
     at $1E0..$1EF behaves identically. See language/spin2/assembly-directives/orgh.yaml.
   variable_limit: "16 long variables (params + result + locals only); copied to cog $1E0..$1EF."
-  code_size: "For ORG..END: inline code area is $000..$11F (288 longs) when no multitasking is in use, plus LUT $000..$00F. For ORGH..END (V50+): up to $FFFF longs in hub RAM. Code is buffered separately from the 16-long variable area in either case."
+  code_size: "For ORG..END: inline code area is $000..$11F (288 longs) when no multitasking is in use. For ORGH..END (V50+): up to $FFFF longs in hub RAM including the appended RET ($FFFE longs of your own code). Code is buffered separately from the 16-long variable area in either case."
   multitasking_caveat: |
-    $100..$11F is the multitasking taskptr table, building DOWNWARD from $11F.
-    Programs using fewer than 32 software tasks leave the LOWER portion of
-    $100..$11F free for user code. This range overlaps the ORG..END inline
-    code area, so multitasking and large inline-PASM blocks compete for the
-    same space.
+    $100..$11F is the multitasking taskptr table: the pointer of task n is at
+    $11F-n. A program that starts its tasks with NEWTASK and uses fewer than 32
+    leaves the lower portion of $100..$11F free; a task started with a fixed
+    number n uses $11F-n wherever that falls (task 31 uses $100). This range
+    overlaps the ORG..END inline code area.
   label_rule: "Inline PASM labels are local to the ORG..END block; a plain label (lp) or a '.'-prefixed local label (.lp) works"
 
 canonical_source: language/spin2/constructs/inline_pasm.yaml

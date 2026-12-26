@@ -19,7 +19,7 @@ timing:
 description: |-
   Set mode of smart pins S[10:6]+S[5:0]..S[5:0] to D, acknowledge smart pins. The span wraps within A/B pins.
 
-  A prior SETQ overrides S[10:6], with the low five bits of its value, only when it immediately precedes WRPIN (an ALTx, or the AUG word that ## adds, between keeps the override). With any other instruction between them, even a cancelled or skipped one, WRPIN uses its own S[10:6]. Write the SETQ directly before WRPIN.
+  A prior SETQ overrides S[10:6], with the low five bits of its value, only when it immediately precedes WRPIN (an ALTx, or the AUG word that ## adds, between keeps the override). With any other instruction between them, even one cancelled by its condition or by SKIP, WRPIN uses its own S[10:6]. Write the SETQ directly before WRPIN.
 
   DIR is a smart pin's reset: DIR = 0 holds it in reset, DIR = 1 runs it, and %TT in WRPIN enables the output regardless of DIR. Configure with WRPIN while DIR is low, then raise DIR; a WRPIN to a mode while DIR is high changes the use of the pin's state bits and gives unpredictable behavior. WRPIN #0, pin returns a pin to normal mode, and on a running smart pin it resets the pin without a DIR cycle. Do not rely on WRPIN #0 to clear X, Y or the result: set up again every X and Y value the new mode uses, each in that mode's start order. For pulse/cycle, transition and asynchronous transmit, WYPIN comes after DIR is raised; a long repository takes WXPIN only while DIR is high.
 
@@ -31,7 +31,7 @@ sources:
   - "timing (two clocks for IN to drop; one NOP elapses them): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (after WRPIN/WXPIN/WYPIN/RDPIN/AKPIN it takes two clocks for IN to drop before it can be polled again)"
   - "description (configure while DIR is low; WRPIN #0 returns a pin to normal mode; multi-cog bus rule): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS"
   - "description (WRPIN #0 resets a running smart pin without a DIR cycle): EF-262"
-  - "input_selectors (this pin's OUT selector reads DIR AND OUT): EF-277, EF-278"
+  - "input_selectors (this pin's OUT selector reads OUT only while DIR is high, in Pin Logic and Pin Schmitt): EF-277; EF-278 read the own-OUT selector with two cogs on one pin, and its model (each cog's DIR AND OUT, ORed) was fitted after the reading"
 flags_affected:
   C: No effect
   Z: No effect
@@ -55,8 +55,9 @@ input_selectors:
   description: |
     A smart pin's A and B inputs can each be this pin's read state, the read
     state of a pin at relative +1, +2, +3, -1, -2 or -3, or this pin's OUT bit
-    from cogs, true or inverted. The OUT selection reads DIR AND OUT (each cog's,
-    ORed over the cogs), so it reads 0 while this pin's DIR is 0. Predefined labels such as P_PLUS1_B and
+    from cogs, true or inverted. In the logic and Schmitt pin modes the selector
+    reads this pin's OUT bit only while its DIR is high. Set DIR and OUT from the
+    same cog. Predefined labels such as P_PLUS1_B and
     P_MINUS1_B select the relative pins for the B input.
   bit3_invert: "leading bit — 0xxx = true input (default), 1xxx = inverted"
   source_select:   # low 3 bits
@@ -64,7 +65,7 @@ input_selectors:
     x001: "relative +1 pin's read state"
     x010: "relative +2 pin's read state"
     x011: "relative +3 pin's read state"
-    x100: "this pin's OUT bit from cogs, ANDed with DIR"
+    x100: "this pin's OUT bit from cogs (in the logic and Schmitt pin modes, read only while DIR is high)"
     x101: "relative -3 pin's read state"
     x110: "relative -2 pin's read state"
     x111: "relative -1 pin's read state"

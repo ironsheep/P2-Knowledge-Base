@@ -9,7 +9,7 @@ encoding:
 timing:
   cycles: 2
   type: fixed
-description: ANDN performs a bitwise AND of Dest with the inverse of Src (!Src), storing the result in Dest. If the WC or WCZ effect is specified, the C flag is set (1) if the result contains an odd number of high (1) bits, or is cleared (0) if it contains an even number of high bits. If the WZ or WCZ effect is specified, the Z flag is set (1) if the result equals zero, or is cleared (0) if it is non-zero.
+description: ANDN performs a bitwise AND of Dest with the inverse of Src (!Src), storing the result in Dest. ANDN clears in Dest each bit that is 1 in Src; the other bits are unchanged. If the WC or WCZ effect is specified, the C flag is set (1) if the result contains an odd number of high (1) bits, or is cleared (0) if it contains an even number of high bits. If the WZ or WCZ effect is specified, the Z flag is set (1) if the result equals zero, or is cleared (0) if it is non-zero.
 flags_affected:
   C: Set to parity of result (odd number of 1s = set)
   Z: Set if result equals zero

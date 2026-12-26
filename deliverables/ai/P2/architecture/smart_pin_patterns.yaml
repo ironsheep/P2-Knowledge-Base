@@ -17,7 +17,8 @@ spi_patterns:
     description: Generate a burst of SPI clock edges using transition mode
     mode: P_TRANSITION
     setup: |
-      ' Configure SPI clock pin
+      ' Configure SPI clock pin. spi_ck = P60 on the boot flash (spi_cs = P61,
+      ' spi_di = P59)
       wrpin   #%01_00101_0, #spi_ck    ' transition output, starts out low
       wxpin   #1, #spi_ck              ' timebase = 1 clock per transition
       drvl    #spi_ck                  ' enable smart pin
@@ -30,15 +31,15 @@ spi_patterns:
       MISO on adjacent pins. The byte transfer routine, the bit order and the busy wait
       are in architecture/smart-pins/spi-implementation-guide.yaml.
     pin_layout: |
-      Recommended adjacent pin layout:
+      Example adjacent pin layout:
         Pin N   = CLK  (P_TRANSITION mode)
         Pin N+1 = MOSI (P_SYNC_TX | P_MINUS1_B - clock from pin-1)
         Pin N+2 = MISO (P_SYNC_RX | P_MINUS2_B - clock from pin-2)
     timing_note: >-
       MOSI changes two clocks after the pin registers the rising edge on its B input, so
-      a bit is held only that long after the edge. For a device that needs more hold
-      time, add P_INVERT_B to the MOSI mode word: MOSI then changes after the falling
-      edge.
+      a bit is held only that long after the edge. With P_INVERT_B in the MOSI mode word
+      the pin shifts on the clock's falling edge instead, so MOSI is held for at least
+      half a clock period after the rising edge, for a device that needs that hold time.
     setup: |
       ' Example: CLK=8, MOSI=9, MISO=10 (on the 32 MB Edge module P40..P57 are
       ' the PSRAM pins, so use pins in P0..P39)
@@ -103,7 +104,7 @@ pwm_patterns:
         BOTH     = PWM_H | 1 << 6      ' pin field: PWM_H and the next pin
         GATE_EN  = 18                  ' gate driver enable, high = on (pull-down on the board)
         FRAME    = 2_000               ' base periods, counted down and back up
-        DEADTIME = 10                  ' base periods
+        DEADTIME = 25                  ' base periods; 2 * DEADTIME = 250 ns at 200 MHz
 
       DAT
               org
@@ -121,6 +122,7 @@ pwm_patterns:
               mov     high_duty, duty
               sub     high_duty, #DEADTIME          ' high side switches on later
               fges    high_duty, #0
+              fle     high_duty, ##FRAME - 2 * DEADTIME   ' keeps the gap across a frame start
               mov     low_duty, duty
               add     low_duty, #DEADTIME           ' low side switches off earlier
               fle     low_duty, ##FRAME
@@ -136,10 +138,19 @@ pwm_patterns:
       high_duty res     1
       low_duty  res     1
     dead_time_handling: |
-      The gap between the two Y values is the dead band: 2 * DEADTIME base periods at
-      each switching edge. Write both Y values right after IN rises: a pair of writes
+      The gap between the two Y values is the dead band. The high side's Y is held at or
+      below FRAME - 2 * DEADTIME, so every switching edge, one at a frame start included,
+      has at least 2 * DEADTIME base periods: 250 ns here, at 200 MHz with a base period
+      of 1 clock. 250 ns is the recommended minimum for the Universal Motor Driver add-on
+      board (hardware/addon-motor-driver.yaml); other drivers and MOSFETs have their own.
+      That board has no enable input for GATE_EN to drive, so with this pin setup its
+      low-side MOSFET is on whenever DIR is low. Its low-side input is the lower pin of
+      each pair, the reverse of the pin numbers above: there PWM_H is PWM_L + 1, and BOTH
+      starts at PWM_L.
+      A change of clock frequency or base period changes the time, so DEADTIME changes
+      with it. Write both Y values right after IN rises: a pair of writes
       split across a frame start can put both sides on for one frame.
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES (%01000 PWM triangle, %01001 PWM sawtooth and %01010 PWM switch-mode power supply are the complete PWM mode set; none is a complementary-output or dead-band mode; %01000 counter and compare; Y captured at each frame start and during reset; output low during reset); SMART PINS (%TT: x1 = output enabled regardless of DIR). The two-pin arrangement with a software dead-gap offset (two WRPIN, high=true / low=inverted) is the pattern of the ISP BLDC Motor Control example (OBEX 2874)."
+    source: "Universal Motor Driver P2 Add-on Board (#64010) v2.0 5/5/2022, 4. MOSFET Drivers, p.7 (250 ns minimum dead time), header pinout tables, p.6 (PWM_UH on 9 and PWM_UL on 8, and so on for each pair); Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES (%01000 PWM triangle, %01001 PWM sawtooth and %01010 PWM switch-mode power supply are the complete PWM mode set; none is a complementary-output or dead-band mode; %01000 counter and compare; Y captured at each frame start and during reset; output low during reset); SMART PINS (%TT: x1 = output enabled regardless of DIR). The two-pin arrangement with a software dead-gap offset (two WRPIN, high=true / low=inverted) is the pattern of the ISP BLDC Motor Control example (OBEX 2874)."
 
   dac_dithered_output:
     description: 16-bit DAC output from the pin's 8-bit DAC with PWM dithering
@@ -199,21 +210,31 @@ timing_patterns:
     setup: |
       CON
         INPUT_PIN = 16
+        TIMEOUT   = 200_000_000                 ' clocks to wait for a report
 
       DAT
               org
               wrpin   ##P_HIGH_TICKS, #INPUT_PIN
               dirh    #INPUT_PIN                ' this mode takes no X or Y
+              getct   deadline
+              addct1  deadline, ##TIMEOUT
       .first  testp   #INPUT_PIN          wc
-        if_nc jmp     #.first
+        if_c  jmp     #.partial
+              jnct1   #.first
+      .none   jmp     #.none                    ' no pulse in time: handle it here
+      .partial
               akpin   #INPUT_PIN                ' discard the first report: it may be partial
-              nop                               ' 2 clocks for IN to drop
+              getct   deadline                  ' (also the 2 clocks for IN to drop)
+              addct1  deadline, ##TIMEOUT
       .wait   testp   #INPUT_PIN          wc    ' IN rises at each high-to-low change
-        if_nc jmp     #.wait
-              rdpin   width, #INPUT_PIN         ' read the high time and acknowledge
+        if_c  jmp     #.got
+              jnct1   #.wait
+              jmp     #.none
+      .got    rdpin   width, #INPUT_PIN         ' read the high time and acknowledge
       .stay   jmp     #.stay
 
-      width   res     1
+      deadline res    1
+      width    res    1
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %10001"
 
   frequency_measurement:
@@ -239,6 +260,7 @@ repository_patterns:
     setup: |
       CON
         REPO_PIN = 16
+        TIMEOUT  = 200_000_000          ' clocks to wait for a write
 
       DAT
               org
@@ -250,13 +272,18 @@ repository_patterns:
               wxpin   data_value, #REPO_PIN
 
       ' Reader (any cog): IN rises when the long has been written
+              getct   deadline
+              addct1  deadline, ##TIMEOUT
       .wait   testp   #REPO_PIN           wc
-        if_nc jmp     #.wait
-              rdpin   received, #REPO_PIN       ' read and acknowledge (rqpin leaves IN set)
+        if_c  jmp     #.got
+              jnct1   #.wait
+      .none   jmp     #.none                    ' nothing written in time: handle it here
+      .got    rdpin   received, #REPO_PIN       ' read and acknowledge (rqpin leaves IN set)
 
       .stay   jmp     #.stay
 
       data_value long  $1234_5678
+      deadline   res   1
       received   res   1
     bus_rule: "Cogs that execute WXPIN or RDPIN on the same pin must do so at different times: hand the mailbox over before the next write. Several readers use RQPIN."
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (bus rule, RQPIN) and SMART PIN MODES (long repository: WXPIN raises IN when DIR=1)"
@@ -265,28 +292,38 @@ synchronization:
   streamer_smartpin_sync:
     description: Synchronize streamer with smart pin SPI clock
     critical_pattern: |
-      ' The flash loader enables the clock smart pin during setup
-      wrpin   #%01_00101_0,#spi_ck     ' set spi_ck for transition output
-      wxpin   #1,#spi_ck               ' set timebase to 1 clock per transition
+      ' Send 256 bytes from hub, as the flash loader does. spi_ck = P60 (boot
+      ' flash clock; spi_cs = P61, spi_di = P59)
+      wrpin   #%01_00101_0, #spi_ck    ' set spi_ck for transition output
+      wxpin   #1, #spi_ck              ' set timebase to 1 clock per transition
       drvl    #spi_ck                  ' enable smart pin
+      drvl    #spi_di                  ' DIR high on the pin the streamer drives
+      setxfrq ##$4000_0000             ' streamer rate clk/2
+      rdfast  #0, ptra                 ' PTRA = hub address of the 256 bytes
 
       ' ... later, start the streamer, then the clock ...
-      xinit   rmode, pa                ' start outputting bits via streamer
+      xinit   rmode, #0                ' start outputting bits via streamer
       wypin   tranp, #spi_ck           ' start the clock transitions
-    source: "Parallax SPI Flash Programmer and Boot Loader v51, Programmer, Get ready to program flash and Program flash (.page: xinit rmode,pa; wypin tranp,#spi_ck)"
+      waitxfi                          ' wait for the streamer to finish
+
+      ' Data, among the cog's registers:
+      rmode   long    $8081_0800 + spi_di << 17   ' 1-pin output, MSB first, $800 bits from hub
+      tranp   long    256 * 8 * 2                 ' clock transitions for 256 bytes
+    source: "Parallax SPI Flash Programmer and Boot Loader v51, Programmer, Get ready to program flash (drvl #spi_ck, drvl #spi_di, setxfrq, rdfast), Program flash (.page: xinit rmode, wypin tranp, waitxfi) and Data (tranp, rmode); DIR on streamer-driven pins: EF-062"
 
 notes:
+  - "A wait on a smart pin's IN that only an input signal or event can end never ends if that signal or event never comes. The pulse_width_measurement pattern shows a time limit."
   - "Each smart pin has an outgoing 33-bit bus which conveys its Z result and a special flag. RDPIN and RQPIN are used to multiplex and read these buses, so that a pin's Z result is read into D and its special flag can be read into C."
   - "Long-repository mode (%SSSSS = %00001..%00011 with M[12:10] != %101) turns the smart pin into a long repository, where WXPIN writes the long and RDPIN/RQPIN can read the long -- the cog-to-cog mailbox pattern."
   - "For SPI the flash loader configures and enables its clock smart pin during setup, before XINIT starts the streamer; the worked sequence is the streamer_smartpin_sync pattern above."
   - "Client code using these protocols (SPI / sync-serial / async-serial) typically needs timing/timeout idioms. For multi-second protocol timeouts (SD card busy-wait, slow peripheral response), use GETMS -- a GETCT-based deadline has a safe window of only 2^31 / CLKFREQ seconds and fails silently past it. The per-frequency ceilings are in language/spin2/concepts/timing_operations.yaml method_selection."
-# Sources: notes, first item (33-bit bus) -- Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS
-#   notes, second item (long-repository mode) -- Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES
-#   notes, third item (setup order) -- Parallax SPI Flash Programmer and Boot Loader v51, Programmer, Get ready to program flash
+# Sources: notes, second item (33-bit bus) -- Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS
+#   notes, third item (long-repository mode) -- Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES
+#   notes, fourth item (setup order) -- Parallax SPI Flash Programmer and Boot Loader v51, Programmer, Get ready to program flash
 
 
 sources:
-  - "notes, fourth item (GETCT deadline window): Parallax Propeller 2 Documentation v35 (Rev B/C silicon), EVENTS (CT passed CT1/CT2/CT3); Parallax Propeller 2 Spin2 Language Documentation v55, GETMS"
+  - "notes, fifth item (GETCT deadline window): Parallax Propeller 2 Documentation v35 (Rev B/C silicon), EVENTS (CT passed CT1/CT2/CT3); Parallax Propeller 2 Spin2 Language Documentation v55, GETMS"
 
 related:
   - language/spin2/concepts/timing_operations.yaml

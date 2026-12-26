@@ -27,7 +27,7 @@ operands:
 behavior:
   - "Exchanges the contents of the two structures"
   - "Both operands are both read and written"
-  - "Both structures must be the same size. The compiler does not check that they are the same STRUCT type, so check that yourself"
+  - "Both structures must be the same size. The compiler does not check that they are the same STRUCT type"
   - "Works with structure variables, structure array elements and members that are themselves structures (r.a :=: r.b)"
   - "A BYTE, WORD or LONG member does not swap: p1.x :=: p2.x is rejected; write p1.x, p2.x := p2.x, p1.x"
   - "A nameless structure does not swap (PNut-TS): write io1, io2 := io2, io1"

@@ -71,19 +71,28 @@ code_examples:
         pinlow(base_pin ADDPINS 1)
 
         repeat
-          repeat until pinread(base_pin+0) and pinread(base_pin+1)
+          repeat until pinread(base_pin+0) and pinread(base_pin+1)   ' never ends if nothing arrives on the pin
           ticks    := rdpin(base_pin+0) & $7FFF_FFFF   ' Clocks accumulated within the measurement's periods; clear bit 31, where RDPIN() puts C
           highs    := rdpin(base_pin+1) & $7FFF_FFFF   ' Clocks A was high during window; clear bit 31
           if ticks                                     ' A count at the $80000000 limit masks to 0
             duty_pct := MULDIV64(highs, 100, ticks)    ' Duty cycle in percent
-            debug("Duty: ", udec(duty_pct), "%")
-      
+            debug("Duty: ", udec_(duty_pct), "%")
+
+      ' Wait with a time limit: call wait_in() once for each pin the bare wait tests
+      PUB wait_in(pin, wait_ms) : ready | t
+        ' ready = FALSE if IN has not risen within wait_ms
+        t := getms()
+        repeat until pinread(pin)
+          if getms() - t >= wait_ms
+            return FALSE
+        ready := TRUE
+
       DAT
       ' PASM2 example - start a single P_COUNTER_TICKS pin
         org
         dirl    #base_pin                        ' Reset smart pin
         wrpin   ##P_COUNTER_TICKS, #base_pin
-        rdlong  clkf, #$44                       ' clkfreq lives at hub long $44
+        rdlong  clkf, #$44                       ' hub $44 holds clkfreq only under Spin2 code; a PASM-only program uses ##clkfreq_
         qdiv    clkf, #10
         getqx   window                           ' 100ms minimum window
         wxpin   window, #base_pin
@@ -91,7 +100,7 @@ code_examples:
         dirh    #base_pin                        ' Start measurement
       .loop
         testp   #base_pin wc                     ' Check IN flag
-        if_nc   jmp #.loop                       ' Wait for completion
+        if_nc   jmp #.loop                       ' Wait for completion: never ends if nothing arrives on the pin
         rdpin   elapsed_ticks, #base_pin         ' Clocks accumulated within the measurement's periods
         ' Pair with P_COUNTER_HIGHS on adjacent pin for duty calc
         jmp     #.loop                           ' Next window starts auto
@@ -137,3 +146,4 @@ sources:
   - "notes (route both inputs when a cell watches another pin): EF-017 (concurrent single-signal counter cells need both A and B routed; A-only routing leaves IN low)"
   - "notes (Y written while DIR is low): EF-097"
   - "z_register and in_flag (X counts from the start of the measurement; Z can be less than X): EF-229"
+  - "code_examples (a wait on IN with no time limit; wait_in): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%10101: IN is raised when X clocks have elapsed and the period in progress completes); EF-017; GETMS and debug() underscore formatter: Parallax Propeller 2 Spin2 Language Documentation v55"

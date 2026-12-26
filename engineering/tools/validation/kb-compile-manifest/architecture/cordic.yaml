@@ -63,6 +63,6 @@ blocks:
     wrap: pasm2-dat
     assumes: [D]
   - at: description
-    fp: "b61a01c397dfc2d0"
+    fp: "d1ce4b5f34a8031e"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"

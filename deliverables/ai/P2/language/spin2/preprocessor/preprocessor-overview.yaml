@@ -61,7 +61,7 @@ command_line_options:
     purpose: "Block a #PRAGMA EXPORTDEF of that symbol (PNut-TS only) -- it does NOT undefine anything"
     file: "language/spin2/preprocessor/external-symbols.yaml"
   - option: "-I path"
-    purpose: "Add a directory to the search path for #INCLUDE and OBJ files (PNut-TS only)"
+    purpose: "Add a directory to the search path for #INCLUDE files and for the files named in OBJ and DAT sections (PNut-TS only)"
     file: "language/spin2/preprocessor/external-symbols.yaml"
 
 syntax:
@@ -83,7 +83,7 @@ key_characteristics:
   - characteristic: "External symbols"
     description: "Symbols can be defined via -D command line option (v48+). Presence only -- there is no -D symbol=value form in either compiler"
   - characteristic: "Symbol values"
-    description: "COMPILER DIVERGENCE. Under PNut a symbol is presence-only -- defined or not. Under PNut-TS a symbol made with #DEFINE carries substitution text (#DEFINE MSG hello there world), as do the predefined __DATE__, __TIME__, __FILE__ and __VERSION__; a -D symbol substitutes nothing. Substitution replaces the symbol name wherever it appears as a whole word, including inside a quoted string. Presence-only usage is the portable subset"
+    description: "COMPILER DIVERGENCE. Under PNut a symbol is presence-only -- defined or not. Under PNut-TS a symbol made with #DEFINE carries substitution text (#DEFINE MSG hello there world), as do the predefined __DATE__, __TIME__, __FILE__ and __VERSION__; a -D symbol substitutes nothing. Substitution replaces the symbol name wherever it appears as a whole word, including inside a quoted string (not in comments, and not right after a single '.'). Presence-only usage is the portable subset"
   - characteristic: "No expression evaluation"
     description: "There is no #IF/#ELSEIF directive and no expression evaluation of any kind. The only question the preprocessor can ask is defined-or-not, via #IFDEF/#IFNDEF/#ELSEIFDEF/#ELSEIFNDEF. Encode choices as flag symbols"
 
@@ -129,41 +129,6 @@ examples:
     description: "Nested conditional compilation"
 
 anti_patterns:
-  - anti_pattern: "deeply_nested_conditionals"
-    severity: "maintainability"
-    description: "Excessive nesting makes code hard to read and maintain"
-    wrong: |
-      #IFDEF FEATURE_A
-        #IFDEF OPTION_1
-          #IFDEF VARIANT_X
-            #IFDEF DEBUG
-              VALUE = 1
-            #ELSE
-              VALUE = 2
-            #ENDIF
-          #ELSE
-            VALUE = 3
-          #ENDIF
-        #ELSE
-          VALUE = 4
-        #ENDIF
-      #ELSE
-        VALUE = 5
-      #ENDIF
-    correct: |
-      ' Give each build you ship one flag symbol, and test them in one chain
-      #IFDEF BUILD_A1X_DEBUG
-        VALUE = 1
-      #ELSEIFDEF BUILD_A1X
-        VALUE = 2
-      #ELSEIFDEF BUILD_A1
-        VALUE = 3
-      #ELSEIFDEF BUILD_A
-        VALUE = 4
-      #ELSE
-        VALUE = 5
-      #ENDIF
-
   - anti_pattern: "unbalanced_conditionals"
     severity: "compile_error"
     description: "Missing #ENDIF causes compilation to fail"
@@ -181,7 +146,7 @@ anti_patterns:
 
   - anti_pattern: "contradictory_conditions"
     severity: "logic_error"
-    description: "Confusing nested conditions suggest both modes active"
+    description: "Nested #IFDEFs compile the inner lines only when both symbols are defined; an #ELSEIFDEF chain compiles at most one branch"
     wrong: |
       #IFDEF USE_MODE_A
       #IFDEF USE_MODE_B
@@ -228,34 +193,6 @@ anti_patterns:
       CON REV_CHECK = NO_BOARD_REV_SELECTED   ' undefined name: the build stops here
       #ENDIF
 
-  - anti_pattern: "overusing_preprocessor_for_logic"
-    severity: "design"
-    description: "Using preprocessor where runtime logic is more appropriate"
-    wrong: |
-      ' Duplicated method for each sensor type
-      #IFDEF SENSOR_TYPE_1
-      PUB read_sensor() : value
-        value := sensor1_read()
-      #ELSEIFDEF SENSOR_TYPE_2
-      PUB read_sensor() : value
-        value := sensor2_read()
-      #ENDIF
-    correct: |
-      ' Runtime polymorphism for flexibility
-      CON #1, SENSOR_TYPE_1, SENSOR_TYPE_2
-
-      VAR
-        long sensor_type
-
-      PUB init(type)
-        sensor_type := type
-
-      PUB read_sensor() : value
-        case sensor_type
-          SENSOR_TYPE_1: value := sensor1_read()
-          SENSOR_TYPE_2: value := sensor2_read()
-    note: "Use preprocessor for compile-time config; runtime logic for flexibility"
-
   - anti_pattern: "missing_default_case"
     severity: "compile_error"
     description: "No fallback if none of the conditions match"
@@ -297,6 +234,68 @@ anti_patterns:
 
       #ENDIF
 
+alternatives:
+  - alternative: "nested_flags_or_one_flag_per_build"
+    description: "Four nested flags in the first form; one flag symbol per build, tested in one #ELSEIFDEF chain, in the second"
+    first_form: |
+      #IFDEF FEATURE_A
+        #IFDEF OPTION_1
+          #IFDEF VARIANT_X
+            #IFDEF DEBUG
+              VALUE = 1
+            #ELSE
+              VALUE = 2
+            #ENDIF
+          #ELSE
+            VALUE = 3
+          #ENDIF
+        #ELSE
+          VALUE = 4
+        #ENDIF
+      #ELSE
+        VALUE = 5
+      #ENDIF
+    second_form: |
+      ' One flag symbol per build, tested in one chain
+      #IFDEF BUILD_A1X_DEBUG
+        VALUE = 1
+      #ELSEIFDEF BUILD_A1X
+        VALUE = 2
+      #ELSEIFDEF BUILD_A1
+        VALUE = 3
+      #ELSEIFDEF BUILD_A
+        VALUE = 4
+      #ELSE
+        VALUE = 5
+      #ENDIF
+
+  - alternative: "compile_time_or_run_time_selection"
+    description: "The first form fixes the sensor type when the program is built; the second selects it at run time with CASE"
+    first_form: |
+      ' One read_sensor() per sensor type, chosen at build time
+      #IFDEF SENSOR_TYPE_1
+      PUB read_sensor() : value
+        value := sensor1_read()
+      #ELSEIFDEF SENSOR_TYPE_2
+      PUB read_sensor() : value
+        value := sensor2_read()
+      #ENDIF
+    second_form: |
+      ' The sensor type is chosen at run time
+      CON #1, SENSOR_TYPE_1, SENSOR_TYPE_2
+
+      VAR
+        long sensor_type
+
+      PUB init(type)
+        sensor_type := type
+
+      PUB read_sensor() : value
+        case sensor_type
+          SENSOR_TYPE_1: value := sensor1_read()
+          SENSOR_TYPE_2: value := sensor2_read()
+    note: "#IFDEF selects at compile time; CASE selects at run time"
+
 notes:
   - "Available in v48+ compilers - no version directive required"
   - "Block designators (CON, VAR, OBJ, DAT, PUB, PRI) must start in column 1, also inside a conditional branch"
@@ -333,11 +332,11 @@ compiler_portability:
       portable: "Source that must build under PNut cannot rely on these"
     - topic: "Symbol values and text substitution"
       pnut: "A symbol has no value -- #DEFINE symbol makes it defined, nothing more"
-      pnut-ts: "A symbol made with #DEFINE carries substitution text (everything after the name; 1 if omitted), as do the predefined __DATE__, __TIME__, __FILE__ and __VERSION__; a -D symbol substitutes nothing. Substitution replaces the symbol wherever it appears as a whole word, including inside a quoted string"
+      pnut-ts: "A symbol made with #DEFINE carries substitution text (everything after the name; 1 if omitted), as do the predefined __DATE__, __TIME__, __FILE__ and __VERSION__; a -D symbol substitutes nothing. Substitution replaces the symbol wherever it appears as a whole word, including inside a quoted string (not in comments, and not right after a single '.')"
       portable: "Use presence only, with #IFDEF/#IFNDEF; do not rely on a symbol substituting"
     - topic: "Command-line options"
       pnut: "-D only"
-      pnut-ts: "-D, plus -U (blocks #PRAGMA EXPORTDEF) and -I (search path for #INCLUDE and OBJ files)"
+      pnut-ts: "-D, plus -U (blocks #PRAGMA EXPORTDEF) and -I (search path for #INCLUDE files and for the files named in OBJ and DAT sections)"
       portable: "Only -D is available in both, and only in its presence form -- there is no -D symbol=value in either"
     - topic: "Number of command-line symbols"
       pnut: "Up to 16"

@@ -10,12 +10,16 @@ aliases:
 description: |
   Object section - declares instances of child objects by source filename. Each named
   instance gives this object access to the child's public (PUB) methods and CON constants.
+  Use them as name.method(), name.CONST and, for an array, name[i].method(). An object
+  can have 32 different child objects, arrays of up to 255 instances, 1024 child objects
+  in all, and 16 override constants per declaration.
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, OBJ Blocks; an override gives a separate image only when the bytes change: PNut-TS 1.55.13 compile"
 syntax: |
   OBJ
     name : "filename"
 overrides: |
   A child's overridable CON constants can be set per instance at declaration with
-  | CONST = value (compile-time configuration, no preprocessor):
+  | CONST = value (compile-time configuration, no preprocessor needed):
     OBJ
       fast : "timer" | DEFAULT_PERIOD_MS = 100
       slow : "timer" | DEFAULT_PERIOD_MS = 2000
@@ -30,7 +34,7 @@ examples:
       serial : "FullDuplexSerial"
   - |
     OBJ
-      pca[2] : "pca9685" | I2C_TAG = 0   ' arrayed, per-instance override
+      pca[2] : "pca9685" | I2C_TAG = 0   ' array of 2, with an override
 related:
   - language/spin2/concepts/object_archetypes.yaml
   - language/spin2/concepts/object-image-dedup.yaml

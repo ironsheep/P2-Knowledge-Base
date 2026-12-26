@@ -1,10 +1,10 @@
 pattern_id: "asm_integration"
 category: "architecture"
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG and ORGH blocks, register access to locals, when ORGH is the better choice); P2 Instructions v35 - Rev B/C Silicon, instruction table rows for the instructions used; compiler check CP-071 (asm ... endasm is refused)"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG and ORGH blocks, register access to locals, when ORGH is the better choice); P2 Instructions v35 - Rev B/C Silicon, instruction table rows for the instructions used; compiler check CP-071 (asm ... endasm is refused); task pointers: the same Spin2 document, Document Status table, v47 row"
 
 selection_criteria:
   use_when:
-    - Need maximum performance for critical operations
+    - Need cog-exec speed for critical operations
     - Implementing time-critical real-time functions
     - Direct hardware control requirements
     - Optimizing bottleneck operations
@@ -12,14 +12,12 @@ selection_criteria:
     - Precise timing control required
   avoid_when:
     - High-level logic is sufficient
-    - Code maintainability is primary concern
-    - Development time is critical
     - Team lacks assembly expertise
 
 structural_signature:
   inline_assembly:
     - "ORG...END blocks within Spin2 methods (loaded into cog RAM, run as cog-exec)"
-    - "ORGH...END blocks within Spin2 methods (run from hub RAM, nothing loaded into cog RAM): the better choice for a few lines of non-branching PASM, because they start faster; branches are slower and hub-exec limits apply (no RDFAST, XINIT and the like)"
+    - "ORGH...END blocks within Spin2 methods (run from hub RAM; no code is loaded into cog registers, though the first 16 locals are, as for ORG): the better choice for a few lines of non-branching PASM, because they start faster; branches are slower and hub-exec limits apply (no RDFAST/WRFAST/FBLOCK, RF*/WF*, or streamer modes that use the FIFO)"
     - "Method params/result/locals addressed by name (each by its own name; first 16 longs at $1E0..$1EF; PR0..PR7 are separate general-purpose registers)"
     - "Custom instruction sequences"
   asm_functions:
@@ -55,19 +53,15 @@ implementation_template: |
     END
 
 resource_profile:
-  memory_usage: "ORG code is copied into cog registers (from $000, up to $11F) on each call"
+  memory_usage: "ORG code is copied into cog registers (from $000, up to $11F) on each call; with tasks, task n's pointer is at $11F-n, so stay below the pointers in use"
   performance: "Cog-exec speed: 2 clocks for most instructions, no bytecode interpretation inside the block"
   timing: "Fixed instruction timing in cog-exec; hub accesses vary with the hub slot"
-  complexity: "Higher development and maintenance cost"
 
 composition_rules:
   combines_with:
     - "language/spin2/concepts/timing_operations.yaml"    # Assembly provides precise timing
     - "architecture/smart_pins.yaml"   # Direct Smart Pin configuration
     - "language/spin2/patterns/implementation/spin2_cog_management.yaml"    # Assembly cog programs
-  conflicts_with:
-    - "High-level abstraction patterns"
-    - "Rapid prototyping approaches"
 
 real_examples:
   - "Signal processing kernels"

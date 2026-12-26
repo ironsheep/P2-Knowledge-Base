@@ -7,7 +7,7 @@ encoding:
   z: Result == 0
   clocks: '9...16 *'
 timing:
-  cycles: "9...16 (cog or LUT exec) / 9...26 (hub exec), +1 if the long crosses a hub long"
+  cycles: "9...16 (cog or LUT exec, with the FIFO idle) / 9...26 (hub exec), +1 if the long crosses a hub long"
   type: variable
   source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF (clocks column), p.154"
 description: Subtract 4 from PTRA, then read the long at that hub address into D. It is the same instruction as RDLONG D,--PTRA.

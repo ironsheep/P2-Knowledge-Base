@@ -34,7 +34,7 @@ blocks:
     compile: not-code
     reason: "pin-field operand expression shown standalone (operand notation); legal only as an argument, not a statement"
   - at: description
-    fp: "9751bb4f49e197d4"
+    fp: "561871621d983c1a"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: critical_requirement.description
@@ -45,3 +45,7 @@ blocks:
     fp: "c11aef4a411493e0"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
+  - at: parameters[0].description
+    fp: "2f33cce50556f2e5"
+    compile: not-code
+    reason: "YAML parameter description prose (English sentences), not code"

@@ -30,8 +30,8 @@ pin_group:
     within an 8-pin eval-header group; the user chooses which header (base_pin)
     it plugs into. base_pin is the first pin of that group.
   base_pin_options: [0, 8, 16, 24, 32, 40, 48, 56]
-  source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 11. I/O Pin Breakout Edge Headers, p.9 (each edge header carries one group of eight pins); board photograph, p.1 (edge-header silkscreen P0-P7 ... P56-P63); I/O Pin Assignments (P0-P55 fully free; Alternative functions for P56-P63), p.15; P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10; P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Edge Connector Pin Assignments, p.10; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, Features, p.1"
-  edge_hosts_caution: "With a P2-EC32MB module in the carrier, do not use base_pin 40, 48 or 56: P40-P57 are that module's PSRAM pins and do not reach the carrier. The P2 Edge Mini Breakout (#64019) has headers for base_pin 0, 8, 16, 24 and 56 only."
+  source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 11. I/O Pin Breakout Edge Headers, p.9 (each edge header carries one group of eight pins); board photograph, p.1 (edge-header silkscreen P0-P7 ... P56-P63); I/O Pin Assignments (P0-P55 fully free; Alternative functions for P56-P63), p.15; P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10; P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Edge Connector Pin Assignments, p.10; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, Features, p.1; P24-P31 caution: P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022 and P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10"
+  edge_hosts_caution: "With a P2-EC32MB module in the carrier, do not use base_pin 40, 48 or 56: P40-P57 are that module's PSRAM pins and do not reach the carrier. On a P2 Edge module, avoid P24-P31 (base_pin 24) for high-speed digital signals where several pins switch together at near the system clock frequency. The P2 Edge Mini Breakout (#64019) has headers for base_pin 0, 8, 16, 24 and 56 only."
   p56_p63_caution: "On every host P58-P61 are the boot flash and microSD lines and P62/P63 the serial programming link; a board fitted there shares them. On the Eval Board each of P56-P63 also drives a buffered LED, and P57 can be routed to the common LDO enable (a user option, not connected by default). On a P2-EC module P56 and P57 drive the module's LEDs. P0-P55 are the fully free pins on the Eval Board and the P2-EC, P0-P39 on the P2-EC32MB. At base_pin 56 the three video data pairs are on P58-P63: video output there drives the flash, microSD and serial lines."
 
 signal_map:
@@ -77,18 +77,19 @@ unused_connector_signals:
     - name: "HPD"
   acc_5v_bridge:
     description: "The ACC 5V pad is the 5V supply from the accessory socket. Some video monitors require a 5V signal connecting to the 5V-arrow pin."
-    host_condition: "The accessory socket has 5V only where the host supplies it: on the P2 Eval Board the ACC HDR jumper must join both pins (shipped off). On the P2 Edge Module Breadboard, set the accessory-header 5V shunt to ON. On the P2 Edge Mini Breakout, 5V comes straight from the DC jack. On the P2 Edge Breakout Board (#64029), keep the HDR 5V ON jumper fitted. On all four, the P24-P31 and P56-P63 headers have no 5V pin."
+    host_condition: "The accessory socket has 5V only where the host supplies it: on the P2 Eval Board the ACC HDR jumper must join both pins (shipped off). On the P2 Edge Module Breadboard, set the accessory-header 5V shunt to ON. On the P2 Edge Mini Breakout, 5V comes straight from the DC jack. On the P2 Edge Breakout Board (#64029), keep the HDR 5V ON jumper fitted. On all four, the P24-P31 and P56-P63 headers have no 5V pin (except Eval Board Rev B, which has one on each)."
     implementation: "Two 0.1 inch-spaced pads: the 5V-arrow pad and the ACC 5V pad."
     usage: "For example, a 0.1 inch pitch header can be soldered here, and a shunt plug used when 5V is required to the monitor."
 
 specifications:
-  source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Digital Video Out Add-on Board (#64006D), p.5, the shared connector / compatibility / mounting facts, p.1, and PCB Dimensions (\"There are three sizes for the accessory set boards\"; drawings headed A/V module, Goertzel module and Small modules), pp.11-12. Host VIO rail: Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, Key Specifications (\"VIO power supplies: 3.3 V up to 300 mA per 8 I/O pins\"), p.2"
+  source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Digital Video Out Add-on Board (#64006D), p.5, the shared connector / compatibility / mounting facts, p.1, and PCB Dimensions (\"There are three sizes for the accessory set boards\"; drawings headed A/V module, Goertzel module and Small modules), pp.11-12. Host VIO rail: Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, Key Specifications (\"VIO power supplies: 3.3 V up to 300 mA per 8 I/O pins\"), p.2; #64029 as a host: P2 Edge Breakout Board (#64029) v1.0 03/01/2023, Parallax Add-on Boards, p.3"
   requires_host: true
   io_pins_used: 8
   compatible_hosts:
     - "P2 Eval Board (64000)"
     - "P2 Edge Module Breadboard (64020)"
     - "P2 Edge Mini Breakout Board (64019) with P2 Edge Module"
+    - "P2 Edge Breakout Board (64029) with P2 Edge Module"
   physical:
     size: "Small module"
     connector: "2x6 pass-through socket"

@@ -2,7 +2,6 @@ component: Parallax WX ESP8266 Wi-Fi Module
 part_number: "32420"
 series: "Parallax Wireless"
 manufacturer: "Parallax Inc."
-status: "active_production"
 p2kb_key: "p2kbHwAddonWxWifi"
 category: addon
 aliases:
@@ -51,9 +50,8 @@ form_factors:
         The Propeller Activity Board socket (original #32910 and Activity Board
         WX #32912) -- P1 boards. Not compatible with Parallax XBee adapter boards.
   p2_note: >-
-    Only the SIP variant has a P2 accessory-header path. #64007 is the sole P2 WX
-    adapter and it takes the SIP module; there is no DIP equivalent with the eval
-    header footprint. The DIP package serves the P1 Activity Board socket.
+    #64007 takes the SIP module; the DIP package is designed for the Propeller
+    Activity Board socket.
 
 core:
   source: "ESP8266 Wi-Fi Module (#32420) v1.0 05/12/2016, Specifications, p.3; Functional Description (1), p.4, and (9) Level shifters and buffers, p.5; Configuration Pages (firmware), p.10; P2 I/O pin limit (3.6 V maximum): P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Recommend and Absolute Maximum Ratings, p.11, and VIO 300 mA per 8 I/O pins, Key Specifications, p.2"

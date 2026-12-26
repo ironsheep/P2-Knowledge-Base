@@ -7,9 +7,10 @@ encoding:
   z: IRET0[30]
   clocks: '4 / 13...20'
 timing:
-  cycles: '4 returning to cog or LUT RAM; 13...20 returning to hub RAM'
+  cycles: '4 from cog or LUT code to a cog or LUT target; 13...20 to a hub target'
   type: variable
 notes:
+- "A taken branch inside a REP block cancels the REP."
 - "RESI0 restores only C and Z: the ISR must save and restore any register it changes that the interrupted code uses."
 description: >-
   Resume from INT0, the debug interrupt. (CALLD $1FE,$1FF WCZ). During a debug
@@ -27,6 +28,7 @@ flags_affected:
   Z: Set to IRET0[30]
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.153"
 sources:
+  - "notes (a branch cancels a REP): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION REPEATING"
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.153 (RESI0: Resume from INT0. (CALLD $1FE,$1FF WCZ), 4 / 13...20; CALLD D,{#}S: write {C, Z, 10'b0, PC[19:0]} to D, C = S[31], Z = S[30])"
   - "P2 Instructions v35 - Rev B/C Silicon, row 161 (RESI0, EEEE 1011001 110 111111110 111111111, alias, 4 / 13...20, register write D) and row 157 (CALLD D,{#}S: C = S[31], Z = S[30])"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), DEBUG INTERRUPT (during a debug ISR INA and INB become the readable/writable IJMP0 and IRET0; any CALLD anyreg,INB WCZ terminates a debug interrupt; RESI0 (CALLD INA,INB WCZ) may be used to resume next time from where this debug ISR left off, implying the debug-ISR-entry and -exit routines in the cog-register ROM are not used and the debugger code is permanently located in cog registers)"

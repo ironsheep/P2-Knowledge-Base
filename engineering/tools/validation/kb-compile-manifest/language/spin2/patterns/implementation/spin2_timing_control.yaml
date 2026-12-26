@@ -3,15 +3,15 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: quick_reference.periodic_execution
-    fp: "4056d09c8cb11b20"
+    fp: "8e068cbcd4569c4a"
     compile: fragment
     wrap: spin2-method
     assumes: [next_time, do_work()->0/0]
   - at: quick_reference.timeout_polling
-    fp: "3e80609a6ccd084e"
+    fp: "6a9dbbefa67c52a4"
     compile: fragment
     wrap: spin2-method-result
-    assumes: [deadline, timeout_ms, condition_met()->1/0]
+    assumes: [start_ms, timeout_ms, condition_met()->1/0]
   - at: quick_reference.pulse_generation
     fp: "32ed0f41c6bd5d48"
     compile: program

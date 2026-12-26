@@ -15,13 +15,13 @@ returns:
   description: "No return value"
 examples:
   - code: |
-      ' Load PASM code
+      ' Load PASM code (pasm_routines: your chunk, in the form shown below)
       REGLOAD(@pasm_routines)
       ' Code now in cog, ready to CALL
     description: "Load PASM for later execution"
   - code: |
       PUB go()
-        modify_chunk(@chunk)  ' Modify the chunk's code
+        modify_chunk(@chunk)  ' your method: modify the chunk's code
         REGLOAD(@chunk)       ' Reload it into registers
         CALL(#start)          ' Call the program within the chunk, by register address
 
@@ -35,7 +35,7 @@ examples:
       finish
     description: "Dynamic code modification"
   - code: |
-      ' Load different routines
+      ' Load different routines (mode: your variable; the two names: your chunks)
       if mode == 1
         REGLOAD(@fast_routines)
       else
@@ -50,11 +50,12 @@ notes:
   - "Useful for swapping PASM routines"
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, or time a sequence with GETCT() before and after. The instructions of an ORG..END in-line PASM block run from cog registers at their PASM2 clock counts.
 
 sources:
   - "Parallax Propeller 2 Spin2 Language Documentation v55, REGLOAD and REGEXEC (chunk header; ORG range), TASKS v47 (task pointers $11F..$100)"
   - "execution_model: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), hub RAM slice access; P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 interpreter v55 (bytecode stream)"
+  - "in-line PASM: Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG..END code is copied into cog registers and run there); clock counts: P2 Instructions v35 - Rev B/C Silicon"
 
 related:
   - language/spin2/methods/regexec.yaml

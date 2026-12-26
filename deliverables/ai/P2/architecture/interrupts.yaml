@@ -112,7 +112,7 @@ architecture:
           - "11 = streamer ran out of commands"
           - "12 = streamer NCO rolled over"
           - "13 = streamer read location $1FF of lookup RAM"
-        description: "Established by XINIT / XZERO / XCONT. Source 10 is not set by a lone XINIT, an idle streamer or an empty command buffer: see language/pasm2/jxmt.yaml. After XSTOP do not wait for source 11: see language/pasm2/jxfi.yaml"
+        description: "Established by XINIT / XZERO / XCONT. Do not count on a lone XINIT, an idle streamer or an empty command buffer to set source 10; issue an XCONT or XZERO before relying on it: see language/pasm2/jxmt.yaml. After XSTOP, or after any other XINIT with a count of 0, do not wait for source 11: see language/pasm2/jxfi.yaml"
       
       - type: "attention"
         sources: ["14 = attention requested by other cog(s)"]
@@ -174,10 +174,13 @@ instructions:
       Events still occur and interrupts still become pending; what is stalled is
       the branch. STALLI being active is itself one of the conditions that defers
       an interrupt branch.
+      Do not rely on STALLI to hold TRGINT2 or TRGINT3
+      (language/pasm2/stalli.yaml).
     usage_example: |
       STALLI                   ' Stall interrupt branches
       ' ... critical section ...
-      ALLOWI                   ' Allow interrupt branches
+      ALLOWI                   ' Allow stalled and future interrupt branches
+      ' A REP block is shielded from interrupts too.
   
   - instruction: "ALLOWI"
     encoding: "EEEE 1101011 000 000100000 000100100"
@@ -262,6 +265,9 @@ instructions:
     operation: |
       RETI0 = CALLD INB,INB WCZ
       Returns to the interrupted cog program and restores C and Z from IRET0.
+      A debug ISR entered through the ROM routine at $1F8 must leave by
+      JMP #$1FD; a bare RETI0 leaves the debugger program in $000..$00F
+      (architecture/debug_interrupt.yaml).
     flags_affected: "C, Z (restored from IRET0)"
     timing: "4 clocks cog/LUT, 13...20 hub"
     usage_example: |
@@ -341,11 +347,11 @@ interrupt_sources_detail:
 
   - source_id: "%1010"
     name: "XMT-streamer-ready"
-    description: "Streamer took an XCONT or XZERO, a queued one when it takes over (event 10). A lone XINIT, an idle streamer and an empty command buffer do not set it; an XINIT given while a command is still buffered sets it"
+    description: "Streamer took an XCONT or XZERO, a queued one when it takes over (event 10). Do not count on a lone XINIT, an idle streamer or an empty command buffer to set it; issue an XCONT or XZERO before relying on it. An XINIT given while a command is still buffered sets it"
 
   - source_id: "%1011"
     name: "XFI-streamer-done"
-    description: "Streamer ran out of commands (event 11). After XSTOP do not wait for it: see language/pasm2/jxfi.yaml"
+    description: "Streamer ran out of commands (event 11). After XSTOP, or after any other XINIT with a count of 0, do not wait for it: see language/pasm2/jxfi.yaml"
 
   - source_id: "%1100"
     name: "XRO-NCO-rollover"
@@ -371,6 +377,9 @@ programming_patterns:
     description: "Periodic timer interrupt"
     code: |
       ' Setup 1ms timer interrupt (a PASM2 program that owns its cog)
+      CON
+        _clkfreq = 160_000_000
+
       DAT     org
       start   MOV     IJMP1, #timer_isr    ' ISR address first
               GETCT   timeout
@@ -455,7 +464,9 @@ programming_patterns:
               ' ... protected sequence ...
               ' Modify shared data structures
               ' Access hardware resources
-              ALLOWI                      ' Allow branches (even if the caller had stalled them)
+              ALLOWI                      ' Allow stalled and future interrupt branches
+      ' A REP block is shielded from interrupts too. Do not rely on
+      ' STALLI to hold TRGINT2 or TRGINT3.
 
 best_practices:
   - practice: "same_level_events_ignored"
@@ -471,8 +482,9 @@ best_practices:
       When an ISR ends, its interrupt returns to waiting for a new interrupt event.
       An ISR for a CT1 interrupt sets the next CT1 target with ADDCT1 before RETI1;
       ADDCT1 also clears the CT-passed-CT1 event flag. Taking an interrupt does not clear
-      its event flag: the ISR clears it with the event's POLLxxx instruction or its setup
-      instruction (ADDCTx for CT) when the main code must not see it set.
+      its event flag: the ISR clears it with the event's POLLxxx or setup instruction when
+      the main code must not see it set; a CT flag stays clear only after ADDCTx
+      (POLLCTx does not keep it clear).
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), INTERRUPTS (the three interrupt states; Example: Using INT1 as a CT1 interrupt) and EVENTS (ADDCT1 clears the CT-passed-CT1 event flag); EF-155"
 
   - practice: "automatic_save"
@@ -482,10 +494,18 @@ best_practices:
     rationale: "An ISR that changes Q, a register, the hardware stack or anything else the interrupted code uses must save and restore it"
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), INTERRUPTS; EF-159, EF-160"
   
+  - practice: "smart_pin_acknowledge"
+    description: "An ISR triggered by a smart pin's IN rise acknowledges the pin (RDPIN, WXPIN, WYPIN or AKPIN) before it returns; otherwise IN stays high and no further rise interrupts."
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS"
+
+  - practice: "isr_in_a_spin2_cog"
+    description: "In a cog running Spin2, an interrupt routine stays in cog registers $000..$11F. The interpreter uses PA, PB, PTRA and PTRB and reads its bytecodes through the hub FIFO, and an interrupt saves none of them: a routine that leaves PA, PB, PTRA or PTRB changed, or that uses the FIFO, changes what the interpreter is working with. The interpreter does not use INT1, INT2, INT3 or the CT1, CT2 and CT3 events: its waits read the counter with GETCT. (language/spin2/registers/ijmp1.yaml)"
+    source: "Parallax Propeller 2 Spin2 Language Documentation v55, Document Status table, v47 row, and IN-LINE PASM CODE, CALLING PASM FROM SPIN2, REGLOAD and REGEXEC; Parallax Spin2 Interpreter v55 (2026.05.07) (bytecodes read through RDFAST; PA, PB, PTRA and PTRB in use; no SETINTx, ADDCTx, POLLCTx or WAITCTx instruction; pwct waits with GETCT); EF-160"
+
   - practice: "hub_access_in_isr"
-    description: "A hub read or write in an ISR waits, as anywhere, up to 7 clocks to reach the hub RAM slice it needs, and that time is part of the ISR's run time"
+    description: "A hub read or write in an ISR waits, as anywhere, up to 7 clocks to reach the hub RAM slice it needs, and that time is part of the ISR's run time. That is with the FIFO idle: a streamer pulling from hub through the FIFO can make a single RDLONG take longer (8 or 16 clocks at one long every 2 clocks)."
     rationale: "When a cog wants to read or write the hub RAM, it must wait up to 7 clocks to access the initial RAM slice of interest"
-    source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Cog-to-Hub RAM Interface, p.16 (up to 7 clocks); Parallax Propeller 2 Documentation v35 (Rev B/C silicon), HUB (hub RAM slices)"
+    source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Cog-to-Hub RAM Interface, p.16 (up to 7 clocks); Parallax Propeller 2 Documentation v35 (Rev B/C silicon), HUB (hub RAM slices); the streamer case: EF-302"
 
 performance_characteristics:
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS; CALLD and RETIx/RESIx clocks: P2 Instructions v35 - Rev B/C Silicon, rows 157-165 (4 cog/LUT, 13...20 hub)"
@@ -497,7 +517,7 @@ performance_characteristics:
 
   entry_overhead:
     cogexec: "4 clocks to a cog or LUT ISR, whether the interrupted code runs from cog or hub. A CT1 event reaches a cog ISR 8 or 9 clocks after its target (main code running 2-clock instructions)"
-    hubexec: "13...20 clocks to a hub ISR. A hub ISR takes the cog's hub FIFO for its instructions: keep the ISR in cog or LUT RAM when the interrupted code uses RDFAST, WRFAST or a streamer transfer fed by the FIFO."
+    hubexec: "13...20 clocks to a hub ISR. A hub ISR takes the cog's hub FIFO for its instructions: keep the ISR in cog or LUT RAM when the interrupted code uses RDFAST, WRFAST or a streamer transfer that uses the FIFO."
     note: "The interrupt branch is an inserted CALLD. Time spent waiting for the deferral conditions to clear comes before the branch: a held branch is taken when the holding condition ends."
 
   exit_overhead:
@@ -507,7 +527,7 @@ performance_characteristics:
 
   round_trip_minimum:
     cogexec: "A cog ISR interrupting cog code: 4 clocks in and 4 out, plus the ISR body"
-    hubexec: "A hub ISR: 13...20 clocks in; the return costs 4 to cog or LUT RAM, 13...20 to hub RAM. A hub ISR takes the FIFO: do not use one when the interrupted code uses RDFAST, WRFAST or a FIFO-fed streamer transfer."
+    hubexec: "A hub ISR: 13...20 clocks in; the return costs 4 to cog or LUT RAM, 13...20 to hub RAM. A hub ISR takes the FIFO: do not use one when the interrupted code uses RDFAST, WRFAST or a streamer transfer that uses the FIFO."
   
   deferral_conditions:
     description: "The interrupt branch is held off while any of these are in progress"
@@ -515,7 +535,7 @@ performance_characteristics:
       - "ALTxx / CRCNIB / SCA / SCAS / GETCT+WC / GETXACC / SETQ / SETQ2 / XORO32 / XBYTE"
       - "AUGS or AUGD pending"
       - "REP active"
-      - "STALLI..ALLOWI window"
+      - "STALLI..ALLOWI window (do not rely on it either way for TRGINT2 and TRGINT3)"
       - "WAITx stall"
   
   context_switch_overhead: "4 clocks to a cog or LUT ISR, 13...20 to a hub ISR. IJMPx/IRETx are dedicated registers; the dispatched CALLD captures C/Z and PC into IRETx"
@@ -588,7 +608,7 @@ sources:
     - "P2 Instructions v35 - Rev B/C Silicon, rows 157-165 (CALLD, RESIx, RETIx: 4 cog/LUT, 13...20 hub) and rows 303-309 (STALLI, TRGINTx, NIXINTx)"
     - "EF-099, EF-125 (COGATN with the issuing cog's own bit raises that cog's attention event flag and triggers its attention interrupt)"
     - "EF-153, EF-154 (interrupt branch clocks); EF-155, EF-159, EF-160 (what a branch saves; the event flag stays set); EF-157, EF-158 (held branches)"
-    - "Streamer event flags: EF-195, EF-196 (XMT)"
+    - "Streamer event flags: EF-195, EF-196, EF-328 (XMT); EF-327, EF-375 (XFI)"
     - "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SETQ CONSIDERATIONS (CRCNIB sequences protected from interrupts by STALLI/ALLOWI or by a REP block, which is automatically shielded from interrupts, including non-stallable debug interrupts)"
 
 # Per-instruction encodings for the RETIx aliases are carried in the RETI0..3
@@ -606,6 +626,9 @@ related:
   - language/pasm2/setint2.yaml
   - language/pasm2/setint3.yaml
   - language/pasm2/concepts/event_interrupt_config.yaml
+  - language/spin2/registers/ijmp1.yaml
+  - language/spin2/registers/ijmp2.yaml
+  - language/spin2/registers/ijmp3.yaml
   - architecture/event_system.yaml
   - architecture/debug_interrupt.yaml
   - architecture/cog_attention.yaml

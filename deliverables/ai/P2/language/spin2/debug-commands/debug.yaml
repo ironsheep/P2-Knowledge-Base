@@ -24,7 +24,11 @@ formatter_protocol: |
     - Example: DEBUG(SDEC_(temperature)) outputs "-25"
 
   Every output command has the underscore form, sized and array forms included
-  (UHEX_BYTE_, SDEC_LONG_ARRAY_, ZSTR_).
+  (UHEX_BYTE_, SDEC_LONG_ARRAY_, ZSTR_), except C_Z.
+
+  IN A DISPLAY MESSAGE (first character a backtick), a later backtick starts a
+  value shorthand: `(v) is SDEC_, `$(v) UHEX_, `%(v) UBIN_, `?(v) BOOL_,
+  `.(v) FDEC_, and `#(v) sends the character.
 
   COMMAS:
     - DEBUG adds ", " only where one output command or value follows another
@@ -46,7 +50,6 @@ output_requirements:
   source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG"
 notes:
   - "A bare number in the list is sent as a character (13 = new line). To print a value as digits, wrap it in an output command"
-  - "An application can hold up to 255 DEBUG() statements"
   - "A non-0 CON DEBUG_DISABLE inhibits all DEBUGs in that file"
   - "DEBUG with no parentheses invokes the single-step PASM debugger"
 
@@ -54,6 +57,7 @@ documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, DE
 sources:
   - "Parallax Spin2/PASM Debugger v51 (2025.04.02) (arg_cmd writes \", \" only for a command flagged to follow another)"
   - "CP-078 (which commands PNut-TS flags: not one that directly follows a string or character)"
+  - "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG display syntax (value shorthands); PNut-TS v1.55.13 (DEBUG(C_Z_) is rejected: Expected an expression term)"
 
 related:
   - language/spin2/debug-commands/debug-formatters-overview.yaml

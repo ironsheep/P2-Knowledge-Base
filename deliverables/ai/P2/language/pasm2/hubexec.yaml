@@ -22,7 +22,7 @@ examples:
 notes:
 - Executes instructions directly from hub RAM (no cog RAM load)
 - Hub execution is not limited to the 512 longs of cog RAM; the PC range for hub execution is $00400..$FFFFF. A branch must occur to get there; rolling from $3FF to $400 does not
-- "In hub execution most instructions (ALU and NOP among them) take their cog-execution figure; hub reads and writes, hub branches and the stack instructions have their own (RDBYTE/RDWORD/RDLONG 9...26, WRBYTE/WRWORD/WRLONG 3...20, JMP/CALL/RET/CALLD to a hub address 13...20, CALLA/CALLB 14...32, RETA/RETB 20...40), and the FIFO instructions cannot be used."
+- "In hub execution most instructions (ALU, NOP, PUSH and POP among them) take their cog-execution figure; hub reads and writes (PUSHA/POPA among them) and hub branches (CALLA and RETA among them) have their own (RDBYTE/RDWORD/RDLONG 9...26, WRBYTE/WRWORD/WRLONG 3...20, JMP/CALL/RET/CALLD to a hub address 13...20, CALLA/CALLB 14...32, RETA/RETB 20...40), and the FIFO instructions cannot be used."
 - "A branch to a hub address that is not long-aligned can take one more clock: where timing matters, put ALIGNL before each hub branch target"
 - These instructions cannot be used in hubexec: RDFAST, WRFAST, FBLOCK, RFBYTE, RFWORD, RFLONG, RFVAR, RFVARS, WFBYTE, WFWORD, WFLONG, GETPTR, and XINIT / XZERO / XCONT (when the streamer mode engages the FIFO)
 - "REP works in hubexec but executes a hidden jump on each pass: a pass over a 1-NOP block takes 16 clocks and over a 4-NOP block 24, the same as a DJNZ loop over that block"

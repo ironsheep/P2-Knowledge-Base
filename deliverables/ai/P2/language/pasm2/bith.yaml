@@ -18,7 +18,7 @@ description: >-
   as-is to form the 10-bit ID range. A prior SETQ overrides Src[9:5], with the low
   five bits of its value, only when it immediately precedes BITH (an ALTx, or the AUGS
   that ##Src adds, between keeps the override). With any other instruction between
-  them, even a cancelled or skipped one, BITH uses its own Src[9:5]. Write the SETQ
+  them, even one cancelled by its condition or by SKIP, BITH uses its own Src[9:5]. Write the SETQ
   directly before BITH. A bit index that ALTB uses and BITH reuses as Src has its bits
   [9:5] read as a span, so write SETQ #0, ALTB, BITH to change a single bit. If WCZ is specified, C and Z are set to the original state of the base bit
   D[Src[4:0]] before modification. BITH takes no effect or WCZ.

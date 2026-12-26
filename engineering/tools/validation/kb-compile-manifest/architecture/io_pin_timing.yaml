@@ -12,12 +12,12 @@ blocks:
     wrap: pasm2-dat
     assumes: [mode, pin=con]
   - at: timing_measurement_techniques.using_counters
-    fp: "a26e738908ab0c36"
+    fp: "178b1d04a066069f"
     compile: fragment
     wrap: pasm2-dat
     assumes: [start_time, end_time]
   - at: timing_measurement_techniques.using_smart_pins
-    fp: "af806f2eed4e688c"
+    fp: "66bce9b239b7d92c"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [width]
+    assumes: [width, deadline]

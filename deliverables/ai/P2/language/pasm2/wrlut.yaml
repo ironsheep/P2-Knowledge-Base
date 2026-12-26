@@ -13,7 +13,7 @@ description: Write D to LUT address {#}S/PTRx.
 flags_affected:
   C: No effect
   Z: No effect
-documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.158"
+documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.158; notes (LUT in a Spin2 cog): Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE"
 documentation_level: enhanced
 syntax_variants:
 - WRLUT {#}D,{#}S/P
@@ -39,6 +39,8 @@ immediate_address_limit:
     with PTRA = 8, WRLUT D,PTRA++ writes LUT[8] and leaves PTRA = 9. The LUT address is the
     low 9 bits of the result; PTRx itself is not wrapped.
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), LOOKUP RAM (the 32-bit words are addressible from $000 to $1FF), instruction encoding listing (WRLUT D/#,S/#/PTRx), list of changes (RDLUT/WRLUT can now handle PTRx expressions); CP-042 (#256 refused; #255 and ##256 accepted); EF-118, EF-174, EF-175"
+notes:
+- "In a cog running Spin2 only LUT $000..$00F is free: a WRLUT (or SETQ2 load) at $010 or above overwrites the Spin2 interpreter."
 related:
 - architecture/lookup_ram.yaml
 - language/pasm2/rdlut.yaml

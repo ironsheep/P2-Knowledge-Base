@@ -20,6 +20,40 @@ published; per-document release history lives in the changelogs it links.
 
 ---
 
+## [1.27.0] - 2026-12-25
+
+**Firm answers for shared hub data, CORDIC loops, cog starts, locks, smart pins and streamer pins.**
+
+### Added
+
+- **Shared hub values**: a word or long crossing a hub long boundary can be read half old, half new; put ALIGNL before a shared LONG
+- **Hub access timing**: `hub` gives a formula for the clocks a RDLONG or WRLONG takes after GETCT, by cog and slice
+- **CORDIC accuracy**: multiply, divide and square root are exact; the other operations can be off in the last bits, so compare within a tolerance
+- **CORDIC input limit**: do not use X = $8000_0000 in QROTATE or QVECTOR
+- **SEUSSF and SEUSSR**: each page gives the full map of where all 32 bits land
+- **HD Audio add-on**: the ADC codec answers at I2C address $10, the board carries the I2C pull-ups, and the power-up sequence is given
+- **HD Audio DAC board**: never fit it on P56-P63, where it shorts the boot and serial lines
+- **USB smart pins**: a sniffer pair decodes packets only when its D[14] equals the driver's
+- **Pattern index**: lists 14 more application patterns
+
+### Changed
+
+- **CORDIC pipelining**: issue up to 7 commands 8 clocks apart with REP, then read them with a second REP; do not loop with DJNZ
+- **Starting a named cog**: bit 31 of the result is not a success test; use `result & $F`, and COGCHK beforehand to see whether it was busy
+- **LOCKCHK**: called by the cog that holds the lock, it releases the lock; keep ownership in a variable
+- **REP and interrupts**: an interrupt event inside a REP block is held until the block ends; several triggers of one interrupt give one branch
+- **SETQ block moves**: put SETQ or SETQ2 directly before the transfer; with an unrelated instruction between, one long is read
+- **Erratum E7** (no-wait RDFAST): covers SETQ2 block reads too, and lists the hub instructions that are not affected
+- **Erratum E6** (DAC smart pins): covers all three DAC modes; with TT = %00, OUT does not switch the ADC on, so set P_OE
+- **Asynchronous transmit**: a WYPIN while a word is still waiting replaces that word
+- **ADC bitstream capture**: in mode %11000 the period is Y mod 512, so 0 and 512 both give 512
+- **OUT as a smart pin input**: the selector reads the pin's OUT bit only while its DIR is high
+- **32-pin streamer modes**: lane n is pin (8 x %ppp + n) mod 64
+- **WAITMS and WAITUS**: past $8000_0000 clocks the call does not wait the time asked; loop over shorter calls
+- **DAT variables**: shared by the instances that use the same object image
+- **Escape strings**: an unrecognized escape is kept verbatim, `\x00` does not compile, and DEBUG prints a string through `zstr_()`
+- **Example pins**: pin examples name the board to check, because P40-P57 are PSRAM pins on the P2-EC32MB
+
 ## [1.26.0] - 2026-11-09
 
 **Cog, hub and instruction behaviour measured on silicon, with four new reference pages and a key to the PASM2 encoding fields.**

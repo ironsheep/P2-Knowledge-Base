@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "0436086447b0cc97"
+    fp: "5037bd08cd9bcf1a"
     compile: fragment
     wrap: pasm2-dat
     assumes: [m_rf, x, label:hsync]

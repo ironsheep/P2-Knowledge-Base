@@ -2,7 +2,6 @@ component: P2 Eval Mini Prototyping Add-on Board
 part_number: "64006E"
 series: "P2 Eval Add-on Boards (#64006)"
 manufacturer: "Parallax Inc."
-status: "active_production"
 p2kb_key: "p2kbHwAddonMiniPrototyping"
 category: addon
 aliases:
@@ -76,8 +75,8 @@ power_rails:
     label: "5V"
     voltage: "5V (host 5V)"
     marking: "Holes inside a white box are joined to the marked 5V supply"
-    condition: "Live only when the host supplies 5 V at the header. On the P2 Eval Board, move the ACC HDR jumper across both pins (shipped off); on the P2 Edge Module Breadboard, set the accessory-header 5V shunt to ON; on the P2 Edge Breakout Board, keep the HDR 5V ON jumper fitted (shipped fitted); on the P2 Edge Mini Breakout, it is live whenever the board is powered. The P24-P31 and P56-P63 headers have no 5 V pin."
-    caution: "Never join a 5V hole to an I/O hole: P2 pins are 3.3 V only."
+    condition: "Live only when the host supplies 5 V at the header. On the P2 Eval Board, move the ACC HDR jumper across both pins (shipped off); on the P2 Edge Module Breadboard, set the accessory-header 5V shunt to ON; on the P2 Edge Breakout Board, keep the HDR 5V ON jumper fitted (shipped fitted); on the P2 Edge Mini Breakout, it is live whenever the board is powered. The P24-P31 and P56-P63 headers have no 5 V pin on Eval Board Rev C and the Edge carriers (Eval Board Rev B has one on each); on P56-P63 of Rev C and the Edge carriers that position is RESn, so the 5V holes are the reset line there."
+    caution: "Never join a 5V hole to an I/O hole: P2 I/O pins are 3.3 V logic and not 5 V tolerant (architecture/io_pin_timing.yaml)."
 
 # --- Prototyping grid + joined-hole / ground-strip detail ---
 prototyping_grid:
@@ -133,24 +132,19 @@ advantages:
   - "Both host power rails available at the grid (named under `power_rails`)"
   - "Ground connections distributed throughout the grid"
   - "Modifiable interconnections via bottom-side trace cutting"
-  - "No mounting hole allows flexible positioning"
 
 limitations:
   - "Limited to 8x12 grid (96 holes total)"
   - "Requires soldering for permanent connections"
-  - "Pre-defined joined-hole groups may not suit all circuits"
   - "No mounting hole (unlike other add-on boards)"
-  - "Modification requires PCB trace-cutting skills"
+  - "Modification means cutting bottom-side PCB traces"
 
 compatibility:
   stacking:
     position: "Any 2x6 header position whose pins reach the P2 (see pin_group.edge_hosts_caution)"
-    conflicts: "Check component height clearance with other add-ons"
-    mechanical: "No mounting hole - may need additional support"
+    mechanical: "No mounting hole"
 
 educational:
-  complexity_level: "intermediate"
-  skill_requirements: "soldering_pcb_modification"
   concepts_taught:
     - "PCB layout and trace routing principles"
     - "Component placement and orientation"

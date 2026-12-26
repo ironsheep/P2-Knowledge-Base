@@ -17,9 +17,9 @@ timing:
       NOP                   ' the 2 clocks for IN to drop
       TESTP   #pin WC       ' IN can now be polled again
 description: |-
-  Set "X" of smart pins S[10:6]+S[5:0]..S[5:0] to D, acknowledge smart pins. The span wraps within A/B pins. What X means depends on the smart pin mode.
+  Set "X" of smart pins S[10:6]+S[5:0]..S[5:0] to D, acknowledge smart pins. The span wraps within A/B pins. What X means depends on the smart pin mode: each mode's page under architecture/smart-pins/ gives its meaning, and architecture/smart_pins.yaml gives the reset and enable order.
 
-  A prior SETQ overrides S[10:6], with the low five bits of its value, only when it immediately precedes WXPIN (an ALTx, or the AUG word that ## adds, between keeps the override). With any other instruction between them, even a cancelled or skipped one, WXPIN uses its own S[10:6]. Write the SETQ directly before WXPIN.
+  A prior SETQ overrides S[10:6], with the low five bits of its value, only when it immediately precedes WXPIN (an ALTx, or the AUG word that ## adds, between keeps the override). With any other instruction between them, even one cancelled by its condition or by SKIP, WXPIN uses its own S[10:6]. Write the SETQ directly before WXPIN.
 
   Set up a smart pin while its DIR bit is low (held in reset): WRPIN, then WXPIN, then raise DIR. Exception: a long repository (%00001..%00011 without DAC_MODE) takes WXPIN only while DIR is high and ignores it during reset.
 
@@ -39,3 +39,4 @@ category: Smart Pin
 oneliner: Set "X" of smart pins S[10:6]+S[5:0]
 related:
   - architecture/io_pin_timing.yaml
+  - architecture/smart_pins.yaml

@@ -13,12 +13,11 @@ aliases:
 
 description: |
   Canonical object archetypes for Spin2 development. Each archetype has specific
-  characteristics, use cases, and implementation patterns. Objects should have a
-  single, clear responsibility - combine simpler objects through composition rather
-  than creating monolithic objects.
+  characteristics, use cases, and implementation patterns. An object can include
+  other objects as children and call their public methods (OBJ).
 
-  Key Design Principle: Keep public interfaces minimal and stable. Use PRI methods
-  for implementation details that can change freely.
+  PUB methods are available to a parent object; PRI methods are available only to
+  the object that defines them.
 
 archetypes:
   - archetype: "top_level_application"
@@ -26,22 +25,22 @@ archetypes:
       Entry point object that defines clock configuration and orchestrates other objects.
       Never instantiated by other objects.
     characteristics:
-      - "Contains _clkfreq for clock configuration"
+      - "Contains _clkfreq for clock configuration (on a board with an oscillator, also _xinfreq: see its hardware file)"
       - "Owns a main() method (entry point)"
       - "Instantiates child objects"
       - "Defines pin assignments"
     required_elements:
-      - "_clkfreq constant"
       - "main() or similar entry method"
     template: |
       CON { system configuration }
-        _clkfreq = 200_000_000
+        _clkfreq = 200_000_000    ' oscillator board: add _xinfreq (see its hardware file)
 
       CON { pin assignments }
         LED_PIN = 56              ' set for your board: on a P2-EC32MB, P40-P57 are the PSRAM
         SERIAL_TX = 62
         SERIAL_RX = 63
 
+      ' serial_driver is not supplied: your object with start(tx, rx, baud) : ok
       OBJ
         serial : "serial_driver"
 
@@ -57,12 +56,11 @@ archetypes:
 
   - archetype: "driver_object"
     description: |
-      Hardware abstraction with lifecycle management (start/stop), resource tracking,
-      and often buffered I/O. Callers don't need hardware details.
+      Hardware abstraction with lifecycle management (start/stop) and resource
+      tracking. Callers don't need hardware details.
     characteristics:
       - "start() / stop() lifecycle methods"
       - "Tracks COG ID for cleanup, kept as ID + 1: VAR variables start at zero, so a stored 0 means no cog and stop() before any start() stops nothing"
-      - "Buffered I/O for non-blocking operation"
       - "Hardware abstraction"
     lifecycle:
       start: "Initialize hardware, allocate resources, start COG"
@@ -125,9 +123,9 @@ archetypes:
 
   - archetype: "singleton_object"
     description: |
-      Uses DAT section for state shared by the instances of one object image. Useful for system-wide
-      resources like logging, configuration, or resource pools. Uses locks for
-      multi-COG safety.
+      Uses DAT section for state shared by the instances of one object image. Useful for
+      resources that the instances of one object image share, like logging,
+      configuration, or resource pools. Uses locks for multi-COG safety.
     characteristics:
       - "Uses DAT for state (shared by the instances of one object image)"
       - "Lock-protected for multi-COG safety"
@@ -144,6 +142,11 @@ archetypes:
         IF shared_lock < 0
           shared_lock := LOCKNEW()
         ok := (shared_lock >= 0)
+
+      PUB stop()                       ' after every user of this object has stopped
+        IF shared_lock >= 0
+          LOCKRET(shared_lock)
+        shared_lock := -1
 
       PUB increment() : value
         REPEAT UNTIL LOCKTRY(shared_lock)
@@ -202,15 +205,16 @@ archetypes:
   - archetype: "buffered_io_object"
     description: |
       Circular buffer pattern for producer-consumer communication. Lock-free for
-      single producer, single consumer. Uses power-of-2 size for fast modulo.
+      single producer, single consumer. Uses a power-of-2 size so that an AND with
+      BUFFER_MASK wraps the index.
     characteristics:
-      - "Power-of-2 size enables fast AND modulo"
+      - "Power-of-2 size lets AND with BUFFER_MASK wrap the index"
       - "Lock-free for single producer, single consumer"
       - "Head/tail pointers track state"
       - "Useful for inter-COG communication"
     template: |
       CON
-        BUFFER_SIZE = 512      ' Must be power of 2
+        BUFFER_SIZE = 512      ' must be a power of 2: BUFFER_MASK wraps the index only then
         BUFFER_MASK = BUFFER_SIZE - 1
 
       VAR
@@ -237,11 +241,11 @@ archetypes:
   - archetype: "state_machine_object"
     description: |
       Encapsulates a state machine with explicit states, events, and transitions.
-      Single point of state change through process_event method.
+      After init(), process_event() is where current_state changes.
     characteristics:
       - "Explicit state enumeration"
       - "Event-driven transitions"
-      - "Single point of state change"
+      - "After init(), process_event() is where current_state changes"
       - "Error state for recovery"
     template: |
       CON { states }
@@ -278,14 +282,26 @@ archetypes:
 
       PUB get_state() : state
         state := current_state
+
+      ' Each handler returns current_state unless it changes state
+      PRI handle_idle(event) : new_state
+        new_state := current_state
+
+      PRI handle_connecting(event) : new_state
+        new_state := current_state
+
+      PRI handle_connected(event) : new_state
+        new_state := current_state
+
+      PRI handle_error(event) : new_state
+        new_state := current_state
     related_patterns:
       - "language/spin2/patterns/implementation/spin2_state_machine.yaml"
       - "language/spin2/patterns/implementation/spin2_event_dispatcher.yaml"
 
   - archetype: "dual_cog_object"
     description: |
-      Provides Spin2 API while running PASM code in background COG for
-      performance-critical operations. Combines ease-of-use with speed.
+      Provides a Spin2 API while a PASM program runs in its own cog.
     characteristics:
       - "Spin2 methods provide easy-to-use API"
       - "PASM code handles timing-critical operations"
@@ -350,13 +366,13 @@ archetypes:
       object needs at least one PUB (a file holding only a DAT block is a PASM-only
       PROGRAM and cannot be an OBJ child), so the object carries one small PUB that
       hands the PASM entry address to the parent. A parent reaches a child's methods
-      and constants only, never its DAT labels. Maximum performance for
-      compute-intensive tasks.
+      and constants only, never its DAT labels. The work runs as PASM instructions,
+      not as Spin2 bytecodes.
     characteristics:
       - "One small PUB returns the PASM entry address; everything else is DAT/PASM"
       - "Parent must use COGINIT to launch"
       - "Communication via parameter block"
-      - "Maximum performance"
+      - "The work runs as PASM in its own cog"
     object_template: |
       DAT { PASM code - called directly by parent }
                   ORG     0
@@ -455,7 +471,7 @@ data_sharing_patterns:
           cmd_block[0] := 0    ' command taken
 
   - pattern: "lock_protected"
-    description: "Use locks when multiple COGs access shared data"
+    description: "Locks can be used by cogs to coordinate exclusive access of shared data"
     code: |
       DAT
         data_lock    LONG  -1        ' lock number from LOCKNEW; -1 = none yet
@@ -471,10 +487,15 @@ data_sharing_patterns:
         shared_data[index] := value
         LOCKREL(data_lock)
 
+      PUB stop()                     ' after every user of safe_write has stopped
+        if data_lock >= 0
+          LOCKRET(data_lock)
+        data_lock := -1
+
 anti_patterns:
   - anti_pattern: "missing_cleanup"
     severity: "resource_leak"
-    description: "Forgetting to stop COGs and release locks"
+    description: "A stop() that neither stops the cog nor returns the lock leaves the cog running and the lock allocated"
     wrong: |
       PUB start()
         cog := COGSPIN(NEWCOG, worker(), @stack)
@@ -489,25 +510,6 @@ anti_patterns:
         IF lock_plus_1                ' lock number + 1; 0 = no lock
           LOCKRET(lock_plus_1 - 1)
           lock_plus_1 := 0
-
-  - anti_pattern: "oversized_public_interface"
-    severity: "design"
-    description: "Too many PUB methods expose implementation details"
-    wrong: |
-      PUB init()
-      PUB setup_hardware()
-      PUB configure_registers()
-      PUB start_interrupts()
-    correct: |
-      PUB start() : ok
-        setup_hardware()
-        configure_registers()
-        start_interrupts()
-        ok := TRUE
-
-      PRI setup_hardware()
-      PRI configure_registers()
-      PRI start_interrupts()
 
   - anti_pattern: "var_for_shared_data"
     severity: "logic_error"
@@ -540,7 +542,7 @@ anti_patterns:
 
   - anti_pattern: "uncontrolled_state_access"
     severity: "integrity"
-    description: "State modification without validation"
+    description: "The first set_state() stores any value it is given; the second stores only the listed states and returns FALSE for any other"
     wrong: |
       PUB set_state(s)
         state := s    ' No validation!
@@ -585,14 +587,31 @@ anti_patterns:
           COGSTOP(cog_id_plus_1 - 1)
           cog_id_plus_1 := 0
 
+alternatives:
+  - alternative: "setup_step_visibility"
+    description: "A parent object can call every PUB method and no PRI method. In the second form the three setup steps are PRI, and a parent sees only start()."
+    first_form: |
+      PUB init()
+      PUB setup_hardware()
+      PUB configure_registers()
+      PUB start_interrupts()
+    second_form: |
+      PUB start() : ok
+        setup_hardware()
+        configure_registers()
+        start_interrupts()
+        ok := TRUE
+
+      PRI setup_hardware()
+      PRI configure_registers()
+      PRI start_interrupts()
+
 notes:
-  - "Objects should have single, clear responsibility"
-  - "Combine simple objects through composition"
-  - "Keep public interfaces minimal and stable"
-  - "Use PRI for implementation details"
+  - "An object includes child objects with OBJ and calls their PUB methods"
+  - "PRI methods are available only to the object that defines them"
   - "VAR is per-instance; DAT is one copy per object image, shared by its instances"
-  - "Always clean up resources in stop() methods"
-  - "Use locks when multiple COGs access shared data"
+  - "A lock stays allocated until LOCKRET; a cog runs until it is stopped or stops itself"
+  - "A lock (LOCKNEW, LOCKTRY, LOCKREL) lets cogs take turns at shared data"
 
 related:
   - language/spin2/constructs/blocks.yaml
@@ -612,8 +631,10 @@ related:
 
 sources:
   - "Parallax Propeller 2 Spin2 Language Documentation v55, VAR (variables are initialized to zero at run time); Built-In Methods (COGSPIN and COGINIT return the cog's ID; LOCKNEW returns 0..15, or < 0 if no lock is available); FLOW CONTROL (the 'IF cog / COGSTOP(cog-1)' example keeps a cog as ID + 1)"
-  - "P2 hardware verification, EF-120, EF-411 (a failed COGSPIN/COGINIT returns $8000_000F, so the start patterns test the result with >= 0); EF-298 (a failed LOCKNEW sets bit 31)"
+  - "P2 hardware verification, EF-120, EF-411 (a failed COGSPIN/COGINIT returns $8000_000F, so the start patterns test the result with >= 0); EF-298 (a failed LOCKNEW sets C); Parallax Spin2 Interpreter v55 (BITC x,#31 puts it in bit 31 of the LOCKNEW() result)"
   - "same-name override refused: CP-070"
+  - "Parallax Propeller 2 Spin2 Language Documentation v55, OBJ Blocks, PUB and PRI Blocks; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), LOCKS"
+  - "_xinfreq: Parallax Propeller 2 Spin2 Language Documentation v55, clock setup (XI-input modes); P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Key Specifications and Features, p.2; Revision History, pp.12-13 (on-board oscillator from Rev C)"
 
 see_also:
   - "Object composition"

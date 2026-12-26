@@ -19,7 +19,7 @@ loader_size_idiom: |
   RDFAST or WRFAST in the new program. A loader uses this to get its download size
   (GETPTR, then SHR by 2 for longs). To hand a count to a program started any other
   way, pass it in PTRA with SETQ and COGINIT.
-pointer_note: "After RDFAST, GETPTR returns the hub address of the next byte of the read stream; each RFVAR or RFVARS read advances it by the bytes the value occupied. After a block wrap it keeps counting linearly (start address + bytes read), not the wrapped address. After WRFAST it returns the start address plus the bytes written, whether by WFxxxx or by a streamer capture."
+pointer_note: "After RDFAST, GETPTR returns the hub address of the next byte of the read stream; each RFVAR or RFVARS read advances it by the bytes the value occupied. Do not use GETPTR as the read position after a block wrap: it can keep counting linearly past the end of the block instead of giving the wrapped address. After WRFAST, before any block wrap, it returns the start address plus the bytes written, whether by WFxxxx or by a streamer capture."
 sources:
   - "XF-019 (GETPTR advance after RFVAR and RFVARS reads at every length boundary)"
   - "pointer_note (linear count past a block wrap): EF-304, EF-305; (write mode): EF-374, EF-412; loader_size_idiom: EF-412"

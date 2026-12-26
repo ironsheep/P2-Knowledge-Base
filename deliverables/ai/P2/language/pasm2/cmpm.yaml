@@ -1,9 +1,11 @@
 instruction: CMPM
 syntax: CMPM Dest, {#}Src {WC|WZ|WCZ}
-brief_description: Compare most significant bit
+brief_description: Compare, C = bit 31 of the difference
 category: Math and Logic
 description: CMPM compares the unsigned values of Dest and Src (by subtracting Src from Dest) and optionally setting the C and Z flags accordingly. If the WC or WCZ effect is specified, the C flag is updated to the MSB (bit 31) of (Dest - Src). If the WZ or WCZ effect is specified, the Z flag is set (1) if Dest equals Src.
-result: Greater/lesser and equality status is optionally written to the C and Z flags.
+result: C (bit 31 of Dest - Src) and Z (Dest equals Src) are optionally written.
+sources:
+  - "P2 Instructions v35 - Rev B/C Silicon, row 23 (CMPM: C = MSB of (D - S); Z = (D == S))"
 parameters:
 - Dest is the register containing the value to compare with that of Src.
 - Src is a register, 9-bit literal, or 32-bit augmented literal whose value is compared to Dest.

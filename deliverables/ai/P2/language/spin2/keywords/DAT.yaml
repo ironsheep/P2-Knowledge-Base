@@ -9,27 +9,27 @@ aliases:
   - static data
 
 description: |
-  Data section — contains initialized data declarations and inline PASM2 assembly.
+  Data section — contains initialized data declarations and PASM2 code.
   Data is stored in hub memory. Supports BYTE, WORD, LONG types, BYTEFIT/WORDFIT
-  range-checked types, string literals, array repetition with [count], and
+  range-checked types (BYTE and WORD data keep the low 8 or 16 bits with no
+  error), string literals, array repetition with [count], and
   inline type overrides for individual values.
 
 instance_model: |
-  Think of DAT variables as CLASS variables and VAR variables as INSTANCE variables.
   A DAT region exists once per compiled object image and every instance of that object
   reads and writes the same bytes; each instance gets its own VAR space. (Precisely:
   instances share DAT while their images are byte-identical — a CON override that
   changes the image bytes gives that instance its own DAT; see object-image-dedup.)
-  Choose DAT for state every instance must share: a singleton hardware owner, one lock
-  or one worker cog that serves all instances. Choose VAR for state that belongs to one
-  instance: its configuration, and a mailbox or buffer shared only with the cog THAT
-  instance started — in DAT, a second instance would silently overwrite the first's.
-  PASM code and its register longs in DAT are an IMAGE, not variables: COGINIT copies it
-  from hub into the started cog's register RAM, and each cog then runs and writes its OWN
-  copy — a cog's writes to its registers never reach the DAT bytes in hub, and never reach
-  another cog. These cog registers (cog-RAM longs) are the cog program's working storage,
+  A value in DAT is one value for every instance that shares the image, so a write by
+  one instance replaces what another wrote; a value in VAR belongs to one instance.
+  Cog PASM code (ORG) and its register longs in DAT are an IMAGE, not variables: a COGINIT
+  that loads the target cog copies registers $000..$1F7 from hub into that cog's register
+  RAM, and each cog then runs and writes its OWN copy — a cog's writes to its registers
+  never reach the DAT bytes in hub, and never reach another cog. These cog registers (cog-RAM longs) are the cog program's working storage,
   distinct from both the object's hub variables and the named special registers (PA, PB,
-  PTRA, DIRA...). Share data between cogs, or between a cog and Spin2, through hub memory.
+  PTRA, DIRA...). Cogs can share data through hub RAM. An even/odd pair (cogs 0 and 1,
+  2 and 3, ...) can also share through lookup RAM, once the receiving cog allows it with
+  SETLUTS #1.
 
 type_propagation: |
   In DAT blocks, the type specifier sets the LINE'S BASE TYPE for all
@@ -59,12 +59,13 @@ examples:
     description: "Array repetition using [count] syntax"
 
 notes:
-  - "Data type must be specified for each DAT line (no default)"
+  - "A symbol on a line by itself takes the size of the previous declaration; data values with no type are refused"
+  - "An @symbol stored in DAT data is an offset from the object base in a Spin2 program: convert it with @@ before use"
   - "Line base type persists across comma-separated values"
   - "Inline type overrides apply to single value only — line base type reasserts after"
-  - "Supports BYTEFIT/WORDFIT for range-checked declarations"
+  - "Supports BYTEFIT/WORDFIT for range-checked declarations; BYTE and WORD data keep the low 8 or 16 bits with no error"
   - "FVAR/FVARS after BYTE, WORD or LONG emit one value in the 1 to 4 byte form RFVAR/RFVARS read"
-  - "Can contain inline PASM2 assembly after ORG/ORGH directives"
+  - "Can contain PASM2 code after ORG/ORGH directives"
   - "DAT is class state (shared by instances of one image); VAR is instance state — see instance_model"
 
 related:
@@ -81,5 +82,8 @@ related:
   - language/spin2/assembly-directives/org.yaml
   - language/spin2/assembly-directives/orgh.yaml
   - language/spin2/concepts/type-propagation.yaml
+  - language/spin2/special-symbols/double_at.yaml
 
-oneliner: "Data section — initialized data and inline PASM2 assembly with line-base-type propagation"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks and DAT Data Pointers; Parallax Propeller 2 Silicon Documentation, COGINIT (cog load from hub); PNut-TS 1.55.13 compile (BYTE/WORD data truncation, symbol-only lines, an override gives a separate image only when the bytes change); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), LOOKUP RAM (adjacent cogs)"
+
+oneliner: "Data section — initialized data and PASM2 code with line-base-type propagation"

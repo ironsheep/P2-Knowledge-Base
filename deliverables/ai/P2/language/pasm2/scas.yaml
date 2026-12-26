@@ -19,15 +19,14 @@ notes:
 - The instruction following SCAS is shielded from interrupt.
 parameters:
 - Dest is a register containing the signed 16-bit value to multiply with Src.
-- Src is a register, 9-bit literal, or augmented literal whose lower 16 bits, taken as
-  signed, are multiplied with Dest.
+- "Src is a register, 9-bit literal, or augmented literal whose lower 16 bits, taken as signed, are multiplied with Dest. A #literal is 0..511; use ##Value for a negative value."
 - WZ is an optional effect to update the Z flag.
 flags_affected:
   C: No effect
   Z: Set if the product (before scaling down) is zero
 related:
 - language/pasm2/sca.yaml
-documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, SCAS, p.123; P2 Instructions v35 - Rev B/C Silicon, Sheet1, SCAS row ($4000 = 1.0, $C000 = -1.0)"
+documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, SCAS, p.123; P2 Instructions v35 - Rev B/C Silicon, Sheet1, SCAS row ($4000 = 1.0, $C000 = -1.0); literal range 0..511: pnut-ts 1.55.13 refuses #-1 here (constant must be from 0 to 511)"
 documentation_level: comprehensive
 last_updated: '2025-09-19'
 brief_description: Scale, signed

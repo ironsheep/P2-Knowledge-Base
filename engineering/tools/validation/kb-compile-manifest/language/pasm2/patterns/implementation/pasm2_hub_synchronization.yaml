@@ -3,7 +3,6 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: implementation
-    fp: "f702fd51c4d2e954"
+    fp: "1d0d867cdb58173e"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [process_data]

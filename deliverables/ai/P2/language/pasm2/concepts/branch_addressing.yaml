@@ -99,7 +99,7 @@ offset_units:
     syntax: "##label"
     instructions: "The instructions of s_field_9_bit except CALLD"
     unit: "PNut-TS assembles ##label as an AUGS word plus the instruction, with an 18-bit count of whole instructions in S"
-    rule: "In cog and LUT code give an S-branch a #label within its 9-bit range. For a farther target, branch around a JMP (see far_target): the inverse instruction (DJZ for DJNZ, TJNZ for TJZ) steps over the JMP, and an IF_ condition on the original branch goes on both lines. TJV has no inverse: branch to a nearby JMP #target that normal flow does not run into. For CALLPA and CALLPB a JMP does not work, because it pushes no return address: load PA or PB with MOV and use CALL, or give CALLPA or CALLPB a register that holds the address. In cog code a backward ##label does not reach its label: the count is taken as a positive number and execution goes to hub, at PC plus the count. In hub code a backward ##label lands on its label."
+    rule: "In cog and LUT code give an S-branch a #label within its 9-bit range. For a farther target, far_target shows the form: the inverse instruction (DJZ for DJNZ, TJNZ for TJZ) steps over a JMP, and an IF_ condition on the original branch goes on both lines. TJV has no inverse: it branches to a nearby JMP #target that normal flow does not run into. A JMP pushes no return address, so for CALLPA and CALLPB the form is MOV to PA or PB followed by CALL, or CALLPA or CALLPB with a register that holds the address. In cog code a backward ##label does not reach its label: the count is taken as a positive number and execution goes to hub, at PC plus the count. In hub code a backward ##label lands on its label."
     far_target: |
       ' In place of DJNZ count, ##far_loop
       DJZ  count, #.done        ' count reached 0: leave the loop
@@ -187,7 +187,7 @@ branch_optimization:
   pipeline_effects:
     - "JMP, CALL, RET, CALLD, immediate or register: 4 clocks within cog and LUT RAM, 13...20 clocks within hub RAM"
     - "The target decides the cost: a JMP, CALL, RET or CALLD to a hub address takes 13...20 clocks, from cog code or from hub code; JMP #\\ or CALLD from hub code to a cog address takes 4"
-    - "DJNZ, TJZ and the other conditional branches: 2 if not taken; if taken, 4 (cog/LUT) or 13...20 (hub-exec)"
+    - "DJNZ, TJZ and the other conditional branches: 2 if not taken; if taken, 4 from cog or LUT code to a cog or LUT target; 13...20 to a hub target"
     - "CALLA/CALLB: 5...12 clocks within cog and LUT RAM, 14...32 within hub RAM; RETA/RETB: 11...18 within cog and LUT RAM, 20...40 within hub RAM (+1 clock for each if the stack long crosses a hub long boundary)"
 
   alignment:

@@ -3,6 +3,6 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: how_it_cuts.singleton_vs_instance.many_cogs_one_bus
-    fp: "3a2efac1f2768d7d"
+    fp: "c862de7cb09fefd2"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"

@@ -36,7 +36,7 @@ blocks:
     wrap: spin2-method
     assumes: [result]
   - at: common_patterns[1].code
-    fp: "be20515bd7d76a69"
+    fp: "25841c0f2792a5ed"
     compile: fragment
     wrap: spin2-method
     assumes: [value, array_ptr, count]

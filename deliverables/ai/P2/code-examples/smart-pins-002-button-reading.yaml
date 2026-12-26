@@ -57,7 +57,7 @@ application_context:
   hardware_requirements:
     - "P2 microcontroller"
     - "Button or switch connected to pin 16"
-    - "Pull-up or pull-down resistor, so the pin does not float while the button is open"
+    - "Pull-up or pull-down resistor: with DIR low the P2 does not drive the pin, so the resistor is what sets its level while the button is open"
 
 cross_references:
   related_instructions:

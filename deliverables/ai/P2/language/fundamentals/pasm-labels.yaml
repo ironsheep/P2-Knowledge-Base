@@ -4,7 +4,7 @@ type: "reference"
 
 label_types:
   global_labels:
-    description: "Labels with global scope within the PASM2 code section"
+    description: "Labels in DAT blocks with global scope: visible to every DAT block and method"
     syntax: "label_name"
     example: |
       main_loop
@@ -12,12 +12,13 @@ label_types:
       error_handler
     rules:
       - "No prefix character required"
-      - "Visible throughout the entire PASM2 code section"
-      - "Must be unique within the code section"
+      - "Visible to every DAT block and method"
+      - "A DAT label must be unique in the file"
       - "Follow standard identifier rules (30 chars max, alphanumeric and underscore)"
-  
+      - "A label in in-line PASM (ORG..END in a method) is local to that block: another method's block may use the same name, but it may not reuse a DAT symbol's name"
+
   local_labels:
-    description: "Labels with local scope, limited to the current routine"
+    description: "Labels with local scope: a local label belongs to the global label above it"
     dot_prefix:
       syntax: ".label_name"
       example: |
@@ -27,15 +28,19 @@ label_types:
       description: "Local labels using dot prefix"
 
     rules:
-      - "Prefix with '.' (dot)"
-      - "Scope limited to current routine/context"
-      - "Can be reused in different routines"
+      - "Prefix with '.' (dot); a leading colon (:loop) is also accepted, scoped the same way"
+      - "The next global label ends the scope, including one on a storage directive (LONG, RES and the like); a local label on a storage directive does not"
+      - "The end of a DAT block does not end the scope: it runs to the next global label (language/pasm2/concepts/labels.yaml)"
+      - "Can be reused under different global labels"
       - "Useful for common label names like 'loop' or 'done'"
 
 usage_examples:
   global_and_local:
     description: "Mixing global and local labels in PASM2 code"
     code: |
+      DAT
+          org
+
       ' Global routine
       process_data
           mov     x, #0
@@ -49,36 +54,31 @@ usage_examples:
       validate_input
           test    value, #$FF wz
           if_z    ret
-      .retry              ' Another local label, reused under a different global label
+      .loop               ' The same local name again, under a different global label
           rdlong  temp, ptr
-          tjz     temp, #.retry  ' Jump to local .retry
+          tjz     temp, #.loop   ' Jump to this routine's .loop
           ret
 
-best_practices:
-  naming:
-    - "Use descriptive names for global labels"
-    - "Use short, clear names for local labels"
-    - "Prefix local labels with '.' (dot) and keep names short and consistent within a project"
-
-  scope_management:
-    - "Use local labels for routine-internal jumps"
-    - "Use global labels for entry points and major sections"
-    - "Local labels prevent namespace pollution"
+      x       res     1
+      value   res     1
+      temp    res     1
+      ptr     res     1
 
 compiler_behavior:
   case_sensitivity: "Labels are case-insensitive (like all PASM2 identifiers)"
   resolution: "A local label (.name) belongs to the global label above it, so the same local name can be reused under different global labels"
 
-documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, DAT blocks (local labels); CP-001 (symbol length)"
+documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (regular and local symbols); CP-001 (symbol length); CP-043 (local scope; a global label on a storage directive ends it), CP-061 (a local scope runs past the end of a DAT block to the next global label); compile with PNut-TS v1.55.13: a leading-colon local label compiles, is not visible under another global label or past a global label on a storage directive, stays visible past a local label on a storage directive, and is visible past the end of a DAT block, a global label is visible from a method and another DAT block, the same in-line label in two methods is accepted, and an in-line label with a DAT symbol's name is refused"
 
 related_concepts:
   - "p2kbLanguageIdentifierRules"
   - "p2kbLanguageCaseSensitivity"
-  
+  - "language/pasm2/concepts/labels.yaml"
+
 ai_generation_notes:
   critical_concept: |
     PASM2 supports both global and local labels. Local labels use
-    a dot (.) prefix and have limited scope,
+    a dot (.) prefix (a colon also works) and have limited scope,
     allowing reuse of common label names across different routines.
   
   common_pitfalls:

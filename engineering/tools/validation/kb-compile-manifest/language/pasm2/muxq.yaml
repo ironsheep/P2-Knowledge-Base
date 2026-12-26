@@ -7,7 +7,7 @@ blocks:
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: examples[0].code
-    fp: "ec5eac2d97aa352d"
+    fp: "99e88a81578de0f2"
     compile: fragment
     wrap: pasm2-dat
     assumes: [maskRgb12, reg_value]
@@ -27,6 +27,6 @@ blocks:
     wrap: pasm2-dat
     assumes: [mask, dest, source]
   - at: examples[4].code
-    fp: "74067448bbcfda5b"
+    fp: "1c0606b0875e2b7e"
     compile: fragment
     wrap: pasm2-dat

@@ -3,5 +3,5 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: implementation_template
-    fp: "f4e592d8de33d057"
+    fp: "9e6ac950038ef366"
     compile: program

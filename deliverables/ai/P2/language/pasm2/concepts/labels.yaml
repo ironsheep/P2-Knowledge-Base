@@ -19,15 +19,14 @@ metadata:
 overview: |
   PASM2 supports two scoping levels for labels within DAT blocks: global labels and local labels.
   This scoping mechanism enables reuse of common label names (loop, done, exit) without naming
-  collisions across different routines. Understanding label scoping is essential for writing
-  maintainable assembly code.
+  collisions across different routines.
 
 label_types:
   global_labels:
     syntax: "labelname"
     definition: "Identifier at start of line without prefix character"
     characteristics:
-      - "Visible throughout the entire DAT block"
+      - "Visible to every DAT block and method in the file, and unique in the file"
       - "Can be referenced from Spin2 code using @labelname"
       - "Defining a new global label resets the local label scope"
       - "Maximum length: 30 characters (a DAT label of 30 characters compiles and one of 31 is rejected)."
@@ -45,6 +44,8 @@ label_types:
       math_helper     abs     x               ' Another global label
                       ret
 
+      x               res     1
+
   local_labels:
     syntax: ".labelname"
     definition: "Identifier prefixed with a dot (.)"
@@ -52,6 +53,7 @@ label_types:
       - "Visible only within scope of preceding global label"
       - "Scope ends when next global label is defined"
       - "Same local name can be reused under different global labels"
+      - "A local label may also be written with a leading colon (:loop), scoped like the dot form"
       - "Name a local with a letter or underscore after the dot, then letters, digits and underscores (.l_1, ._x), up to 30 characters after the dot (a name made of digits, such as .1, also compiles; digits followed by a letter, .9a, is rejected). A local name resolves only within the scope of its global label."
     example: |
       DAT             org
@@ -69,6 +71,8 @@ label_types:
       .loop           sub     x, #1           ' Local: .loop (scope: second_routine)
                       tjnz    x, #.loop
       .finish         ret                     ' Local: .finish (scope: second_routine)
+
+      x               res     1
 
     key_insight: |
       The same local label names (.loop, .finish) can exist in both first_routine and
@@ -111,7 +115,7 @@ reference_operators:
       syntax: "$"
       meaning: "Current origin: the cog register address in ORG (cog-exec) code, stepping by 1 per instruction; the hub address in ORGH (hub-exec) code, stepping by 4"
       context: "PASM instructions and data expressions"
-      example: "JMP #$-1           ' Jump back one instruction"
+      example: "JMP #$-1           ' cog code: jump back one instruction (in hub code $ counts bytes, so JMP #$-4, or better a label: a preceding AUGS makes an instruction 8 bytes)"
 
 scope_boundaries:
   description: "Events that create new local label scopes"
@@ -120,8 +124,8 @@ scope_boundaries:
       effect: "Starts a new local scope"
       example: "my_routine    mov x, #0    ' New scope begins"
 
-    - event: "Label on a storage directive"
-      effect: "A label on a storage directive ends the scope: a local name defined before it cannot be referenced after it"
+    - event: "Global label on a storage directive"
+      effect: "A global label on a storage directive ends the scope: a local name defined before it cannot be referenced after it. A local label on a storage directive does not end it"
       example: "data_block    long 0, 0    ' New scope begins"
 
     - event: "End of DAT block"
@@ -137,12 +141,14 @@ scope_boundaries:
     .loop           djnz    x, #.loop       ' .loop in scope #2 (DIFFERENT)
     .done           ret                     ' .done in scope #2
 
+    x               res     1
+
 rep_instruction_usage:
   description: "REP instruction can use @.label to calculate instruction count"
   syntax: "REP @.label, count"
   block_size: "REP @label counts the instructions up to the label, including an AUGS word"
   example: |
-    process_data    rep     @.end, count    ' Count instructions to .end
+    process_data    rep     @.end, count    ' Count instructions to .end; a count of 0 repeats without end
                     rdlong  x, ptr
                     add     ptr, #4
                     add     sum, x
@@ -187,7 +193,7 @@ common_patterns:
 sources:
   - "reference_operators: CP-036 (R bit 1 for a relative and 0 for an absolute #\\ branch), CP-052 (from hub code, JMP #fastLoop to a cog label assembles to $FD800000, R = 0, the same word as JMP #\\fastLoop), Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), BRANCH ADDRESSING (relative addressing is the default when cog code references cog labels or hub code references hub labels; absolute addressing is forced by the assembler when crossing between cog and hub domains; the JMP cases cog to cog, cog to hub, hub to cog, hub to hub), CP-030 (##@hubsym and LONG @hubsym in a Spin2 object and in a PASM-only file; @@ accepted in PUB code and rejected in DAT), Parallax Propeller 2 Spin2 Language Documentation v55, operator table (@@x: hub address of this object + x) and the current-origin note (JMP #$: steps by 1 per cog-exec instruction, by 4 per hub-exec instruction)"
   - "rep_instruction_usage: CP-038 (REP @label counts an AUGS word)"
-  - "local label scope (label_types, scope_boundaries): CP-043 (a local name may repeat under different global labels and may be referenced forward; it cannot be referenced from under another global label or repeat under one; a label on a storage directive ends the scope;), CP-061 (the scope continues past the end of a DAT block, across a PUB, to the next global label; REP @.label end in the REP's own scope; a global end label is accepted)"
+  - "local label scope (label_types, scope_boundaries): CP-043 (a local name may repeat under different global labels and may be referenced forward; it cannot be referenced from under another global label or repeat under one; a global label on a storage directive ends the scope), CP-061 (the scope continues past the end of a DAT block, across a PUB, to the next global label; REP @.label end in the REP's own scope; a global end label is accepted)"
   - "label names and symbol limits: CP-060"
   - "hub_address: Parallax Propeller 2 Spin2 Language Documentation v55, DAT Symbols and Data (hub addresses relative to the start of the object in Spin2+PASM programs, absolute in PASM-only programs; @SymbolName returns the address of the data) and the address operator table (@hubvar: hub address of a VAR/PUB/PRI/DAT variable)"
   - "Symbol length: CP-001 (a DAT label of 30 characters compiles, 31 is rejected), CP-060"

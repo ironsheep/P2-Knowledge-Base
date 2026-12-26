@@ -4,7 +4,8 @@ category: Unary
 description: |
   Unsigned value to logarithm: `QLOG x` returns a 32-bit value laid out as
   { 5'whole, 27'fraction }. Priority 2. QEXP is its inverse (logarithm to unsigned
-  value).
+  value). Warnings on the unsigned result, its accuracy and scaling it:
+  language/spin2/methods/qlog.yaml.
 priority: 2
 term_form: "QLOG x"
 assign_form: "QLOG= var   (PUB/PRI only, priority 1)"
@@ -17,5 +18,6 @@ aliases:
   - "quick logarithm"
 related:
   - language/spin2/operators/op_QEXP.yaml
+  - language/spin2/methods/qlog.yaml
   - language/pasm2/qlog.yaml
   - language/spin2/operators/precedence.yaml

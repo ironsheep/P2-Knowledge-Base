@@ -6,7 +6,7 @@ description: CMPSX compares the signed values of Dest and Src plus C (by subtrac
 result: Greater/lesser and equality status is optionally written to the C and Z flags.
 parameters:
 - Dest is the register containing the value to compare with that of Src plus C.
-- Src is a register, 9-bit literal, or 32-bit augmented literal whose value plus C is compared to Dest.
+- "Src is a register, 9-bit literal, or 32-bit augmented literal whose value plus C is compared to Dest. A #literal is 0..511; use ##Value for a negative value."
 flags_affected:
   C: Set if signed D < (S + C), true sign of difference
   Z: Set if Z was set AND D == (S + C)

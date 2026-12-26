@@ -30,11 +30,27 @@ streamer_system:
         D: "D[31:16] the streamer command (mode); D[15:0] the number of NCO rollovers the command is active for"
         S: "Data, a sub-mode, or ignored, depending on the mode in D"
       setup_order: |
-        ' The flash loader enables the clock smart pin during setup,
-        ' then later starts the streamer
-        drvl    #spi_ck           ' enable smart pin (clock) first
-        xinit   rmode, pa         ' then start streamer outputting bits
-      source: "Parallax SPI Flash Programmer and Boot Loader v51, Programmer, Get ready to program flash (drvl #spi_ck) and Program flash (.page: xinit rmode,pa)"
+        ' Send 256 bytes from hub with a smart-pin clock, as the flash loader does
+        CON
+          spi_ck = 60                              ' SCK
+          spi_di = 59                              ' data out to the flash
+
+        DAT
+                org
+                wrpin   #%01_00101_0, #spi_ck    ' transition output, starts out low
+                wxpin   #1, #spi_ck              ' timebase = 1 clock per transition
+                drvl    #spi_ck                  ' enable smart pin (clock) first
+                drvl    #spi_di                  ' DIR high on the pin the streamer drives
+                setxfrq ##$4000_0000             ' streamer rate clk/2
+                rdfast  #0, ptra                 ' PTRA = hub address of the 256 bytes
+                xinit   rmode, #0                ' then start streamer outputting bits
+                wypin   tranp, #spi_ck           ' start spi_ck transitions
+                waitxfi                          ' wait for the streamer to finish
+        .stay   jmp     #.stay
+
+        tranp   long    256 * 8 * 2              ' spi_ck transitions for 256 bytes
+        rmode   long    $8081_0800 + spi_di << 17   ' 1-pin output, MSB first, $800 bits from hub
+      source: "Parallax SPI Flash Programmer and Boot Loader v51, Programmer, Get ready to program flash (drvl #spi_ck, drvl #spi_di, setxfrq, rdfast), Program flash (.page: xinit rmode, wypin tranp, waitxfi) and Data (tranp, rmode); DIR on streamer-driven pins: EF-062"
     
     XSTOP:
       syntax: "XSTOP"
@@ -84,7 +100,7 @@ smart_pin_system:
     WXPIN:
       syntax: "WXPIN value, #pin"
       operation: "Set smart pin parameter X, ack pin"
-      use: "X is a mode-specific parameter (for example a base period or a measurement period)"
+      use: "X is a mode-specific parameter (for example a base period or a measurement period): each mode's page under architecture/smart-pins/ gives its meaning, and architecture/smart_pins.yaml says when a new value takes effect"
       spi_clock_example: |
         ' For SPI clock generation
         wxpin   #1, #spi_ck       ' set timebase to 1 clock per transition
@@ -93,7 +109,7 @@ smart_pin_system:
     WYPIN:
       syntax: "WYPIN value, #pin"
       operation: "Set smart pin parameter Y, ack pin"
-      use: "Y is a mode-specific parameter (for example the data to send, a pulse or transition count, or a PWM output value)"
+      use: "Y is a mode-specific parameter (for example the data to send, a pulse or transition count, or a PWM output value): each mode's page under architecture/smart-pins/ gives its meaning, and architecture/smart_pins.yaml says when a new value takes effect"
       source: "The PWM Y statement and the operation: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (instruction list) and SMART PIN MODES (%01000 PWM triangle, %01001 PWM sawtooth)"
 
     DIRH:
@@ -125,7 +141,7 @@ smart_pin_system:
       operation: "Acknowledge smart pin"
 
     TESTP:
-      syntax: "TESTP #pin {WC/WZ}"
+      syntax: "TESTP #pin WC/WZ"
       operation: "Read the pin's bit in INx and affect C or Z"
       flags: "WC: C = IN bit; WZ: Z = IN bit"
       source: "TESTP, RDPIN, RQPIN, AKPIN: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), I/O PIN TIMING (TESTP reads pin D bit in INx and affects C or Z) and SMART PINS (the smart pin instruction list, the RDPIN/RQPIN flag sentence, RQPIN 'read quiet')"
@@ -151,11 +167,15 @@ smart_pin_modes:
         WRPIN ##P_ASYNC_RX, #pin
         WXPIN baud_timing, #pin
         DIRH #pin
-        .wait
-          TESTP #pin WC
-          IF_NC JMP #.wait
-        RDPIN char, #pin
-        SHR   char, #32-8       ' 8-bit word, right-justified
+        GETCT   t                        ' time the wait for the received word
+        ADDCT1  t, ##TIMEOUT_CLKS        ' your limit, below 2^31 clocks
+        .wait   TESTP   #pin     WC
+          IF_C  JMP     #.got
+                POLLCT1          WC
+          IF_NC JMP     #.wait
+                JMP     #rx_timeout      ' your error path
+        .got    RDPIN   char, #pin
+                SHR     char, #32-8      ' 8-bit word, right-justified
     
     spi_modes:
       transition_clock:
@@ -234,11 +254,15 @@ smart_pin_modes:
                 rdpin   position, #encoder_pin_a  ' get the count
                 dirl    #encoder_pin_a            ' pulse DIR low to zero the count
                 dirh    #encoder_pin_a
+        .stay   jmp     #.stay
+
+        position res 1
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%01011 quadrature encoder: X period, zero for continuous, zeroed by pulsing DIR low; %01110 count A-input positive edges; %10001 time A-input high states; %10011 for X periods, count time); symbols: Parallax Propeller 2 Spin2 Language Documentation v55"
 
   adc_modes:
     adc_sample:
       mode: "P_ADC (%11000, ADC sample/filter/capture, internally clocked)"
+      pin_mode: "The mode samples the A input, which must be a pin configured for ADC: to measure the pin itself, put a P_ADC_* input mode in the same WRPIN, for example WRPIN ##P_ADC_1X | P_ADC, #pin"
       calibration: "The pin ADC is a delta-sigma ADC with 5 ranges, 2 sources, and VIO/GIO calibration."
       details: architecture/smart-pins/smart-pin-11000-adc-internal-clock.yaml
       source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), OVERVIEW (the I/O pin feature list) and SMART PIN MODES (%11000)"
@@ -261,23 +285,29 @@ common_patterns:
   spi_flash_access:
     description: "SPI flash read with streamer (single clock smart pin; data moves through the streamer, not per-line smart pins)"
     code: |
-      ' Set up the clock smart pin
-      wrpin   #%01_00101_0, #spi_ck    ' transition output, starts out low
-      wxpin   #1, #spi_ck              ' timebase = 1 clock per transition
-      drvl    #spi_ck                  ' enable smart pin
+      CON
+        spi_ck = 60                              ' SCK
+        spi_do = 58                              ' data in from the flash
 
-      ' After the flash has its command and address, set the streamer rate and
-      ' the hub destination
-      setxfrq ##$4000_0000             ' streamer rate clk/2
-      wrfast  #0, ##buffer             ' the streamer writes the bytes to hub
+      DAT
+              org
+              wrpin   #%01_00101_0, #spi_ck    ' transition output, starts out low
+              wxpin   #1, #spi_ck              ' timebase = 1 clock per transition
+              drvl    #spi_ck                  ' enable smart pin
+              ' send the flash command and address here
+              setxfrq ##$4000_0000             ' streamer rate clk/2
+              wrfast  #0, ptra                 ' PTRA = hub buffer of 256 bytes
+              wypin   x, #spi_ck               ' start spi_ck transitions
+              waitx   #3                       ' align spi_ck transitions with sampling
+              xinit   wmode, #0                ' start inputting bits to hub via streamer
+              waitxfi                          ' wait for the streamer to finish
+              wrfast  #0, #0                   ' wait until the bytes are in hub
+      .stay   jmp     #.stay
 
-      ' Then start the clock and the streamer to move the actual data.
-      ' x = 2 * number of bits; wmode holds the number of bits in D[15:0]
-      wypin   x, #spi_ck               ' start spi_ck transitions
-      waitx   #3                       ' align spi_ck transitions with sampling
-      xinit   wmode, #0                ' start inputting bits to hub via streamer
-      waitxfi                          ' wait for the streamer to finish
-    source: "Parallax SPI Flash Programmer and Boot Loader v51, Loader, Read in remaining application longs (the smart-pin setup and the .block loop)"
+      x       long    256 * 8 * 2              ' spi_ck transitions for 256 bytes
+      wmode   long    $C081_0800 + spi_do << 17   ' 1-pin input, MSB first, to hub, $800 bits
+    limit: "One command of this 1-pin mode captures at most $7FF longs; read a longer block with several commands."
+    source: "Parallax SPI Flash Programmer and Boot Loader v51, Loader, Read in remaining application longs (the smart-pin setup, the .block loop 'try max streamer block size for longs ($7FF)', and Data: wmode)"
 
 coordination:
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER (SETXFRQ: the NCO frequency is a multiplier of $8000_0000; XINIT/XZERO/XCONT commands); SMART PIN MODES (%00101 transition output, WXPIN timebase); multi_pin_sync: SMART PINS (the DIR-low configuration paragraph and the 34-bit cog-to-smart-pin bus paragraph); setup_order: Parallax SPI Flash Programmer and Boot Loader v51, Programmer, Get ready to program flash, and Loader, Read in remaining application longs"
@@ -312,7 +342,7 @@ coordination:
     rule: |
       When the streamer samples an input pin (e.g., MISO/spi_do) that is
       driven by a remote device clocked by our P_TRANSITION smart pin,
-      the flash loader puts a 3-clock WAITX between starting the SCK
+      the flash loader puts WAITX #3 (5 clocks) between starting the SCK
       transitions (WYPIN) and starting the streamer (XINIT), to "align
       spi_ck transitions with spi_do sampling".
     code: |
@@ -321,7 +351,7 @@ coordination:
       xinit   input_streamer_mode, #0      ' streamer begins sampling
       waitxfi
     rate_dependence: |
-      The flash loader's 3-clock pad goes with a WXPIN of 1, an NCO value of
+      The flash loader's WAITX #3 pad goes with a WXPIN of 1, an NCO value of
       $4000_0000 and the boot RC clock (20 MHz+) the loader runs on. At another
       SCK rate or system clock, find the pad: read data whose content is known
       at each candidate pad and use one that reads it right. (The write side
@@ -330,7 +360,10 @@ coordination:
       With the streamer driving a P_SYNC_TX MOSI against a P_TRANSITION SCK,
       the write pad depends on the rate too: find it for each rate by writing
       known data and reading it back. At a losing pad the data arrives
-      corrupt with no error or status bit.
+      corrupt with no error or status bit. With hp = the SCK half-period in
+      sysclks, the pad acts as a phase of period hp and one of the hp pads
+      loses (hp = 4, 5, 6, 7 and 14 all behave so), so test hp neighbouring
+      pads at the rate in use, and again when the rate changes.
     source: "Parallax SPI Flash Programmer and Boot Loader v51, Loader, Read in remaining application longs (.block: waitx #3 'align spi_ck transitions with spi_do sampling'; the loader issues no HUBSET before this read); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), clock sources (RCFAST, 20 MHz+, used on boot-up); write_side: XF-001 (one board, one host implementation; the rate dependence and the silent corruption)"
 
   multi_pin_sync:
@@ -363,6 +396,7 @@ related:
   - architecture/smart-pins/smart-pin-00101-transition-output.yaml
   - architecture/smart-pins/spi-implementation-guide.yaml
   - architecture/smart_pin_patterns.yaml
+  - architecture/smart_pins.yaml
   - language/spin2/methods/wrpin.yaml
   - architecture/boot-rom/spi-flash-boot.yaml
   - code-examples/flash-loader-case-study.yaml

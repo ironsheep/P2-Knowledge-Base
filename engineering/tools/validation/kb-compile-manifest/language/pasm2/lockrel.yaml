@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "ce10459d311c7130"
+    fp: "b12a125c422e6f9a"
     compile: fragment
     wrap: pasm2-dat
     assumes: [lock_num, data, shared_ptr]
@@ -13,17 +13,15 @@ blocks:
     wrap: pasm2-dat
     assumes: [regh]
   - at: examples[2].code
-    fp: "4742d3ffed43b945"
+    fp: "7a1833fede25b545"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [n]
   - at: examples[3].code
-    fp: "7a126c5bf73abfca"
+    fp: "fe7dea63022d9aa9"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [owner, lock_num]
+    assumes: [lock_num]
   - at: examples[4].code
-    fp: "aae1eb1b91d06482"
+    fp: "b498955394a2b2b0"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [lock_num, flags, HAVE_LOCK=con, complex_operation]

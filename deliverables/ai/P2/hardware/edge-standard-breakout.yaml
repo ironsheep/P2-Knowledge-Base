@@ -10,7 +10,6 @@ aliases:
 hardware_type: "carrier_board"
 part_number: "64029"
 manufacturer: "Parallax Inc."
-status: "active_production"
 source_reference:
   revision_scope_reviewed:
     source: "P2 Edge Breakout Board (#64029) v1.0 03/01/2023, Revision History, p.11"
@@ -44,11 +43,12 @@ connectivity:
       and a Parallax WX ESP8266 SIP module (#32420S).
     prop_plug_header: "a dedicated Parallax Prop Plug (#32201) header for system programming and debugging"
     five_volt: "Six headers have a 5 V pin, live while the HDR 5V ON jumper is fitted. The P24-P31 and P56-P63 headers have no 5 V pin."
-    vxx: "Vxx (3.3 V) is an output: never apply a voltage to it, and never join two of them."
+    vxx: "Vxx (3.3 V) is an output: never apply a voltage to it. Each group's Vxx comes from its own LDO regulator on the Edge module: never join two of them."
   power_input: "center-positive 2.1 mm barrel jack for an external 5 VDC supply, absolute maximum 5.5 VDC, whichever Edge module is fitted"
-  power_header: "0.1 inch 2x3 way power header with two jumpers: PWR ON powers the board, HDR 5V ON powers the 5 V pins of the accessory headers"
+  power_header: "0.1 inch 2x3 way power header with two jumpers: PWR ON powers the board, HDR 5V ON powers the 5 V pins of the accessory headers. An external switch or power supply may be wired to this header in place of a jumper; this is an unsupported customer option."
   reset: "on-board reset button"
   io_electrical: "Smart I/O pins: 3.3 V logic level, source or sink 30 mA per I/O pin (module-supplied)"
+  five_volt_note: "I/O pins are 3.3 V logic and not 5 V tolerant, including on headers that carry a 5 V pin (architecture/io_pin_timing.yaml)."
   programming_note: >-
     This carrier has NO built-in USB-to-serial converter: wired programming
     (serial up to 2 MBaud) requires a Prop Plug (#32201). Wireless programming
@@ -105,7 +105,7 @@ target_projects:
   - "Video/audio processing"
   - "Industrial automation interfaces"
   - "Multi-protocol communication hubs"
-  - "Advanced robotics platforms"
+  - "Robotics platforms"
   
 comparison_with_alternatives:
   source: "P2 Edge Breakout Board (#64029) v1.0 03/01/2023, p.1; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, pp.1-2; P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, pp.1-2; Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, p.2"
@@ -128,6 +128,7 @@ source: "P2 Edge Breakout Board (#64029) v1.0 03/01/2023, p.1"
 related:
   - "hardware/edge-standard-module.yaml"
   - "hardware/edge-32mb-module.yaml"
+  - "architecture/io_pin_timing.yaml"
 
 availability:
   vendor: "Parallax Inc."
@@ -135,8 +136,6 @@ availability:
   part_lookup: "Search for 64029"
   distributor_network: "Yes"
   
-production_readiness: "prototype_platform"
-
 # Cross-references
 ecosystem_position: "full_featured_carrier"
 hardware_family: "p2_edge"

@@ -17,7 +17,7 @@ blocks:
     wrap: spin2-method
     assumes: [pin]
   - at: examples[3].code
-    fp: "69854057c8620864"
+    fp: "295060470ea62710"
     compile: fragment
     wrap: spin2-method
     assumes: [dac_pin]

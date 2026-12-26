@@ -7,25 +7,22 @@ blocks:
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: examples[0].code
-    fp: "54da1701fe07d90a"
+    fp: "e94455baac074001"
     compile: fragment
     wrap: spin2-method
-    assumes: [mode]
   - at: examples[1].code
-    fp: "c8179c974c9b3d1e"
+    fp: "d5b0ed2b57186a5e"
     compile: fragment
     wrap: spin2-method
-    assumes: [mode]
   - at: examples[2].code
-    fp: "ecd7ba6a7114eb15"
+    fp: "85f19f082deb2409"
     compile: fragment
     wrap: spin2-method
-    assumes: [mode]
   - at: examples[3].code
-    fp: "4703564ba6629536"
+    fp: "9c3d2b4cb8727a67"
     compile: fragment
     wrap: spin2-method
-    assumes: [mode, pin]
+    assumes: [pin]
   - at: examples[4].code
     fp: "f836788fb21e0973"
     compile: fragment

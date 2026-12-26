@@ -14,15 +14,15 @@ blocks:
     fp: "5f0a03dfb1f8bc5d"
     compile: program
   - at: examples[3].code
-    fp: "94c1d01933cf167b"
+    fp: "1fb541a046cfc38a"
     compile: fragment
     wrap: spin2-top
     assumes: [TX_PIN=con]
   - at: examples[4].code
-    fp: "559072b03dc16de9"
+    fp: "1c31815d1d88e32f"
     compile: fragment
     wrap: spin2-method
-    assumes: [SCL=con, data, SDA=con]
+    assumes: [data, CLK_PIN=con, DATA_PIN=con]
   - at: description
     fp: "2cd90404446ad081"
     compile: not-code

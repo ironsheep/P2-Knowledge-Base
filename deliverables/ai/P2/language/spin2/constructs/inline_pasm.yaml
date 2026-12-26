@@ -61,8 +61,8 @@ execution_model:
   code_buffering:
     description: "PASM code is copied separately into cog registers starting at the ORG address (default $000), so code length is not constrained by the 16-long variable limit."
     code_size_limit: "Inline code area is $000..$11F when no multitasking is in use. When the cog uses multitasking, $100..$11F is the multitasking taskptr table (the pointer of task n, the number TASKSPIN and TASKID use, is at $11F-n), reducing the available inline code area; a task started with NEWTASK takes the lowest free task number, so a program that starts its tasks with NEWTASK and uses fewer than 32 of them leaves the lower portion of $100..$11F free for user code as well. A task started with a fixed task number n (0..31) uses the register at $11F-n wherever that falls: task 31 uses $100. The Spin2 interpreter occupies $120..$1D7 and LUT $010..$1FF."
-    lut_free_area: "LUT $000..$00F is free for any use"
-    source: "Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (free cog registers $000..$11F; LUT $000..$00F available for any use; avoid writing $120..$1D7); Document Status (v47: task pointers build downward in the last 32 free cog registers, from $11F..$100; TASKSPIN task = 0..31 for a fixed task or -1 for the first free task); Parallax Spin2 Interpreter v55 (2026.05.07), taskptr (res $20 at org $100), taskspin_ (altd tasknum,#taskptr; new-task selection: not y,taskena then encod y; fixed task: NOT task AND $1F), tasknum (initial internal number $1F), taskid_ (TASKID returns NOT tasknum AND $1F): task n's pointer is at $100+(31-n)"
+    lut_free_area: "LUT $000..$00F is free for any use. With SETLUTS #1 the partner cog's LUT writes land at the same addresses here, so in a cog running Spin2 enable it only if the partner's WRLUT and SETQ2 writes stay in LUT $000..$00F."
+    source: "Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (free cog registers $000..$11F; LUT $000..$00F available for any use; avoid writing $120..$1D7); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), LOOKUP RAM, sharing LUT RAM between paired cogs (SETLUTS); EF-096, EF-176, EF-177 (lut_free_area); Document Status (v47: task pointers build downward in the last 32 free cog registers, from $11F..$100; TASKSPIN task = 0..31 for a fixed task or -1 for the first free task); Parallax Spin2 Interpreter v55 (2026.05.07), taskptr (res $20 at org $100), taskspin_ (altd tasknum,#taskptr; new-task selection: not y,taskena then encod y; fixed task: NOT task AND $1F), tasknum (initial internal number $1F), taskid_ (TASKID returns NOT tasknum AND $1F): task n's pointer is at $100+(31-n)"
 
   interrupts:
     description: "In-line PASM code may enable an interrupt which executes code residing somewhere in cog registers $000..$11F. Spin2 accommodates interrupts and only stalls them briefly."
@@ -77,9 +77,9 @@ execution_model:
   
   why_it_matters_for_timing:
     - "Inline PASM in an ORG..END block runs as cog-exec: 2 clocks per typical ALU instruction"
-    - "A taken branch to a cog or LUT address takes 4 clocks; a branch to a hub address takes 13...20 clocks"
+    - "A taken JMP, CALL, RET or conditional branch to a cog or LUT address takes 4 clocks (CALLA/CALLB 5...12, RETA/RETB 11...18); to a hub address it takes 13...20 clocks (CALLA/CALLB 14...32, RETA/RETB 20...40)"
     - "The FIFO can be used temporarily by RDFAST/WRFAST and RFxxxx/WFxxxx instructions, and the streamer can be used, in an ORG..END block (in hub-exec the FIFO instructions cannot be used, and neither can XINIT/XZERO/XCONT when the streamer mode engages the FIFO)"
-    - "Entry and END go through the interpreter (at END it writes the 16 longs back to hub RAM). A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work."
+    - "Entry and END go through the interpreter (at END it writes the 16 longs back to hub RAM). A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, or time a sequence with GETCT() before and after. The instructions of an ORG..END in-line PASM block run from cog registers at their PASM2 clock counts."
     - "ORG, ORGH, ALIGNW, ALIGNL and FILE are not allowed inside in-line PASM code"
 
 syntax_forms:
@@ -108,7 +108,7 @@ syntax_forms:
       hub_code
         NOP              ' PASM2 code for hub execution
     description: "PASM2 code in DAT that runs as hub-exec (separate from inline PASM)"
-    execution: "Executes directly from hub memory; the cog employs the FIFO hardware to spool up instructions, and the FIFO contains (cogs+11) stages. In hub execution most instructions (ALU and NOP among them) take their cog-execution figure; hub reads and writes, hub branches and the stack instructions have their own (RDBYTE/RDWORD/RDLONG 9...26, WRBYTE/WRWORD/WRLONG 3...20, JMP/CALL/RET/CALLD to a hub address 13...20, CALLA/CALLB 14...32, RETA/RETB 20...40), and the FIFO instructions cannot be used; neither can XINIT/XZERO/XCONT when the streamer mode engages the FIFO. A branch to a hub address that is not long-aligned can take one more clock: where timing matters, put ALIGNL before each hub branch target in DAT code (ALIGNL is not allowed in in-line PASM). This is separate from inline PASM in a method."
+    execution: "Executes directly from hub memory; the cog employs the FIFO hardware to spool up instructions, and the FIFO contains (cogs+11) stages. In hub execution most instructions (ALU, NOP, PUSH and POP among them) take their cog-execution figure; hub reads and writes (PUSHA/POPA among them) and hub branches (CALLA and RETA among them) have their own (RDBYTE/RDWORD/RDLONG 9...26, WRBYTE/WRWORD/WRLONG 3...20, JMP/CALL/RET/CALLD to a hub address 13...20, CALLA/CALLB 14...32, RETA/RETB 20...40), and the FIFO instructions cannot be used; neither can XINIT/XZERO/XCONT when the streamer mode engages the FIFO. A branch to a hub address that is not long-aligned can take one more clock: where timing matters, put ALIGNL before each hub branch target in DAT code (ALIGNL is not allowed in in-line PASM). This is separate from inline PASM in a method."
     source: "execution: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB EXECUTION (minimum 13 clocks to branch to a hub address, one more if not long-aligned; the instructions that cannot be used during hub execution); the (cogs+11)-stage FIFO: the same document, the hub FIFO interface description; P2 Instructions v35 Rev B/C Silicon, Hub Exec column; EF-150"
 
   - form: "mixed_method"
@@ -133,10 +133,10 @@ syntax_forms:
     description: "Inline PASM2 that runs as hub-exec directly from hub RAM, not loaded into cog RAM"
     introduced: "Spin2 v50"
     source: "Parallax Propeller 2 Spin2 Language Documentation v55, Document Status table, v50 row (PUB/PRI methods now support ORGH inline PASM code); IN-LINE PASM CODE (execution: ORGH..END inline; the documented procedure for ORG..END inline; the ORGH example at the $FFFF-long limit)"
-    execution: "ORGH..END inline does not load code into cog RAM; PASM runs in hub-exec mode directly from hub. The first 16 long variables (params + result + locals) are still copied into cog $1E0..$1EF at entry and restored at exit, as in ORG..END inline. In hub execution most instructions (ALU and NOP among them) take their cog-execution figure; hub reads and writes, hub branches and the stack instructions have their own (RDBYTE/RDWORD/RDLONG 9...26, WRBYTE/WRWORD/WRLONG 3...20, JMP/CALL/RET/CALLD to a hub address 13...20, CALLA/CALLB 14...32, RETA/RETB 20...40), and the FIFO instructions cannot be used. A branch to a hub address that is not long-aligned can take one more clock. Maximum block size: $FFFF longs including the appended RET (ORGH inline code can be up to $FFFF instructions long). Hub-exec limitations apply (no RDFAST, XINIT, etc), branches are slower, and the start time is faster than ORG; for a few lines of non-branching PASM code, ORGH is better than ORG."
+    execution: "ORGH..END inline does not load code into cog RAM; PASM runs in hub-exec mode directly from hub. The first 16 long variables (params + result + locals) are still copied into cog $1E0..$1EF at entry and restored at exit, as in ORG..END inline. In hub execution most instructions (ALU, NOP, PUSH and POP among them) take their cog-execution figure; hub reads and writes (PUSHA/POPA among them) and hub branches (CALLA and RETA among them) have their own (RDBYTE/RDWORD/RDLONG 9...26, WRBYTE/WRWORD/WRLONG 3...20, JMP/CALL/RET/CALLD to a hub address 13...20, CALLA/CALLB 14...32, RETA/RETB 20...40), and the FIFO instructions cannot be used. A branch to a hub address that is not long-aligned can take one more clock. Maximum block size: $FFFF longs including the appended RET (so up to $FFFE longs of your own code). Hub-exec: no RDFAST/WRFAST/FBLOCK, RF*/WF*, or streamer modes that use the FIFO; branches are slower, and the start time is faster than ORG; for a few lines of non-branching PASM code, ORGH is better than ORG."
     contrast_with_org_inline: |
       ORG..END  : code copied into cog RAM at $000..; runs as cog-exec; size limited by cog code area ($000..$11F minus multitasking taskptr table)
-      ORGH..END : code stays in hub RAM; runs as hub-exec; up to $FFFF longs; a branch takes 13 clocks or more
+      ORGH..END : code stays in hub RAM; runs as hub-exec; up to $FFFF longs with the appended RET; a branch to a hub address takes 13 clocks or more
     related: "language/spin2/assembly-directives/orgh.yaml"
 
 why_inline_pasm_matters:
@@ -144,14 +144,15 @@ why_inline_pasm_matters:
     An ORG..END block runs at the PASM2 instruction timings:
     - Typical ALU ops: 2 clocks each (ADD/MOV/AND/OR/XOR/shifts/etc.)
     - Cog branches (JMP/CALL/RET to a cog or LUT address): 4 clocks
-    - Cog hub I/O (RDLONG/WRLONG): 9-16 / 3-10 clocks (egg-beater dependent)
+    - Cog hub I/O (RDLONG/WRLONG): 9-16 / 3-10 clocks with the FIFO idle (egg-beater dependent); a long that crosses a hub long boundary costs one more
     - CORDIC ops (QMUL/QDIV/QSQRT/QROTATE): results 55 clocks after the cog's hub slot takes the command; one command per 8 clocks
 
     A Spin2 method call's duration is not a fixed figure: the interpreter fetches
     bytecodes and variables from hub RAM, and each hub access waits for its RAM
     slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT()
-    with WAITCT() so the call time drops out, time a sequence with GETCT() before
-    and after, or use inline PASM for clock-exact work.
+    with WAITCT() so the call time drops out, or time a sequence with GETCT()
+    before and after. The instructions of an ORG..END in-line PASM block run from
+    cog registers at their PASM2 clock counts.
 
   hardware_access: |
     Within an ORG..END block:
@@ -159,8 +160,10 @@ why_inline_pasm_matters:
     - The streamer can be used, including LUT modes which use LUT $000..$00F
     - The RES, ORGF and FIT directives can be used
     - An interrupt service routine can be established which remains in registers. It runs while the
-      Spin2 interpreter is working: it saves and restores PA, PB, PTRA and PTRB if it changes them, and
-      does not use the FIFO. Load nothing else over its registers while the interrupt is enabled
+      Spin2 interpreter is working, which uses PA, PB, PTRA, PTRB and the FIFO, and an interrupt
+      saves none of them: a routine that leaves those registers changed, or uses the FIFO, changes
+      what the interpreter is working with. Code loaded over its registers while the interrupt is
+      enabled replaces it
 
 register_access:
   source: "Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (method_interface); hardware_access, interrupt service routine: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (RETIx restores only the flags and the address); Parallax Spin2 Interpreter v55 (bytecodes read through RDFAST; PA, PB, PTRA and PTRB in use)"
@@ -281,15 +284,27 @@ cog_loading:
       JMP   #cog_code           ' loop forever
     mailbox LONG 0              ' data after the code, not executed
 
-    PUB start_cog()
-      COGINIT(COGEXEC_NEW, @cog_code, @mailbox)
-  
+    VAR
+      long cog_plus_1           ' 0 = no cog running
+
+    PUB start_cog() : ok | id
+      stop_cog()
+      id := COGINIT(COGEXEC_NEW, @cog_code, @mailbox)
+      if id >= 0
+        cog_plus_1 := id + 1
+      ok := id >= 0
+
+    PUB stop_cog()
+      if cog_plus_1
+        COGSTOP(cog_plus_1 - 1)
+        cog_plus_1 := 0
+
   with_communication: |
     DAT
-      ' Mailbox in hub -- ONE copy for every instance: right for one worker
-      ' cog that serves all instances. A cog EACH instance starts needs its
-      ' own mailbox in VAR, its address passed to the cog in PTRA (see
-      ' language/spin2/keywords/DAT.yaml instance_model).
+      ' Mailbox in hub -- ONE copy for every instance of one object image: right for one
+      ' worker cog that serves them all. Cogs started by different instances would use
+      ' these same longs; VAR gives each instance its own, its address passed to the cog
+      ' in PTRA (see language/spin2/keywords/DAT.yaml instance_model).
       command   LONG  0
       param     LONG  0
       result    LONG  0

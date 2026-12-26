@@ -34,7 +34,8 @@ usage_notes: 'All instructions following AUGD are shielded from interrupt until 
   ## augmented literals.
 
   The augment applies to the next instruction that has an immediate Dest; AUGD does not
-  have to immediately precede it. A second AUGD executed before the first is used replaces
+  have to immediately precede it. An instruction cancelled by a false condition or by
+  SKIP leaves it pending. A second AUGD executed before the first is used replaces
   it. AUGD and AUGS are independent: each waits for its own immediate.
 
   Do not write AUGD by hand between SETQ and a block RDLONG: RDLONG has no immediate
@@ -62,14 +63,14 @@ silicon_errata:
       SETQ   #16-1         ' ready to load 16 longs
       AUGD   #$123456      ' AUGD here cancels the block-size PTRx delta!
       RDLONG 0,ptra++      ' ptra incremented by 4 (1 long), not 16*4
-    workaround: "Do not place AUGD (or ALTx/AUGS) between SETQ/SETQ2 and the RDLONG/WRLONG/WMLONG-PTRx instruction; keep SETQ adjacent to the block transfer. A ## operand on the transfer itself counts too, so then use plain PTRA/PTRB and add the block size to the pointer afterwards."
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), KNOWN SILICON BUGS ('Intervening ALTx/AUGS/AUGD instructions between SETQ/SETQ2 and RDLONG/WRLONG/WMLONG-PTRx instructions will cancel the special-case block-size PTRx deltas'); EF-067, EF-133, EF-135"
+    workaround: "Do not place AUGD (or ALTx/AUGS) between SETQ/SETQ2 and the RDLONG/WRLONG/WMLONG-PTRx instruction; keep SETQ adjacent to the block transfer. A ## operand on the transfer itself counts too; with plain PTRA/PTRB on that transfer and an ADD of the block size to the pointer afterwards, the pointer ends past the block."
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), KNOWN SILICON BUGS ('Intervening ALTx/AUGS/AUGD instructions between SETQ/SETQ2 and RDLONG/WRLONG/WMLONG-PTRx instructions will cancel the special-case block-size PTRx deltas'); EF-067, EF-135"
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, AUGD, p.50"
 sources:
   - "P2 Instructions v35 - Rev B/C Silicon, row 409 (AUGD #n: EEEE 11111nn nnn nnnnnnnnn nnnnnnnnn; queue #n as the upper 23 bits for the next #D occurrence; next instruction shielded from interrupt; 2 clocks)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), instruction encoding listing (EEEE 11111NN NNN NNNNNNNNN NNNNNNNNN AUGD #N)"
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, AUGD, p.50 (the encoding table writes the 23 bits as DD DDD DDDDDDDDD DDDDDDDDD)"
-  - "usage_notes (a second AUGD replaces the first; AUGD and AUGS independent): EF-173; a hand-written AUGD before a block RDLONG stays pending: EF-199, EF-135"
+  - "usage_notes (a second AUGD replaces the first; AUGD and AUGS independent): EF-173; a cancelled instruction leaves it pending: EF-123; a hand-written AUGD before a block RDLONG stays pending: EF-199, EF-135"
 documentation_level: comprehensive
 last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'

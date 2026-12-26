@@ -5,7 +5,7 @@ concept: p2_architecture_mental_model
 title: "P2 Architecture Mental Model for Code-Generating Agents"
 category: architecture_orientation
 priority: pre_read
-source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Smart Modes, p.33 (34 different autonomous functions); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Overview, p.8 (Spin2 interpreted code, methods and objects), COGS (Processors), p.14 (no compiler-driven or operating system-driven splitting of tasks), Hub RAM, pp.24-25 (block moves one long per clock cycle); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (%SSSSS mode table: sync serial, async serial, USB); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COGS (first instruction after a branch: at least four clock cycles) and HUB EXECUTION; Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Execution, p.14 (at least five clock cycles); P2 Instructions v35 Rev B/C Silicon, ADD/MOV/NOP rows (hub execution clocks: same as cog execution); Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE; EF-037 (one-long record publication); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC SOLVER (no interrupts enabled during overlapped commands); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS and the long repository mode (WXPIN ignored while DIR = 0); EF-011, EF-261 (WYPIN after DIR for pulse, transition and asynchronous transmit)"
+source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Smart Modes, p.33 (34 different autonomous functions); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Overview, p.8 (Spin2 interpreted code, methods and objects), COGS (Processors), p.14 (no compiler-driven or operating system-driven splitting of tasks), Hub RAM, pp.24-25 (block moves one long per clock cycle); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (%SSSSS mode table: sync serial, async serial, USB); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COGS (branch instructions flush the pipeline) and HUB EXECUTION; EF-128 (a taken branch and the instruction after it: 6 clocks together); P2 Instructions v35 Rev B/C Silicon, ADD/MOV/NOP rows (hub execution clocks: same as cog execution); Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE; EF-037 (one-long record publication); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC SOLVER (no interrupts enabled during overlapped commands); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS and the long repository mode (WXPIN ignored while DIR = 0); EF-011, EF-261 (WYPIN after DIR for pulse, transition and asynchronous transmit); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, COGS (PROCESSORS) (each cog runs its own instruction stream); Parallax Propeller 2 Spin2 Language Documentation v55, Document Status table, v47 row (task pointers $11F..$100) and IN-LINE PASM CODE (LUT $000..$00F free, interrupt routines in registers); EF-302 (RDLONG beside a pulling streamer); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), RAM SHARING BETWEEN PAIRED COGS, HUB (write protection of the last 16KB) and SMART PINS (DIR and OUT bits OR'd); EF-114; EF-124 (COGATN bits 8..15 signal no cog)"
 target_audience: "AI agents generating Spin2 or PASM2 code for the Parallax Propeller 2"
 
 summary: |
@@ -24,6 +24,10 @@ cog_independence: |
   (8 levels), three interrupt levels, and a streamer (background transfers from
   hub RAM to pins/DACs, or from pins/ADCs to hub RAM). When the execution pipeline is full, each instruction effectively takes
   as little as 2 clocks. The cogs share the hub RAM and the I/O pins.
+  Each cog runs its own instruction stream: cogs are not time-sliced or scheduled
+  and another cog's code takes none of its instruction time, so a cog's timing can
+  be made deterministic. For the exclusive hub resources (hub RAM, the CORDIC
+  solver, locks) each cog waits its turn.
 
 execution_models:
   overview: |
@@ -42,12 +46,13 @@ execution_models:
       A PASM2 COG runs native 32-bit assembly instructions directly. It can execute
       from COG RAM (cogexec), from LUT RAM, or from hub RAM (hubexec). When the
       execution pipeline is full, each instruction effectively takes as little as 2
-      clocks. ALU instructions such as ADD, MOV and NOP take 2 clocks in hub execution,
-      the same as in cog execution; hub reads and writes, hub branches and the stack
-      instructions have their own hub-exec figures (architecture/cog.yaml), and the FIFO
-      instructions cannot be used there. The cog employs the FIFO hardware to spool up
-      instructions for hub execution, and a taken branch to a hub address takes 13...20
-      clocks. PASM2 COGs are launched with COGINIT().
+      clocks. In hub execution most instructions (ALU, NOP, PUSH and POP among them) take
+      their cog-execution figure; hub reads and writes (PUSHA/POPA among them) and hub
+      branches (CALLA and RETA among them) have their own (architecture/cog.yaml), and the
+      FIFO instructions cannot be used there. The cog employs the FIFO hardware to spool up
+      instructions for hub execution, and a taken JMP, CALL, CALLD, RET or conditional
+      branch to a hub address takes 13...20 clocks (CALLA/CALLB 14...32, RETA/RETB
+      20...40). PASM2 COGs are launched with COGINIT().
     cog_ram_map: "COG RAM is 512 longs: $000-$1EF general-purpose, $1F0-$1F7 RAM that can also serve interrupt and call functions, $1F8-$1FF special-purpose registers; COGINIT loads $000..$1F7"
     rep_note: "REP repeats instructions without branching delays in cog/LUT memory (REP also works in hub memory, but executes a hidden jump to get back to the top of the repeated instructions)"
     first_instruction_after_branch: "A taken branch flushes the pipeline. In cog execution a taken JMP or TJZ and the 2-clock instruction after it take 6 clocks together."
@@ -57,9 +62,9 @@ execution_models:
       A Spin2 method can execute in-line PASM code either in cog registers
       (ORG ... END, assembled by default into $000..$11F, the free cog registers) or
       directly in hub RAM (ORGH ... END, subject to the hub-exec limitations).
-    limit: "ORG inline code area: cog registers $000..$11F (defaults: start $000, limit $120). In-line PASM code can access the first 16 longs of parameters, results and locals, via registers with the same symbolic names. A RET is added at the end of the PASM code."
+    limit: "ORG inline code area: cog registers $000..$11F (defaults: start $000, limit $120). In a tasking program part of $100..$11F holds the task pointers (task n's is at $11F-n), so do not load code there. LUT $000..$00F is free for data, not part of the inline code area. In-line PASM code can access the first 16 longs of parameters, results and locals, via registers with the same symbolic names. A RET is added at the end of the PASM code."
     overhead: "Entry reads the first 16 locals into registers (SETQ #15 + RDLONG); for ORG it also reads the code's longs into cog registers (SETQ + RDLONG, one long per clock after the hub wait), then CALLs the code; exit writes the 16 locals back (SETQ #15 + WRLONG) and restores PTRA. ORGH loads no code. The entry cost grows with the ORG block's length."
-    capabilities: "In-line PASM code can read and write registers $1F0..$1FF (IJMP3, IRET3, IJMP2, IRET2, IJMP1, IRET1, PA, PB, PTRA, PTRB, DIRA, DIRB, OUTA, OUTB, INA, INB) and the registers PR0..PR7. It can use up to 5 levels of the hardware stack for nested CALLs. With ORG it can also use the FIFO temporarily (RDFAST/WRFAST and RFxxxx/WFxxxx), use the streamer, use RES, ORGF and FIT, and establish an interrupt service routine that remains in registers. With ORGH, hub-exec limitations apply (no RDFAST, XINIT, etc.). Avoid writing registers $120..$1D7 and LUT RAM $010..$1FF, where the Spin2 interpreter lives."
+    capabilities: "In-line PASM code can read and write registers $1F0..$1FF (IJMP3, IRET3, IJMP2, IRET2, IJMP1, IRET1, PA, PB, PTRA, PTRB, DIRA, DIRB, OUTA, OUTB, INA, INB) and the registers PR0..PR7. It can use up to 5 levels of the hardware stack for nested CALLs. With ORG it can also use the FIFO temporarily (RDFAST/WRFAST and RFxxxx/WFxxxx), use the streamer, use RES, ORGF and FIT, and establish an interrupt service routine that remains in registers (in $000..$11F; the interrupt saves neither PA, PB, PTRA, PTRB nor the FIFO position, all of which the interpreter uses: language/spin2/registers/ijmp1.yaml). With ORGH, hub-exec limitations apply (no RDFAST/WRFAST/FBLOCK, RF*/WF*, or streamer modes that use the FIFO). Avoid writing registers $120..$1D7 and LUT RAM $010..$1FF, where the Spin2 interpreter lives; the exception is TASKHLT, whose bits an interrupt routine may change to halt or un-halt tasks (language/spin2/registers/taskhlt.yaml)."
     pasm_not_in_hub_exec_note: "ORGH in-line code executes straight from hub RAM and loads no code into cog registers."
 
 # =============================================================================
@@ -69,7 +74,9 @@ execution_models:
 shared_resources:
   overview: |
     Hub RAM access waits for the cog's slice (up to #cogs-1 clocks for the initial slice).
-    Sharing is managed by the hub's fixed slice rotation.
+    Sharing is managed by the hub's fixed slice rotation. The cog-exec hub figures below
+    are with the FIFO idle: a streamer pulling from hub through the FIFO can make
+    a single RDLONG take longer (8 or 16 clocks at one long every 2 clocks).
 
   egg_beater:
     description: |
@@ -79,7 +86,7 @@ shared_resources:
       9...16 clocks and a hub write (WRBYTE/WRWORD/WRLONG) 3...10 clocks from cog-exec code
       (9...26 and 3...20 from hub-exec code), depending on when the COG's slot arrives.
       RDWORD, RDLONG, WRWORD and WRLONG take +1 clock if they cross a hub long boundary.
-      Fast block moves (SETQ or SETQ2 before RDLONG/WRLONG/WMLONG) read or write a sequential
+      Fast block moves (SETQ or SETQ2 directly before RDLONG/WRLONG/WMLONG) read or write a sequential
       series of longs at one per clock cycle, after the initial wait of up to #cogs-1 clocks.
     timing:
       read_cog_exec: "9...16 clocks (RDLONG; +1 if the long crosses a hub long boundary)"
@@ -102,8 +109,8 @@ shared_resources:
       commands can be outstanding when each result is read in time: eight SETQ+QROTATE
       commands, one per 8-clock hub slot, return every result when the first result
       is read right after the eighth command. A back-to-back QMUL fill of register instructions only reads
-      clean through 7 commands, and hub access inside the fill or drain loop loses results.
-    latency: "See architecture/cordic.yaml (result_latency)"
+      clean through 7 commands, and hub access inside the fill or drain loop can lose results.
+    latency: "55 clocks from command to result"
     throughput: "Cogs can start CORDIC operations every #cogs clocks (8 for the P2X8C4M64P); each cog's hub slot comes around every 8 clocks"
 
 # =============================================================================
@@ -116,27 +123,33 @@ inter_cog_communication:
 
   hub_ram:
     description: "512 KB shared memory"
-    single_access: "In any given hub access window, a cog can perform a single atomic operation on a single entity, such as writing a value to one hub RAM location. Where an atomic operation is not intrinsically possible, as with a block of hub RAM locations, cogs share access cooperatively with lock bits. A word or long that crosses a hub long boundary is not atomic: another cog can read it half old and half new, because the lower long is written and sampled first, one clock ahead of the upper. Keep any value shared between cogs long-aligned, or guard it with a lock."
+    single_access: "In any given hub access window, a cog can perform a single atomic operation on a single entity, such as writing a value to one hub RAM location. Where an atomic operation is not intrinsically possible, as with a block of hub RAM locations, cogs share access cooperatively with lock bits. A word or long that crosses a hub long boundary is not atomic: it is written and read in two parts, so another cog can read it half old and half new (with no FIFO running the lower long goes first, one clock ahead of the upper). Keep any value shared between cogs long-aligned, or guard it with a lock."
     source: "single_access: Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, HUB, p.24 (a given cog receives access once every eight clock cycles; in any given Hub Access Window a cog can perform a single atomic operation on a single entity); Parallax Propeller 2 Documentation v35 (Rev B/C silicon), LOCKS (locks can be used by cogs to coordinate exclusive access of a shared resource; cooperative cogs use LOCKTRY and LOCKREL); crossing accesses: EF-389, EF-417; the Spin2 struct rule: EF-037"
     atomicity: "To update a record another cog reads, kept in Spin2 as a struct with member bitfields packed into one long: stage it in a private local, publish it with one whole-struct store and read it with one whole-struct load. Writing fields one at a time into the shared long is a read-modify-write of the backing long per field, and a reader sees torn snapshots."
 
   locks:
     count: 16
     description: "A pool of 16 semaphore bits, called locks, in the hub; cogs use locks to coordinate exclusive access of a shared resource"
+    allocation: "One cog allocates a lock with LOCKNEW, which gives the lock's number, and shares that number with the cooperating cogs; they take and release it with LOCKTRY and LOCKREL. LOCKRET returns it to the pool when it is no longer needed."
     note: "With WC, LOCKTRY sets C = 1 if the lock was taken and C = 0 if it was not taken"
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), LOCKS"
 
   cogatn:
     description: |
-      Attention signaling -- COGATN signals any combination of cogs (D[7:0], bit n = cog n; bits 8..15 signal no cog). The flag is cleared when a cog starts, so signal a new cog only after it says it is running.
+      Attention signaling -- COGATN signals any combination of cogs (D[7:0], bit n = cog n; bits 8..15 signal no cog). The flag is cleared when a cog starts, so a strobe sent before the cog is running is lost.
 
   lut_sharing:
     description: |
-      Adjacent COG pairs (0-1, 2-3, 4-5, 6-7) can share LUT RAM.
+      Adjacent COG pairs (0-1, 2-3, 4-5, 6-7) can share LUT RAM, by writes only: the
+      receiver executes SETLUTS #1, the writer's WRLUT lands at the same address in the
+      receiver's LUT, and RDLUT reads the cog's own LUT. In a cog running Spin2 use
+      SETLUTS #1 only if the partner's WRLUT and SETQ2 writes stay in LUT $000..$00F.
+      Details: architecture/lookup_ram.yaml.
 
   pin_io:
     description: |
-      All COGs can access all 64 pins. There is no pin arbiter: a cog's OUT reaches a
-      pin only through its own DIR, and the cogs' DIR and OUT bits are OR'd before going
+      All COGs can access all 64 pins. There is no pin arbiter: with a pin's smart-pin
+      mode off, a cog's OUT reaches it only through its own DIR, and the cogs' DIR and OUT bits are OR'd before going
       to the pins. Details: architecture/smart_pins.yaml pin_output_hierarchy.
 
 # =============================================================================
@@ -173,7 +186,8 @@ code_generation_guidelines:
       COG RAM is 512 longs ($000-$1EF general-purpose, $1F0-$1F7 dual-purpose RAM,
       $1F8-$1FF special-purpose registers). Hub execution (ORGH) runs from hub
       addresses $00400 up; hub RAM is $00000..$7FFFF, the top 16 KB also at
-      $FC000..$FFFFF. LUT RAM is 512 longs.
+      $FC000..$FFFFF (that 16 KB can be write-protected, which DEBUG does, and then
+      it is visible only there and $7C000..$7FFFF reads 0). LUT RAM is 512 longs.
 
   - guideline: "independent_cores"
     rule: |

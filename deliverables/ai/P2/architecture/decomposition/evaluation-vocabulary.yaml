@@ -1,34 +1,36 @@
 concept: evaluation_vocabulary
 title: "Evaluation Vocabulary — How to Judge a Decomposition"
 category: decomposition_reasoning
-source: "P2 facts: Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Cogs (each cog has its own RAM and executes independently; all active cogs share the same System Clock, Hub RAM, and I/O pins), p.13, and FEATURES (16 semaphore bits), p.2; Parallax Propeller 2 Documentation v35 (Rev B/C silicon), HUB RAM (a cog waits up to #cogs-1 clocks to access the initial RAM slice); Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (each DEBUG statement invokes the debugging program, which outputs the message; DEBUG statements are ignored when not compiling for DEBUG mode; messages may stream at the rate of ~10,000 per second; LOCK[15] is allocated by the debugger to time-share the DEBUG serial pins among all cogs) and VAR variables (packed in memory in the order they are declared); P2 hardware verification, EF-124 (COGATN carries attention bits, not data), EF-036 (index published after the fields: no torn records; before: torn). PRINCIPLE text carries the layer's design guidance."
+source: "P2 facts: Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Cogs (each cog has its own RAM and executes independently; all active cogs share the same System Clock, Hub RAM, and I/O pins), p.13, and FEATURES (16 semaphore bits), p.2; Parallax Propeller 2 Documentation v35 (Rev B/C silicon), HUB RAM (a cog waits up to #cogs-1 clocks to access the initial RAM slice); Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (each DEBUG statement invokes the debugging program, which outputs the message); Parallax Propeller 2 Documentation v35 (Rev B/C silicon), COG ATTENTION (COGATN takes 2 clocks; each set bit of the COGATN operand strobes the corresponding cog); P2 hardware verification, EF-036 (index published after the fields: no torn records; before: torn). PRINCIPLE text carries the layer's design guidance."
 
 summary: |
-  The toolkit for JUDGING a cut, not merely proposing one. Four tools: coupling stated
-  as a countable integer; connascence as the sharpest measure, with a concrete P2
-  manifestation for each type; a rule for choosing between two boundaries; and
-  observability of a cut — whether each side's decisions can be watched at runtime.
-  Together they let an agent EVALUATE a decomposition against an objective rather than
-  an aesthetic.
+  The toolkit for JUDGING a cut, not merely proposing one — the part most absent from
+  the P2 knowledge base today and the highest-value thing this layer supplies. Four
+  tools, in increasing sharpness: coupling stated as a countable integer; connascence
+  (Page-Jones) as the sharpest measure, with a concrete P2 manifestation for each type;
+  back-pressure stated precisely as a min-cut objective; and observability of a cut —
+  whether each side's decisions can be watched at runtime. Together they let an agent
+  EVALUATE any decomposition against a crisp objective rather than an aesthetic.
 
-  The first three rest on the design ideas of coupling and cohesion and of connascence;
-  the fourth is a practice for P2 bring-up and support. The danger the first three make
-  visible is dynamic connascence crossing a cog boundary, which shows up as races and
-  timing-dependent faults; the fourth catches the cut that is correct but cannot be
-  watched.
+  The first three are PRINCIPLE-grade, grounded in the durable canon (Constantine &
+  Yourdon for coupling/cohesion; Page-Jones for connascence); the fourth (observability)
+  is a P2-practice principle grounded in field experience. The P2-specific danger the
+  first three make visible is dynamic connascence crossing a cog boundary, which the
+  hardware expresses as jitter and races; the fourth catches the cut that is correct but
+  cannot be watched.
 
 coupling_as_integer:
   authority_tier: PRINCIPLE
   body: |
     On the P2, coupling between two cogs is physical and COUNTABLE — it stops being a
-    vibe and becomes numbers the agent can minimize. Count, across the boundary:
+    vibe and becomes an integer the agent can minimize. Count, across the boundary:
       - longs crossing the boundary per unit time,
       - fields under a shared invariant (data that must change together to stay correct),
       - locks held across the cut.
-    Compare two candidate cuts count by count (the three do not add into one number); the
-    lower-coupled cut wins unless it splits work that belongs together (cohesion).
+    Minimize that integer. Two candidate cuts can be compared directly by their counts;
+    the lower-coupled cut wins unless cohesion (below) argues otherwise.
   grounding:
-    - "The coupling and cohesion idea — p2kbArchDecompositionGlossary (design_ideas)"
+    - "Coupling/cohesion origin — reference canon (Constantine & Yourdon, 1979) via p2kbArchDecompositionGlossary"
     - "Longs cross via hub; locks are finite (16) — architecture/p2-architecture-mental-model.yaml (hub_ram, inter_cog_communication); architecture/locks.yaml"
 
 connascence:
@@ -39,19 +41,13 @@ connascence:
     runtime). Static forms are generally weaker; dynamic forms are stronger and more
     dangerous.
   governing_rule: |
-    Maximize connascence INSIDE a boundary; minimize what crosses it; and weaken what
-    must cross — replace a dynamic form with a static one where you can, and otherwise
-    confine it to one explicit step of the contract. On the P2 the dangerous cases are
-    dynamic connascence that crosses a COG boundary — timing, execution-order, and value
-    entanglements between cogs — because they surface as races. This is the sharpest
-    single tool for judging a cut.
-  why_cross_cog_timing_fails: |
-    All active cogs run from one system clock, so they do not drift apart. What varies is
-    each cog's own program: how long it waits for a hub slice, which branch it takes, how
-    long its loop is this pass. Code that assumes where another cog has got to therefore
-    holds only for the paths it was tried on.
+    Maximize connascence INSIDE a boundary; minimize what crosses it; and convert
+    strong/dynamic forms into weak/static forms AT the boundary. On the P2 the dangerous
+    cases are dynamic connascence that crosses a COG boundary — timing, execution-order,
+    and value entanglements between cogs — because the hardware will express them as
+    jitter and races. This is the sharpest single tool for judging a cut.
   p2_danger_grounding:
-    - "One shared clock, separate instruction streams — architecture/p2-architecture-mental-model.yaml (cog_independence); hub access waits — architecture/hub.yaml (egg_beater_architecture.timing)"
+    - "Cogs are independent time domains -> cross-cog timing/order connascence becomes jitter & races — architecture/p2-architecture-mental-model.yaml (cog_independence); architecture/hub.yaml (egg_beater_architecture.timing)"
   types:
     static:
       - type: "connascence of name"
@@ -62,75 +58,73 @@ connascence:
         p2_manifestation: "Parameter-block field ORDER — both cogs must lay out the shared hub structure identically; reordering one side silently corrupts the other."
       - type: "connascence of algorithm"
         p2_manifestation: "A CRC, checksum, or bit-mask duplicated on both sides of a seam — change the polynomial on one cog and the other miscomputes. Convert to a single shared routine where possible."
-      - type: "connascence of meaning"
-        p2_manifestation: "What a mailbox CODE stands for (what command 3 means) — both sides must share the interpretation; a drift in meaning is silent. Reduce it to a name with one shared constant."
     dynamic:
       - type: "connascence of execution order"
-        p2_manifestation: "'Write the signalling long LAST' — the reader is correct only if the writer stores the seq counter after the args. Get the order wrong across a cog boundary and the reader takes half-written records."
+        p2_manifestation: "'Write the signalling word LAST' — the reader is correct only if the writer publishes the seq counter after the args. Crossing a cog boundary, this is the classic torn-read source."
       - type: "connascence of timing"
-        p2_manifestation: "Protocol edge requirements (setup/hold, bit timing) and any reliance on a consumer reading within a window. Across cogs a timing assumption is a race."
+        p2_manifestation: "Protocol edge requirements (setup/hold, bit timing) and any reliance on a consumer reading within a window. Across cogs the hardware turns a timing assumption into a race."
       - type: "connascence of value"
-        p2_manifestation: "A ring buffer's head and tail shared across cogs — the two indices must satisfy a relationship at every instant. Give each index one writer, and store it only after the element it covers is written or read."
+        p2_manifestation: "A ring buffer's head/tail invariant shared across cogs — the two indices must satisfy a relationship at every instant; a non-atomic update breaks it."
+      - type: "connascence of meaning"
+        p2_manifestation: "What a mailbox CODE stands for (what command 3 means) — both sides must share the interpretation; a drift in meaning is silent."
       - type: "connascence of identity"
         p2_manifestation: "Two cogs must refer to the SAME hub object (same base address/lock id); an identity mismatch points one cog at the wrong buffer."
 
-comparing_boundaries:
+back_pressure_min_cut:
   authority_tier: PRINCIPLE
   body: |
-    To choose between two places for a boundary, compare what would cross each one:
-      - longs per second,
-      - locks,
-      - dynamic dependencies (the dynamic connascence types above).
-    Choose the boundary with the fewest dynamic dependencies; between equals, the one with
-    the least traffic. Keep work that belongs together on one side.
+    State back-pressure precisely. Every boundary the agent draws carries a back-pressure
+    equal to:
+
+        (the connascence forced to cross it) x (the cost of the channel that carries it)
+
+    where the channel cost is concrete on the P2 — a hub mailbox's traffic, a lock's
+    contention, an attention signal's latency. A GOOD boundary is a MIN-CUT: the cohesion
+    gained inside each piece exceeds the back-pressure across the cut. This gives the
+    agent a crisp objective to optimize — draw the boundary where the stuff that must
+    stay together stays together and the least (and weakest) connascence crosses the
+    cheapest channel — rather than an aesthetic.
   grounding:
-    - "What can cross: hub longs, locks, attention signals — architecture/p2-architecture-mental-model.yaml (inter_cog_communication); architecture/locks.yaml; architecture/cog_attention.yaml"
+    - "Channel costs: hub mailbox traffic, lock contention, attention-signal latency — architecture/p2-architecture-mental-model.yaml (inter_cog_communication); architecture/locks.yaml; architecture/cog_attention.yaml"
 
 observability_of_a_cut:
   authority_tier: PRINCIPLE
   body: |
     The first three tools all optimize CORRECTNESS and PERFORMANCE; none can express
     "this cut is right but you cannot WATCH it work." Observability is a fourth axis:
-    after a boundary is drawn, can each side's decisions be made visible at runtime
-    WITHOUT lengthening a critical section? A cut with low coupling can still fail here:
-    folding a decision into an atomic commit hides it; the same decision kept as its own
-    visible stage can be watched.
+    after a boundary is drawn, can each side's decisions be made visible at runtime — in
+    debug() on live hardware, in production — WITHOUT violating a critical section? A cut
+    that is well-coupled and a clean min-cut can still fail here: folding a decision into
+    an atomic commit hides it; the same decision kept as its own visible stage can be
+    watched.
   p2_specifics: |
-    Two ways to watch, with different costs:
-      - Published hub longs: the deciding cog keeps a counter or state long that it alone
-        writes; another cog reads it. One hub write per update, and it stays in the
-        shipped build. Prefer cuts whose decisions surface this way.
-      - debug(): a bring-up tool, and not free. The cog that executes it stops while the
-        message is sent, cogs take turns at the one serial link through lock 15, and the
-        link carries up to about 10,000 messages a second. debug() statements are
-        ignored in a build without DEBUG, so they show nothing there.
-    COGATN tells another cog that something happened; it carries no data about it.
-    Two disciplines follow:
-      - Keep debug() out of critical sections: inside one it holds the lock while the
-        message goes out. Copy the values, release the lock, then print the copies.
-      - Prefer a single exit point per method: a debug() at the end of the method is
-        skipped by an early return.
+    On the P2 this is cheap: debug() is easy to add (the cog stops while its message is
+    sent) and COGATN is nearly free, so prefer cuts whose decisions surface there. Two
+    disciplines cluster under this lens:
+      - test-side instrumentation: keep production libraries clean of test code; debug
+        never executes inside a critical section (instrumentation lives test-side, around
+        the seam, not within it).
+      - single exit point per method: a debug() after an early return silently never runs;
+        one exit guarantees end-of-method instrumentation is always reached.
   distinct_from_c4: |
     NOT the same as the C4 testability seam. C4 is BRING-UP ISOLATION (can I exercise a
     layer standalone before assembly?); this is RUNTIME OBSERVABILITY (can I watch a
-    seam's live decisions in the assembled system?). A cut can pass C4 and still fail
-    observability: a decimator folded into a commit is testable alone, yet its choices
-    cannot be watched in the running system.
+    seam's live decisions in production?). A cut can pass C4 and still fail observability
+    — a folded decimator was perfectly testable yet had to be un-folded to be watchable.
   grounding:
-    - "DEBUG serial sharing through lock 15 — architecture/locks.yaml; attention signalling — architecture/cog_attention.yaml"
+    - "debug() runtime visibility + COGATN low-cost signalling make observability cheap — architecture/cog_attention.yaml; architecture/locks.yaml"
 
 how_to_apply:
   authority_tier: PRINCIPLE
   body: |
-    Given a candidate decomposition: (1) for each boundary, take the coupling counts
+    Given a candidate decomposition: (1) for each boundary, count the coupling integer
     and list the connascence types that cross it; (2) flag every DYNAMIC connascence that
-    crosses a cog boundary as a race risk and remove it or confine it to one step (e.g.
-    publish-last confines execution order to a single store); replace a duplicated
-    algorithm with one shared routine; (3) compare each boundary with the nearest
-    alternative (comparing_boundaries) and move it if the alternative has fewer dynamic
-    dependencies, or as many and less traffic; (4) check OBSERVABILITY — can each side's
-    decisions be watched at runtime without lengthening a critical section? If not,
-    prefer the variant that can be watched.
+    crosses a cog boundary as a jitter/race risk and try to convert it to static at the
+    seam (e.g. publish-last to tame execution-order; a single shared routine to tame
+    algorithm); (3) compute each boundary's back-pressure and confirm it is a min-cut; (4)
+    check OBSERVABILITY — can each side's decisions be watched at runtime without entering
+    a critical section? If a cut is not a min-cut, re-draw it — that is the signal Force
+    1/Force 4 mis-placed a boundary; if it cannot be watched, prefer the variant that can.
 
 related:
   - architecture/p2-architecture-mental-model.yaml
@@ -140,15 +134,15 @@ related:
   - architecture/cog_attention.yaml
 
 see_also:
-  - "The design ideas behind these tools (coupling and cohesion, connascence): p2kbArchDecompositionGlossary"
+  - "The canon behind these tools (Page-Jones, Constantine & Yourdon): p2kbArchDecompositionGlossary"
   - "The generative theory the cut comes from: p2kbArchDecompositionMethod"
   - "Where judging happens in the routine (step 9 — reconcile): p2kbArchFirstContactProcedure"
-  - "Force 2 — publish-last confines execution-order connascence: p2kbArchDataFlowContracts"
+  - "Force 2 — publish-last tames execution-order connascence: p2kbArchDataFlowContracts"
   - "Force 1 — the cog boundaries this judges: p2kbArchResourceOwnership"
-  - "The smells a badly placed boundary produces: p2kbArchSpatialComputing"
-  - "The budget the chosen cut is checked against: p2kbArchResourceBudget"
-  - "Folding decimation into the commit versus keeping it a visible stage: p2kbArchRateAdaptation"
+  - "The smells a high-back-pressure cut produces: p2kbArchSpatialComputing"
+  - "The budget the min-cut is checked against: p2kbArchResourceBudget"
+  - "The decimation fold-vs-stage reversal the observability lens explains: p2kbArchRateAdaptation"
   - "The streaming derivation that applies the observability lens (step 8): p2kbArchWorkedDerivationStreamingPipeline"
   - "Bring-up isolation (c4) — the testability seam observability is distinct from: p2kbArchCrossCuttingForces"
 
-oneliner: "Judge a cut with four tools: countable coupling, connascence (maximize inside / minimize crossing / confine the dynamic forms), comparing boundaries by what crosses them (fewest dynamic dependencies, then least traffic), and observability (can each side's decisions be watched at runtime without lengthening a critical section?)."
+oneliner: "Judge a cut with four tools: coupling as a countable integer, connascence (maximize inside / minimize crossing / convert dynamic->static), back-pressure as a min-cut objective, and observability (can each side's decisions be watched at runtime without entering a critical section?)."

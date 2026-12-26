@@ -94,7 +94,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [pin=con, result]
   - at: critical_requirements.reset_before_configure.correct_sequence.note
-    fp: "a7e0a4a1fae200e7"
+    fp: "060150ca3f4eecf7"
     compile: not-code
     reason: "prose note on configuration order; names instructions, contains no code"
   - at: x_y_z_registers.mode_register.usage

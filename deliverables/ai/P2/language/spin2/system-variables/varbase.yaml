@@ -2,14 +2,15 @@ variable: "VARBASE"
 type: system_variable
 data_type: "long"
 description: |
-  VARBASE is the long at offset +0 of an object's VAR space. It holds the object
-  base pointer (PBASE), which method-pointer calls use. @VARBASE is the VAR base
-  address.
+  VARBASE is the long at offset +0 of an object's VAR space, reserved for method
+  pointers. It is 0 until a pointer to a method of this object instance is made
+  (@method, or COGSPIN or TASKSPIN of the method), which writes the object base
+  address (PBASE) there; do not write it. @VARBASE is the VAR base address.
 access: "read"
 examples:
   - "var_start := @VARBASE      ' address of this object instance's VAR space"
-  - "object_base := VARBASE     ' the object base pointer"
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, Variables (VARBASE); Parallax Spin2 Interpreter v55 (callptrh reads pbase from VAR+0)"
+  - "object_base := VARBASE     ' object base address, 0 until a pointer to one of its methods is made"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Variables (VARBASE) and METHOD POINTERS (How Method Pointers Work); Parallax Spin2 Interpreter v55 (VAR space cleared at startup; callptrh reads pbase from VAR+0; build_stack, used by COGSPIN and TASKSPIN, pops a method pointer and reads pbase through it)"
 related:
   - language/spin2/concepts/method-pointers.yaml
   - language/spin2/concepts/addressing.yaml

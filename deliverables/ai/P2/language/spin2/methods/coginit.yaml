@@ -24,6 +24,8 @@ parameters:
       - HUBEXEC_NEW (%11_0000): Start any available cog, hubexec mode
       - COGEXEC_NEW_PAIR (%01_0001): Start an available even/odd pair of cogs, cogexec mode (useful for LUT sharing)
       - HUBEXEC_NEW_PAIR (%11_0001): Start an available even/odd pair of cogs, hubexec mode (useful for LUT sharing)
+        Both cogs of a pair start on the same code with the same PTRA and PTRB; each
+        reads COGID to find its half (even = lower, odd = upper)
       - COGEXEC (%00_0000, default) / HUBEXEC (%10_0000): add a cog number, e.g. "HUBEXEC + 3"
 
       CogNum = -1: see cognum_minus_one below.
@@ -69,13 +71,14 @@ execution_modes:
     Default mode - code copied to cog RAM and executed there
     The load fills registers $000..$1F7
     With the pipeline full, each instruction takes as little as 2 clocks
+    Assemble the code for register $000: begin it with ORG in the DAT block
 
   hubexec: |
     HUBEXEC (%10_0000) - code executes directly from hub RAM
     A larger effective code space, beyond the limit of about 1,000 instructions in cog registers and LUT RAM together (a cog-exec load fills only registers $000..$1F7)
-    Most instructions (ALU and NOP among them) take their cog-execution figure; hub reads and writes, hub branches and the stack instructions have their own, and the FIFO instructions cannot be used
-    A branch to a hub address takes 13...20 clocks, and can take one more if the target is not long-aligned: where timing matters, put ALIGNL before each hub branch target
-    In a Spin2 object, hub-exec code must reach its hub labels with relative addressing (JMP #label, not JMP #\label)
+    Most instructions (ALU, NOP, PUSH and POP among them) take their cog-execution figure; hub reads and writes (PUSHA/POPA among them) and hub branches (CALLA and RETA among them) have their own, and the FIFO instructions cannot be used
+    A branch to a hub address takes 13...20 clocks (CALLA and CALLB 14...32, RETA and RETB 20...40), and can take one more if the target is not long-aligned: where timing matters, put ALIGNL before each hub branch target
+    In a Spin2 object, hub-exec PASM goes under DAT ORGH (address at least $400) and must reach its hub labels with relative addressing (JMP #label, not JMP #\label)
 
 examples:
   - code: |
@@ -98,14 +101,15 @@ examples:
       VAR
         LONG params[4]
         
-      PUB start_driver()
+      PUB start_driver() : ok | cog   ' call once: each call starts another cog on the same params
         params[0] := @buffer
         params[1] := buffer_size
         params[2] := pin_number
         params[3] := 0  ' command
-        
-        COGINIT(COGEXEC_NEW, @driver_code, @params)
-    description: "Start driver with parameter block"
+
+        cog := COGINIT(COGEXEC_NEW, @driver_code, @params)
+        ok := cog >= 0              ' $8000_000F (below 0) = no cog free
+    description: "Start driver with parameter block and report a failed start"
     
   - code: |
       ' Start cog 1 with new code, restarting it if it is running
@@ -114,7 +118,8 @@ examples:
     
   - code: |
       ' Start a free even/odd pair of cogs, executing from hub RAM
-      COGINIT(HUBEXEC_NEW_PAIR, @hub_code, @data)
+      IF COGINIT(HUBEXEC_NEW_PAIR, @hub_code, @data) < 0
+        ' No free pair
     description: "Start an available even/odd pair of cogs, with code executing from hub RAM and no load"
 
 related_methods:
@@ -135,10 +140,10 @@ notes:
   - "A lock held by the target cog is implicitly released when that cog is restarted (COGINIT) or stopped (COGSTOP); the lock number stays allocated"
   - "On COGINIT, IJMP0 is initialized to $1F8, the address of the debug-ISR-entry routine"
   - "What COGINIT does to cog state, piece by piece, is in architecture/cog_state.yaml"
-  - "The new cog starts after COGINIT completes, and a load from hub takes much longer than a no-load start. A launcher that must know when the new cog is running waits for a signal from it (a hub flag it sets, or its COGATN with WAITATN in the launcher), never a delay. A COGATN sent to the new cog before it has started is lost"
+  - "The new cog starts after COGINIT completes, and a load from hub takes much longer than a no-load start. A signal from the new cog (a hub flag it sets, or its COGATN with WAITATN in the launcher) tells the launcher that it is running; a fixed delay does not confirm it. A COGATN sent to the new cog before it has started is lost"
   - "COGINIT starts PASM2 code in a cog; COGSPIN starts a Spin2 method in a cog"
 
-source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), LOCKS (implicit release), DEBUG INTERRUPT (IJMP0 initialized to $1F8), STARTING AND STOPPING COGS (S, all 32 bits, is written into PTRB; the SETQ value into PTRA), COGS (as little as two clock cycles with the pipeline full), HUB EXECUTION (a branch to a hub address); Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, COGINIT, Execution Modes, p.65; Parallax Propeller 2 Spin2 Language Documentation v55, DAT Cog-exec (@ is the hub address), COGINIT and COGSPIN rows; P2 Instructions v35 - Rev B/C Silicon, Sheet1 (ADD, MOV and NOP rows, hub execution mode: same as cog execution); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Locks, p.20; Hub Control instructions, p.41 (S[19:0] sets the hub startup address and PTRB of the cog); hub-exec timing: P2 Instructions v35 CSV, Hub Exec column; relative addressing: Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks; PTRB and PTRA widths: EF-126, EF-127; lock number after a restart: EF-218; start time: EF-217"
+source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), LOCKS (implicit release), DEBUG INTERRUPT (IJMP0 initialized to $1F8), STARTING AND STOPPING COGS (S, all 32 bits, is written into PTRB; the SETQ value into PTRA), COGS (as little as two clock cycles with the pipeline full), HUB EXECUTION (a branch to a hub address); Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, COGINIT, Execution Modes, p.65; Parallax Propeller 2 Spin2 Language Documentation v55, DAT Cog-exec (@ is the hub address), COGINIT and COGSPIN rows; P2 Instructions v35 - Rev B/C Silicon, Sheet1 (ADD, MOV, NOP, PUSH and POP rows, hub execution mode: same as cog execution); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Locks, p.20; Hub Control instructions, p.41 (S[19:0] sets the hub startup address and PTRB of the cog); hub-exec timing: P2 Instructions v35 CSV, Hub Exec column; relative addressing: Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks; PTRB and PTRA widths: EF-126, EF-127; lock number after a restart: EF-218; start time: EF-217; pair start (both cogs same code and pointers): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), LOOKUP RAM (COGINIT even/odd pair); ORG and ORGH origins: Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks"
 
 limitations:
   - "With D[5] = 0, COGINIT loads $000-$1F7; with D[5] = 1 nothing is loaded. The $1F8-$1FF special-purpose registers are not loaded."

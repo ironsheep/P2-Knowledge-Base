@@ -15,6 +15,7 @@ description: >-
   do not rely on STALLI to stop it.
 notes:
 - "Set IJMP3 to the ISR before TRGINT3."
+- "In a cog running Spin2, an interrupt routine stays in cog registers $000..$11F. The interpreter uses PA, PB, PTRA and PTRB and reads its bytecodes through the hub FIFO, and an interrupt saves none of them: a routine that leaves PA, PB, PTRA or PTRB changed, or that uses the FIFO, changes what the interpreter is working with."
 flags_affected:
   C: No effect
   Z: No effect
@@ -23,6 +24,7 @@ sources:
   - "P2 Instructions v35 - Rev B/C Silicon, row 306 (Trigger INT3, regardless of STALLI mode)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (STALLI must not be executing or active before an interrupt branch can happen)"
   - "P2 hardware verification, EF-112 (TRGINT1 only, one board, cog execution: after STALLI then TRGINT1 no branch during the 16 NOPs that followed, and the branch occurred after ALLOWI; INT3 was not run)"
+  - "notes (interrupt routine in a Spin2 cog): Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE and CALLING PASM FROM SPIN2 (interrupt code in $000..$11F); Parallax Spin2 Interpreter v55 (bytecodes read through the FIFO with RDFAST; PA, PB, PTRA and PTRB in use)"
 documentation_level: enhanced
 syntax_variants:
 - TRGINT3
@@ -32,3 +34,4 @@ oneliner: Trigger INT3
 related:
   - architecture/interrupts.yaml
   - language/pasm2/trgint1.yaml
+  - language/spin2/registers/ijmp3.yaml

@@ -3,6 +3,10 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: usage_notes
-    fp: "9d2c6aca3381f7cf"
+    fp: "e421f899aa148a26"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
+  - at: examples[0].code
+    fp: "224f32185907d291"
+    compile: fragment
+    wrap: pasm2-dat

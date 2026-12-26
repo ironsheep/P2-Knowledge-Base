@@ -3,6 +3,7 @@ when_use:
   - "Hardware validation"
   - "Automated testing"
 implementation: |
+  ' test_gpio, test_uart, report: your methods; each test returns true when it passes
   PUB run_tests() : passed | total
     total := 0
     passed := 0
@@ -17,7 +18,6 @@ implementation: |
     
     report(passed, total)
 resources:
-  memory: "test vectors"
   pins: "varies by test"
 combines_with:
   - "diagnostic_output"

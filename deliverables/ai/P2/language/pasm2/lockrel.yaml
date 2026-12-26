@@ -18,12 +18,12 @@ flags_affected:
   C: 'With WC: 1 if the lock is currently taken. The holder''s own LOCKREL WC gives C = 0; C = 0 does not show that this LOCKREL released anything'
   Z: No effect
 documentation_level: comprehensive
-documentation_source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), LOCKS, Using Locks; P2 Instructions v35 - Rev B/C Silicon, LOCKREL row"
+documentation_source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), LOCKS, Using Locks; P2 Instructions v35 - Rev B/C Silicon, LOCKREL row; EF-299 (C and D from the holder's own LOCKREL and from another cog's)"
 examples:
 - name: Basic Lock Release
   description: Release lock after resource access
   code: |
-    ' lock_num holds a number from LOCKNEW
+    ' lock_num holds a number from LOCKNEW; data and shared_ptr are your registers
     protected_access
             locktry lock_num             wc   ' acquire
     if_nc   ret                               ' not acquired
@@ -51,6 +51,7 @@ examples:
             incmod  n, #15               wc   ' C=1 when n wraps past 15
     if_nc   jmp     #.loop
             ret
+    n       res     1
 - name: Query Lock State
   description: 'Read a lock''s state. LOCKREL WC overwrites D with a cog id, so use a copy of the lock number, and run this only from a cog that does not hold the lock'
   code: |
@@ -58,11 +59,16 @@ examples:
             mov     owner, lock_num
             lockrel owner                wc   ' C=1: taken; owner = holder's or last holder's cog id
             ret
+    owner   res     1
 - name: Scoped Lock Release
   description: Automatic lock release pattern
   code: |
     ' lock_num holds a number from LOCKNEW. A cog tracks its own locks in a flag,
     ' set when LOCKTRY gives C=1 and cleared at LOCKREL
+    CON
+      HAVE_LOCK = 0                           ' bit number in flags
+    DAT
+            org
     safe_operation
             locktry lock_num             wc
     if_nc   ret                               ' can't get lock
@@ -74,6 +80,11 @@ examples:
     if_c    lockrel lock_num
             bitl    flags, #HAVE_LOCK
             ret
+
+    complex_operation
+            ret                               ' your code
+    flags       long    0
+    lock_num    res     1
 related_instructions:
 - LOCKTRY: Try to acquire lock
 - LOCKNEW: Allocate new lock
@@ -83,6 +94,8 @@ notes:
 - A cog keeps track of the locks it holds itself; LOCKREL is not an ownership test
 - If the cog executing LOCKREL with WC is also the cog holding the lock, the lock is released
 - A held lock is also released when its holding cog is stopped by COGSTOP or restarted by COGINIT, or when LOCKRET is executed for the lock
+related:
+- language/pasm2/concepts/multi_cog_synchronization.yaml
 last_updated: '2025-09-19T16:04:17.105107'
 category: Hub Control
 oneliner: Release LOCK

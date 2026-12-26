@@ -26,5 +26,5 @@ blocks:
     fp: "e18b183d26329a95"
     compile: program
   - at: examples[5].code
-    fp: "087af4b696888812"
+    fp: "da4ff258c70ecbd7"
     compile: program

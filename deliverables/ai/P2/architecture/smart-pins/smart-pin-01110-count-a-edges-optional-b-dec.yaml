@@ -55,12 +55,15 @@ code_examples:
         ' Configure for independent up/down counting
         pinstart(counter_pin, P_COUNT_RISES | P_PLUS1_B, 0, 1)
 
+        wrpin(0, P_HIGH_15K)                     ' P0: weak high, for a button to ground
+        pinhigh(0)
+
         repeat
           net_count := rdpin(counter_pin)        ' Read net count (signed)
-          debug("Net count: ", sdec(net_count))
+          debug("Net count: ", sdec_(net_count))
 
-          ' Zero the counter while a button on P0 is high
-          if ina.[0]
+          ' Zero the counter while a button from P0 to ground is pressed
+          if ina.[0] == 0
             pinfloat(counter_pin)                ' DIR low zeroes the count
             pinlow(counter_pin)                  ' DIR high restarts it
 
@@ -117,3 +120,4 @@ sources:
   - "operation, timing, registers, notes: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%01110: count A-input positive edges, or with Y.[0]=1 increment on A-input positive edge and decrement on B-input positive edge; X period, continuous when zero; periodic accumulator set to the 0/1/-1 adder value; reset Z = adder value) and SMART PINS (C is either a mode-related flag or the MSB of the Z result; %FFF = 101 uses the global filt1 settings)"
   - "notes (Spin2 RDPIN() bit 31): Parallax Propeller 2 Spin2 Language Documentation v55, smart pin methods (RDPIN (Pin) : Zval, Zval[31] = C flag from RDPIN, other bits are RDPIN data); C is Z[31] with Y[0]=1: EF-426"
   - "configuration_order: EF-097, EF-351"
+  - "code_examples (button from P0 to ground, weak high on P0): Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Symbols for Smart Pin Configuration (P_HIGH_15K); debug() underscore formatter: the same document, DEBUG output commands"

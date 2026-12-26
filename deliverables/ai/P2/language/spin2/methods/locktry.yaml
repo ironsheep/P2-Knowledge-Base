@@ -107,26 +107,32 @@ anti_patterns:
     correct: |
       VAR
         long counter
-        long counter_lock
+        long lock_plus_1                 ' lock number + 1; 0 = no lock
 
-      PUB start() : ok                 ' call once: each call allocates another lock
-        counter_lock := LOCKNEW()
-        if counter_lock < 0            ' no lock free
-          RETURN FALSE
-        ' start the workers here, after the lock exists
-        ok := TRUE
+      PUB start() : ok | id
+        stop()                           ' a second start() returns the first lock
+        id := LOCKNEW()
+        if id >= 0
+          lock_plus_1 := id + 1
+          ' start the workers here, after the lock exists
+        ok := id >= 0
+
+      PUB stop()
+        ' stop the workers here, before the lock is returned
+        if lock_plus_1
+          LOCKRET(lock_plus_1 - 1)
+          lock_plus_1 := 0
 
       PRI worker1()
         REPEAT
-          REPEAT UNTIL LOCKTRY(counter_lock)
+          REPEAT UNTIL LOCKTRY(lock_plus_1 - 1)
           counter++
-          LOCKREL(counter_lock)
+          LOCKREL(lock_plus_1 - 1)
 
 best_practices:
   - "Always release lock on ALL code paths (including errors)"
   - "Take a lock once and release it once; do not count on a nested take by the holder"
   - "Hold locks for minimum time (reduce contention)"
-  - "Document lock/resource relationships"
 
 notes:
   - "Non-blocking operation - returns immediately"
@@ -139,7 +145,7 @@ notes:
 
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, or time a sequence with GETCT() before and after. The instructions of an ORG..END in-line PASM block run from cog registers at their PASM2 clock counts.
   underlying_pasm: "LOCKTRY"
   underlying_pasm_timing: "2...9 clocks in cog or LUT execution, +2 with a result"
 
@@ -148,6 +154,7 @@ sources:
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), LOCKS (not taken when another cog holds it or it is not allocated; released by the holder's LOCKREL, COGSTOP, COGINIT or LOCKRET)"
   - "P2 Instructions v35 - Rev B/C Silicon, LOCKTRY row"
   - "execution_model: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), hub RAM slice access; P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 interpreter v55 (bytecode stream)"
+  - "in-line PASM: Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG..END code is copied into cog registers and run there); clock counts: P2 Instructions v35 - Rev B/C Silicon"
 
 
 related:
@@ -158,3 +165,4 @@ related:
   - architecture/locks.yaml
   - language/spin2/patterns/implementation/spin2_cog_management.yaml
   - language/spin2/concepts/timing_operations.yaml
+  - language/pasm2/concepts/multi_cog_synchronization.yaml

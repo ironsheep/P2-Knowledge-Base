@@ -2,7 +2,7 @@ instruction: CMP
 syntax: CMP Dest, {#}Src {WC|WZ|WCZ}
 brief_description: Compare
 category: Math and Logic
-description: CMP compares the unsigned values of Dest and Src (by subtracting Src from Dest) and optionally setting the C and Z flags accordingly. If the WC or WCZ effect is specified, the C flag is set (1) if Dest is less than Src. If the WZ or WCZ effect is specified, the Z flag is set (1) if Dest equals Src. To compare unsigned, multi-long values, use CMP followed by CMPX.
+description: CMP compares the unsigned values of Dest and Src (by subtracting Src from Dest) and optionally setting the C and Z flags accordingly. If the WC or WCZ effect is specified, the C flag is set (1) if Dest is less than Src. If the WZ or WCZ effect is specified, the Z flag is set (1) if Dest equals Src. To compare unsigned, multi-long values, use CMP followed by CMPX, with WC or WCZ on each instruction that feeds the next, and WZ or WCZ along the chain to test for equality.
 result: Greater/lesser and equality status is optionally written to the C and Z flags.
 parameters:
 - Dest is the register containing the value to compare with that of Src.
@@ -22,6 +22,8 @@ encoding:  # [bits|write|c|z|clocks] See language/pasm2/concepts/instruction_enc
   z: D==S
   clocks: '2'
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, CMP, p.59"
+sources:
+  - "multi-long: Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, Comparing Two Multi-Long Values, p.14"
 documentation_level: comprehensive
 last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'

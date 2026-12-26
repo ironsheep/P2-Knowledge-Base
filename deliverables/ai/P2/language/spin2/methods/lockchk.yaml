@@ -23,22 +23,23 @@ examples:
       ' The calling cog must not hold lock_id: LOCKCHK would release it
       state := LOCKCHK(lock_id)
       if state < 0
-        debug("Lock held by cog ", udec(state & $F))
+        debug("Lock held by cog ", udec_(state & $F))
       else
         debug("Lock is free")
     description: "Display lock status"
 notes:
-  - "A cog tracks its own locks in a variable, set when LOCKTRY returns TRUE and cleared at LOCKREL"
+  - "LOCKCHK cannot tell a cog that it holds a lock, because that call releases it; a variable the cog sets when LOCKTRY returns TRUE and clears at LOCKREL keeps that record"
   - "If the calling cog holds the lock, LOCKCHK releases it and returns bit 31 = 0"
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, or time a sequence with GETCT() before and after. The instructions of an ORG..END in-line PASM block run from cog registers at their PASM2 clock counts.
 
 sources:
   - "Parallax Spin2 interpreter v55 (Spin2_interpreter.spin2: LOCKCHK runs lockrel x wc then bitc x,#31)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), LOCKS, Using Locks (LOCKREL with WC: C tells whether the lock is taken and a register D receives the holder or last holder; the holder's LOCKREL releases)"
   - "holder's own check reads bit 31 = 0: EF-299"
   - "execution_model: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), hub RAM slice access; P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 interpreter v55 (bytecode stream)"
+  - "in-line PASM: Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG..END code is copied into cog registers and run there); clock counts: P2 Instructions v35 - Rev B/C Silicon"
 
 related:
   - language/spin2/methods/locktry.yaml

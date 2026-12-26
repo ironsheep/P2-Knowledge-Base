@@ -90,8 +90,8 @@ advanced_features:
       - |
         ' Copy with computed source and destination: ptrs[8:0] = source register, ptrs[17:9] = destination register
         MOV  ptrs, ##(dst_reg<<9) | src_reg
-        REP  #2, count
-        ALTI ptrs, #%111_111      ' next D = ptrs[17:9], next S = ptrs[8:0]; both then step up by 1
+        REP  #2, count            ' a count of 0 repeats without end
+        ALTI ptrs, #%111_111     ' next D = ptrs[17:9], next S = ptrs[8:0]; both then step up by 1
         MOV  0-0, 0-0
 
   conditional_execution:
@@ -121,7 +121,7 @@ common_patterns:
 
   array_copy:
     code: |
-      REP #6, count             ' repeat the next 6 instructions (2 AUGS, 2 ALTx, 2 MOV) count times
+      REP #6, count             ' repeat the next 6 instructions (2 AUGS, 2 ALTx, 2 MOV) count times; a count of 0 repeats without end
       ALTS src_ptr, ##$200      ' next S = src_ptr, then src_ptr += 1
       MOV  tmp, 0-0             ' tmp = cog[src_ptr]
       ALTD dst_ptr, ##$200      ' next D = dst_ptr, then dst_ptr += 1

@@ -14,7 +14,8 @@ description: >-
   clears the flag (unless the event sensor is setting it again).
   The flag is set whenever the event configured by SETSE1 occurs, and is cleared by
   SETSE1, POLLSE1, WAITSE1, JSE1 and JNSE1. A COGINIT of a cog that has already run
-  keeps the flag; SETSE1 clears it.
+  keeps the flag; SETSE1 clears it. The SETSE1 setting can also survive that COGINIT,
+  so SE1 can keep firing in the restarted cog.
   For a LUT write event, a POLLSE1 in the very next instruction after this cog's own
   WRLUT can still read 0: the flag arrives one instruction later. A RDLUT's event is
   seen by the next instruction.
@@ -28,6 +29,7 @@ sources:
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, POLLSE1/2/3/4, p.114 (Result line, WC / WZ / WCZ parameter, encoding row 000000100 / 000100100, write none, C and Z SE1 Event, 2 clocks, Related list; the flag is set whenever the corresponding configured event occurs; cleared upon SETSEx, POLLSEx, WAITSEx, JSEx or JNSEx)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (the POLLxxx instructions simultaneously return their event-occurred flag into C and/or Z and clear it unless it is set again by the event sensor), Selectable Events (SEn is set whenever the configured event occurs; cleared on matched POLLSEn / WAITSEn / JSEn / JNSEn and when the matched SETSEn is called), instruction encoding listing (EEEE 1101011 CZ0 000000100 000100100 POLLSE1 {WC/WZ/WCZ})"
   - "EF-149 (COGINIT of a cog that has run keeps the flag)"
+  - "description (the SETSEn setting survives COGINIT): EF-288 (run on SE1)"
   - "EF-289, EF-385 (SE1 lag after RDLUT and WRLUT, counted in instructions)"
 documentation_level: comprehensive
 syntax_variants:

@@ -137,10 +137,14 @@ aliases:
   - "HUBEXEC_NEW"
   - "HUBEXEC_NEW_PAIR"
   - "NEWCOG"
+  - "TRUE"
+  - "FALSE"
+  - "COGEXEC_NEW"
+  - "COGEXEC_NEW_PAIR"
 
 spin2_builtin_symbols:
   schema_version: "1.0.0"
-  source: "Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Symbols for Smart Pin Configuration, for Events and Interrupt Sources, for COGINIT() Usage, for COGSPIN() Usage, for TASKSPIN() Usage, for TASKSTOP() and TASKHALT() Usage, Built-In Numeric Symbols and Clock Setup; EF-277, EF-278 (OUT selector); EF-365, EF-366 (OTHER); EF-400, EF-401, EF-421 (P_SYNC_IO); EF-195, EF-196 (EVENT_XMT)"
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Symbols for Smart Pin Configuration, for Events and Interrupt Sources, for COGINIT() Usage, for COGSPIN() Usage, for TASKSPIN() Usage, for TASKSTOP() and TASKHALT() Usage, Built-In Numeric Symbols and Clock Setup; EF-277, EF-278 (OUT selector); EF-365, EF-366 (OTHER); EF-400, EF-401, EF-421 (P_SYNC_IO); EF-195, EF-196, EF-328 (EVENT_XMT); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%11000, %11001, %11010: ADC input), SMART PINS (%AAAA / %BBBB input selectors; %TT table and mode list: P_OE, OTHER and the DAC modes), LOOKUP RAM and COGS (cog pairs); EF-062 (X_PINS_ON and DIRH); EF-071, EF-219, EF-220 (DAC smart modes and TT bit 0); EF-241, EF-243 (P_OE holds the pad low in reset)"
   total_symbols: 153
   categories: 4
   scope: "The smart pin, event, cog and task, and numeric built-in symbols. Only four of the streamer X_* symbols are listed here; all of them are in language/spin2/symbols/streamer-symbols.yaml. The clock setup symbols are in language/spin2/constants/special-configuration-symbols.yaml."
@@ -197,7 +201,7 @@ spin2_builtin_symbols:
       description: "Select pin+1 for A input"
       usage_context:
         - "Pin A input from adjacent pin"
-        - "Pin pairing for differential signals"
+        - "Use a neighbouring pin as this pin's A input"
       related_symbols: ["P_LOCAL_A", "P_PLUS2_A", "P_PLUS3_A"]
       hardware_relationship: "Pin A input source multiplexer"
     
@@ -208,7 +212,7 @@ spin2_builtin_symbols:
       value: "$4000_0000"
       bit_pattern: "%0100_0000_000_0000000000000_00_00000_0"
       description: "Select OUT bit for A input"
-      dir_condition: "The selector reads this pin's OUT ANDed with DIR (each cog's OUT AND DIR, ORed over the cogs): it reads 0 while no cog holds the pin's DIR high."
+      dir_condition: "In the logic and Schmitt pin modes the selector reads this pin's OUT bit only while its DIR is high. Set DIR and OUT from the same cog."
       usage_context:
         - "Pin A input from cog OUT bit"
         - "Software-controlled pin input"
@@ -251,7 +255,6 @@ spin2_builtin_symbols:
       description: "PWM triangle output"
       usage_context:
         - "PWM generation with triangle carrier"
-        - "Motor control and audio applications"
       related_symbols: ["P_PWM_SAWTOOTH", "P_NCO_FREQ"]
       hardware_relationship: "SmartPin PWM generator - triangle wave"
     
@@ -262,6 +265,7 @@ spin2_builtin_symbols:
       value: "$0000_0030"
       bit_pattern: "%0000_0000_000_0000000000000_00_11000_0"
       description: "ADC sample/filter/capture, internally clocked"
+      note: "To convert the pin's own voltage, add a P_ADC_* pin mode (e.g. P_ADC_1X | P_ADC); with the default digital input the mode takes the logic level."
       usage_context:
         - "Analog to digital conversion"
         - "Sensor input with filtering"
@@ -301,7 +305,7 @@ spin2_builtin_symbols:
         - "Enable smart pin to drive pin output"
         - "Required for the NCO, PWM, pulse, transition, serial transmit, DAC smart and USB modes"
         - "With the smart pin off in a DAC mode, the same bit selects a cog DAC channel (P_CHANNEL)"
-        - "Not needed for input-only modes (counters, timing, ADC, Serial RX)"
+        - "In the ADC modes and sync/async serial receive (%11101, %11111), P_OE holds the pad low in reset, so leave it off a pin that receives an external signal."
       related_symbols: ["P_TT_01", "P_CHANNEL"]
       hardware_relationship: "Alias for P_TT_01 - WRPIN D[7:6] = %01"
       behavior_reference: "architecture/smart_pins.yaml (configuration_format.fields.tt.behavior_by_context) — what this %TT value MEANS depends on whether the smart pin is on and whether DAC_MODE is active"
@@ -315,7 +319,7 @@ spin2_builtin_symbols:
       description: "TT = %10"
       usage_context:
         - "On a plain non-DAC pin (smart pin off), OTHER drives the output"
-        - "Odd pin of a differential pair: OTHER is NOT of the even pin's output. For a plain even pin that is NOT of its OUT bit, taken before P_INVERT_OUTPUT; for an even pin running a smart mode it is NOT of the smart output"
+        - "Odd pin of a differential pair: OTHER is NOT of the even pin's output. For a plain even pin that is NOT of its OUT bit, taken before P_INVERT_OUTPUT; for an even pin in a smart mode that overrides OUT (for example transition output) it is NOT of the smart output"
         - "Even pin: OTHER is a unique pseudo-random bit (noise source)"
       related_symbols: ["P_BITDAC"]
       hardware_relationship: "WRPIN D[7:6] = %10"
@@ -340,7 +344,8 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0000000000000_11_00000_0"
       description: "TT = %11"
       usage_context:
-        - "Odd pin of a differential pair: OTHER is NOT of the even pin's output. For a plain even pin that is NOT of its OUT bit, taken before P_INVERT_OUTPUT; for an even pin running a smart mode it is NOT of the smart output"
+        - "On a plain non-DAC pin (smart pin off), OTHER drives the output"
+        - "Odd pin of a differential pair: OTHER is NOT of the even pin's output. For a plain even pin that is NOT of its OUT bit, taken before P_INVERT_OUTPUT; for an even pin in a smart mode that overrides OUT (for example transition output) it is NOT of the smart output"
         - "Even pin: OTHER is a unique pseudo-random bit (noise source)"
       related_symbols: ["P_TT_01", "P_OE"]
       hardware_relationship: "WRPIN D[7:6] = %11"
@@ -387,24 +392,23 @@ spin2_builtin_symbols:
       category: "streamer"
       subcategory: "control_flags"
       value: "$0000_0000"
-      description: "Disable pin outputs"
+      description: "The streamer supplies no output state to pins"
       usage_context:
         - "Streamer pin output control"
-        - "Disable pin driving during setup"
       related_symbols: ["X_PINS_ON", "X_DACS_OFF"]
-      hardware_relationship: "Streamer pin output enable control"
+      hardware_relationship: "Streamer pin output state control"
     
     - symbol_id: "x_pins_on"
       symbol_name: "X_PINS_ON"
       category: "streamer"
       subcategory: "control_flags"
       value: "$0080_0000"
-      description: "Enable pin outputs"
+      description: "The streamer supplies the output state of its pins"
       usage_context:
         - "Streamer pin output control"
-        - "Enable pin driving for data output"
+        - "Set DIR high (DIRH) on every pin the streamer drives: X_PINS_ON supplies the output state, not the output enable"
       related_symbols: ["X_PINS_OFF", "X_DACS_OFF"]
-      hardware_relationship: "Streamer pin output enable control"
+      hardware_relationship: "Streamer pin output state control"
 
     # SmartPin Pin-Configuration Symbols (WRPIN)
     - symbol_id: "p_minus3_a"
@@ -912,7 +916,7 @@ spin2_builtin_symbols:
       description: "Select pin+1 for B input"
       usage_context:
         - "Pin B input from adjacent pin"
-        - "Pin pairing for differential signals"
+        - "Use a neighbouring pin as this pin's B input"
       related_symbols: ["P_LOCAL_B", "P_PLUS2_B", "P_PLUS3_B", "P_OUTBIT_B"]
       hardware_relationship: "Pin B input source multiplexer"
 
@@ -949,7 +953,7 @@ spin2_builtin_symbols:
       value: "$0400_0000"
       bit_pattern: "%0000_0100_000_0000000000000_00_00000_0"
       description: "Select OUT bit for B input"
-      dir_condition: "The selector reads this pin's OUT ANDed with DIR (each cog's OUT AND DIR, ORed over the cogs): it reads 0 while no cog holds the pin's DIR high."
+      dir_condition: "In the logic and Schmitt pin modes the selector reads this pin's OUT bit only while its DIR is high. Set DIR and OUT from the same cog."
       usage_context:
         - "Pin B input from cog OUT bit"
         - "Software-controlled pin input"
@@ -1160,7 +1164,7 @@ spin2_builtin_symbols:
       description: "DAC 990Ω, 3.3V peak, ADC 1x → IN"
       usage_context:
         - "Pin configuration (WRPIN)"
-        - "DAC output mode; M[7:0] is the 8-bit DAC value"
+        - "DAC output mode; with the smart pin off and TT %00, M[7:0] is the 8-bit DAC level. With P_CHANNEL, M[3:0] selects the cog DAC channel; with P_BITDAC, M[7:4] is the level for high and M[3:0] the level for low; the DAC smart modes override M[7:0]"
       related_symbols: ["P_DAC_600R_2V", "P_DAC_124R_3V", "P_DAC_75R_2V"]
       hardware_relationship: "DIR enables output, OUT enables ADC"
 
@@ -1173,7 +1177,7 @@ spin2_builtin_symbols:
       description: "DAC 600Ω, 2.0V peak, ADC 1x → IN"
       usage_context:
         - "Pin configuration (WRPIN)"
-        - "DAC output mode; M[7:0] is the 8-bit DAC value"
+        - "DAC output mode; with the smart pin off and TT %00, M[7:0] is the 8-bit DAC level. With P_CHANNEL, M[3:0] selects the cog DAC channel; with P_BITDAC, M[7:4] is the level for high and M[3:0] the level for low; the DAC smart modes override M[7:0]"
       related_symbols: ["P_DAC_990R_3V", "P_DAC_124R_3V", "P_DAC_75R_2V"]
       hardware_relationship: "DIR enables output, OUT enables ADC"
 
@@ -1186,7 +1190,7 @@ spin2_builtin_symbols:
       description: "DAC 123.75Ω, 3.3V peak, ADC 1x → IN"
       usage_context:
         - "Pin configuration (WRPIN)"
-        - "DAC output mode; M[7:0] is the 8-bit DAC value"
+        - "DAC output mode; with the smart pin off and TT %00, M[7:0] is the 8-bit DAC level. With P_CHANNEL, M[3:0] selects the cog DAC channel; with P_BITDAC, M[7:4] is the level for high and M[3:0] the level for low; the DAC smart modes override M[7:0]"
       related_symbols: ["P_DAC_990R_3V", "P_DAC_600R_2V", "P_DAC_75R_2V"]
       hardware_relationship: "DIR enables output, OUT enables ADC"
 
@@ -1199,7 +1203,7 @@ spin2_builtin_symbols:
       description: "DAC 75Ω, 2.0V peak, ADC 1x → IN"
       usage_context:
         - "Pin configuration (WRPIN)"
-        - "DAC output mode; M[7:0] is the 8-bit DAC value"
+        - "DAC output mode; with the smart pin off and TT %00, M[7:0] is the 8-bit DAC level. With P_CHANNEL, M[3:0] selects the cog DAC channel; with P_BITDAC, M[7:4] is the level for high and M[3:0] the level for low; the DAC smart modes override M[7:0]"
       related_symbols: ["P_DAC_990R_3V", "P_DAC_600R_2V", "P_DAC_124R_3V"]
       hardware_relationship: "DIR enables output, OUT enables ADC"
 
@@ -1363,6 +1367,7 @@ spin2_builtin_symbols:
       value: "$0000_0002"
       bit_pattern: "%0000_0000_000_0000000000000_00_00001_0"
       description: "DAC Noise (DAC mode)"
+      note: "The DAC smart modes need a P_DAC_* pin mode and P_OE."
       usage_context:
         - "SmartPin mode selection (WRPIN)"
         - "Smart pin operating mode"
@@ -1376,6 +1381,7 @@ spin2_builtin_symbols:
       value: "$0000_0004"
       bit_pattern: "%0000_0000_000_0000000000000_00_00010_0"
       description: "DAC 16-bit random dither (DAC mode)"
+      note: "The DAC smart modes need a P_DAC_* pin mode and P_OE."
       usage_context:
         - "SmartPin mode selection (WRPIN)"
         - "Smart pin operating mode"
@@ -1389,6 +1395,7 @@ spin2_builtin_symbols:
       value: "$0000_0006"
       bit_pattern: "%0000_0000_000_0000000000000_00_00011_0"
       description: "DAC 16-bit PWM dither (DAC mode)"
+      note: "The DAC smart modes need a P_DAC_* pin mode and P_OE."
       usage_context:
         - "SmartPin mode selection (WRPIN)"
         - "Smart pin operating mode"
@@ -1649,6 +1656,7 @@ spin2_builtin_symbols:
       value: "$0000_0032"
       bit_pattern: "%0000_0000_000_0000000000000_00_11001_0"
       description: "ADC sample/filter/capture, externally clocked"
+      note: "P_ADC_EXT takes a bit stream from the A/B inputs; for an external modulator use no P_ADC_* mode on it."
       usage_context:
         - "SmartPin mode selection (WRPIN)"
         - "Smart pin operating mode"
@@ -1662,6 +1670,7 @@ spin2_builtin_symbols:
       value: "$0000_0034"
       bit_pattern: "%0000_0000_000_0000000000000_00_11010_0"
       description: "ADC scope with trigger"
+      note: "To convert the pin's own voltage, add a P_ADC_* pin mode (e.g. P_ADC_1X | P_ADC_SCOPE); with the default digital input the mode takes the logic level."
       usage_context:
         - "SmartPin mode selection (WRPIN)"
         - "Smart pin operating mode"
@@ -1840,7 +1849,7 @@ spin2_builtin_symbols:
       subcategory: "event_sources"
       value: "$0000_000A"
       description: "Streamer command-empty event"
-      set_when: "The streamer takes an XCONT or XZERO command (a queued one when it takes over, or at once on an idle streamer). A lone XINIT, an idle streamer and an empty command buffer do not set it. An XINIT given while a command is still buffered sets it."
+      set_when: "The streamer takes an XCONT or XZERO command (a queued one when it takes over, or at once on an idle streamer). Do not count on a lone XINIT, an idle streamer or an empty command buffer to set it; issue an XCONT or XZERO before relying on it. An XINIT given while a command is still buffered sets it."
       language_scope: "PASM only"
       related_symbols: ["EVENT_XFI", "EVENT_XRO", "EVENT_XRL"]
 
@@ -1943,6 +1952,7 @@ spin2_builtin_symbols:
       value: "$0000_0011"
       bit_pattern: "%01_0001"
       description: "Starts an available even/odd pair of cogs in cogexec mode, useful for LUT sharing"
+      note: "Both cogs start with the same code, PTRA and PTRB; each reads COGID to take its role (even = lower, odd = upper)."
       usage_context:
         - "COGINIT parameter"
       related_symbols: ["COGEXEC_NEW", "HUBEXEC_NEW_PAIR"]
@@ -1954,6 +1964,7 @@ spin2_builtin_symbols:
       value: "$0000_0031"
       bit_pattern: "%11_0001"
       description: "Starts an available even/odd pair of cogs in hubexec mode, useful for LUT sharing"
+      note: "Both cogs start with the same code, PTRA and PTRB; each reads COGID to take its role (even = lower, odd = upper)."
       usage_context:
         - "COGINIT parameter"
       related_symbols: ["HUBEXEC_NEW", "COGEXEC_NEW_PAIR"]

@@ -20,6 +20,7 @@ aliases:
 syntax:
   create: "DEBUG(`SPECTRO MySpectro <config directives>)"
   update: "DEBUG(`MySpectro <sample longs / directives>)   ' reference the window by name"
+  several_windows: "DEBUG(`WinA WinB `(value))   ' one message can feed several windows the same data"
 
 configuration_directives:
   note: "Accepted at window creation."
@@ -29,7 +30,7 @@ configuration_directives:
   SAMPLES: "SAMPLES n {first last} -- n = FFT size, a power of two 4..2048 (default 512); another value is truncated down to a power of two. Optional first and last select the displayed bins: first 0..n/2-2 (default 0), last first+1..n/2-1 (default n/2-1)."
   DEPTH: "DEPTH n -- number of FFT results (time-history lines) displayed, 1..2048 (default 256)"
   MAG: "MAG n -- magnification 2^n, 0..11 (default 0)"
-  RANGE: "RANGE n -- power level at which pixel brightness saturates, 1..$7FFFFFFF (default $7FFFFFFF). At the default, ordinary samples give a nearly black picture, so set RANGE to about your samples' peak amplitude."
+  RANGE: "RANGE n -- power level at which pixel brightness saturates, 1..$7FFFFFFF (default $7FFFFFFF). At the default, without LOGSCALE, ordinary samples give a nearly black picture, so set RANGE to about your samples' peak amplitude."
   RATE: "RATE n -- samples per display update, 1..2048 (default SAMPLES/8)"
   TRACE: "TRACE n -- where each spectrum is drawn, 0..15 (default 15). Each spectrum is one line, drawn from the lowest displayed bin to the highest. Rows from the top: 0 = left to right, 1 = right to left. Rows from the bottom: 2 = left to right, 3 = right to left. Columns from the left: 4 = top to bottom, 5 = bottom to top. Columns from the right: 6 = top to bottom, 7 = bottom to top. After the last line, 0..7 start again at the first. Add 8 to scroll: every spectrum is drawn at the starting edge, and after each one the picture moves one cell away from it (8, 9 down; 10, 11 up; 12, 13 right; 14, 15 left). The default 15 draws the newest spectrum at the right edge, low frequencies at the bottom, and moves older ones left."
   DOTSIZE: "DOTSIZE x {y} -- cell size in pixels, each 1..16 (default 1,1; y copies x)"

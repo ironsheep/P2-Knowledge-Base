@@ -12,7 +12,7 @@ selection_criteria:
   avoid_when:
     - "One sensor is good enough: use language/spin2/patterns/applications/sensor_reader.yaml"
     - "The sensors measure different things that are only logged side by side: use language/spin2/patterns/applications/monitoring_device.yaml"
-    - "Many states depend on each other, as in full navigation: that needs a Kalman filter, which this template does not contain"
+    - "Many states depend on each other, as in full navigation: this template blends two pairs of sensors, each pair on its own, and has no Kalman filter"
 
 implementation_template: |
   ' "imu_sensor", "baro_sensor" and "gps_receiver" are placeholders for your own drivers:
@@ -82,7 +82,7 @@ implementation_template: |
     rate -= rate_bias
     turn := (abs rate) frac (360_000 * LOOP_HZ)     ' this pass's part of a turn
     tilt += (rate < 0) ? -turn : turn
-    if length > 900 and length < 1_100        ' near 1 g: no other acceleration in the way
+    if length > 900 and length < 1_100        ' the reading's length is between 900 and 1_100 mg
       tilt += (accel_angle - tilt) sar TILT_SHIFT   ' signed difference = the short way round
 
   PRI update_altitude() | ok, baro_cm, new_fix, gps_cm, target
@@ -103,16 +103,15 @@ implementation_template: |
     altitude_cm := baro_cm + (offset_256 sar 8)     ' without GPS the last offset stays in use
 
 design_rules:
-  - "Pick the correction rate from the sensors: smaller steps hide more noise of the steady sensor but let more drift of the smooth one through."
-  - "Check the sign first: tilt the device by hand and see that the gyro part and the accelerometer angle move the same way. With a wrong sign the two fight, and the result lags or overshoots."
-  - "Give each result a valid flag, and have the user of the value test it."
-  - "When another cog uses tilt together with other values from the same pass, hand them over as one set: language/spin2/patterns/implementation/spin2_latest_wins_mailbox.yaml."
+  - "TILT_SHIFT and ALT_SHIFT set the correction rate: a larger shift (a smaller step) passes less of the accelerometer's or GPS's noise and lets more of the gyro's or barometer's drift through."
+  - "The rate from imu.read() must be positive when atan2(forward, up) grows. With the sign wrong, the gyro part moves tilt the wrong way and only the accelerometer correction pulls it back, so tilt lags the real angle."
+  - "tilt_valid goes false after MAX_MISSES bad IMU reads in a row, and tilt then keeps its last value. altitude_valid is false until a GPS fix sets the offset, and again after MAX_MISSES bad barometer reads in a row until the next fix. While it is false, do not trust altitude_cm: it keeps its last value while the barometer does not answer, and follows the barometer plus the last offset (0 before the first fix) when it does."
+  - "tilt and the other results are separate longs, so another cog can read them from different passes: language/spin2/patterns/implementation/spin2_latest_wins_mailbox.yaml hands several values over as one set."
+  - "update_tilt() corrects from the accelerometer only while the length of its reading is between 900 and 1_100 mg."
 
 anti_patterns:
-  - "A weight or confidence that is declared and never set -- VAR starts at zero, so that sensor is silently ignored."
   - "Averaging angles as plain numbers -- 359 and 1 degree average to 180. Keep a full turn as 2^32 and work on the signed difference."
-  - "Timing the loop with WAITMS after the work -- the period becomes longer than the gyro math assumes, and the angle comes out too small."
-  - "Correcting tilt from the accelerometer while the device speeds up or shakes -- it then measures more than gravity."
+  - "Timing the loop with WAITMS after the work -- the period becomes longer than 1 / LOOP_HZ, which the gyro sum assumes, so the gyro part of the angle change comes out too small."
 
 related:
   - language/spin2/patterns/applications/sensor_reader.yaml

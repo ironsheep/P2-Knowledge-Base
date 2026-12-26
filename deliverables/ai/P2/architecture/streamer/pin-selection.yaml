@@ -119,7 +119,7 @@ sub_pin_selection:
     a different mode: an odd 2-pin base turns %pp0a (2-pin + 2-DAC1) into %pp1a (2-pin +
     1-DAC2). Both composition forms assemble; see pin_base_encoding below and
     architecture/streamer/modes-reference.yaml field_notation_caveat."
-  source: "EF-268 (2-pin captures at each base in P16..P30, pairs 0 to 7, and 4-pin captures at the bases P16, P20, P24 and P28). EF-065, EF-059 (misaligned-base hazard bench-proven twice, in two different mode families). Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER: \"In every mode,
+  source: "EF-268 (2-pin captures at each base in P16..P30, pairs 0 to 7, and 4-pin captures at the bases P16, P20, P24 and P28). EF-065, EF-059 (misaligned-base hazard). Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER: \"In every mode,
     the three %ppp bits in D[22:20] select the pin group, in 8-pin increments\" and \"For
     modes which involve less than 8 pins, lower-order %p bit(s) in D[19:19..17] are
     used to further resolve the pin number(s)\". Per-width templates from the
@@ -149,10 +149,7 @@ enable_control:
       is not driven, so set DIR high (DIRH) on every output pin of the command. Leave
       OUT low unless you want it OR'd into the streamer data."
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER, for the
-      OR rule and the %e requirement; EF-062 for the DIR result (one
-      streamer command run twice, differing only in DIR: 4 of 8 pins with DIR low, a
-      constant readback against an alternating expectation, and 8 of 8 with DIRH,
-      against an 8-of-8 plain-drive control; the DIR-high leg started from OUT = 0)."
+      OR rule and the %e requirement; EF-062 for the DIR result."
 
   input_modes:
     bit_name: "%w"
@@ -208,10 +205,11 @@ alt_bit_order:
     The modes with a %a bit in D[16] are those whose D[19:16] template ends in an a:
     the 1-, 2- and 4-pin modes (output and capture) and the RFLONG 1-, 2- and 4-bit
     LUT modes. Each mode's template is in the d_19_16 column of
-    architecture/streamer/modes-reference.yaml. Do not use X_ALT_ON with any other
-    mode. Where the template already has D[16] = 1 it changes nothing; in the
+    architecture/streamer/modes-reference.yaml. X_ALT_ON only sets D[16], which is %a
+    in those modes alone. Where the template already has D[16] = 1 it changes nothing; in the
     Immediate -> LUT modes it sets the low bit of the LUT base %bbbb; in the others it
-    selects a different mode (X_RFBYTE_8P_4DAC2 | X_ALT_ON is X_RFBYTE_8P_2DAC4).
+    does not give the bit-order variant of the same mode (X_RFBYTE_8P_4DAC2 | X_ALT_ON is
+    X_RFBYTE_8P_2DAC4).
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER (the bottom-first and %a sentence; the mode table's D[19:16] templates); Parallax SPI Flash Programmer and Boot Loader v51, Data (bmode, rmode, wmode: 'bytes-msb-first')"
 
 # Pin base calculation
@@ -235,8 +233,7 @@ pin_base_encoding:
     into D[19:16] (template %1110 becomes %0110, X_IMM_4X8_4DAC2) and sets D[22:20] to
     %011 (P24..P31). The same terms joined with `|` give the word of base 16. `|`
     binds before `+`, so a `+` ahead of the pin term still carries even when the pin
-    term is joined with `|`. Join the whole command word with `|` and give it an
-    aligned base."
+    term is joined with `|`. The base pin must be a multiple of 8."
   example: |
     ' 8-pin mode, base pin 16 (D[22:20] = %010)
     mode := X_RFBYTE_8P_1DAC8 | X_PINS_ON | (16<<17) | count
@@ -252,11 +249,8 @@ pin_base_encoding:
       P16..P23."
     both_forms_assemble: "Both forms assemble."
     source: "Command words above assembled with pnut-ts from the exact
-      expressions shown. The mechanism is hardware-verified in a different mode family
-      by EF-065 (X_IMM_4X8_1DAC8 + 20<<17 drove P24..P31 against an aligned control
-      that drove P16..P23) and, in a third, by EF-059 (adc_pin<<17 in
-      X_1ADC8_0P_1DAC8_WFBYTE changed the mode, proven by the bytes-per-rollover
-      signature, 1,024 / 2,048 / 4,096 bytes at adc_pin 0 / 1 / 2)."
+      expressions shown. EF-065 (the same mechanism in X_IMM_4X8_1DAC8), EF-059
+      (adc_pin<<17 in X_1ADC8_0P_1DAC8_WFBYTE changes the mode)."
 
 # Common pin configurations
 common_configs:

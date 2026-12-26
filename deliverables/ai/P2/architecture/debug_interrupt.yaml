@@ -167,6 +167,7 @@ instructions:
     source: >-
       Parallax Propeller 2 Documentation v35 (Rev B/C silicon), DEBUG INTERRUPT, BRK D/#; encoding: Assembly Language (instruction encodings).
       Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.43.
+      BRK in a DEBUG build: Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG.
     operation: |
       In normal program execution:
         D/# = %BBBBBBBB, an 8-bit BRK code readable inside the debug ISR.
@@ -177,7 +178,9 @@ instructions:
         D/# carries the next-interrupt condition word -- see
         configuration.brk_operand_format above.
     usage_example: |
-      ' In the debugged program: raise a debug interrupt carrying code $2A
+      ' In the debugged program: raise a debug interrupt carrying code $2A, for
+      ' your own debug ISR in a build without -d (in a -d build BRK #1..255
+      ' selects a DEBUG() record): see installing_a_debug_isr
       BRK     #$2A
       ' Inside a debug ISR: break next at address $00100 (%K set, bit 10)
       BRK     ##($00100 << 12) | (1 << 10)
@@ -475,7 +478,7 @@ debugging_capabilities:
     description: "Examine cog state at a breakpoint"
     accessible:
       - "Cog registers $000..$00F: the ROM entry routine saves them to hub RAM and loads the debugger program into them"
-      - "Registers $1F8..$1FD: a SETQ plus WRLONG block writes the values of PTRA, PTRB, DIRA, DIRB, OUTA and OUTB to hub. INA and INB are IJMP0 and IRET0 here: copy one with MOV into a register, then WRLONG that register, not with a SETQ block. To read the pins, execute BRK with %L = 1 first; the BRK that ends the ISR must have %L = 0."
+      - "Registers $1F8..$1FD (PTRA, PTRB, DIRA, DIRB, OUTA and OUTB): write each to hub with its own WRLONG, not with a SETQ block. INA and INB are IJMP0 and IRET0 here: copy one with MOV into a register, then WRLONG that register, not with a SETQ block. To read the pins, execute BRK with %L = 1 first; the BRK that ends the ISR must have %L = 0."
       - "C and Z of the interrupted program: IRET0 (INB during a debug ISR) holds them in bits 31 and 30, since the interrupt stores the C/Z flags and return address into the IRET register and RETI0 (CALLD IRET0,IRET0 WCZ) sets C = IRET0[31] and Z = IRET0[30]"
       - "Streamer-active and FIFO read/write state (GETBRK D[21] and D[20])"
   
@@ -483,6 +486,7 @@ debugging_capabilities:
     description: "Modify execution flow from debug handler"
     techniques:
       - "Change IRET0 to alter return address: RETI0 is CALLD IRET0,IRET0 WCZ, so it jumps to the address held in IRET0"
+      - "For registers $000..$00F, change the long in the cog's hub save area (register_handling.hub_save_area), which the exit routine reloads; other registers are written directly"
 
   - capability: "cross_cog_debugging"
     description: "A cog inside its own debug ISR can trigger an asynchronous breakpoint in another cog, provided that cog has its asynchronous breakpoint interrupt enabled (BRK's %I bit, set in its own prior debug ISR)"
@@ -519,9 +523,9 @@ limitations:
     source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Cog-to-Hub RAM Interface, p.16 (up to 7 clocks); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB (hub RAM slices)"
 
   - limitation: "streamer_interaction"
-    description: "With DEBUG_COGS at its default (all eight cogs), DDS/Goertzel reads taken by a debug-enabled cog can be wildly wrong. A debug interrupt taken only at COGINIT left the reads unchanged, but a BRK (a DEBUG statement) inside a read window delays the read past the end of the burst."
+    description: "With DEBUG_COGS at its default (all eight cogs), DDS/Goertzel reads taken by a debug-enabled cog can be wildly wrong. A debug interrupt taken only at COGINIT left the reads unchanged, but a BRK (a DEBUG statement) inside a read window can hold the read past the end of the burst. With no BRK or DEBUG executed while the output runs, streamer digital pin and DAC output is the same in a debug-enabled cog."
     workaround: "When measuring with the streamer, restrict DEBUG_COGS to the reporting cog and execute no DEBUG inside a measurement window"
-    source: "EF-057, EF-187, EF-188; Parallax Propeller 2 Documentation v35 (Rev B/C silicon), Debug Interrupt (the debug ISR runs strictly in cog register space)"
+    source: "EF-057, EF-062, EF-063, EF-187, EF-188; Parallax Propeller 2 Documentation v35 (Rev B/C silicon), Debug Interrupt (the debug ISR runs strictly in cog register space)"
 
 aliases:
   - "debug interrupt"

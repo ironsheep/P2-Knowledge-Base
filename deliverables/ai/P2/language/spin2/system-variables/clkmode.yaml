@@ -5,6 +5,9 @@ category: Clock Configuration
 
 description: |
   Current clock mode value, held at fixed HUB address $00040.
+  clkfreq and clkmode are at fixed hub addresses usable from PASM only under a
+  Spin2 program (RDLONG x, #@clkfreq); a PASM-only program uses the constants
+  clkfreq_ and clkmode_.
 
   This 32-bit value configures the P2's clock source, PLL settings, and crystal
   parameters. It starts at the compiled mode (clkmode_, from _clkfreq, _xtlfreq,
@@ -73,7 +76,7 @@ bit_fields:
       0b11: "PLL output"
 
 clock_source_modes:
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB, Configuring the Clock Generator (the %SS clock-source table); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics, p.48"
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB, Configuring the Clock Generator (the %SS clock-source table); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics, p.48; Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, External Crystal, p.8; Six clock modes, p.3"
   rcfast:
     bits: "0b00"
     frequency: "20 to 30 MHz, about 24 MHz typical"
@@ -84,13 +87,13 @@ clock_source_modes:
     bits: "0b01"
     frequency: "12 to 30 kHz, about 20 kHz typical"
     description: "Internal RC oscillator, slow mode"
-    use_case: "Ultra-low power, sleep modes"
+    use_case: "Low-power operation"
   
   crystal_direct:
     bits: "0b10"
     frequency: "Crystal frequency"
     description: "External crystal or clock input"
-    use_case: "Precise timing without PLL"
+    use_case: "Higher accuracy than the internal clock, without the PLL"
   
   pll:
     bits: "0b11"
@@ -117,7 +120,8 @@ examples:
         %11: debug("PLL")
 
 notes:
-  - "Hub address $00040 is fixed - can be accessed from PASM via RDLONG"
+  - "Hub address $00040 is fixed; PASM reads it (RDLONG x, #@clkmode) only under a Spin2 program, and a PASM-only program uses the constants clkfreq_ and clkmode_"
+  - "There is no _clkmode setting symbol: set the clock with _clkfreq (and _xtlfreq or _xinfreq). PNut-TS compiles a CON named _clkmode, and it has no effect"
   - "Compiler calculates optimal PLL settings automatically"
   - "Use CLKSET for safe clock transitions (handles PLL lock timing)"
   - "Raw HUBSET to change mode requires proper sequencing"
@@ -129,7 +133,7 @@ pll_lock:
 sources:
   - "description (clkmode_, clkmode at LONG[$40], CLKSET): Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup; (CLKSET writes clkmode and clkfreq, HUBSET does not): Parallax Spin2 Interpreter v55"
   - "notes (PLL lock, 10 ms crystal+PLL stabilization): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB, Configuring the Clock Generator (the PLL Setting table, %E row)"
-  - "CP-079 (a CON _clkmode changes nothing)"
+  - "notes (_clkmode): Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup; CP-079 (a CON _clkmode changes nothing)"
 
 related:
   - language/spin2/system-variables/clkfreq.yaml

@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: block_types[0].why_this_matters
-    fp: "6ad2e350ce8028c2"
+    fp: "823637386e49e947"
     compile: not-code
     reason: "YAML prose (English sentences), not code (a why_this_matters paragraph that opens with a block keyword)"
   - at: block_types[0].syntax
@@ -14,10 +14,6 @@ blocks:
     fp: "218bba901468a8e1"
     compile: fragment
     wrap: spin2-top
-  - at: block_types[1].why_this_matters
-    fp: "c861dc165547f0a8"
-    compile: not-code
-    reason: "YAML prose (English sentences), not code (a why_this_matters paragraph that opens with a block keyword)"
   - at: block_types[1].syntax
     fp: "22fd16c1001dae7f"
     compile: fragment
@@ -28,7 +24,7 @@ blocks:
     wrap: spin2-top
     assumes: [uart.__kbstub(0)]
   - at: block_types[2].why_this_matters
-    fp: "de706a5e93064e60"
+    fp: "19b9f6facee9afb2"
     compile: not-code
     reason: "YAML prose (English sentences), not code (a why_this_matters paragraph that opens with a block keyword)"
   - at: block_types[2].syntax
@@ -36,10 +32,6 @@ blocks:
     compile: fragment
     wrap: spin2-top
     assumes: [ser.__kbstub(0), gpio.__kbstub(0), comm.__kbstub(0)]
-  - at: block_types[3].why_this_matters
-    fp: "dd9683ed7bd67df0"
-    compile: not-code
-    reason: "YAML prose (English sentences), not code (a why_this_matters paragraph that opens with a block keyword)"
   - at: block_types[3].syntax
     fp: "f60268ae80ff009d"
     compile: fragment
@@ -53,13 +45,13 @@ blocks:
     fp: "72aa3757e24b648a"
     compile: program
   - at: common_patterns[1].code
-    fp: "509a4cf2e4938090"
+    fp: "7a98ccb27f99d07f"
     compile: program
   - at: common_patterns[2].code
-    fp: "7743f4e3e5a86d22"
+    fp: "6d5c47b18a20b0b2"
     compile: program
   - at: block_types[4].syntax
-    fp: "80aaf229fe80c40e"
+    fp: "5464844da79555a0"
     compile: fragment
     wrap: spin2-top
     assumes: [blink()->0/0]

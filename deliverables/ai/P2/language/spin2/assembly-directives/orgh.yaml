@@ -1,7 +1,7 @@
 directive: ORGH
 type: assembly_directive
 category: Assembly Directives
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks (Hub-exec), IN-LINE PASM CODE, and version history v50 (ORGH inline PASM in PUB/PRI methods); the $100000 ceiling error: CP-012"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks (Hub-exec), IN-LINE PASM CODE, and version history v50 (ORGH inline PASM in PUB/PRI methods); version history v47 (task pointers $11F..$100); Parallax Spin2 Interpreter v55 (2026.05.07), taskptr and taskspin_; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB EXECUTION (FIFO instructions and streamer FIFO modes); the $100000 ceiling error: CP-012"
 
 description: |
   In a DAT block, ORGH switches to hub-exec mode and sets the hub origin of the
@@ -82,7 +82,7 @@ examples:
     description: "V50+ inline assembly memory fill"
 
   - code: |
-      PUB checksum(addr, bytes) : sum | temp
+      PUB compute_checksum(addr, bytes) : sum | temp
         ORGH
               mov     sum, #0
               cmps    bytes, #1       wc    ' DJNZ from 0 would loop 2^32 times
@@ -104,19 +104,19 @@ inline_assembly:
   syntax: "ORGH ... END"
   features:
     - "Code is not loaded into cog registers; it executes straight from hub RAM"
-    - "Up to $FFFF instructions long; a RET is added at the end"
+    - "Up to $FFFE longs of code; the appended RET makes $FFFF, the limit"
     - "The method's first 16 long variables (parameters, results, locals) are copied to cog registers $1E0..$1EF on entry and copied back on exit, as for ORG..END, and are used by name"
     - "RET or _RET_ returns to Spin2"
   comparison:
     - feature: "Where the code runs"
-      org: "Copied into cog registers $000..$11F and run there"
+      org: "Copied into cog registers $000..$11F and run there (when the cog runs tasks, task pointers fill $11F downward, task n at $11F-n: keep below the pointers of the tasks you run)"
       orgh: "Stays in hub RAM"
     - feature: "Size limit"
-      org: "cog registers $000..$11F"
-      orgh: "$FFFF instructions"
+      org: "Up to $11F longs of code, loaded in cog registers $000..$11F with the appended RET (when the cog runs tasks, task pointers fill $11F downward, task n at $11F-n: keep below the pointers of the tasks you run)"
+      orgh: "$FFFE longs of code plus the appended RET"
     - feature: "Speed"
       org: "Branches are faster"
-      orgh: "Starts faster; branches are slower; no RDFAST, WRFAST or XINIT"
+      orgh: "Starts faster; branches are slower; no RDFAST/WRFAST/FBLOCK, RF*/WF*, or streamer modes that use the FIFO"
 
 restrictions:
   - "ORGH is not allowed inside a DITTO block"

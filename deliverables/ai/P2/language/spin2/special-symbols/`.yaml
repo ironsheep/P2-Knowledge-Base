@@ -7,9 +7,10 @@ type: special_symbol
 category: "Special"
 description: |
   Used inside DEBUG(). A message with a backtick in it goes, from the backtick to the end
-  of the message, to the graphical DEBUG displays. The first word after it is a display
-  type (create a window) or the name of a window already created (feed it). Inside such a
-  message a backtick also inserts a value:
+  of the message, to the graphical DEBUG displays. When the backtick is the first
+  character inside DEBUG(), the first word after it is a display type (create a window)
+  or the name of a window already created (feed it), the rest is read as text, and each
+  further backtick inserts a value:
   `(v) signed decimal, `$(v) hexadecimal, `%(v) binary, `?(v) Boolean,
   `.(v) floating point, `#(v) character, and `name(...) any other DEBUG command.
 examples:

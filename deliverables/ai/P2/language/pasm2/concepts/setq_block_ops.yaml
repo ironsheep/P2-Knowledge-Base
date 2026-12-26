@@ -9,15 +9,15 @@ aliases:
 
 overview: |
   SETQ and SETQ2 set Q. Directly before RDLONG, WRLONG or WMLONG, SETQ invokes a block transfer between hub
-  RAM and cog register RAM, and SETQ2 a block transfer between hub RAM and cog lookup RAM. With any other
-  instruction between, even a cancelled or skipped one, one long moves (an ALTx, or the AUGS or AUGD that ##
-  adds, keeps the block; see silicon_errata for what they change).
+  RAM and cog register RAM, and SETQ2 a block transfer between hub RAM and cog lookup RAM. Put the SETQ or
+  SETQ2 directly before the transfer (an ALTx, or the AUGS or AUGD that ## adds, may come between and keeps
+  the block; see silicon_errata for what they change). With any other instruction between a SETQ and its
+  RDLONG, even one cancelled by its condition or by SKIP, one long is read.
 
   Block moves yield to the hub FIFO interface, so they can be used during hub execution.
   A block RDLONG with WC/WZ/WCZ sets the flags according to the last long read in the
-  sequence. A SETQ + WRLONG block that reaches cog registers $1F8..$1FD writes the values of
-  PTRA, PTRB, DIRA, DIRB, OUTA and OUTB. What it writes for $1FE and $1FF is not the content
-  of INA or INB: save INA or INB with their own MOV or WRLONG.
+  sequence. Do not use a SETQ + WRLONG block to save cog registers $1F8..$1FF; copy those with
+  their own MOV or WRLONG.
 
 silicon_errata:
   intervening_altx_augs_augd_cancels_ptrx_block_delta:
@@ -33,7 +33,7 @@ silicon_errata:
       SETQ   #16-1            ' ready to load 16 longs
       ALTD   start_reg        ' alter start register: the intervening ALTD cancels the block-size PTRx delta
       RDLONG 0, ptra++        ' ptra is incremented by 4 (1 long), not by 16*4
-    workaround: "Keep SETQ/SETQ2 directly before the block transfer. A ## operand on the transfer itself (a ##value fill, or PTRx++[##n]) also cancels the block-size step: give that transfer plain PTRA/PTRB and add the block size to the pointer afterwards, e.g. SETQ #16-1, then WRLONG ##$DEAD_BEEF,PTRA, then ADD PTRA,#64."
+    workaround: "Keep SETQ/SETQ2 directly before the block transfer. A ## operand on the transfer itself (a ##value fill, or PTRx++[##n]) also cancels the block-size step: with plain PTRA/PTRB instead, an ADD of the block size afterwards leaves the pointer past the block, e.g. SETQ #16-1, then WRLONG ##$DEAD_BEEF,PTRA, then ADD PTRA,#64."
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), KNOWN SILICON BUGS; EF-067, EF-131, EF-133, EF-134, EF-135, EF-199"
   block_read_after_no_wait_rdfast:
     description: "A SETQ block RDLONG started fewer than 16 clocks after a no-wait RDFAST can read a wrong block, overwrite cog registers outside its destination, or never finish; a SETQ2 block RDLONG does not reliably deliver the block. Start it 16 or more clocks after the no-wait RDFAST (the SETQ counts toward the 16; e.g. 6 two-clock instructions, then the SETQ), or use the waiting RDFAST. Full account: language/pasm2/rdfast.yaml silicon_errata."
@@ -43,7 +43,7 @@ setq_instructions:
   SETQ:
     function: "Set block count for cog RAM operations"
     syntax: "SETQ #count-1"
-    range: "Number of longs minus 1. The count is not clipped at 511 (SETQ #511 moves 512 longs; a ## or register value above that moves more, the RAM address wrapping from $1FF to $000), so keep a block inside $000..$1FF"
+    range: "Number of longs minus 1. The count is not clipped at 511 (SETQ #511 moves 512 longs; a ## or register value above that moves more, the RAM address wrapping from $1FF to $000)"
     target: "Cog RAM ($000-$1FF)"
     encoding: "9-bit immediate, ## immediate or register"
     example: |
@@ -53,10 +53,11 @@ setq_instructions:
   SETQ2:
     function: "Set block count for LUT RAM operations"
     syntax: "SETQ2 #count-1"
-    range: "Number of longs minus 1. The count is not clipped at 511 (the lookup RAM address wraps from $1FF to $000, also for a block that starts near the top), so keep a block inside $000..$1FF"
+    range: "Number of longs minus 1. The count is not clipped at 511 (the lookup RAM address wraps from $1FF to $000, also for a block that starts near the top)"
     target: "Lookup RAM ($000-$1FF)"
     encoding: "9-bit immediate, ## immediate or register"
     critical_note: "SETQ2 targets LUT; SETQ targets cog"
+    spin2_cog: "In a cog running Spin2, SETQ2 may load LUT $000..$00F only: the Spin2 interpreter occupies LUT $010..$1FF. Examples in this file that load more LUT longs are for a PASM2 cog."
     example: |
       SETQ2 #255         ' Setup for 256 longs
       RDLONG 0, PTRB     ' Read 256 longs from hub to LUT[0..255]
@@ -101,6 +102,7 @@ block_operations:
     syntax: |
       SETQ2 #count-1
       RDLONG 0, hub_address  ' 0 is the first lookup RAM long
+    spin2_cog: "For a PASM2 cog: in a cog running Spin2 only LUT $000..$00F is free, and a SETQ2 load at $010 or above overwrites the interpreter"
     critical_pattern: |
       ' Load complete waveform table to LUT
       load_sine_table
@@ -145,12 +147,12 @@ ptrx_with_block_transfers:
     - "RDLONG first_reg,--PTRA: reads x+1 longs from PTRA-(x+1)*4, PTRA -= (x+1)*4"
   count: "x is the SETQ/SETQ2 value: the number of longs, minus 1"
   worked_case: "SETQ #3 (4 longs) then RDLONG first_reg,ptra++ moves PTRA by 16"
-  cancelled_by: "An ALTx, AUGS or AUGD (including one that ## adds) between SETQ/SETQ2 and the transfer cancels the block-size step: the block still moves, and PTRx takes only the ordinary expression's step. With SETQ #3 after ALTD, ptra++ steps PTRA by 4 instead of 16 and ptra++[3] by 12, and ++ptra and --ptra start one long from PTRA, not four."
+  cancelled_by: "An ALTx, AUGS or AUGD (including one that ## adds) between SETQ/SETQ2 and the transfer cancels the block-size step: the block still moves, and PTRx takes only the ordinary expression's step. With SETQ #3, then ALTD, then the transfer, ptra++ steps PTRA by 4 instead of 16 and ptra++[3] by 12, and ++ptra and --ptra start one long from PTRA, not four."
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST BLOCK MOVES (index overridden with the number of longs; bit 4 of the encoded index as the ++/-- indicator; plain PTRA/PTRB overridden with zero), KNOWN SILICON BUGS; EF-067, EF-131, EF-133, EF-135"
 
 production_patterns:
   waveform_buffer_management:
-    description: "A SETQ2 block transfer into lookup RAM, processing there, and a SETQ2 block transfer back to hub RAM"
+    description: "A SETQ2 block transfer into lookup RAM, processing there, and a SETQ2 block transfer back to hub RAM. For a PASM2 cog: in a cog running Spin2 only LUT $000..$00F is free"
     code: |
       ' Process audio/waveform data via LUT
       process_waveform
@@ -236,7 +238,7 @@ common_patterns:
     code: |
       SETQ #31              ' Save 32 registers
       WRLONG 0, context_ptr ' Save cog[0..31]
-    description: "Save register context. To save INA or INB, use their own MOV or WRLONG: a block write does not store their content."
+    description: "Save register context. To save any of $1F8..$1FF (PTRA to INB), use its own MOV or WRLONG, not a block write."
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST BLOCK MOVES; EF-202, EF-203"
 
   context_restore:
@@ -249,7 +251,7 @@ common_patterns:
     code: |
       SETQ2 #255            ' Half of LUT
       RDLONG 0, ##sine_table ' 0 is the first lookup RAM long
-    description: "Load lookup table"
+    description: "Load lookup table (in a PASM2 cog: in a cog running Spin2 only LUT $000..$00F is free)"
 
   fast_memcpy:
     code: |
@@ -287,7 +289,7 @@ advanced_usage:
 
   interrupt_blocking:
     description: "SETQ/SETQ2 shields the next instruction from interruption"
-    behavior: "SETQ/SETQ2 must not be executing before an interrupt branch can happen"
+    behavior: "An interrupt branch cannot occur while SETQ/SETQ2 is executing"
 
 debugging:
   verification:

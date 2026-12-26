@@ -7,7 +7,7 @@ blocks:
     compile: not-code
     reason: "`syntax:` TEMPLATE: the words `method_name`, `parameters`, `return_variables`, `local_variables`, `statements` are placeholders for user parts (not names of anything), so the block is not a compilable statement; the page's concrete form is its `examples:` entry"
   - at: examples[0]
-    fp: "e28feaa01b04b3ce"
+    fp: "31ea2fc52feb6b70"
     compile: fragment
     wrap: spin2-top
     assumes: [configure_pin()->1/1]

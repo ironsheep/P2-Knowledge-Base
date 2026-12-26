@@ -19,11 +19,11 @@ blocks:
     compile: not-code
     reason: "short usage phrase (English, e.g. \"Mode-specific configuration\"), not code"
   - at: special_registers.pb_register.usage
-    fp: "ca3d33a8b2cb72a9"
+    fp: "2d8e97e4328770c1"
     compile: not-code
     reason: "short usage phrase (English, e.g. \"Mode-specific configuration\"), not code"
   - at: programming_examples.simple_interpreter.code
-    fp: "27e6d8a1158fa91b"
+    fp: "6252b4dca54564ce"
     compile: fragment
     wrap: pasm2-dat
     assumes: [bytecode_table, bytecode_ptr]

@@ -65,6 +65,7 @@ examples:
 notes:
   - "Requires {Spin2_v46} or later at the start of the source file; without it DEBUG(C_Z) is rejected: Expected an expression term"
   - "Compile with DEBUG enabled (pnut-ts -d)"
+  - "C_Z has no underscore form: DEBUG(C_Z_) does not compile"
   - "PNut-TS rejects DEBUG(C_Z) in PASM (a DAT block or inline ORG..END): Expected \"(\""
   - "In a Spin2 statement C_Z shows the interpreter's flags, not yours: the interpreter rewrites C and Z from the bytecode number at every bytecode it dispatches, so flags from an inline block or Spin2 code never survive to the DEBUG. Save them inside the block (WRC, WRZ into locals) and print the locals."
 
@@ -73,12 +74,13 @@ related:
   - language/spin2/constants/debug-mask.yaml
   - language/spin2/assembly-directives/org.yaml
   - language/spin2/constructs/inline_pasm.yaml
+  - language/pasm2/concepts/conditional_execution.yaml
 
 see_also:
   - "Debug formatters"
   - "Inline assembly"
   - "PASM2 flag operations"
 
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG section and version history v46; Spin2 interpreter v55 (SETQ #$1A1 before the XBYTE return, which writes the bytecode index bits to C and Z); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), XBYTE flag writing; CP-004"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG section and version history v46; Spin2 interpreter v55 (SETQ #$1A1 before the XBYTE return, which writes the bytecode index bits to C and Z); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), XBYTE flag writing; CP-004; PNut-TS v1.55.13 (DEBUG(C_Z_) is rejected: Expected an expression term)"
 
 oneliner: "Print C and Z in a Spin2 DEBUG statement (Spin2_v46); it shows the interpreter's flags, so save yours with WRC/WRZ"

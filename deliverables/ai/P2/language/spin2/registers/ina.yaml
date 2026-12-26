@@ -3,7 +3,8 @@ type: register
 category: "I/O Registers"
 description: |
   Input register A (pins 0-31): each bit is the pin's read state, or, in a smart pin mode, a flag from
-  the smart pin. A pin number used as the bit number must be 0..31; for P32-P63 use INB with pin-32.
+  the smart pin. %AAAA, %FFF and the %M pin mode can change what it carries.
+  A pin number used as the bit number must be 0..31; for P32-P63 use INB with pin-32.
 examples:
   - "button_state := INA.[button_pin]"
 address: "510"
@@ -11,4 +12,4 @@ access: "read"
 related:
   - language/spin2/registers/dira.yaml
   - language/spin2/registers/outa.yaml
-source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COG RAM, SPECIAL-PURPOSE REGISTERS (INA: input states for P31..P0), and SMART PINS (IN becomes a flag from the smart pin)"
+source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COG RAM, SPECIAL-PURPOSE REGISTERS (INA: input states for P31..P0), and SMART PINS (IN becomes a flag from the smart pin; the %AAAA and %FFF input selectors); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Mode Legend, p.24 (the %M pin modes)"

@@ -91,15 +91,25 @@ implementation_patterns:
         CONFIG_LONGS = MAX_RESOURCES * 3      ' pinInput, pinOutput, configuration
 
       VAR
+        LONG cogIdPlus1                        ' 0 = no cog started
         ' The driver reads activeCount and then CONFIG_LONGS longs: keep this order
         LONG activeCount
         LONG pinInput[MAX_RESOURCES]
         LONG pinOutput[MAX_RESOURCES]
         LONG configuration[MAX_RESOURCES]
 
-      PUB start() : ok
+      PUB start() : ok | id
+        stop()                                 ' a second start must not leave one cog running
         ' Fill the configuration first; ok is true when a cog was started
-        ok := coginit(COGEXEC_NEW, @driver, @activeCount) >= 0
+        id := coginit(COGEXEC_NEW, @driver, @activeCount)
+        if id >= 0                             ' < 0: no free cog
+          cogIdPlus1 := id + 1
+        ok := id >= 0
+
+      PUB stop()
+        if cogIdPlus1
+          cogstop(cogIdPlus1 - 1)
+          cogIdPlus1 := 0
 
       DAT
               org
@@ -118,6 +128,7 @@ examples:
     description: "Up to 8 serial ports (two shown) managed by a single cog, through the object's interface"
     example: |
       CON
+        _clkfreq = 200_000_000     ' baud rates are computed from clkfreq: use a crystal clock
         RX1 = 16
         TX1 = 17
         RX2 = 18
@@ -129,12 +140,17 @@ examples:
       PUB main() | port1, port2
         ' addPort(rxp, txp, mode, baudrate, txPullup): mode 0 is the object's MODE_NONE,
         ' pull-up 2 is the object's PU_3K3 -- both are constants of the object (serial.MODE_NONE, serial.PU_3K3)
+        ' isp_octoport_serial is not supplied here (OBEX 4257). addPort() returns a port handle
+        ' and is called before start(); start() returns cog+1 (less than 1: no cog);
+        ' txStr(handle, pStr) sends a string.
         port1 := serial.addPort(RX1, TX1, 0, 115200, 2)
         port2 := serial.addPort(RX2, TX2, 0, 9600, 2)
-        serial.start()
-        
+        if serial.start() < 1        ' no free cog
+          abort
+
         serial.txStr(port1, string("Hello Port 1"))
         serial.txStr(port2, string("Hello Port 2"))
+        repeat                       ' keep the program running
     
   multi_spi_manager:
     description: "Multiple SPI devices on shared bus"

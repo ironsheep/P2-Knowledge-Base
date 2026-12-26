@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: implementation_template
-    fp: "9deb8df95faac29b"
+    fp: "52a8a35e2625127c"
     compile: fragment
     wrap: spin2-top
     assumes: [port.start(3), port.rxcheck(0), port.tx(1)]

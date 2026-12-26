@@ -19,3 +19,8 @@ blocks:
     compile: fragment
     wrap: spin2-method
     assumes: [print_str()->0/1]
+  - at: examples[4].code
+    fp: "3e9887539a10e0be"
+    compile: fragment
+    wrap: spin2-method
+    assumes: [p]

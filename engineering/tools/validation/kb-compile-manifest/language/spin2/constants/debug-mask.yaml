@@ -13,12 +13,12 @@ blocks:
     fp: "5caf0378b8305b0c"
     compile: program
   - at: examples[2].code
-    fp: "131f746dfdffdef2"
+    fp: "6e6973710ec80442"
     compile: fragment
     wrap: spin2-top
     assumes: [do_work()->1/0]
   - at: examples[3].code
-    fp: "7ddb0bd9b7cc9666"
+    fp: "3ebc75e6cd1dc84f"
     compile: program
   - at: examples[4].code
     fp: "aec12d82f66934d5"
@@ -28,7 +28,6 @@ blocks:
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: debug_cogs_interaction.example
-    fp: "ce1dace1ce737f6a"
+    fp: "c9b4a6f394cdfb82"
     compile: fragment
     wrap: spin2-top
-    assumes: [stack]

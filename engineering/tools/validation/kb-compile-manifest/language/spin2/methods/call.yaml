@@ -12,6 +12,6 @@ blocks:
     wrap: spin2-method
     assumes: [input_data, output_buffer, process_data]
   - at: examples[2].code
-    fp: "2186d71dcacecaed"
+    fp: "a51dbdab52d4e2c5"
     compile: fragment
     wrap: spin2-top

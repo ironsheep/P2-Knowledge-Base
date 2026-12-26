@@ -10,7 +10,7 @@ selection_criteria:
     - "Two or more axes must follow a straight line or arrive together (XY table, plotter, arm)"
     - "The motor drivers take step and direction signals"
   avoid_when:
-    - "One motor, or motors that never need to agree: use language/spin2/patterns/applications/motor_controller.yaml for each"
+    - "One motor, or motors that never need to agree, where a simple drive is enough: language/spin2/patterns/applications/motor_controller.yaml has a servo pulse and a step-pin loop (one step pin, no direction pin, no ramp, returns only when the steps are done)"
     - "A robot that steers by its sensors: start from language/spin2/patterns/applications/robotics.yaml"
 
 implementation_template: |
@@ -99,15 +99,14 @@ implementation_template: |
     pinwrite(STEP_PINS, 0)
 
 design_rules:
-  - "Measure the time of one pass of the step loop with GETCT, and keep MAX_HZ below what it allows: when a pass is longer than the step period, WAITCT returns at once, the schedule falls behind, and the last steps run at full loop speed instead of ramping down."
-  - "To accept a stop command during a move, run the motion code in its own cog, have the loop read one stop long on each tick, and ramp down before stopping."
-  - "position[] holds the steps that were sent, and a stalled motor does not follow them: after a stall or a hard stop, home again, or add an encoder and compare."
+  - "If one pass of the step loop takes longer than the step period, WAITCT returns at once and the schedule falls behind; the steps after it, the ramp down included, run as fast as the loop until the schedule catches up. MAX_HZ must leave time for a whole pass; GETCT before and after a pass measures it."
+  - "move_to() returns only when the move is done, and reads no stop request."
+  - "position[] counts the steps sent, not where the motor is: the code reads no feedback, so after a stall it is wrong until home_all() runs again."
 
 anti_patterns:
   - "Stepping each axis at its own full speed toward its target -- the axes finish at different times and the path is not a straight line."
   - "Homing with no step limit -- a broken switch or a loose wire drives the axis into its end stop for ever."
-  - "Stepping two axes from two cogs with separate timers when they must stay in step -- put the step pins of one coordinated group in one cog."
-  - "Starting at the top step rate -- the motor can miss steps. Ramp up from a rate it can start at."
+  - "Starting at MAX_HZ -- START_HZ is the step rate the motor can start and stop at; this code ramps from START_HZ toward MAX_HZ."
 
 related:
   - language/spin2/patterns/applications/motor_controller.yaml

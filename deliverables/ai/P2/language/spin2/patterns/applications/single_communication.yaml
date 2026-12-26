@@ -11,7 +11,7 @@ selection_criteria:
     - "The host asks and this device answers"
   avoid_when:
     - "Two links to the same partner, for back-up or for different traffic: use language/spin2/patterns/applications/dual_communication.yaml"
-    - "Several nodes share the link: use language/spin2/patterns/applications/array_architecture.yaml (one master) or language/spin2/patterns/applications/multi_instance_coordination.yaml (equal nodes)"
+    - "Several nodes share the link (this template's frame carries no node address): use language/spin2/patterns/applications/array_architecture.yaml when this board is the one master, or language/spin2/patterns/applications/multi_instance_coordination.yaml when equal boards share a list of tasks"
 
 implementation_template: |
   ' "serial_port" is a placeholder for a buffered serial driver with these methods:
@@ -62,7 +62,7 @@ implementation_template: |
       if rx_count == FRAME_BYTES
         rx_count := 0
         if checksum(@rx_frame) == rx_frame[FRAME_BYTES - 1]
-          handle_frame()                    ' a bad frame gets no answer: the host sends it again
+          handle_frame()                    ' a bad frame gets no answer, so it is lost unless the host sends it again
 
   PRI handle_frame() | value
     link_up := true
@@ -71,7 +71,7 @@ implementation_template: |
     case rx_frame[1]
       CMD_PING: reply(CMD_PING, 0)
       CMD_SET:
-        setpoint := value                   ' check the range here before using it
+        setpoint := value                   ' stored as received: no range check
         reply(CMD_SET, setpoint)
       CMD_GET:  reply(CMD_GET, setpoint)
       other:    reply(RSP_REFUSED, rx_frame[1])
@@ -97,7 +97,7 @@ implementation_template: |
 anti_patterns:
   - "A receive call that waits for a byte inside the main loop -- the link timeout is never checked when the host goes silent."
   - "Testing the link timeout before any frame has arrived -- the time stamp is still 0, so the link counts as lost as soon as the timeout has passed since boot. Test it only while link_up is set."
-  - "Acting on a command before its length and checksum are known to be right."
+  - "Acting on a command early -- handle_frame() runs only when all seven bytes are in and the sum matches; until then rx_frame holds bytes not yet checked."
   - "Using P62 and P63 for this link in a -d build -- DEBUG output goes out on P62 and the debugger keeps the clock frequency in P63."
 
 notes:

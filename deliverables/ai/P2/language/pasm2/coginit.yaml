@@ -2,8 +2,8 @@ instruction: COGINIT
 syntax: COGINIT {#}Dest, {#}Src {WC}
 brief_description: Cog initialize
 category: Hub Control
-description: 'COGINIT starts a free cog, a free even/odd pair of cogs (which can share LUT RAM), or a named cog. Dest is %E_N_xVVV: E = D[5] (0 = load from hub, 1 = no load), N = D[4] (0 = the cog named by VVV, 1 = a free cog). A named cog is %E_0_0VVV, ids 0..7; ids 8..15 start nothing and C does not report it. For a free cog, D[0] = 1 asks for a pair. With E = 0 the cog loads registers $000..$1F7 from hub RAM at Src[19:0] and starts at register $000. With E = 1 nothing is loaded and it starts at Src[19:0] (register, LUT or hub address). All 32 bits of Src are written to the new cog''s PTRB. A SETQ just before COGINIT writes its 32-bit value to the new cog''s PTRA; without SETQ, PTRA is zero, and the executing cog''s Q is set to zero.'
-result: The target cog starts executing at Src, with PTRB = Src and PTRA = the SETQ value (or zero).
+description: 'COGINIT starts a free cog, a free even/odd pair of cogs (which can share LUT RAM), or a named cog. Dest is %E_N_xVVV: E = D[5] (0 = load from hub, 1 = no load), N = D[4] (0 = the cog named by VVV, 1 = a free cog). A named cog is %E_0_0VVV, ids 0..7; ids 8..15 start nothing and C does not report it. For a free cog, D[0] = 1 asks for a pair: a pair starts both cogs with the same code, PTRA and PTRB, and each reads COGID to take its role (even = lower, odd = upper). With E = 0 the cog loads registers $000..$1F7 from hub RAM at Src[19:0] and starts at register $000. With E = 1 nothing is loaded and it starts at Src[19:0] (register, LUT or hub address). All 32 bits of Src are written to the new cog''s PTRB. A SETQ just before COGINIT writes its 32-bit value to the new cog''s PTRA; without SETQ, PTRA is zero, and the executing cog''s Q is set to zero.'
+result: The target cog starts (at register $000 after loading from Src, or at Src with no load), with PTRB = Src and PTRA = the SETQ value (or zero).
 parameters:
 - Dest is the register or 9-bit literal describing the type of launch and possibly
   the ID of the desired cog to launch. If Dest is a register and WC is given, Dest
@@ -17,13 +17,12 @@ flags_affected:
 notes:
 - "Naming a cog that is running replaces its program. To require that a named cog be free, test it first with COGID id WC (C = 1 = running); COGID does not reserve it."
 - "A COGINIT of a cog that has already run resets DIR, OUT, C, Z, STALLI (to ALLOWI), the interrupt source selectors, the skip pattern and REP, and clears the INT, XRL, ATN and QMT event flags. It does not clear the hardware stack, LUT RAM, or the SE1..SE4, PAT, FBW, XMT, XFI and XRO flags: initialise what your code relies on."
-- "A launcher that must know when the new cog is running waits for a signal from it (a hub flag it sets, or its COGATN with WAITATN in the launcher); it does not count clocks."
 syntax_variants:
 - COGINIT {#}Dest, {#}Src {WC}
 timing:
   cycles: "2...9, +2 if result"
   type: variable
-  target_start_time: "The new cog starts after COGINIT completes, and a load from hub takes much longer than a no-load start. A launcher that must know when the new cog is running waits for a signal from it (a hub flag it sets, or its COGATN with WAITATN in the launcher), never a delay. A COGATN sent to the new cog before it has started is lost."
+  target_start_time: "The new cog starts after COGINIT completes, and a load from hub takes much longer than a no-load start. The attention flag is cleared when a cog starts, so a COGATN sent to the new cog before it is running is lost."
 encoding:  # [bits|write|c|z|clocks] See language/pasm2/concepts/instruction_encoding_key.yaml
 - bits: EEEE 1100111 CLI DDDDDDDDD SSSSSSSSS
   write: D if reg and WC
@@ -32,9 +31,11 @@ encoding:  # [bits|write|c|z|clocks] See language/pasm2/concepts/instruction_enc
   clocks: 2...9, +2 if result
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, COGINIT, pp.64-65; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STARTING AND STOPPING COGS (S, all 32 bits, is written into PTRB); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Hub Control instructions, p.41 (S[19:0] sets the hub startup address and PTRB of the cog); SETQ CONSIDERATIONS (COGINIT without a preceding SETQ sets Q to zero)"
 sources:
+  - "Cog pair roles: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), LUT RAM sharing (COGINIT starts an even/odd pair with the same parameters; the program differentiates between even and odd cogs)"
   - "PTRB, Src[19:0] and PTRA: P2 hardware verification, EF-126 and EF-127; named cog, failure values and D write: EF-297, EF-411, EF-429, EF-430"
-  - "State a restarted cog keeps or loses: P2 hardware verification, EF-113, EF-145, EF-149 and EF-216"
+  - "State a restarted cog keeps or loses: P2 hardware verification, EF-113, EF-145, EF-146, EF-149 and EF-216"
   - "Start time: P2 hardware verification, EF-217 (about 540 clocks with a full load, about 35 into hub execution; single-part values)"
+  - "Attention flag cleared on cog start: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (POLLATN/WAITATN event flag)"
 documentation_level: comprehensive
 last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'
@@ -66,6 +67,8 @@ examples:
     COGINIT #COGEXEC_NEW, addr       'same, with the named constant
 - code: |
     COGINIT #%1_1_0001, addr         'skip load, start a free pair of cogs at addr (for LUT RAM sharing)
+    ' A pair starts both cogs with the same code, PTRA and PTRB:
+    ' each reads COGID to take its role (even = lower, odd = upper)
 - code: |
     COGINIT #HUBEXEC_NEW_PAIR, addr  'same, with the named constant
 - code: |

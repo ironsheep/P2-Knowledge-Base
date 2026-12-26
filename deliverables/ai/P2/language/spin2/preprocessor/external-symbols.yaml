@@ -10,7 +10,8 @@ description: |
   without modifying source files. Options available:
   - -D: Define a symbol in every file of the compilation, presence only. Both compilers.
   - -U: Block a #PRAGMA EXPORTDEF of that symbol. PNut-TS only.
-  - -I: Add directories to the search path for #INCLUDE and OBJ files. PNut-TS only.
+  - -I: Add directories to the search path for #INCLUDE files and for the files named
+    in OBJ and DAT sections. PNut-TS only.
   Available in PNut/pnut-ts v48 and later compilers.
 
   A command-line symbol is DEFINED ONLY -- it carries no value. There is no
@@ -29,7 +30,8 @@ command_line_options:
     syntax: "-U symbol"
     description: >-
       PNut-TS only. Prevents a #PRAGMA EXPORTDEF of the named symbol from taking
-      effect, so the symbol stays private to the file that defined it. It does NOT
+      effect, so the symbol stays in the file that defined it and the files joined
+      to it by #INCLUDE. It does NOT
       undefine or prevent a symbol -- a source #DEFINE (or a -D) of that symbol
       remains fully in effect.
   - option: "-I"
@@ -169,9 +171,9 @@ examples:
       ' Using __DEBUG__ predefined symbol
       ' When compiled with debug enabled, __DEBUG__ is automatically defined
       
-      PUB log(p_msg)                  ' p_msg: address of a zero-terminated string
+      PUB log_msg(p_msg)              ' p_msg: address of a zero-terminated string
       #IFDEF __DEBUG__
-          debug(zstr(p_msg))
+          debug(zstr_(p_msg))
       #ELSE
           ' Silent in non-debug builds
       #ENDIF
@@ -221,7 +223,11 @@ examples:
       '     drivers/
       '       serial.spin2
 
-      ' In main.spin2:
+      ' In main.spin2 (execution starts at the top file's first PUB, so yours goes
+      ' above the includes):
+      PUB main()
+        repeat
+
       #INCLUDE "utils"     ' Found via -I ./common
       #INCLUDE "serial"    ' Found via -I ./drivers
 

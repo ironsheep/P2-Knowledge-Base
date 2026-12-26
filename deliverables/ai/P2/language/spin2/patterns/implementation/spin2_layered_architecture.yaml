@@ -3,6 +3,12 @@ when_use:
   - "Complex system organization"
   - "Clear abstraction levels"
 implementation: |
+  ' The child objects are not supplied. Each needs:
+  '   hal.initialize()            set up the hardware
+  '   hal.get_interface() : h     what the service layer needs to reach it
+  '   svc.configure(h)
+  '   svc.get_services() : s      what the application needs
+  '   app.run(s)                  the application
   OBJ
     '' Hardware Abstraction Layer
     hal : "hardware_layer"
@@ -15,12 +21,14 @@ implementation: |
     hal.initialize()
     svc.configure(hal.get_interface())
     app.run(svc.get_services())
+    repeat                      ' keep this cog, and any pins it drives, running
 resources:
   memory: "per layer overhead"
-  cogs: "distributed by layer"
+  cogs: "as many as the child objects start; this top file starts none"
 combines_with:
   - "framework_pattern"
   - "plugin_system"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, OBJ, PUB|PRI methods, TASKSTOP (a top-level return stops the last task and the cog); EF-105 (a stopped cog's pins)"
 
 see_also:
   - "Force 4 — altitude layering (the decomposition force this pattern realizes): p2kbArchAltitudeLayering"

@@ -44,7 +44,7 @@ pin_behavior:
   reset_state: "IN=0, output=0, Y=0"
   output_control: "Smart pin controls output directly"
   timing: "A WYPIN starts the train at the first base-period boundary after it, 1 to X[15:0] clocks later"
-  setup_order: "WRPIN and WXPIN while DIR is low, then raise DIR, then WYPIN: Y is zero during reset, so a count written while DIR is low starts nothing"
+  setup_order: "WRPIN and WXPIN while DIR is low, then raise DIR, then WYPIN: Y is zero during reset, so a count written while DIR is low starts nothing. PINSTART writes Y before it raises DIR, so its Yval is lost: pass 0 and issue WYPIN after PINSTART"
 
 # Complete Spin2 Example
 spin2_complete: |
@@ -178,4 +178,5 @@ related:
 sources:
   - "operation, x_register, y_register, in_flag, pin_behavior, special_cases: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%00100 pulse/cycle output)"
   - "pin_behavior.setup_order, examples (WYPIN after DIRH): EF-261"
+  - "pin_behavior.setup_order (PINSTART's Yval): Parallax Spin2 interpreter v55 (pinstart_ writes WYPIN before DIRH); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%00100 Y cleared in reset); EF-261"
   - "x_register.examples (1-0-0 order): EF-330; pin_behavior.timing: EF-333; z_register: EF-395, EF-409"

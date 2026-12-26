@@ -14,7 +14,7 @@ behavior:
   - "Unwinds the call stack to the nearest call made with the \\ trap operator"
   - "A value trap receives the ABORT value; bare ABORT gives 0"
   - "A trapped call that completes normally also gives 0 - its results never pass a trap"
-  - "If nothing traps it, the task stops (or the cog, if no other task runs in it); other cogs continue"
+  - "If nothing traps it, the task stops (and the cog, if it has no other task, running or halted); other cogs continue"
 
 examples:
   - description: "Simple abort"
@@ -39,12 +39,14 @@ trap_operator:
       handle_error(err)
 
 notes:
-  - "Use ABORT for error signaling, not normal flow"
-  - "Use non-zero abort codes - a trap cannot tell ABORT 0 from success"
-  - "Return data by pointer or VAR; a trap replaces the method's results with 0"
-  - "Trap below each cog/task top method - an untrapped ABORT stops it silently"
+  - "ABORT is intended for returning from deep call chains on an error, but it can be used for any purpose"
+  - "A trap cannot tell ABORT 0 from success"
+  - "Return data by pointer or VAR; a method's results do not pass a trap, which gives the ABORT value or 0"
+  - "A \\ trap on a call in the cog's or task's top method catches an ABORT from the called method and from anything that method calls; an untrapped one stops the cog or task"
 
 related:
   - language/spin2/constructs/abort.yaml
   - language/spin2/constructs/quit.yaml
   - language/spin2/keywords/RETURN.yaml
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, ABORT and Version History v47 (TASKSTOP); Parallax Spin2 Interpreter v55 (2026.05.07), aborth, launch_method and task_return_"

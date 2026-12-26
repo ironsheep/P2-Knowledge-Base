@@ -43,7 +43,7 @@ notes:
   - "Can be used in main loop for interrupt-like behavior"
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, or time a sequence with GETCT() before and after. The instructions of an ORG..END in-line PASM block run from cog registers at their PASM2 clock counts.
   underlying_pasm: "POLLATN"
   underlying_pasm_timing: "2 clocks (fixed)"
 sources:
@@ -51,6 +51,7 @@ sources:
   - "flag cleared at cog start: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), Events"
   - "returns: Parallax Propeller 2 Spin2 Language Documentation v55, POLLATN() (AtnFlag = -1 if ATN strobed or 0 if not strobed)"
   - "notes (a cog's own COGATN sets its flag): EF-099"
+  - "in-line PASM: Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG..END code is copied into cog registers and run there); clock counts: P2 Instructions v35 - Rev B/C Silicon"
 
 related:
   - language/spin2/methods/waitatn.yaml

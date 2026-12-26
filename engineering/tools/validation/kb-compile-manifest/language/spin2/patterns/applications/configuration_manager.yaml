@@ -3,7 +3,6 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: implementation
-    fp: "e14c33135079d78e"
+    fp: "4c021e653086a22e"
     compile: fragment
     wrap: spin2-top
-    assumes: [DEFAULT_BAUD=con, DEFAULT_PINS=con, validate_config()->1/0]

@@ -3,17 +3,13 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "f6d9cdcdfd9c1ebc"
-    compile: fragment
-    wrap: pasm2-dat
-    assumes: [rmode, tranp, spi_ck=con]
+    fp: "49e3a6e2e59ce2c7"
+    compile: program
   - at: examples[1].code
-    fp: "8a5db048cf7ab343"
-    compile: fragment
-    wrap: pasm2-dat
-    assumes: [bmode, spi_ck=con]
+    fp: "19db4f5e59983e63"
+    compile: program
   - at: examples[2].code
-    fp: "fdb2d5cf8414baba"
+    fp: "3b14b1a304dd4d3c"
     compile: fragment
     wrap: pasm2-dat
     assumes: [x, spi_ck=con, wmode]

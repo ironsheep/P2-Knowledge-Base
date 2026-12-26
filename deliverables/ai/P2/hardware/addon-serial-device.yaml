@@ -2,7 +2,6 @@ component: P2 Eval Serial Device Add-on Board
 part_number: "64006F"
 series: "P2 Eval Add-on Boards (#64006)"
 manufacturer: "Parallax Inc."
-status: "active_production"
 p2kb_key: "p2kbHwAddonSerialDevice"
 category: addon
 aliases:
@@ -48,9 +47,10 @@ signal_map:
     - {offset: 7, signal: "Red LED", direction: out, notes: "1 kOhm series resistor. Assert high to light."}
   usb_pin_pairing_note: >-
     Each channel's D-/D+ occupy an adjacent even/odd pin pair (offsets 2/3 and
-    4/5), which is the ordering the P2 USB smart-pin mode requires. WRPIN the USB
-    mode to both pins of the pair; WXPIN, which selects host or device, full or low
-    speed, and the baud rate, goes to the even pin.
+    4/5), which is the ordering the P2 USB smart-pin mode requires. WRPIN
+    P_USB_PAIR | P_OE (%1_11011_0) to both pins of the pair (without P_OE the
+    pair only listens); WXPIN, which selects host or device, full or low speed,
+    and the baud rate, goes to the even pin.
 
 usb_device_capabilities:
   ports:
@@ -73,11 +73,10 @@ advantages:
   - "Dual independent USB device ports"
   - "Visual activity feedback with two LEDs (red + blue) per port"
   - "Standard microUSB connectors"
-  - "Educational value for USB device development"
 
 limitations:
   - "Device mode only (not USB host)"
-  - "Requires complex USB device protocol implementation"
+  - "Requires a USB device protocol implementation in software"
   - "microUSB connectors (not USB-C)"
   - "Activity LEDs require manual control in software"
 
@@ -87,7 +86,6 @@ compatibility:
     conflicts: "Uses all 8 pins - check with other add-ons"
 
 educational:
-  complexity_level: "advanced"
   programming_requirements: "usb_protocol_stack"
   concepts_taught:
     - "USB device enumeration process"
@@ -103,6 +101,9 @@ educational:
     - "Real-time USB communication handling"
 
 source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Serial Device Add-on Board (#64006F), p.7"
+
+see_also:
+  - architecture/smart-pins/smart-pin-11011-usb-host-device.yaml
 
 availability:
   vendor: "Parallax Inc."

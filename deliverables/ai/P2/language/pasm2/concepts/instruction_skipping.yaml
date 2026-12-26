@@ -112,13 +112,13 @@ skip_behavior:
     REP_interaction:
       - "SKIP is fully compatible with REP: it only cancels instructions, so REP keeps accurate instruction counts"
       - "A SKIP pattern started before a REP loses one bit per instruction encountered, on every pass, so it does not repeat with the block; a SKIP inside the block starts its pattern again on each pass"
-      - "Keep SKIPF out of REP blocks unless every SKIPF pattern results in the same instruction count, which REP must be initiated with"
+      - "In a REP block in cog/LUT code, use SKIPF only if every pattern executes the same number of instructions in the block, and give REP that count, not the length of the code (not an @label)"
       - "End a SKIPF or EXECF pattern (all remaining bits 0) before a REP executes."
 
     branches_in_skipf_sequences:
       - "In a SKIPF or EXECF sequence in cog/LUT code, if the instruction after a CALL might be skipped, write the absolute form, CALL #\\address, or use a register. CALLPA and CALLPB have no absolute immediate form: give them a register. SKIP does not need this."
-      - "SKIPF works through all immediate-relative branches, the default for immediate branches in cog/LUT memory"
-      - "In a SKIPF or EXECF sequence, after an absolute-address branch other than a CALL (JMP #\\label, JMP register, or a RET that is not the return from a CALL made in the sequence) the first instruction executed after the branch must not be skipped; if it might be, end the pattern before the branch"
+      - "In a SKIPF or EXECF sequence in cog/LUT code, an immediate relative branch (other than CALL, CALLPA or CALLPB) lands on the first instruction the pattern keeps at or beyond the branch address. Relative is the default for immediate branches in cog/LUT memory"
+      - "In a SKIPF or EXECF sequence, after an absolute-address branch other than a CALL (JMP #\\label, JMP register, or a RET that is not the return from a CALL made in the sequence) the pattern must not skip the first instruction at the target; if it might, end the pattern before the branch"
 
     interrupts:
       - "Skipping only works outside of interrupt service routines (in main code)"
@@ -130,7 +130,7 @@ skip_behavior:
       - "REP_interaction (SKIPF and EXECF patterns with REP): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION SKIPPING ('SKIPF would only work with REP if all SKIPF patterns resulted in the same instruction counts, which REP would have to be initiated with')"
       - "branches_in_skipf_sequences (CALL/CALLPA/CALLPB absolute branch address): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION SKIPPING; bench-verified under XBYTE (a relative call # before a skipped instruction corrupted the VM, the absolute call #\\ ran it right), EF-092"
       - "branches_in_skipf_sequences (after an absolute-address branch): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION SKIPPING"
-      - "branches_in_skipf_sequences (the pattern shifts right by one bit per instruction encountered; SKIPF works through immediate-relative branches): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION SKIPPING (the pattern is shifted right by one bit for each instruction encountered; Special SKIPF Branching Rules)"
+      - "branches_in_skipf_sequences (the pattern shifts right by one bit per instruction encountered; where a relative branch other than a CALL lands): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION SKIPPING (the pattern is shifted right by one bit for each instruction encountered; Special SKIPF Branching Rules)"
       - "interrupts (ISR during a skipping sequence): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION SKIPPING"
 
 common_patterns:
@@ -188,7 +188,7 @@ limitations:
   - "SKIP/SKIPF patterns cover the next 32 instructions; EXECF's pattern is 22 bits"
   - "SKIPF and EXECF step over instructions only in cog/LUT memory; in hub execution SKIPF follows its pattern but acts as SKIP, at 2 clocks per skipped instruction"
   - "Skipping works only outside interrupt service routines"
-  - "SKIPF with REP only when every pattern gives the same instruction count"
+  - "SKIPF with REP only when every pattern gives the same instruction count, and REP is given that count"
 # Sources: limitations: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION SKIPPING (pattern sizes; cog/LUT only, hub exec reverts to SKIP; outside ISRs; SKIPF with REP)
 
 debugging:

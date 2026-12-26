@@ -84,7 +84,8 @@ examples:
       
       PUB setup()
           pinlow(PIN_LED)
-          pinfloat(PIN_BUTTON)
+          wrpin(PIN_BUTTON, P_HIGH_15K)   ' weak pull-up: button to ground
+          pinhigh(PIN_BUTTON)             ' the pull is live only while DIR is high
     description: "Fallback pin definitions with override capability"
     
   - code: |
@@ -123,6 +124,6 @@ see_also:
   - "Include guards"
   - "Default configurations"
 
-source: "Parallax Spin2 Documentation v55, version history, v48 entry (directives, 8 levels); CP-065 and the PNut-TS v1.55.13 Preprocessor page (nesting, unclosed-block report)"
+source: "Parallax Spin2 Documentation v55, version history, v48 entry (directives, 8 levels); CP-065 and the PNut-TS v1.55.13 Preprocessor page (nesting, unclosed-block report); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Mode Legend, p.24 (HHH 15 kOhm drive; DIR 0 is input, float)"
 
 oneliner: "Compile block if preprocessor symbol is NOT defined (v48+)"

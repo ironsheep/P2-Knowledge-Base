@@ -89,8 +89,8 @@ key_parameters:
   taskhalt_cont: "TASKHALT(id) pauses (state+stack preserved); TASKHALT(THISTASK) halts the caller and AUTO-YIELDS; TASKCONT(id) resumes where it left off. If every task is halted, the cog waits for an interrupt routine to un-halt one through TASKHLT"
   taskstop: "TASKSTOP(id)/TASKSTOP(THISTASK) frees the slot; a top-level return from a task method is an implicit TASKSTOP(THISTASK); the last task's return stops the cog"
   taskhlt_register: "TASKHLT @ $1CC, 32 halt bits in REVERSE order (bit 0 = task 31, bit 31 = task 0); read for a bulk bitmap, write to force halt/resume"
-  yield_cadence: "R2 YIELD_EVERY: yield too rarely -> the responsive task stutters; too often -> the computation slows. Tune to the needed responsiveness"
-  stacks: "each task gets its own stack (per-task @stack); size it for the deepest call chain — see P2AN006. Tasks share the cog's hub/register state; only stack + PC are per-task"
+  yield_cadence: "R2 YIELD_EVERY sets how many loop iterations the computation runs between the responsive task's turns: a larger value makes the responsive task wait longer, a smaller value adds more task switches to each pass."
+  stacks: "each task gets its own stack (per-task @stack); size it for the deepest call chain — see P2AN006. Tasks share the cog's hub/register state. Per task: its stack, execution position, object and VAR bases, and SEND and RECV pointers."
 
 prerequisites:
   - "Reading/writing Spin2 (methods, DAT/VAR, debug())"
@@ -105,9 +105,9 @@ gotchas:
   - flag: pitfall
     text: "Cooperative means voluntary: a loop path with no TASKNEXT() holds the cog forever the moment it is taken, starving every other task. Ensure every loop in every task reaches a yield."
   - flag: pitfall
-    text: "Do not yield mid-transaction. Finish a shared bus / multi-field update before TASKNEXT() or a sibling can interleave and corrupt it. This discipline is what keeps cooperative tasks lock-free."
+    text: "TASKNEXT() switches to the next unhalted task and later returns, so other tasks can run between the two points and can see or change shared data or a shared bus that this task has left half-updated."
   - flag: pitfall
-    text: "TASKHLT register bits are REVERSED (bit 0 = task 31, bit 31 = task 0). Use it only for bulk bitmaps; use TASKCHK(id) for a specific task's state."
+    text: "TASKHLT register bits are REVERSED (bit 0 = task 31, bit 31 = task 0). TASKCHK(id) returns one task's status: 0 free, 1 running, 2 halted."
   - flag: tip
     text: "The last job runs inline for free: launch N-1 tasks with TASKSPIN, then just CALL the final method — the calling task becomes it, using the cog's existing stack (no allocation)."
   - flag: tip
@@ -123,6 +123,7 @@ sources:
   - "Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Methods (the TASK method family TASKSPIN, TASKNEXT, TASKHALT, TASKCONT, TASKCHK, TASKID, TASKSTOP), Built-In Symbol for TASKSPIN() Usage (NEWTASK/THISTASK), and the TASKHLT register (halt bits for all tasks, in reverse order)"
   - "Parallax Spin2 Interpreter v55 (2026.05.07), Multitasking (taskhlt 'task halt bits': one register, 12 registers below the pasm-use registers at $1D8, i.e. $1CC)"
   - "Parallax Spin2 Interpreter v55 (2026.05.07), taskspin_ (saves the caller, makes the new task current and jumps to its method: the new task runs before the caller continues)"
+  - "Parallax Spin2 Interpreter v55 (2026.05.07), tasknexth (a task switch saves and restores eight longs: pbase, vbase, dbase, mrecv, msend, the execution address, dcall, x)"
   - "CP-082 (the TASK names need {Spin2_v47}; TASKWAIT is refused); CP-083 (where the directive may stand)"
 
 language_facts:

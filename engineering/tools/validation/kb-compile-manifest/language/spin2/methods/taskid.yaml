@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "0c0b1b535be2e85f"
+    fp: "a0deb74d1ac18b54"
     compile: fragment
     wrap: spin2-top
     assumes: [do_work()->1/0]

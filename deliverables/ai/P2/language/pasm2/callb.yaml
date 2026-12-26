@@ -19,11 +19,11 @@ flags_affected:
   C: With WC or WCZ (syntax 2), set to D[31]
   Z: With WZ or WCZ (syntax 2), set to D[30]
 timing:
-  cycles: '5...12 (cog/LUT) / 14...32 (hub-exec)'
+  cycles: '5...12 (cog/LUT, with the FIFO idle) / 14...32 (hub-exec)'
   type: variable
   notes: "Each count is 1 clock more if the stack long crosses a hub long boundary. A branch to a hub address that is not long-aligned can take one more clock: where timing matters, put ALIGNL before each hub branch target."
 notes:
-- "Set PTRB to free hub RAM first: each CALLB writes one long and adds 4 to PTRB, so this stack grows upward and is not limited to the 8 levels of the hardware stack."
+- "Each CALLB writes one long at PTRB and adds 4 to PTRB, so this stack grows upward through hub RAM from where PTRB points and is not limited to the 8 levels of the hardware stack."
 - "Return with RETB. C and Z are restored only by RETB with WC, WZ or WCZ."
 - "A taken CALLB inside a REP block cancels the REP."
 - "CALLB does not suspend a SKIP, SKIPF or EXECF pattern: the subroutine's instructions use up its bits and are skipped by them. Inside a skip sequence, call with CALL, CALLPA or CALLPB."

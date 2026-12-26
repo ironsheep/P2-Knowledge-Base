@@ -7,7 +7,7 @@ blocks:
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: critical_distinction_byte_vs_long.cog_lut.example
-    fp: "e4166f406ffcd340"
+    fp: "88bea60f04411e3e"
     compile: not-code
     reason: "memory-addressing note: 'COG address $10 means the 16th long' -- an English sentence, not code"
   - at: critical_distinction_byte_vs_long.hub.example
@@ -50,10 +50,10 @@ blocks:
     fp: "09a026f2db2554c4"
     compile: program
   - at: common_patterns.launch_cog.code
-    fp: "62dd6af62ea3e619"
+    fp: "63482b5b8d40fe8f"
     compile: program
   - at: common_patterns.shared_data.code
-    fp: "1b97aa3a9e3873dc"
+    fp: "2a454cc3f556d546"
     compile: fragment
     wrap: spin2-top
     with: ["common_patterns.launch_cog.code"]
@@ -72,7 +72,7 @@ blocks:
     compile: not-code
     reason: "English sentence with an inline instruction ('JMP #label uses cog-relative address'), not code"
   - at: org_vs_orgh_addressing.example
-    fp: "73d1c2fd4b14946d"
+    fp: "1969c06d1604ff83"
     compile: fragment
     wrap: spin2-top
   - at: address_arithmetic.size_calculation.example

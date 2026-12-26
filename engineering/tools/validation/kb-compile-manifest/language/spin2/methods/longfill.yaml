@@ -6,7 +6,7 @@ blocks:
     fp: "c4464fb07774a3f3"
     compile: program
   - at: examples[1].code
-    fp: "757efa5a318be5e4"
+    fp: "a4e330becd05c103"
     compile: program
   - at: examples[2].code
     fp: "71af3bd63ed64604"
@@ -20,17 +20,17 @@ blocks:
     fp: "f57c482cc5b8fa40"
     compile: program
   - at: memory_patterns.debug
-    fp: "a2a8ecb555621886"
+    fp: "d9e1e5b6221ed6fb"
     compile: fragment
     wrap: spin2-method
     assumes: [memory, count]
   - at: memory_patterns.cleared
-    fp: "155f341eb942c78e"
+    fp: "e0055d3d9b5dc15a"
     compile: fragment
     wrap: spin2-method
     assumes: [memory, count]
   - at: memory_patterns.invalid
-    fp: "11191516d0bd28a7"
+    fp: "ed2e09e50c3af9d7"
     compile: fragment
     wrap: spin2-method
     assumes: [memory, count]

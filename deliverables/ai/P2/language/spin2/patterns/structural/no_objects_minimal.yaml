@@ -1,5 +1,5 @@
 # No Objects Pattern - MINIMAL
-pattern_id: "no_objects"
+pattern_id: "no_objects_minimal"
 
 when_use:
   - "Self-contained utility/library"

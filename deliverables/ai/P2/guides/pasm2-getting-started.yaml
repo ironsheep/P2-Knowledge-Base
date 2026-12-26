@@ -69,7 +69,7 @@ file_structure:
     how_to_declare: "The clock is selected at compile time by declaring CON symbols in the following combinations. Declaring _xtlfreq with _xinfreq is rejected. The %CC_SS value is the clock-mode value the compiler derives, which is what the compiler constant clkmode_ carries and what HUBSET is invoked with."
     declaration_combinations:
       - con_symbols: "CON _clkfreq = 250_000_000, _errfreq = 0"
-        effect: "Selects XI/XO-crystal-plus-PLL mode, assumes 20 MHz crystal. The optimal PLL setting will be computed to achieve _clkfreq. Compilation fails if _clkfreq +/- _errfreq is unachievable."
+        effect: "Selects XI/XO-crystal-plus-PLL mode, assumes 20 MHz crystal. The optimal PLL setting will be computed to achieve _clkfreq. Compilation fails if _clkfreq +/- _errfreq is unachievable. A board with an oscillator rather than a crystal declares _xinfreq (see the module's hardware file)."
         hubset_cc_ss: "%10_11"
       - con_symbols: "CON _xtlfreq = 12_000_000, _clkfreq = 148_500_000, _errfreq = 150_000"
         effect: "Selects XI/XO-crystal-plus-PLL mode, along with frequencies. The optimal PLL setting will be computed to achieve _clkfreq. Compilation fails if _clkfreq +/- _errfreq is unachievable."
@@ -134,6 +134,7 @@ file_structure:
         - "ORG $100,$120 -- cog address = $100, cog limit = $120 (reg)"
         - "ORG $200 -- cog address = $200, cog limit = $400 (LUT, default limit)"
         - "ORG $300,$380 -- cog address = $300, cog limit = $380 (LUT)"
+      loads_nothing: "ORG sets only the assembly address; it loads nothing. Code at $200 and up must be copied to LUT (SETQ2 + RDLONG) before it is called: language/pasm2/org.yaml"
       no_symbol_before: "No symbol allowed before ORG."
       origin_step: "$ is the current origin, which steps by 1 with each cog-exec instruction."
       alignment: "In cog-exec mode, instructions force alignment to cog/LUT registers."
@@ -151,7 +152,7 @@ file_structure:
     matching_the_default: "A bare ORG has default cog limit $1F8: 504 longs from $000 assemble and the 505th is refused with 'Cog address exceeds limit'. FIT $1F8 is the check that matches a bare ORG."
     why_1F8: "Registers $1F8 through $1FF give mapped access to eight special-purpose functions (PTRA, PTRB, DIRA, DIRB, OUTA, OUTB, INA, INB) -- when specifying an address between $1F8 and $1FF, the PASM instruction accesses a special-purpose register, not just the underlying RAM. Registers $1F0 through $1F7 may either be used as general-purpose registers, or may be used as special-purpose registers (IJMP3/IRET3/IJMP2/IRET2/IJMP1/IRET1/PA/PB) if their associated functions are enabled."
     orgf: "ORGF $040 -- fill to cog address $040 with zeros (no symbol allowed before ORGF)."
-    res: "x RES 1 -- reserve 1 register, advance cog address by 1, don't advance hub address."
+    res: "x RES 1 -- reserve 1 register, advance cog address by 1, don't advance hub address. The program's image gives RES registers no values: write each one before reading it."
 
 instruction_format:
   basic_syntax:
@@ -215,16 +216,16 @@ register_model:
     INB: {address: "$1FF", role: "input states for P63..P32; also the debug interrupt return address"}
 
   lut_memory:
-    size: "512 longs of dual-port lookup RAM per cog, for code, streamer lookup, and variables"
+    size: "512 longs of dual-port lookup RAM per cog, for code, streamer lookup, and variables; in a cog running Spin2 only LUT $000..$00F is free"
     access: "RDLUT D,{#}S/P (3 clocks); WRLUT {#}D,{#}S/P (2 clocks)"
 
   hub_memory:
     size: "512 KB, shared by all cogs"
     access: "RDBYTE/RDWORD/RDLONG and WRBYTE/WRWORD/WRLONG"
-    timing: "RDLONG 9...16 clocks (cog exec) / 9...26 (hub exec); WRLONG 3...10 / 3...20"
+    timing: "RDLONG 9...16 clocks (cog exec, FIFO idle) / 9...26 (hub exec); WRLONG 3...10 / 3...20"
 
 core_instructions:
-  source: "P2 Instructions v35 - Rev B/C Silicon, rows by the sheet's `order` column: MOV 58, SETS 126, SETD 125, ADD 10, SUB 14, MUL 137, NEG 63, AND 50, OR 52, XOR 53, NOT 59, CMP 18, TEST 81, JMP 402, CALL 403, RET 319, DJNZ 169, TJZ 174, TJNZ 175, IF_Z 441, IF_NZ 426, IF_C 447, IF_NC 419, RDLONG 154, WRLONG 223, RDBYTE 152, WRBYTE 221, WAITX 266, GETCT 260 (hub timing cells carry the sheet's '*' = +1 if crossing a hub long; figures for 8 cogs). In the sheet, a `*` on a flag description means Z = (result == 0). GETCT WC caveat: EF-068 (cogs 4-7) and EF-079 (cogs 0-3 behave the same). Every example below compiles (pnut-ts)."
+  source: "P2 Instructions v35 - Rev B/C Silicon, rows by the sheet's `order` column: MOV 58, SETS 126, SETD 125, ADD 10, SUB 14, MUL 137, NEG 63, AND 50, OR 52, XOR 53, NOT 59, CMP 18, TEST 81, JMP 402, CALL 403, RET 319, DJNZ 169, TJZ 174, TJNZ 175, IF_Z 441, IF_NZ 426, IF_C 447, IF_NC 419, RDLONG 154, WRLONG 223, RDBYTE 152, WRBYTE 221, WAITX 266, GETCT 260 (hub timing cells carry the sheet's '*' = +1 if crossing a hub long; figures for 8 cogs). In the sheet, a `*` on a flag description means Z = (result == 0). GETCT WC caveat: EF-068 (cogs 4-7) and EF-079 (cogs 0-3 behave the same). RET flags: Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.153. SETQ adjacency: EF-135, EF-139. GETCT WC then GETCT: EF-292, EF-156; Parallax Propeller 2 Documentation v35 (Rev B/C silicon), INTERRUPTS. Hub read with the streamer pulling: EF-302. Oscillator boards: the Parallax P2-EC32MB and P2 Edge Module documentation. ORG loads nothing: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), assembler directives (ORG generates no data; RES reserves registers and generates no data). LUT $200 and up is loaded by SETQ2 + RDLONG: same document, FAST BLOCK MOVES. Free LUT in a cog running Spin2: Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE. Alternate local-label colon form and BYTE/WORD truncation: PNut-TS 1.55.13 compile."
   data_movement:
     MOV:
       syntax: "MOV  D,{#}S  {WC/WZ/WCZ}"
@@ -296,7 +297,7 @@ core_instructions:
       example: "CALL  #process_data"
     RET:
       syntax: "RET  {WC/WZ/WCZ}"
-      description: "Return by popping the stack (K). C = K[31], Z = K[30], PC = K[19:0]."
+      description: "Return by popping the stack (K): PC = K[19:0]. C and Z are restored (C = K[31], Z = K[30]) only when WC, WZ or WCZ is written."
       example: "RET"
     DJNZ:
       syntax: "DJNZ  D,{#}S"
@@ -320,11 +321,11 @@ core_instructions:
   hub_access:
     RDLONG:
       syntax: "RDLONG  D,{#}S/P  {WC/WZ/WCZ}"
-      description: "Read long from hub address {#}S/PTRx into D. C = MSB of long. A prior SETQ/SETQ2 makes it a cog/LUT block transfer. 9...16 clocks (cog exec), 9...26 (hub exec), +1 if the long crosses a hub long boundary; figures for an 8-cog P2."
+      description: "Read long from hub address {#}S/PTRx into D. C = MSB of long. A SETQ/SETQ2 directly before makes it a cog/LUT block transfer. 9...16 clocks (cog exec, FIFO idle), 9...26 (hub exec), +1 if the long crosses a hub long boundary; figures for an 8-cog P2."
       example: "RDLONG  value, PTRA++"
     WRLONG:
       syntax: "WRLONG  {#}D,{#}S/P"
-      description: "Write long in D[31:0] to hub address {#}S/PTRx. A prior SETQ/SETQ2 makes it a cog/LUT block transfer. 3...10 clocks (cog exec), 3...20 (hub exec), +1 if the long crosses a hub long boundary; figures for an 8-cog P2."
+      description: "Write long in D[31:0] to hub address {#}S/PTRx. A SETQ/SETQ2 directly before makes it a cog/LUT block transfer. 3...10 clocks (cog exec), 3...20 (hub exec), +1 if the long crosses a hub long boundary; figures for an 8-cog P2."
       example: "WRLONG  result, PTRA"
     RDBYTE:
       syntax: "RDBYTE  D,{#}S/P  {WC/WZ/WCZ}"
@@ -342,7 +343,7 @@ core_instructions:
       example: "WAITX  ##1000      ' waits 2 + D clocks"
     GETCT:
       syntax: "GETCT  D  {WC}"
-      description: "Get CT[31:0], or CT[63:32] with WC, into D. GETCT WC followed by GETCT gets the full 64-bit CT. CT = 0 on reset and increments on every clock. Cogs 0-3 and 4-7 each keep their own upper long, which advances only while a cog of that group is running when the lower long wraps; a cog started later in a group that missed wraps reads an upper long that is behind until its group runs through the next wrap."
+      description: "Get CT[31:0], or CT[63:32] with WC, into D. To read the full 64-bit CT, follow GETCT WC directly with GETCT: the upper long is read 2 clocks ahead to match, and no interrupt can come between. CT = 0 on reset and increments on every clock. Cogs 0-3 and 4-7 each keep their own upper long, which advances only while a cog of that group is running when the lower long wraps; a cog started later in a group that missed wraps reads an upper long that is behind until its group runs through the next wrap (erratum E3: architecture/silicon_errata.yaml)."
       example: "GETCT  timestamp"
 
 addressing_modes:
@@ -360,7 +361,7 @@ addressing_modes:
     
   pointer_with_auto_increment:
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), Random Access Interface"
-    step_size: "PTRx++ and PTRx-- add or subtract the access size: 1 for RDBYTE/WRBYTE, 2 for RDWORD/WRWORD, 4 for RDLONG/WRLONG. PTRx++[INDEX] and PTRx--[INDEX] step by INDEX times that size (INDEX 1..16)."
+    step_size: "PTRx++ and PTRx-- add or subtract the access size: 1 for RDBYTE/WRBYTE, 2 for RDWORD/WRWORD, 4 for RDLONG/WRLONG. PTRx++[INDEX] and PTRx--[INDEX] step by INDEX times that size (INDEX 1..16). A SETQ or SETQ2 block transfer is the exception: the index is replaced by the number of longs, so PTRx++ and PTRx-- move PTRx by the whole block (n*4): language/pasm2/concepts/setq_block_ops.yaml."
     PTRA_increment:
       syntax: "PTRA++"
       description: "Use PTRA, then increment"
@@ -440,6 +441,47 @@ inline_pasm2_in_spin2:
           GETCT   result
         END
 
+launching_a_cog:
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Symbols for COGINIT() Usage; Parallax Spin2 Interpreter v55 (2026.05.07), COGINIT bytecode routine; P2 hardware verification, EF-105 (a stopped cog's OUT and DIR no longer reach a pin), EF-120 (no free cog: $8000_000F)"
+  description: "Spin2 starts a PASM2 routine in its own cog with COGINIT. The third argument arrives in the new cog's PTRA. With COGEXEC_NEW the result is 0..7, the started cog's ID, or $8000_000F (bit 31 set) when no cog was free: < 0 tests for that. For a start in a cog you name, see language/spin2/methods/coginit.yaml."
+  example: |
+    CON
+      _clkfreq = 200_000_000
+      LED_PIN = 56                    ' set for your board: on a P2-EC32MB use 38 (its P56 is PSRAM CLK)
+
+    VAR
+      long params[2]                  ' read by the new cog through PTRA
+      long cog_plus_1                 ' cog ID + 1; 0 = not running
+
+    PUB main() | id
+      params[0] := LED_PIN
+      params[1] := clkfreq / 2        ' half a second, in clocks
+      id := coginit(COGEXEC_NEW, @entry, @params)
+      if id >= 0                      ' $8000_000F (below 0) = no cog free
+        cog_plus_1 := id + 1
+      waitms(5_000)
+      if cog_plus_1
+        cogstop(cog_plus_1 - 1)       ' the stopped cog no longer drives the pin
+        cog_plus_1 := 0
+      repeat                          ' keep this cog running
+
+    DAT
+                    org
+    entry           rdlong  pin, ptra++         ' PTRA = @params
+                    rdlong  period, ptra
+                    getct   target
+    .loop           drvh    pin
+                    addct1  target, period
+                    waitct1
+                    drvl    pin
+                    addct1  target, period
+                    waitct1
+                    jmp     #.loop
+
+    pin             res     1
+    period          res     1
+    target          res     1
+
 labels_and_symbols:
   overview: |
     PASM2 uses global and local labels for code organization. Local labels enable
@@ -458,6 +500,7 @@ labels_and_symbols:
 
   local_labels:
     syntax: ".labelname"
+    alternate: ":labelname (same scope; the dot form is the usual one)"
     scope: "Local to preceding global label only"
     reusable: "Same name can exist under different global labels"
     example: |
@@ -483,7 +526,7 @@ assembler_directives:
   source: "CP-045 (ORG $100 with no limit takes default limit $200); CP-054 (bare ORG: 504 longs from $000 assemble, the 505th is refused, so the default limit is $1F8); Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks (DAT symbols and data; ORG; FIT, cog; ORGH, FIT, hub; ORGH in Spin2+PASM vs PASM-only programs)"
   ORG:
     syntax: "ORG  {address{,limit}}"
-    description: "Set cog-exec mode. Bare ORG: cog address $000, cog limit $1F8 (both defaults); ORG $100: address $100, and PNut-TS applies a default limit of $200, so give the limit yourself; ORG $100,$120: address $100, limit $120."
+    description: "Set cog-exec mode. Bare ORG: cog address $000, cog limit $1F8 (both defaults); ORG $100: address $100, and PNut-TS applies a default limit of $200, so give the limit yourself; ORG $100,$120: address $100, limit $120. ORG sets only the assembly address; it loads nothing. Code at $200 and up must be copied to LUT (SETQ2 + RDLONG) before it is called (language/pasm2/org.yaml)."
     example: "ORG"
   ORGH:
     syntax: "ORGH  {origin{,limit}}"
@@ -494,7 +537,7 @@ assembler_directives:
     example: "FIT  $1F8"
   BYTE_WORD_LONG:
     syntax: "symbol  BYTE|WORD|LONG  value{, value...}"
-    description: "Emit byte, word or long data; a preceding symbol takes that size and points at the first value. Symbols without data take the size of the previous declaration."
+    description: "Emit byte, word or long data; a preceding symbol takes that size and points at the first value. Symbols without data take the size of the previous declaration. BYTE and WORD data keep the low 8 or 16 bits with no error; BYTEFIT and WORDFIT range-check."
     example: 'HexChrs  BYTE  "0123456789ABCDEF"'
 
 string_handling:
@@ -536,7 +579,7 @@ string_handling:
 debugging_support:
   overview: "DEBUG statements output runtime data to terminal during development"
   basic_example: |
-    DEBUG("Counter: ", UDEC(count))   ' PASM DEBUG statement: count is a cog register; takes effect only when the program is compiled with DEBUG enabled
+    DEBUG("Counter: ", UDEC_(count))   ' PASM DEBUG statement: count is a cog register; takes effect only when the program is compiled with DEBUG enabled
   see_also:
     pasm2_debug:
       key: p2kbPasm2Debug
@@ -550,7 +593,7 @@ critical_gotchas:
   items:
     - "Every instruction is one 32-bit long."
     - "An immediate #S or #D is 9 bits (0-511); ## instead of # makes the assembler insert an AUGS or AUGD that supplies the upper 23 bits, making it 32 bits."
-    - "Hub access costs more than cog/LUT access: RDLONG 9...16 clocks (cog exec) / 9...26 (hub exec); WRLONG 3...10 / 3...20; +1 if the long crosses a hub long boundary; figures for an 8-cog P2."
+    - "Hub access costs more than cog/LUT access: RDLONG 9...16 clocks (cog exec) / 9...26 (hub exec); WRLONG 3...10 / 3...20; +1 if the long crosses a hub long boundary; figures for an 8-cog P2. The cog-exec figures are with the FIFO idle: while the streamer is pulling data from hub through the FIFO, it can make a single RDLONG take longer (8 or 16 clocks at one long every 2 clocks)."
     - "PTRA++ uses PTRA and then adds; ++PTRA adds first and uses the new value."
     - "CALL pushes its return address onto the hardware stack and RET pops it. PA and PB are not CALL's return registers -- they serve CALLD-imm, CALLPA/CALLPB and LOC."
     - "CMP sets C on borrow: C = 1 means D < S, unsigned."
@@ -582,11 +625,11 @@ timing_considerations:
   instruction_timing:
     source: "P2 Instructions v35 Rev B/C Silicon, ADD/MOV/NOP rows (hub execution clocks: same as cog execution) and DJNZ/TJZ/TJNZ rows (2 or 4 in cog execution); Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, instruction-table Clocks column, p.31 (a value shown as 'x or y' is x if not branching and y if branching); Parallax Propeller 2 Documentation v35 (Rev B/C silicon), COGS (as little as two clock cycles when the pipeline is full), HUB EXECUTION and CORDIC Solver (results 55 clocks later); EF-128 (taken branch plus the next instruction); EF-150 (NOP and ADD in hub execution); EF-152, EF-153, EF-198 (hub branch to a cog or LUT target, branch clocks, alignment of the target)"
     most_instructions: "2 clock cycles (typical ALU ops, fixed)"
-    cog_branches: "4 clocks for a taken JMP/CALL/RET in cog or LUT execution; DJNZ and the TJ/IJ family take 2 when not taken, 4 when taken"
-    hub_access_reads: "9-16 clocks (cog) / 9-26 clocks (hub-exec) for RDLONG/RDWORD/RDBYTE"
+    cog_branches: "4 clocks for a taken JMP/CALL/RET from cog or LUT code to a cog or LUT target, 13...20 to a hub target; DJNZ and the TJ/IJ family take 2 when not taken, and when taken the same figure by target"
+    hub_access_reads: "9-16 clocks (cog, FIFO idle) / 9-26 clocks (hub-exec) for RDLONG/RDWORD/RDBYTE"
     hub_access_writes: "3-10 clocks (cog) / 3-20 clocks (hub-exec) for WRLONG/WRWORD/WRBYTE"
     after_branch: "A taken branch flushes the pipeline. In cog execution a taken JMP or TJZ and the 2-clock instruction after it take 6 clocks together."
-    hubexec_sequential: "In hub execution most instructions (ALU and NOP among them) take their cog-execution figure; hub reads and writes, hub branches and the stack instructions have their own (RDBYTE/RDWORD/RDLONG 9...26, WRBYTE/WRWORD/WRLONG 3...20, JMP/CALL/RET/CALLD to a hub address 13...20, CALLA/CALLB 14...32, RETA/RETB 20...40), and the FIFO instructions cannot be used."
+    hubexec_sequential: "In hub execution most instructions (ALU, NOP, PUSH and POP among them) take their cog-execution figure; hub reads and writes (PUSHA/POPA among them) and hub branches (CALLA and RETA among them) have their own (RDBYTE/RDWORD/RDLONG 9...26, WRBYTE/WRWORD/WRLONG 3...20, JMP/CALL/RET/CALLD to a hub address 13...20, CALLA/CALLB 14...32, RETA/RETB 20...40), and the FIFO instructions cannot be used."
     hubexec_branch: "13...20 clocks for a taken JMP/CALL/RET to a hub address (2, or 13...20, for DJNZ and the TJ/IJ family). A JMP #\\ or CALLD from hub to a cog or LUT address takes 4. Where timing matters, put ALIGNL before each hub branch target: a target that is not long-aligned can take one more clock."
     multiply: "MUL 2 clocks; QMUL via the CORDIC: 2...9 clocks to issue, the result 55 clocks later (a 54-stage pipeline), read with GETQX/GETQY, which wait for it"
     
@@ -601,7 +644,7 @@ timing_considerations:
   clock_counting:
     source: "P2 Instructions v35 - Rev B/C Silicon, WAITX and GETCT rows; EF-035 (a back-to-back GETCT pair reads 2)"
     WAITX: "Waits 2 + D clocks"
-    GETCT: "Reads the lower 32 bits of the 64-bit system counter (the upper 32 with WC)"
+    GETCT: "Reads the lower 32 bits of the 64-bit system counter (the upper 32 with WC; for the upper long see erratum E3, architecture/silicon_errata.yaml)"
     example: |
       GETCT    start_time
       ' Code to measure
@@ -637,6 +680,10 @@ related:
   - language/pasm2/waitx.yaml
   - language/pasm2/getct.yaml
   - language/spin2/integration/spin2-pasm2-integration.yaml
+  - language/pasm2/org.yaml
+  - language/pasm2/coginit.yaml
+  - language/spin2/methods/coginit.yaml
+  - architecture/silicon_errata.yaml
 
 see_also:
   - language/pasm2/special-registers.yaml

@@ -39,7 +39,7 @@ blocks:
     fp: "06bf94a48ede360c"
     compile: program
   - at: parameter_handling.default_values
-    fp: "d3da05e803ede5e4"
+    fp: "41ede80ad7251759"
     compile: fragment
     wrap: spin2-top
     assumes: [OUTPUT=con, NO_PULL=con]
@@ -105,3 +105,15 @@ blocks:
     fp: "bb915db3d7d6f74a"
     compile: not-code
     reason: "prose sentence (`PUB methods can contain inline PASM2:`) followed by a code excerpt; mixed prose + excerpt, not one compilable unit"
+  - at: pitfalls[2].wrong
+    fp: "107a1b7241de18f8"
+    compile: never
+    wrap: spin2-top
+    reason: "teaches the compile error: a call's result cannot be followed by another call; the page pairs it with the corrected form"
+    fails_at: 4
+    assumes: [a.first(0), a.second(0)]
+  - at: pitfalls[2].correct
+    fp: "862c35d76ee1f5ba"
+    compile: fragment
+    wrap: spin2-top
+    assumes: [a.first(0), a.second(0)]

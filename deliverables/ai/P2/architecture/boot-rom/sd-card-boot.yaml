@@ -11,6 +11,9 @@ description: |
   it when P60 is pulled up (a fitted card supplies the pull-up), P59 is not
   pulled up, and no program was loaded from flash. If it fails, the ROM opens
   a 60 s serial window (P59 floating) or shuts down (P59 pulled down).
+  Choosing between boot sources: SPI flash gives fast boot; a microSD card is
+  removable, so the program can be changed by changing the card or its file.
+source: "Boot-source comparison: Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Boot Up, p.11 (fast booting from a connected SPI-based flash chip); Parallax P2 Edge Module documentation, microSD card socket (removable microSD cards store code run at start-up)"
 
 # When this path is taken
 boot_pattern_trigger:
@@ -71,7 +74,7 @@ sequence:
   step_6: "Floats P58-P61"
   step_7: "Copies 496 longs from hub $00000 into cog $000-$1EF of the cog it is running in, and executes JMP #$000 (not COGINIT)"
   state_at_start: "PTRA and PTRB are not set, unlike after COGINIT, so the program must load them itself before using them. The clock is RCFAST."
-  load_errors: "The ROM verifies no checksum on the file, ignores the card's data CRC, does not notice a sector that fails to read, and still runs what is in hub RAM. A program that needs protection must check its own image."
+  load_errors: "The ROM verifies no checksum on the file, ignores the card's data CRC, does not notice a sector that fails to read, and still runs what is in hub RAM, so a damaged image runs."
 
 # Fallback behavior
 fallback:

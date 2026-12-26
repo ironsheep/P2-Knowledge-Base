@@ -8,7 +8,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [hub_buffer=con, count, data]
   - at: examples.parameter_passing.code
-    fp: "9306552855b63b2d"
+    fp: "b932022dd8dabae4"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [param_block=con, entry_point=con, param1, param2]
+    assumes: [param_block, entry_point, param1, param2]

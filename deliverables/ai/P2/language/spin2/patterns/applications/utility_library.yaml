@@ -13,11 +13,15 @@ implementation: |
     result := min(max(val, low), high)
     
   PUB map(val, in_min, in_max, out_min, out_max) : result
+    ' * keeps the low 32 bits of the product and / is a signed divide: choose ranges to suit
+    if in_max == in_min
+      return out_min
     result := (val-in_min)*(out_max-out_min)/(in_max-in_min)+out_min
 notes:
   - "constrain() in one expression: result := val #> low <# high (#> raises val to at least low, <# caps it at high)"
 resources:
-  memory: "minimal"
+  memory: "no VAR or DAT storage"
   cogs: 0
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators (ternary; signed * and /; #> and <#)"
 # Note: This utility pattern can be combined with any application pattern
 # No specific combines_with references needed

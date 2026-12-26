@@ -43,9 +43,12 @@ examples:
     
   - code: |
       {Spin2_v51}                              ' REQUIRED directive
-      PUB half_life_decay(initial, half_life, time) : remaining
+      PUB half_life_decay(initial, half_life, time) : remaining | e
         ' Exponential decay: N = N0 * e^(-λt) where λ = ln(2)/half_life
-        remaining := initial *. EXP(-0.693147 *. time /. half_life)
+        e := -0.693147 *. time /. half_life
+        if e <. -87.0                        ' decayed away: remaining is 0.0
+          return 0.0
+        remaining := initial *. EXP(e)
     description: "Radioactive decay calculation"
     
   - code: |

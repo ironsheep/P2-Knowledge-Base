@@ -4,10 +4,9 @@ category: "domain_patterns"
 selection_criteria:
   use_when:
     - Building autonomous mobile robots
-    - Creating robotic manipulation systems
-    - Implementing servo/motor control systems
-    - Developing sensor fusion for navigation
-    - Building multi-degree-of-freedom systems
+    - Running a behavior state machine over sensor updates
+    - Driving a differential-drive robot toward a target with proportional control
+    - Switching between move, turn and avoid behaviors
   avoid_when:
     - Simple single-motor applications
     - No feedback control required
@@ -16,17 +15,12 @@ selection_criteria:
 
 structural_signature:
   motion_control:
-    - "Multi-motor coordination"
-    - "Servo positioning systems"
-    - "Speed and acceleration control"
+    - "Proportional control of the two differential-drive motor speeds"
   sensor_integration:
-    - "Encoder feedback processing"
-    - "IMU data fusion"
-    - "Vision/distance sensors"
+    - "Obstacle distance read from a sonar object"
   behavior_systems:
-    - "State machine behaviors"
-    - "Path planning algorithms"
-    - "Obstacle avoidance logic"
+    - "State machine behaviors: idle, move, turn, avoid"
+    - "Obstacle avoidance by turning away"
 
 implementation_template: |
   ' Skeleton, not a complete program: supply the child objects, the STATE_*,
@@ -35,7 +29,7 @@ implementation_template: |
     motors       : "motor_controller"
     encoders     : "encoder_reader"
     imu          : "imu_sensor"
-    sonar        : "ultrasonic_sensor"
+    sonar        : "ultrasonic_sensor"   ' sonar.read_distance() : distance, in the units of SAFE_DISTANCE
     
   VAR
     long robot_state

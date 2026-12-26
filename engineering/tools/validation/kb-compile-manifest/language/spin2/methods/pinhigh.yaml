@@ -19,5 +19,9 @@ blocks:
     compile: fragment
     wrap: spin2-method
   - at: examples[3].code
-    fp: "1816eaefdfaedec4"
+    fp: "030f83fc1e90c0c8"
     compile: program
+  - at: parameters[0].description
+    fp: "f2eaf5db6ec39b1d"
+    compile: not-code
+    reason: "YAML parameter description prose (English sentences), not code"

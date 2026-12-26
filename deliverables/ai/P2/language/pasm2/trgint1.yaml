@@ -15,7 +15,8 @@ description: >-
   until ALLOWI.
 notes:
 - "Set IJMP1 to the ISR before TRGINT1."
-- "In main code the next instruction runs before the ISR starts: do not expect the ISR at the very next instruction."
+- "In main code the instruction after TRGINT1 runs before the ISR starts: do not expect the ISR at the very next instruction."
+- "In a cog running Spin2, an interrupt routine stays in cog registers $000..$11F. The interpreter uses PA, PB, PTRA and PTRB and reads its bytecodes through the hub FIFO, and an interrupt saves none of them: a routine that leaves PA, PB, PTRA or PTRB changed, or that uses the FIFO, changes what the interpreter is working with."
 flags_affected:
   C: No effect
   Z: No effect
@@ -25,6 +26,7 @@ sources:
   - "P2 Instructions v35 - Rev B/C Silicon, row 304 (Trigger INT1, regardless of STALLI mode)"
   - "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Interrupt Instructions, p.44 (Trigger INT1, regardless of STALLI mode)"
   - "One more instruction runs before the ISR: P2 hardware verification, EF-153"
+  - "notes (interrupt routine in a Spin2 cog): Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE and CALLING PASM FROM SPIN2 (interrupt code in $000..$11F); Parallax Spin2 Interpreter v55 (bytecodes read through the FIFO with RDFAST; PA, PB, PTRA and PTRB in use)"
 documentation_level: enhanced
 syntax_variants:
 - TRGINT1
@@ -33,3 +35,4 @@ category: Interrupt
 oneliner: Trigger INT1; with STALLI active the branch waits for ALLOWI
 related:
   - architecture/interrupts.yaml
+  - language/spin2/registers/ijmp1.yaml

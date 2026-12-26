@@ -26,7 +26,7 @@ description: |
   to pins and DACs. It can also capture pin and ADC readings to hub RAM and
   perform Goertzel computations. A numerically-controlled oscillator (NCO) times
   its operation.
-source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER (the introduction, the NCO paragraph, the command-buffer paragraph, the four DAC output channels, the mode table and the count paragraphs); DDS/Goertzel (the mode paragraph and the 9-bit lookup RAM location); Digital Video Output (DVI/HDMI)"
+source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER (the introduction, the NCO paragraph, the command-buffer paragraph, the four DAC output channels, the mode table and the count paragraphs); DDS/Goertzel (the mode paragraph and the 9-bit lookup RAM location); Digital Video Output (DVI/HDMI); hub_fifo (RDLONG beside a streaming FIFO): EF-302"
 
 # What the streamer does
 capabilities:
@@ -49,7 +49,7 @@ resources_per_cog:
   dac_channels: "Four DAC output channels, X0, X1, X2 and X3, which can selectively override the four SETDACS values on a per-DAC basis"
   goertzel: "One Goertzel analyzer, with sine and cosine accumulators"
   lut_access: "Reads the cog's lookup RAM in the LUT modes and, at a 9-bit location, in DDS/Goertzel mode"
-  hub_fifo: "Hub RAM transfers go through the cog's hub FIFO interface, which is established by a RDFAST or WRFAST executed from cog or lookup RAM. The FIFO interface can be used for only one of hub execution, streamer use or software use (the RFxxxx/WFxxxx instructions) at a time."
+  hub_fifo: "Hub RAM transfers go through the cog's hub FIFO interface, which is established by a RDFAST or WRFAST executed from cog or lookup RAM. The FIFO interface can be used for only one of hub execution, streamer use or software use (the RFxxxx/WFxxxx instructions) at a time. RDLONG timing figures are with the FIFO idle: while the streamer is pulling data from hub through the FIFO, it can make a single RDLONG take longer (8 or 16 clocks at one long every 2 clocks). A SETQ block also takes longer then. Clocks with the FIFO idle: language/pasm2/rdlong.yaml, architecture/hub.yaml and, for blocks, language/pasm2/concepts/setq_block_ops.yaml (performance)."
 
 # Data flow paths (which mode categories to use)
 data_paths:
@@ -108,7 +108,7 @@ instructions:
   XSTOP:
     syntax: "XSTOP"
     purpose: "Stop immediately"
-    note: "Alias for XINIT #0,#0. Also the way a PERPETUAL command ends — see count_field. Do not WAITXFI after it: on an idle streamer it raises no XFI."
+    note: "Alias for XINIT #0,#0. Also the way a PERPETUAL command ends — see count_field. Do not wait for XFI after XSTOP, or after any other XINIT with a count of 0: on an idle streamer do not count on it to set the flag."
     details: language/pasm2/xstop.yaml
 
   GETXACC:
@@ -175,6 +175,7 @@ usage_pattern:
     setxfrq ##frequency_value
     
     ' 3. Start streaming
+    drvl    #16 ADDPINS 7          ' for commands that drive pins: set DIR on the command's pin group (here P16..P23)
     xinit   ##mode_command, #0
     
     ' 4. Chain additional commands
@@ -201,11 +202,11 @@ debug_interaction:
 
 # Events generated
 events:
-  EVENT_XMT: "The streamer took an XCONT or XZERO command, so another can be given (event 10). A lone XINIT, an idle streamer and an empty command buffer do not set it. An XINIT given while a command is still buffered sets it."
-  EVENT_XFI: "The streamer ran out of commands (event 11). XSTOP on an idle streamer raises none."
+  EVENT_XMT: "The streamer took an XCONT or XZERO command, so another can be given (event 10). Do not count on a lone XINIT, an idle streamer or an empty command buffer to set it; issue an XCONT or XZERO before relying on it. An XINIT given while a command is still buffered sets it."
+  EVENT_XFI: "The streamer ran out of commands (event 11). On an idle streamer do not count on XSTOP to set it; do not wait for XFI after XSTOP, or after any other XINIT with a count of 0."
   EVENT_XRO: "NCO rollover occurred (event 12)"
   EVENT_XRL: "Read LUT address $1FF (event 13)"
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (the streamer event flags and their numbers 10-13); Parallax Propeller 2 Spin2 Language Documentation v55, event symbols (EVENT_XMT, EVENT_XFI, EVENT_XRO, EVENT_XRL); EF-195, EF-196 (XMT), EF-327, EF-375 (no XFI from a stop on an idle streamer)"
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (the streamer event flags and their numbers 10-13); Parallax Propeller 2 Spin2 Language Documentation v55, event symbols (EVENT_XMT, EVENT_XFI, EVENT_XRO, EVENT_XRL); EF-195, EF-196, EF-328 (XMT), EF-327, EF-375 (no XFI from a stop on an idle streamer)"
 
 anti_patterns:
   ffff_as_a_count:

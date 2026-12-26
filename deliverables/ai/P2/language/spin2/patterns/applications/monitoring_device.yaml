@@ -3,16 +3,17 @@ category: "domain_patterns"
 description: |
   Samples several sensor channels at a fixed interval, logs every sample, compares each channel
   with its limits, and reports on a slower interval -- or at once when an alarm or a sensor
-  fault starts or ends. One cog and one loop are enough while every call in it returns soon.
+  fault starts or ends. It runs in one cog and one loop: while a call in it has not returned, no
+  sample is taken.
 
 selection_criteria:
   use_when:
     - "Several slowly changing quantities must be sampled, logged and checked against limits"
     - "Someone must be told when a limit is crossed or a sensor stops answering"
   avoid_when:
-    - "One sensor only: use language/spin2/patterns/applications/sensor_reader.yaml"
+    - "One sensor, only read and smoothed, with no limits, log or report: use language/spin2/patterns/applications/sensor_reader.yaml"
     - "Samples only need storing, with no alarms: use language/spin2/patterns/applications/data_logger.yaml"
-    - "The readings steer an output in real time: give that control loop its own cog, and let this pattern watch it"
+    - "The readings steer an output in real time: this loop samples once every SAMPLE_PERIOD_MS and also waits for storage and reporting, so it is not a control loop"
 
 implementation_template: |
   ' "sensor_set", "record_store" and "status_link" are placeholders for your own objects:
@@ -70,7 +71,7 @@ implementation_template: |
       alarms.[ch] := 0                          ' clears only when well inside the limits
 
 anti_patterns:
-  - "Limits kept in VAR and never set -- VAR starts at zero, so every reading above 0 is an alarm. Put default limits in DAT or CON."
+  - "Limits kept in VAR and never set -- VAR starts at zero, so check_limits() takes every reading other than 0 as an alarm. This template keeps its limits in DAT."
   - "One threshold for both raising and clearing an alarm -- a reading that hovers at the limit reports again and again. Clear it a hysteresis band inside the limit."
   - "WAITMS(interval) after the work -- each period becomes the interval plus the work time."
   - "Logging a failed read as if it were a value -- carry a fault bit beside the readings."

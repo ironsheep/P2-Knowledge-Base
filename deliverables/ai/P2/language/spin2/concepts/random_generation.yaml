@@ -25,7 +25,7 @@ getrnd_vs_xoro32_operator:
     - aspect: "Seeding"
       getrnd: "Not required (the boot ROM seeds the generator)"
       prng: "Required: start the variable at a non-zero value (a zero state is absorbing)"
-  timing: "A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work."
+  timing: "A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, or time a sequence with GETCT() before and after. The instructions of an ORG..END in-line PASM block run from cog registers at their PASM2 clock counts."
 
 xoro32_algorithm:
   description: |
@@ -137,7 +137,7 @@ common_patterns:
 
 seeding_strategies:
   - strategy: "hardware_seed"
-    description: "Seed from GETRND - a different sequence on each run"
+    description: "Seed from GETRND, whose generator is seeded on boot with thermal noise: the seed is random, not fixed by the program"
     code: |
       VAR
         LONG prng_state
@@ -226,6 +226,7 @@ sources:
   - "Parallax Propeller 2 Spin2 Language Documentation v55, Math Methods (GETRND)"
   - "EF-101 (the zero state is absorbing for ?? and XORO32); EF-168 (XORO32: two xoroshiro32++ [13,5,10,9] steps, state and result halves); EF-169 (?? on a long returns XORO32's 32-bit result and leaves its new state)"
   - "?? on a variable: Parallax Spin2 Interpreter v55 (2026.05.07), XORO32 then copy; call duration: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), THE COG -to- HUB RAM INTERFACE; P2 Instructions v35, RDLONG"
+  - "Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG..END code is loaded into cog registers and runs from them)"
 
 related:
   - language/spin2/methods/getrnd.yaml

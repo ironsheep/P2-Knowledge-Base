@@ -32,7 +32,7 @@ y_register:
   note: "Y=2 creates one complete cycle"
   y_zero: "Y=0 leaves the pin idle (no transitions). It does NOT generate a continuous wave -- for a free-running square wave use an NCO mode (%00110/%00111)."
 
-z_register: "RDPIN and RQPIN read $0000_0001 with C = 0 after a train and with no train, so they give no count; IN, not Z, signals that the train is complete"
+z_register: "RDPIN and RQPIN read $0000_0001 with C = 0 after a train, so they give no count; before a train a result left by an earlier mode can still be there. IN, not Z, signals that the train is complete"
 
 in_flag: "Raised when Y transitions complete"
 
@@ -186,5 +186,5 @@ related:
 sources:
   - "operation, x_register, y_register, in_flag, pin_behavior, base_period_counter: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%00101 transition output)"
   - "init_order (Y write after enable): EF-011"
-  - "pin_behavior.timing: EF-333; z_register: EF-338"
+  - "pin_behavior.timing: EF-333; z_register: EF-338, EF-399 (a result outlives a change of mode until the new mode's first event)"
   - "y_register.y_zero (Y = 0 leaves the pin idle): EF-010"

@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: usage_example
-    fp: "9c6669cbcd398fa6"
+    fp: "d0e78686826b248c"
     compile: fragment
     wrap: spin2-method
     assumes: [mode, base]

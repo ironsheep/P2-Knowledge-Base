@@ -27,6 +27,7 @@ usage_contexts:
   - context: "DAT data"
     syntax: "label BYTE data{[count]}{, data{[count]}...}"
     example: 'myStr BYTE "Hello", 0'
+    note: "DAT BYTE data keeps the low 8 bits with no error; BYTEFIT range-checks"
   - context: "Memory access"
     syntax: "BYTE[address] or BYTE[base][index]"
     example: "val := BYTE[$1000]"
@@ -57,7 +58,8 @@ examples:
 
 notes:
   - "Size: 8 bits (1 byte)"
-  - "Default type is LONG if no type specifier given"
+  - "A BYTE reads as 0..255 (zero-extended); for a signed value use value SIGNX 7"
+  - "Default type is LONG if no type specifier given, except in DAT (language/spin2/concepts/type-propagation.yaml)"
   - "Aim a ^BYTE pointer with brackets: [ptr] := @var. Without them, ptr := @var writes the byte the pointer already points to"
   - "BYTE struct members may carry named bitfields (bits 0..7), and a STRUCT may contain a single nameless BYTE member. See language/spin2/concepts/struct-bitfields.yaml"
 
@@ -73,4 +75,4 @@ related:
   - language/spin2/concepts/struct-bitfields.yaml
 
 oneliner: "8-bit data type used for declarations, memory access, pointers, and data constructors"
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, VAR Blocks, PUB and PRI Blocks, Variables (size overrides), String Methods (BYTE(...) returns an address), DAT Blocks (BYTE data in DAT; BYTE 100[64] repeat form); STRUCT directive: CP-082; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), assembler directives (BYTE data{[count]}{,data{[count]}...})"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, VAR Blocks, PUB and PRI Blocks, Variables (size overrides), String Methods (BYTE(...) returns an address), DAT Blocks (BYTE data in DAT; BYTE 100[64] repeat form); STRUCT directive: CP-082; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), assembler directives (BYTE data{[count]}{,data{[count]}...}); P2 Instructions v35 - Rev B/C Silicon, RDBYTE (zero-extended); compile check (DAT BYTE truncation)"

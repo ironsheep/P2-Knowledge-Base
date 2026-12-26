@@ -98,23 +98,19 @@ anti_patterns:
 
 when_to_use:
   lookup_is_best:
-    - "Index-to-value mapping with small, fixed list"
+    - "Index-to-value mapping"
     - "Need inline expression (no separate data structure)"
-    - "List is small"
   use_case_instead:
     - "Complex logic per case (need code execution)"
     - "Non-sequential indices"
   use_array_instead:
-    - "Large number of values"
-    - "Values change at runtime"
-    - "Need random access by computed index"
+    - "Values stored and changed by index at run time"
 
 notes:
   - "Index is 1-based (1 = first item)"
   - "Returns 0 if index < 1 or > count"
   - "Supports ranges with .. operator"
   - "Values and range ends may be constants, variables or expressions; they are evaluated at run time"
-  - "Suited to small lookup tables"
   - "For 0-based indexing, use LOOKUPZ"
   - "Inverse operation: LOOKDOWN (find index of value)"
 

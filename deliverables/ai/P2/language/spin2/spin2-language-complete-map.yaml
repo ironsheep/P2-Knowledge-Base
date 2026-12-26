@@ -64,8 +64,9 @@ spin2_language_complete_map:
     special_symbols:
       directory: "language/spin2/special-symbols/"
       covers:
-        - "Addressing symbols (@, @@, ^@, #, and $ and $$ as the current origin)"
-        - "Object member access (.)"
+        - "Addressing symbols (@, @@, ^@, #, and $ as the current origin)"
+        - "DITTO index ($$)"
+        - "Decimal point and member selection (.): language/spin2/special-symbols/..yaml, with details in language/spin2/keywords/OBJ.yaml, language/spin2/keywords/WITH.yaml, language/spin2/keywords/STRUCT.yaml and language/spin2/operators/typed-pointers.yaml"
         - "Number symbols ($ hexadecimal, % binary, _ digit separator)"
         - "Range symbol (..)"
         - "Post-clear and post-set (~, ~~) and the backtick of DEBUG displays"
@@ -75,7 +76,7 @@ spin2_language_complete_map:
       covers:
         - "CLKFREQ - System clock frequency"
         - "CLKMODE - Clock configuration mode"
-        - "VARBASE - Holds the object base pointer; @VARBASE is the VAR base address"
+        - "VARBASE - Holds the object base address once a pointer to one of the object's methods has been made (@method, COGSPIN, TASKSPIN; 0 until then); @VARBASE is the VAR base address"
 
     methods:
       directory: "language/spin2/methods/"

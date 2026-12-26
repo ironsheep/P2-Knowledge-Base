@@ -4,10 +4,13 @@ category: "Block Structure"
 description: |
   Starts a CON block, which declares symbolic constants and data structures for use
   throughout the object. A STRUCT declaration needs {Spin2_v45} or later.
+  A CON block also declares enumerations (#0, A, B; # starts an enumeration),
+  comma-separated lists, float constants, and constants that use a child
+  object's constant (obj.CONST).
 syntax: |
   CON
     identifier = expression
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, CON Blocks; Spin2 Version Selection (STRUCT, v45)"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, CON Blocks (direct and enumerated assignments) and OBJ Blocks (child-object constants); Spin2 Version Selection (STRUCT, v45)"
 related:
   - language/spin2/constructs/blocks.yaml
   - language/spin2/keywords/STRUCT.yaml

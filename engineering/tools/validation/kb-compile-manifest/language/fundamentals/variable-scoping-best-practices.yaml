@@ -9,65 +9,13 @@ blocks:
     reason: "the teaching point is the compile error: the result name `count` duplicates the VAR `count`; pnut-ts rejects the PUB line with m230 \"Expected a unique result name\""
     fails_at: 4
   - at: critical_best_practice.implementation[0]
-    fp: "c3e68ff5696ce58b"
+    fp: "30653f480b1e6423"
     compile: not-code
     reason: "YAML advice sentence (English), not code"
   - at: critical_best_practice.implementation[1]
     fp: "294dd7dcca4bda16"
     compile: not-code
     reason: "YAML advice sentence (English), not code"
-  - at: critical_best_practice.implementation[2]
-    fp: "859adaae1f3ff20a"
-    compile: not-code
-    reason: "YAML advice sentence (English), not code"
-  - at: naming_strategies.prevent_conflicts.var_variables.examples[0]
-    fp: "62eabfc101a3719a"
-    compile: not-code
-    reason: "a single suggested identifier name (an example of a naming convention); not a statement. As a PASM line a lone word compiles only as a label, so a pass would mean nothing"
-  - at: naming_strategies.prevent_conflicts.var_variables.examples[1]
-    fp: "219b707648177616"
-    compile: not-code
-    reason: "a single suggested identifier name (an example of a naming convention); not a statement. As a PASM line a lone word compiles only as a label, so a pass would mean nothing"
-  - at: naming_strategies.prevent_conflicts.var_variables.examples[2]
-    fp: "9b49b60865fe2c53"
-    compile: not-code
-    reason: "a single suggested identifier name (an example of a naming convention); not a statement. As a PASM line a lone word compiles only as a label, so a pass would mean nothing"
-  - at: naming_strategies.prevent_conflicts.parameters.examples[0]
-    fp: "b500bc78ac328010"
-    compile: not-code
-    reason: "a single suggested identifier name (an example of a naming convention); not a statement. As a PASM line a lone word compiles only as a label, so a pass would mean nothing"
-  - at: naming_strategies.prevent_conflicts.parameters.examples[1]
-    fp: "3209852dc2cf9995"
-    compile: not-code
-    reason: "a single suggested identifier name (an example of a naming convention); not a statement. As a PASM line a lone word compiles only as a label, so a pass would mean nothing"
-  - at: naming_strategies.prevent_conflicts.parameters.examples[2]
-    fp: "df580484a0ef3f03"
-    compile: not-code
-    reason: "a single suggested identifier name (an example of a naming convention); not a statement. As a PASM line a lone word compiles only as a label, so a pass would mean nothing"
-  - at: naming_strategies.prevent_conflicts.return_values.examples[0]
-    fp: "f6a214f7a5fcda0c"
-    compile: not-code
-    reason: "a single suggested identifier name (an example of a naming convention); not a statement. As a PASM line a lone word compiles only as a label, so a pass would mean nothing"
-  - at: naming_strategies.prevent_conflicts.return_values.examples[1]
-    fp: "aee408847d35e44e"
-    compile: not-code
-    reason: "a single suggested identifier name (an example of a naming convention); not a statement. As a PASM line a lone word compiles only as a label, so a pass would mean nothing"
-  - at: naming_strategies.prevent_conflicts.return_values.examples[2]
-    fp: "343a156d81205e53"
-    compile: not-code
-    reason: "a single suggested identifier name (an example of a naming convention); not a statement. As a PASM line a lone word compiles only as a label, so a pass would mean nothing"
-  - at: naming_strategies.prevent_conflicts.local_variables.examples[0]
-    fp: "a6864eb339b0e1f6"
-    compile: not-code
-    reason: "a single suggested identifier name (an example of a naming convention); not a statement. As a PASM line a lone word compiles only as a label, so a pass would mean nothing"
-  - at: naming_strategies.prevent_conflicts.local_variables.examples[1]
-    fp: "2d51f2b60d1f1997"
-    compile: not-code
-    reason: "a single suggested identifier name (an example of a naming convention); not a statement. As a PASM line a lone word compiles only as a label, so a pass would mean nothing"
-  - at: naming_strategies.prevent_conflicts.local_variables.examples[2]
-    fp: "663c5d886c36735c"
-    compile: not-code
-    reason: "a single suggested identifier name (an example of a naming convention); not a statement. As a PASM line a lone word compiles only as a label, so a pass would mean nothing"
   - at: common_duplicate_name_scenarios[0].problematic_code
     fp: "dd8018c476c9a474"
     compile: never

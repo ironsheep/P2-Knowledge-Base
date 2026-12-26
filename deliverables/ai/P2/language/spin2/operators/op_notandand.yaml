@@ -3,13 +3,15 @@ type: operator_redirect
 category: Logical
 not_an_operator: "!&&"
 description: |
-  `!&&` is not a Spin2 operator; the compiler rejects it. The Spin2 operator table
-  has no NAND form. Logical AND is `&&` (or `AND`); logical NOT is `!!` (or `NOT`).
-  To get NAND, apply NOT to the AND: `!!(x && y)`.
+  `!&&` is not a Spin2 operator, and the Spin2 operator table has no NAND form. Do
+  not rely on the compiler to catch it: after a variable, `x !&& y` compiles as
+  `x! && y`, which inverts x in place and then ANDs; in a CON expression or after a
+  parenthesized expression it does not compile. Logical AND is `&&` (or `AND`);
+  logical NOT is `!!` (or `NOT`). To get NAND, apply NOT to the AND: `!!(x && y)`.
 
 definition_home: language/spin2/operators/op_andand.yaml
 
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators; the compiled and refused forms: PNut-TS v1.55.13"
 
 aliases:
   - "!&&"

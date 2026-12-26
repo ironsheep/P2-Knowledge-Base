@@ -17,19 +17,25 @@ sources:
   - "Parallax Spin2 interpreter v55 (Spin2_interpreter.spin2: LOCKNEW() runs locknew x wc then bitc x,#31, so a failed allocation returns a negative value)"
   - "D = $F on failure: EF-298, EF-390"
   - "execution_model: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), hub RAM slice access; P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 interpreter v55 (bytecode stream)"
+  - "in-line PASM: Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG..END code is copied into cog registers and run there); clock counts: P2 Instructions v35 - Rev B/C Silicon"
 
 examples:
   - description: "Allocate lock with error checking"
     code: |
       VAR
-        long my_lock
+        long my_lock_plus_1              ' lock number + 1; 0 = no lock
 
-      PUB init() : ok                  ' call once: each call allocates another lock
-        my_lock := LOCKNEW()
-        if my_lock < 0
-          ' No lock free
-          ABORT
-        ok := TRUE
+      PUB init() : ok | id
+        stop()                           ' a second init() returns the first lock
+        id := LOCKNEW()
+        if id >= 0
+          my_lock_plus_1 := id + 1
+        ok := id >= 0                    ' FALSE: no lock free
+
+      PUB stop()
+        if my_lock_plus_1
+          LOCKRET(my_lock_plus_1 - 1)
+          my_lock_plus_1 := 0
 
   - description: "Complete lock lifecycle. The lock is kept as its number + 1: VAR variables start at zero and 0 is a valid lock number, so a cleanup() before any init() returns nothing, where a raw number compared with >= 0 would run LOCKRET(0)"
     code: |
@@ -56,19 +62,27 @@ examples:
         long spi_lock
         long uart_lock
         long i2c_lock
+        long locks_held
 
-      PUB init_all_locks() : ok        ' call once: each call allocates three more locks
+      PUB init_all_locks() : ok
+        free_all_locks()                ' a second call returns the first three
         spi_lock := LOCKNEW()
         uart_lock := LOCKNEW()
         i2c_lock := LOCKNEW()
+        locks_held := TRUE
         ok := (spi_lock >= 0 AND uart_lock >= 0 AND i2c_lock >= 0)
         if not ok                       ' give back the locks that were allocated
+          free_all_locks()
+
+      PUB free_all_locks()
+        if locks_held
           if spi_lock >= 0
             LOCKRET(spi_lock)
           if uart_lock >= 0
             LOCKRET(uart_lock)
           if i2c_lock >= 0
             LOCKRET(i2c_lock)
+          locks_held := FALSE
 
 anti_patterns:
   - anti_pattern: "lock_leak"
@@ -111,9 +125,8 @@ anti_patterns:
 
 best_practices:
   - "Check the return value with < 0: bit 31 is set ($8000_000F) when no lock is available"
-  - "Store lock ID in VAR or DAT for later LOCKRET"
   - "Return locks in cleanup/stop methods"
-  - "Document which lock number protects which resource; use the number LOCKNEW returned"
+  - "Use the number LOCKNEW returned: LOCKTRY does not take a lock that is not allocated"
   - "Keep the lock as its number + 1 in a VAR, so the VAR's starting zero means no lock"
 
 notes:
@@ -128,7 +141,7 @@ notes:
 
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, or time a sequence with GETCT() before and after. The instructions of an ORG..END in-line PASM block run from cog registers at their PASM2 clock counts.
   underlying_pasm: "LOCKNEW"
   underlying_pasm_timing: "4...11 clocks in cog or LUT execution"
 

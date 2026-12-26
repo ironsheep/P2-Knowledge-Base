@@ -12,8 +12,8 @@ result: Sum of signed Src plus C and signed Dest is stored in Dest.
 parameters:
 - Dest is a register containing the value to add Src plus C to, and is where the result
   is written.
-- Src is a register, 9-bit literal, or 32-bit augmented literal whose value plus C
-  is added into Dest.
+- "Src is a register, 9-bit literal, or 32-bit augmented literal whose value plus C
+  is added into Dest. A #literal is 0..511; use ##Value for a negative value."
 - WC, WZ, or WCZ are optional effects to update flags.
 flags_affected:
   C: Set to the true sign of the result -- the sign of (D + S + C) at full precision (overflow-corrected); 1=negative, 0=non-negative

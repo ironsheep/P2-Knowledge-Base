@@ -17,14 +17,17 @@ parameters:
     type: "address"
     description: |
       Hub RAM destination address.
-      Can be any valid hub address (0-524287).
+      Can be any valid hub address (0-524287); the last 16 KB is also at $FC000..$FFFFF.
+      It can be write-protected (DEBUG does this), and is then visible only there while
+      $7C000..$7FFFF reads 0.
       No alignment requirements.
       
   - name: "Source"
     type: "address"
     description: |
       Hub RAM source address.
-      Can be any valid hub address (0-524287).
+      Can be any valid hub address (0-524287); the last 16 KB is also at $FC000..$FFFFF
+      (and only there when write-protected).
       No alignment requirements.
       
   - name: "Count"
@@ -38,11 +41,14 @@ returns: "none"
 
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, or time a sequence with GETCT() before and after. The instructions of an ORG..END in-line PASM block run from cog registers at their PASM2 clock counts.
 
 sources:
   - "direction choice and overlap: Parallax Spin2 Interpreter v55 (2026.05.07), bytefill_/move_fwd/move_rev; alignment: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB RAM"
+  - "last 16 KB mapping and write protection: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB RAM (hub memory maps: the gap reads $00) and HUBSET (Write-Protecting the Last 16KB of Hub RAM); Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG"
+  - "string examples (STRCOPY limit; counts are not checked for sign): Parallax Propeller 2 Spin2 Language Documentation v55, String Methods (STRCOPY); Parallax Spin2 Interpreter v55 (2026.05.07), move_fwd"
   - "timing: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), THE COG -to- HUB RAM INTERFACE (a hub access waits up to #cogs-1 clocks); P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 Interpreter v55 (2026.05.07), hub bytecodes"
+  - "in-line PASM: Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG..END code is copied into cog registers and run there); clock counts: P2 Instructions v35 - Rev B/C Silicon"
 
 direction_logic:
   forward_copy: "When Source >= Destination"
@@ -71,10 +77,9 @@ examples:
     
   - code: |
       ' Copy string with length check
-      PUB safe_strcopy(dest, source, max_len) | len
-        len := STRSIZE(source) <# (max_len - 1)
-        BYTEMOVE(dest, source, len)
-        BYTE[dest][len] := 0  ' Null terminate
+      PUB safe_strcopy(dest, source, max_len)
+        if max_len > 0                          ' max_len - 1 must not go negative
+          STRCOPY(dest, source, max_len - 1)    ' copies and null-terminates
     description: "Safe string copy with size limit"
     
   - code: |
@@ -90,8 +95,9 @@ examples:
   - code: |
       ' Extract substring
       PUB substring(dest, source, start, length)
-        BYTEMOVE(dest, source + start, length)
-        BYTE[dest][length] := 0
+        if length >= 0                          ' a negative count copies far past dest
+          BYTEMOVE(dest, source + start, length)
+          BYTE[dest][length] := 0
     description: "Extract portion of string"
 
 common_uses:
@@ -125,12 +131,10 @@ notes:
   - "Direction chosen automatically"
   - "Count of 0 is safe (no operation)"
   - "No bounds checking on addresses"
-  - "Works with any hub RAM location"
+  - "Works with any hub RAM location except a write-protected last 16 KB (DEBUG protects it): that reads 0 at $7C000..$7FFFF and is read-only at $FC000..$FFFFF"
 
 warnings:
   - "No automatic null termination for strings"
-  - "Ensure destination has enough space"
-  - "Address validation is programmer's responsibility"
   - "Cannot copy to/from cog or LUT RAM"
 
 see_also:

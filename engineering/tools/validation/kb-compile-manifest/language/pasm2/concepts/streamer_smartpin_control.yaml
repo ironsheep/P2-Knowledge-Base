@@ -3,10 +3,9 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: streamer_system.streamer_commands.XINIT.setup_order
-    fp: "455411b544d1f0f6"
+    fp: "096c8f3eed9d6187"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [spi_ck=con, rmode]
   - at: smart_pin_system.configuration.WRPIN.example
     fp: "94cfa8611ba3fb20"
     compile: fragment
@@ -28,30 +27,28 @@ blocks:
     wrap: pasm2-dat
     assumes: [pin=con, baud_timing, char]
   - at: smart_pin_modes.serial_modes.async_rx.example
-    fp: "3bee0e4779d1cef1"
+    fp: "f753217c21174b13"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [pin=con, baud_timing, char]
+    assumes: [pin=con, baud_timing, char, t, TIMEOUT_CLKS=con, rx_timeout]
   - at: smart_pin_modes.serial_modes.spi_modes.transition_clock.code
     fp: "7e9e19eea7650445"
     compile: fragment
     wrap: pasm2-dat
     assumes: [spi_ck=con]
   - at: smart_pin_modes.measurement_modes.quadrature_decoder.code
-    fp: "cc08f9dd14d00c98"
+    fp: "bdb41bace05ed07d"
     compile: fragment
     wrap: spin2-top
-    assumes: [position]
   - at: smart_pin_modes.repository_mode.data_mailbox.code
     fp: "30502de1aa0616bd"
     compile: fragment
     wrap: pasm2-dat
     assumes: [repo_pin, data_value, received]
   - at: common_patterns.spi_flash_access.code
-    fp: "5a0e915c9e072c1b"
+    fp: "7c8994bd64a58319"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [spi_ck=con, buffer, x, wmode]
   - at: coordination.bit_edge_lockstep.worked_examples
     fp: "7bcae3b743a11713"
     compile: fragment

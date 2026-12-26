@@ -5,12 +5,13 @@ category: tools
 subcategory: compiler
 title: "PNut-TS Compiler Usage Guide"
 description: "Guide for using pnut-ts and pnut-term-ts to compile and download P2 Spin2/PASM2 code"
+source: "platforms: PNut-TS README, Installing PNut-TS (release archives for Linux, macOS and Windows); -F and the loader, -o and a relative name: PNut-TS 1.55.13 command-line documentation (-F, --flashfile; -o, --output); error wording: PNut-TS ChangeLog, v1.55.11; Parallax Propeller 2 Spin2 Language Documentation v55, flash-image command line (the image contains the loader and application code); Parallax SPI Flash Programmer and Boot Loader v51 (the loader is embedded in a flash-boot image)"
 
 overview: |
   pnut-ts is a command-line P2 Spin2/PASM2 compiler; pnut-term-ts is the matching
-  terminal/downloader. Compile every piece of P2 code you write with pnut-ts when
-  it is installed. A clean compile shows the code is legal, not that it behaves
-  as intended.
+  terminal/downloader. pnut-ts runs on Linux, macOS and Windows.
+  A pnut-ts compile checks that code is legal. A clean
+  compile does not show that it behaves as intended.
 
 pnut-ts:
   description: "P2 Spin2/PASM2 compiler"
@@ -23,7 +24,7 @@ pnut-ts:
     - command: "pnut-ts -d filename.spin2"
       description: "Compile with DEBUG - without -d, DEBUG() statements are ignored"
     - command: "pnut-ts -d -l filename.spin2"
-      description: "Compile with DEBUG and generate a listing file"
+      description: "Compile with DEBUG enabled and generate listing file"
     - command: "pnut-ts -q filename.spin2"
       description: "Quiet mode (suppress the banner)"
 
@@ -39,11 +40,11 @@ pnut-ts:
     - option: "-v, --verbose"
       description: "Output verbose messages"
     - option: "-o, --output <name>"
-      description: "Specify output filename, used as given (no .bin is added)"
+      description: "Specify output filename; no .bin is added. A relative name is placed beside the source file, not in the current directory; an absolute name is used as written"
     - option: "-a, --altbin"
       description: "Use alternate .binary name vs. .bin"
     - option: "-F, --flashfile"
-      description: "Generate FLASH image file (.flash) suitable for writing to flash chip"
+      description: "Generate FLASH image file (.flash) suitable for writing to flash chip; the compiler puts the flash loader at the head of the image, so you do not add it"
     - option: "-O, --obj"
       description: "Generate object files (.obj) from compilation"
     - option: "-i, --intermediate"
@@ -78,7 +79,7 @@ pnut-ts:
       example: |
         pnut-ts -I /path/to/includes main.spin2
 
-  error_messages: "Read the message pnut-ts prints rather than matching on a remembered string."
+  error_messages: "The compiler's error wording changes between releases; read the message pnut-ts prints rather than matching on a remembered string."
 
 pnut-term-ts:
   description: "P2 terminal and downloader"

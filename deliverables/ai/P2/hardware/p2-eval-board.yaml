@@ -13,7 +13,6 @@ hardware_type: "development_board"
 part_number: "64000"
 manufacturer: "Parallax Inc."
 revision: "Rev C"
-status: "active_production"
 board_revisions:
   source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, What's New for Rev C?, p.3; Revision History, p.17"
   rev_c:
@@ -42,7 +41,7 @@ basic_info:
 # KEY SPECIFICATIONS
 # =============================================================================
 specifications:
-  source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, Key Specifications and Features, p.2; Feature Descriptions (the 20 numbered features), pp.4-14; I/O Pin Assignments, pp.15-16; PCB Dimensions, p.17; clock.declaration: Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup, p.58; clock.p28_p31_caution: Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, GENERAL PURPOSE I/O PIN EXCEPTIONS, p.69; headers.per_header_pins, Vxxxx outputs not to be joined: P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, VIO 3.3V Power and Ground (GND) access, p.6 (the same LDO-per-group headers)"
+  source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, Key Specifications and Features, p.2; Feature Descriptions (the 20 numbered features), pp.4-14; I/O Pin Assignments, pp.15-16; PCB Dimensions, p.17; clock.declaration: Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup, p.57; clock.p28_p31_caution: Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, GENERAL PURPOSE I/O PIN EXCEPTIONS, p.69; headers.per_header_pins, Vxxxx outputs not to be joined: P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, VIO 3.3V Power and Ground (GND) access, p.6 (the same LDO-per-group headers); five_volt_note: P2 Edge Breakout Board (#64029) v1.0 03/01/2023, 6. I/O Pin Accessory Headers (with 5V output) (I/O pins are not 5 V tolerant), pp.5-6"
   microcontroller:
     part: "P2X8C4M64PES"
     silicon_revision: "Rev C silicon, approved for production (engineering sample, not a production chip)"
@@ -61,6 +60,7 @@ specifications:
     free. P56 and P57 are free by default, each with an LED on it. P58-P63 are
     shared with the boot flash, the microSD card and the PC-USB serial link.
   io_logic_voltage: "3.3 V"
+  five_volt_note: "I/O pins are 3.3 V logic and not 5 V tolerant, including on headers that carry a 5 V pin (architecture/io_pin_timing.yaml)."
   core_voltage: "1.8 V"
   power:
     inputs: "two micro-USB sockets -- PC USB (programming + serial + power) and AUX USB (power input only)"
@@ -91,10 +91,10 @@ specifications:
       Each header carries 2x GND, 8x I/O, one Vxxxx output from the corresponding
       3.3 V LDO, and one of: a 5 V output (gated by the ACC HDR jumper), an
       unconnected pin (the P24-P31 header), or RES (the P56-P63 header).
-      Vxxxx is an output: never apply a voltage to it, and never join two of them.
+      Vxxxx is an output: never apply a voltage to it. Each group's Vxxxx comes from its own LDO regulator: never join two of them.
     vio_edge_pins: "V0007, V0815, V1623, V2431, V3239, V4047, V4855, V5663 -- one per 8-pin group"
     aux_power_pads: "the 0.1 inch spaced feature on this board is the AUX power pad pair (5V + GND), not the I/O headers"
-    acc_hdr: "2-pin male header routing the common 5 V USB supply to every 5 V pin on the edge headers; shipped in the OFF position (jumper on the 5 V pin only), so an add-on board that needs 5 V has none until the jumper is moved across both pins. The P24-P31 and P56-P63 headers never carry 5 V."
+    acc_hdr: "2-pin male header routing the common 5 V USB supply to every 5 V pin on the edge headers; shipped in the OFF position (jumper on the 5 V pin only), so an add-on board that needs 5 V has none until the jumper is moved across both pins. The P24-P31 and P56-P63 headers carry no 5 V on Rev C (Rev B has a 5 V pin on each)."
     ldo_vin: "2-pin male header connecting the common 5 V USB supply to the 3.3 V LDO regulators; power MUST be connected here for the P2 to operate"
   switches:
     reset_button: "restarts the program and power-cycles the flash memory and microSD socket"
@@ -117,6 +117,7 @@ boot_modes:
     - {flash: "ON",        p59_up: "OFF", p59_down: "ON",  sd_card: "either",     behavior: "SPI flash (fast boot), no serial window. If SPI flash fails: with a card fitted, SD card; without one, or if the card boot fails too, shutdown."}
     - {flash: "OFF",       p59_up: "OFF", p59_down: "ON",  sd_card: "fitted",     behavior: "SD card only, no serial window. If the card boot fails, shutdown."}
     - {flash: "OFF",       p59_up: "OFF", p59_down: "ON",  sd_card: "not fitted", behavior: "Shutdown at once: no serial window and no boot memory."}
+  card_boot_files: "The file names the ROM looks for and the card format it accepts: architecture/boot-rom/sd-card-boot.yaml"
 
 built_in_peripherals:
   leds:
@@ -138,7 +139,7 @@ built_in_peripherals:
     power_at_startup: |
       P58-P63 are shared with the USB data and P2 memory signals, so these LEDs are
       especially active at power-up and after a reset. P56 and P57 are free by default
-      and are the usual choice for a user-programmable indicator.
+      and can be used as user-programmable indicators.
     alternative_functions:
       P56: "none (free)"
       P57: "Common LDO enable (not connected by default, user option)"
@@ -178,23 +179,20 @@ advantages:
   - "No module selection decisions needed"
   - "USB programming included"
   - "Add-on board ecosystem available"
-  - "Ideal for beginners and education"
   
 limitations:
   - "Fixed configuration cannot be changed"
   - "P2 chip not replaceable/upgradeable"
   - "Larger footprint than modular alternatives"
-  - "Built-in peripherals may conflict with projects"
-  - "Less flexible than Edge ecosystem"
+  - "The LED bank, boot flash, microSD card and PC-USB serial link share pins in P56-P63"
   
 development_workflow:
   - "Connect USB cable for power and programming"
   - "Install PropellerTool or development environment"
-  - "Use the LEDs on P56 and P57 for initial programs (drive the pin low to light one)"
+  - "P56 and P57 are free by default; drive the pin low to light its LED"
   - "Access all 64 pins via headers"
   - "Add expansion boards as needed"
-  - "Prototype directly on board"
-  
+
 programming:
   methods:
     - "USB (primary method)"
@@ -227,14 +225,13 @@ comparison_with_edge:
     integration: "All-in-one vs modular"
     cost: "Single purchase vs module + carrier"
     flexibility: "Fixed vs swappable components"
-    learning_curve: "Easier start vs more choices"
     production_path: "Custom PCB vs module reuse"
     
 target_audience:
   beginners: "No hardware selection needed -- board, USB and power are one part"
   educators: "Eight built-in LEDs need no add-on to demonstrate"
-  professionals: "Rapid prototyping -- all 64 pins at accessory headers, no carrier to select"
-  production: "Not a production form factor -- the Edge modules are the deployable part"
+  professionals: "All 64 pins at accessory headers, with no carrier to select"
+  production: "The Eval Board is designed for experimentation and characterization; the Edge module is Parallax's building block for products."
   
 source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, p.1"
 
@@ -245,9 +242,10 @@ availability:
   part_lookup: "Search for 64000 or P2 Eval Board"
   distributor_network: "Yes"
   
-production_readiness: "not_applicable"
-
 # Cross-references
+related:
+  - architecture/boot-rom/sd-card-boot.yaml
+  - architecture/io_pin_timing.yaml
 ecosystem_position: "integrated_development_platform"
 hardware_family: "p2_eval"
 alternative_to: "edge_ecosystem"

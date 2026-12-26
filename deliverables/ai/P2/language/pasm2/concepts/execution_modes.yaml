@@ -16,7 +16,7 @@ execution_modes:
     capacity: "512 longs"
     performance:
       - typical_instruction: "2 clocks for ALU ops (ADD, MOV, etc.) when the pipeline is full"
-      - branch_instruction: "4 clocks (JMP, CALL, RET) to a cog or LUT address; 13...20 to a hub address"
+      - branch_instruction: "4 clocks (JMP, CALL, RET) from cog or LUT code to a cog or LUT target; 13...20 to a hub target"
       - stalls: "An instruction that stalls for additional clocks stalls all following instructions in the pipeline"
     characteristics:
       - "Code and registers share the 512 longs; $1F8-$1FF are special-purpose registers, not code space"
@@ -31,7 +31,7 @@ execution_modes:
     capacity: "512 longs"
     performance:
       - typical_instruction: "2 clocks for ALU ops when the pipeline is full"
-      - branch_instruction: "4 clocks (JMP, CALL, RET) to a cog or LUT address; 13...20 to a hub address"
+      - branch_instruction: "4 clocks (JMP, CALL, RET) from cog or LUT code to a cog or LUT target; 13...20 to a hub target"
       - stalls: "An instruction that stalls for additional clocks stalls all following instructions in the pipeline"
     characteristics:
       - "Same speed as register execution: 2 clocks for typical ALU instructions and 4 clocks for a JMP, CALL or RET within cog and LUT RAM"
@@ -48,7 +48,7 @@ execution_modes:
     capacity: "On the 512 KB silicon, hub RAM is $00000..$7FFFF; the top 16 KB is also addressable at $FC000..$FFFFF. $80000..$FBFFF reads $00; with the top 16 KB hidden from its normal range, $7C000..$FBFFF reads $00."
     source: "P2 Instructions v35 Rev B/C Silicon, ADD/MOV/NOP rows (hub execution mode: same as cog execution), RDLONG/WRLONG/JMP rows (hub execution values); P2 hardware verification, EF-150 (straight-line NOP and ADD in hub execution: 2 clocks each in every hub phase); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Hub Execution, p.21 (PC range $00400 to $7FFFF); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Hub Execution, p.15 (PC range $00400 to $7FFFF); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB RAM (hub memory map table,the P2X8C4M64PES row: lower RAM $00000..$7FFFF, gap $80000..$FBFFF reads $00, top 16KB $FC000..$FFFFF; and the paragraph on the last 16KB being addressable at both its normal range and $FC000..$FFFFF); THE COG -to- HUB RAM INTERFACE (each cog accesses the next RAM slice at every clock; a cog waits up to #cogs-1 clocks for its initial slice)"
     performance:
-      - sequential_instruction: "In hub execution most instructions (ALU and NOP among them) take their cog-execution figure; hub reads and writes, hub branches and the stack instructions have their own (RDBYTE/RDWORD/RDLONG 9...26, WRBYTE/WRWORD/WRLONG 3...20, JMP/CALL/RET/CALLD to a hub address 13...20, CALLA/CALLB 14...32, RETA/RETB 20...40), and the FIFO instructions cannot be used."
+      - sequential_instruction: "In hub execution most instructions (ALU, NOP, PUSH and POP among them) take their cog-execution figure; hub reads and writes (PUSHA/POPA among them) and hub branches (CALLA and RETA among them) have their own (RDBYTE/RDWORD/RDLONG 9...26, WRBYTE/WRWORD/WRLONG 3...20, JMP/CALL/RET/CALLD to a hub address 13...20, CALLA/CALLB 14...32, RETA/RETB 20...40), and the FIFO instructions cannot be used."
       - branch_instruction: "13...20 clocks (JMP, CALL, RET) to a hub address"
     characteristics:
       - "Hub RAM is shared between all cogs"
@@ -90,7 +90,7 @@ performance_comparison:
   instruction_timing:
     register_exec: "2 clocks per typical ALU instruction"
     lookup_exec: "2 clocks per typical ALU instruction"
-    hub_exec: "2 clocks per typical ALU instruction; hub reads and writes take longer than in cog execution (RDLONG 9...26 against 9...16 clocks, WRLONG 3...20 against 3...10)"
+    hub_exec: "2 clocks per typical ALU instruction; hub reads and writes take longer than in cog execution (RDLONG 9...26 against 9...16 clocks, WRLONG 3...20 against 3...10, the cog figures with the FIFO idle)"
 
   branch_penalties:
     within_cog_and_lut: "4 clocks for JMP, CALL, RET or CALLD"
@@ -120,7 +120,7 @@ memory_organization:
 
 fifo_operation:
   hub_execution_fifo:
-    rule: "The cog has one FIFO. In hub execution it fetches the instructions; for streamer or RFxxxx/WFxxxx use, start it with RDFAST or WRFAST from cog or LUT code and stay in cog or LUT code while using it. A cog routine called from hub code runs its own RDFAST or WRFAST first. An interrupt routine in hub RAM uses the FIFO too: keep interrupt routines in cog or LUT RAM while cog code uses the FIFO."
+    rule: "The cog has one FIFO. In hub execution it fetches the instructions; for streamer or RFxxxx/WFxxxx use, start it with RDFAST or WRFAST from cog or LUT code and stay in cog or LUT code while using it. A cog routine called from hub code runs its own RDFAST or WRFAST first. An interrupt routine in hub RAM is hub execution, so it uses the FIFO too and disturbs a FIFO use the cog code set up."
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), THE COG -to- HUB RAM INTERFACE (the FIFO can be used for only one of hub execution, streamer and software at a time; streamer or software use is established by a RDFAST or WRFAST executed from cog RAM, and holds while remaining in cog RAM) and DEBUG INTERRUPT (an interrupt routine run strictly in cog register space does not interfere with the hub FIFO state, which would be impossible to reconstruct if disturbed by hub execution within the routine); P2 hardware verification, EF-311 (RFLONG in a cog routine called from hub code returned the hub instruction stream)"
 
 code_organization:
@@ -146,7 +146,7 @@ code_organization:
       SETQ #x                 ' x = number of longs, minus 1
       RDLONG first_reg, hub_addr ' read x+1 longs into register RAM from first_reg
     to_lut: |
-      SETQ2 #511              ' Load 512 longs  
+      SETQ2 #511              ' Load 512 longs: PASM2 cog only (in a cog running Spin2 only LUT $000..$00F is free)
       RDLONG 0, hub_addr      ' LUT[0..511] from hub (first LUT long is 0, not $200)
 
 debugging:
@@ -162,6 +162,7 @@ related:
   - language/pasm2/concepts/branch_addressing.yaml
   - language/pasm2/concepts/rep_instruction.yaml
   - language/pasm2/concepts/skipf_branching.yaml
+  - language/pasm2/setluts.yaml
   - language/pasm2/cogexec.yaml
   - language/pasm2/hubexec.yaml
   - architecture/lookup_ram.yaml

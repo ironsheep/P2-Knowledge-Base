@@ -29,7 +29,8 @@ notes:
   a COGINIT of the sending cog leaves the receiver's enable in force."
 - "Enable and disable take effect about 2 clocks after SETLUTS starts: a companion WRLUT that starts 2 or more clocks after SETLUTS #1 arrives, and one that starts less than 2 clocks after SETLUTS #0 still arrives. Do not let the companion's first write race the enable; signal it after SETLUTS #1 has executed."
 - "It is not intended that sharing be enabled while the streamer is in a DDS or LUT mode."
-source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), RAM SHARING BETWEEN PAIRED COGS, p.15 (SETLUTS #0 and #1; companion cogs; DDS/LUT modes); EF-096, EF-176, EF-177"
+- "The companion's LUT writes land at the same LUT addresses here. In a cog running Spin2, use SETLUTS #1 only if the companion's WRLUT and SETQ2 writes stay in LUT $000..$00F; a Spin2 companion launched after the enable also writes its start-up image into this cog's LUT."
+source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), RAM SHARING BETWEEN PAIRED COGS, p.15 (SETLUTS #0 and #1; companion cogs; DDS/LUT modes); EF-096, EF-176, EF-177; Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (LUT areas)"
 related:
 - architecture/lookup_ram.yaml
 - language/pasm2/coginit.yaml

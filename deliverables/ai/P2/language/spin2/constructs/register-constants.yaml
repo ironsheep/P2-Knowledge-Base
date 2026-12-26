@@ -6,8 +6,8 @@ minimum_version: "v50"
 
 description: |
   V50 allows register names (INA, INB, OUTA, OUTB, DIRA, DIRB, etc.) to be used 
-  as constant values in CON blocks. This enables defining named constants based 
-  on register addresses for indirect register access and improved code readability.
+  as constant values in CON blocks. This enables defining named constants that
+  hold register addresses, for indirect register access.
   Available in PNut/pnut-ts v50 and later compilers. No version directive required.
 
 location: CON block
@@ -41,8 +41,8 @@ examples:
         DIRECTION_REG = DIRA
       
       PUB setup_pins()
-        reg[DIRECTION_REG] := %11111111        ' Set P0-P7 as outputs
-        reg[OUTPUT_REG] := %10101010           ' Set output pattern
+        reg[OUTPUT_REG] := %10101010           ' Set output pattern first
+        reg[DIRECTION_REG] := %11111111        ' then make P0-P7 outputs
     description: "Named constants for indirect register access"
     
   - code: |
@@ -51,10 +51,12 @@ examples:
         SENSOR_INPUT = INA
         LED_OUTPUT = OUTA
         LED_DIRECTION = DIRA
-      
+        LED_PINS = %0000_1111       ' your LED mask (here P0-P3)
+        SENSOR_MASK = %1111_0000    ' your sensor input mask (here P4-P7)
+
       PUB init_hardware()
-        reg[LED_DIRECTION] := LED_PINS
         reg[LED_OUTPUT] := 0
+        reg[LED_DIRECTION] := LED_PINS
       
       PUB read_sensors() : value
         value := reg[SENSOR_INPUT] & SENSOR_MASK
@@ -122,16 +124,16 @@ use_cases:
 notes:
   - "Available in PNut/pnut-ts v50 and later compilers"
   - "No version directive required - this is NOT a gated feature"
-  - "Only valid inside CON blocks"
   - "Returns the register's address/index value"
   - "Useful for indirect register addressing via reg[]"
-  - "Improves code readability and maintainability"
   - "Enables hardware abstraction patterns"
 
 restrictions:
-  - "Can only be used in CON blocks"
-  - "Cannot be used as variable initializers in VAR"
+  - "A register name stands for its address in CON and DAT expressions; in PUB and PRI code it reads or writes the register"
+  - "A register name is not accepted as an array count in [ ] (VAR, local or DAT, as in byte 0[PR0]); a CON constant set to the register name is accepted"
   - "The constant gets the register address, not the register content"
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, register names; compile check (register name in DAT, and as a VAR, local and DAT array count)"
 
 related:
   - language/spin2/registers/ina.yaml

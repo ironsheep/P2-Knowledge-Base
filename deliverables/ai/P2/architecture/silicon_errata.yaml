@@ -61,7 +61,7 @@ errata:
     condition: "GETCT WC (the upper long of the 64-bit counter), Spin2 GETMS() and GETSEC(), and DEBUG_TIMESTAMP stamps, in a cog whose group of four (cogs 0-3 or 4-7) had no running cog at a wrap of the counter's lower long (every 2^32 clocks, 21.47 s at 200 MHz). From reset only cog 0 runs, so the first cog a program starts in 4-7 after the first wrap meets it."
     effect: "The upper long is behind by one per missed wrap until that group runs through its next wrap."
     not_affected: "GETCT without WC, Spin2 GETCT(), WAITCT(), POLLCT(), WAITMS() and WAITUS(); ADDCT1-3 with WAITCT1-3, POLLCT1-3, JCT1-3, JNCT1-3 and the CT-passed-CT interrupts; SETQ timeouts and WAITX."
-    workaround: "Keep a cog of each group in use running at every wrap: e.g. start a keeper cog of 4-7 (code 'keeper jmp #keeper') as the first line of main(); a cog held in WAITATN, WAITX or WAITCT1 counts as running. Or take no 64-bit time in that group until it has run through one wrap."
+    workaround: "Keep a cog of each group in use running at every wrap: e.g. start a keeper cog of 4-7 (coginit(4, @keeper, 0), a cog of 4-7 nothing else starts or stops; code 'keeper jmp #keeper') as the first line of main(); a cog held in WAITATN, WAITX or WAITCT1 counts as running. Or take no 64-bit time in that group until it has run through one wrap."
     related:
       - language/pasm2/getct.yaml
       - language/spin2/methods/getms.yaml

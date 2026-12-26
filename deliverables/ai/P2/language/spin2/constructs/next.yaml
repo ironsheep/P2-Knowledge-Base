@@ -24,7 +24,7 @@ example: |
 
 critical_behavior:
   - "NEXT branches to the point in the REPEAT where the decision to loop again is made"
-  - "Bare NEXT targets the current loop; NEXT level targets the level-th outer loop (1-15)"
+  - "Bare NEXT targets the current loop; NEXT level (added in Spin2 v52; PNut-TS compiles it with no directive) targets the level-th outer loop (1-15)"
 
 common_patterns: |
   ' Filter invalid data
@@ -44,7 +44,7 @@ common_patterns: |
 
 critical_pitfalls:
   - "NEXT skips the rest of the body: release any lock taken in this pass before it"
-  - "In a WHILE/UNTIL loop, update the variables the condition tests before NEXT"
+  - "NEXT goes straight to the point where the loop decides again: an update of a tested variable written after it is skipped on that pass"
 
 documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, FLOW CONTROL (NEXT and QUIT; REPEAT forms), ABORT, and version history v52 (NEXT/QUIT levels 1..15)"
 sources:
@@ -54,7 +54,7 @@ sources:
 comparison:
   next: "Continues with next iteration"
   quit: "Exits loop entirely"
-  abort: "Returns from any call depth to the nearest \\method() trap; with no trap the task stops, or the cog if no other task runs in it"
+  abort: "Returns from any call depth to the nearest \\method() trap; with no trap the task stops, and the cog too if it has no other task, running or halted"
 
 related:
   - language/spin2/constructs/repeat.yaml

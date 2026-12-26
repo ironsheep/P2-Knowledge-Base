@@ -39,7 +39,7 @@ examples:
       DAT
         ORGH
       fast_multiply
-        mul   pr0, pr1
+        mul   pr0, pr1        ' unsigned 16 x 16 only; larger values: QMUL (unsigned) or Spin2 * (signed)
         ret
     description: "PASM for fast math"
 notes:
@@ -49,17 +49,20 @@ notes:
   - "Saves and restores the Spin2 bytecode address and PTRA around the call; PTRA is the Spin2 stack pointer, so the called code may use it freely"
   - "The called code should avoid cog registers $120..$1D7 and LUT $010..$1FF, which the Spin2 interpreter occupies"
   - "The called code may also use cog registers $000..$11F, LUT $000..$00F, the FIFO, the streamer and up to 5 levels of the hardware stack; $1E0..$1EF are scratch and are likely to be rewritten when Spin2 resumes"
+  - "Use RDFAST/WRFAST/FBLOCK, RF*/WF* and FIFO-using streamer modes only in CALL(#label) cog-register code; CALL(@label) is hub execution, which owns the FIFO. Non-FIFO streamer modes work from hub"
   - "In a cog that runs tasks, the task pointers occupy registers from $11F downward (within $100..$11F): keep code and data out of them"
   - "Hub-exec code (ORGH) in a Spin2 object must reach its hub labels with relative addressing (JMP #label, not JMP #\\label)"
-  - "Useful for performance-critical code"
+  - "The called code runs as PASM2 instructions, not as Spin2 bytecodes"
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, or time a sequence with GETCT() before and after. The instructions of an ORG..END in-line PASM block run from cog registers at their PASM2 clock counts.
 
 sources:
   - "Parallax Propeller 2 Spin2 Language Documentation v55, CALLING PASM FROM SPIN2 (register and LUT areas, FIFO, streamer, hardware stack, RET), TASKS v47 (task pointers $11F..$100), DAT Blocks (hub-exec code must use relative addressing)"
   - "Parallax Spin2 interpreter v55 (call_: saves pb and ptra around the call)"
+  - "FIFO in hub execution and MUL operand width: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB EXECUTION; P2 Instructions v35, MUL (16 x 16 unsigned) and QMUL (unsigned); Parallax Propeller 2 Spin2 Language Documentation v55, Math and Logic operators (* signed multiply)"
   - "execution_model: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), hub RAM slice access; P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 interpreter v55 (bytecode stream)"
+  - "in-line PASM: Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG..END code is copied into cog registers and run there); clock counts: P2 Instructions v35 - Rev B/C Silicon"
 
 related:
   - language/spin2/methods/regexec.yaml

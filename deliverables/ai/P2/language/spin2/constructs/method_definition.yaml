@@ -57,7 +57,7 @@ syntax:
 
 special_behaviors:
   - behavior: "entry_point"
-    description: "First PUB method in top file is program entry"
+    description: "First PUB method in top file is program entry. When it returns and its cog has no other task, running or halted, the cog stops and releases its pins: to keep this cog's pins driven, end that method in a loop (REPEAT)"
     example: |
       PUB main()    ' This executes when program starts
         setup()
@@ -68,13 +68,16 @@ special_behaviors:
     description: "An object is a file that contains at least one public method"
 
   - behavior: "default_return"
-    description: "A method with no declared results returns nothing and cannot be used in an expression"
+    description: "A method with no declared results returns nothing and cannot be used in an expression, except as a trapped call: x := \\method()"
+
+  - behavior: "return_to_caller"
+    description: "A method returns to its caller unless ABORT runs: an ABORT passes through every untrapped caller, up to the nearest \\method() trap"
 
   - behavior: "return_initialization"
     description: "Return variables initialize to 0"
 
   - behavior: "parameter_passing"
-    description: "Every parameter is a long (or a structure of up to 15 longs, or a pointer when declared ^BYTE/^WORD/^LONG/^StructName), passed by value"
+    description: "Every parameter is a long (or a structure of up to 15 longs, or a pointer when declared ^BYTE/^WORD/^LONG/^StructName), passed by value. STRUCT needs a {Spin2_v45} or later comment"
     note: "An array or an object cannot be passed as such: pass its address (@array) and read it with BYTE[]/WORD[]/LONG[] or a typed pointer"
 
 method_visibility:
@@ -101,6 +104,7 @@ parameter_handling:
         array += 4
   
   default_values: |
+    ' OUTPUT, NO_PULL and the body of configure are your own.
     ' A call must supply every parameter. A second method with its own name
     ' can pass fixed values for the ones its callers leave out:
     PUB configure(pin, mode, pull)
@@ -151,7 +155,7 @@ method_limits:
 
   parameters:
     maximum: 127
-    description: "Maximum 127 parameters per method"
+    description: "Up to 127 input parameter longs per method (a structure passed by value counts each of its longs)"
     source: "Parallax Propeller 2 Spin2 Language Documentation v55, PUB and PRI Blocks (0 to 127 input parameter longs)"
     default_type: "LONG (32-bit)"
     type_overrides:
@@ -161,7 +165,7 @@ method_limits:
 
   return_values:
     maximum: 15
-    description: "Maximum 15 return values per method"
+    description: "Up to 15 result longs per method (a structure result counts each of its longs)"
     source: "Parallax Propeller 2 Spin2 Language Documentation v55, PUB and PRI Blocks (0 to 15 output result longs)"
     default_type: "LONG (32-bit)"
     type_overrides:
@@ -258,7 +262,7 @@ pitfalls:
         RETURN x * 2    ' Or: result := x * 2
   
   - pitfall: "duplicate_names"
-    description: "Spin2 has no shadowing: a parameter, result or local with the name of a VAR, DAT or CON symbol of the same object is a compile error (names are unique per object and not case-sensitive)"
+    description: "Spin2 has no shadowing: a parameter, result or local with the name of a VAR, DAT or CON symbol, a method or an OBJ instance of the same object is a compile error. Different methods may use the same parameter, result and local names. Names are not case-sensitive"
     wrong: |
       VAR
         LONG count
@@ -272,6 +276,20 @@ pitfalls:
       PUB method() | cnt2
         cnt2 := 10
         count := cnt2
+
+  - pitfall: "chained_calls"
+    description: "A method call's result cannot be followed by another call: a.first().second() does not compile. Make each call separately"
+    wrong: |
+      OBJ
+        a : "child"              ' your object with first() and second()
+      PUB main() | y
+        y := a.first().second()  ' error
+    correct: |
+      OBJ
+        a : "child"              ' your object with first() and second()
+      PUB main() | x, y
+        x := a.first()
+        y := a.second()
 
 performance:
   stack_operations: "Parameters, return values and local variables are in hub RAM"
@@ -305,3 +323,5 @@ sources:
   - "Parallax Spin2 Interpreter v55 (2026.05.07), drophot, callhot, returnh, callgo (the stack frame, the return address, locals cleared)"
   - "P2 hardware verification, EF-120 (the start pattern: COGINIT(COGEXEC_NEW, ...) returned $8000_000F with all 8 cogs running)"
   - "CP-057 (pnut-ts 1.55.10 refuses: an expression using a method with no results; RETURN with a value and no declared result; a call missing a parameter; a local, parameter or result named as a VAR, DAT or CON symbol)"
+  - "Parallax Propeller 2 Spin2 Language Documentation v55, PUB and PRI Blocks (the 127 and 15 limits are in longs); PNut-TS 1.55.13 compile: a local named as a method or an OBJ instance is refused; a.first().second() is refused; x := \\method() of a method with no results is accepted; the 127 and 15 limits are refused by longs when structures are passed (m430, m440); STRUCT is refused without {Spin2_v45}; two methods may use the same local names"
+  - "Parallax Propeller 2 Spin2 Language Documentation v55, REPEAT (the cog stops and ceases driving its I/O's), ABORT, Version History v47 (top-level returns execute TASKSTOP(-1)); EF-105"

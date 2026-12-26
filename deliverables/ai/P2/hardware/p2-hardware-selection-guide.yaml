@@ -13,52 +13,39 @@ source: >-
   Serial Host 5 V: Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 3. ACC HDR Male Header, p.5, and 11a. I/O Pin Breakout Edge Headers (without 5V output), pp.9-10.
   Pins left free by the PSRAM: P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10.
 
-description: "How to choose P2 hardware by project requirements, experience level and application."
+description: "How to choose P2 hardware by project requirements."
 pricing: "For current pricing, see the Parallax store (parallax.com)."
 
 decision_tree:
   primary_question: "What is your primary use case?"
   branches:
-    learning_development:
-      question: "Are you new to P2 development?"
-      new_user:
-        recommendation: "P2 Eval Board + Control Board Add-on"
-        part_numbers: ["64000", "64006A"]
-        rationale: "Complete development environment with programming, debugging, and simple I/O"
-        next_steps: "Add more add-on boards as needed"
-      experienced_user:
-        recommendation: "P2 Eval Board + Complete Add-on Set"
-        part_numbers: ["64000", "64006-ES"]
-        rationale: "Full ecosystem access for comprehensive development"
-        next_steps: "For production, an Edge module in an edge socket on your own PCB"
-        
     prototyping_experimentation:
       question: "Do you need integrated programming and debugging?"
       integrated_needed:
-        recommendation: "P2 Eval Board"
+        board: "P2 Eval Board"
         part_numbers: ["64000"]
         rationale: "Built-in FTDI USB-to-serial programming over the PC micro-USB socket (there is no USB-C socket on the #64000), and all 64 I/O pins at eight 2x6 headers"
         expansion_options: ["Add-on boards as needed", "Breadboard integration"]
       external_programming_ok:
-        recommendation: "P2 Edge Standard Breakout + P2-EC"
+        board: "P2 Edge Standard Breakout + P2-EC"
         part_numbers: ["64029", "P2-EC"]
         rationale: "All 64 pins at 2x6 headers, and the Edge module can be swapped"
-        additional_needed: "PropPlug or similar programmer"
+        additional_needed: "Prop Plug (#32201), or for wireless programming the WX Adapter (#64007) + WX SIP module (#32420S)"
       breadboard_needed:
-        recommendation: "P2 Edge Module Breadboard + P2-EC"
+        board: "P2 Edge Module Breadboard + P2-EC"
         part_numbers: ["64020", "P2-EC"]
         rationale: "Solderless breadboard, with all 64 I/O pins at pin sockets beside it and at eight 2x6 accessory headers"
-        additional_needed: "Prop Plug (#32201)"
+        additional_needed: "Prop Plug (#32201), or for wireless programming the WX Adapter (#64007) + WX SIP module (#32420S)"
 
     embedded_systems:
       question: "What are your size constraints?"
       size_critical:
-        recommendation: "P2 Edge Mini Breakout + P2-EC"
+        board: "P2 Edge Mini Breakout + P2-EC"
         part_numbers: ["64019", "P2-EC"]
         rationale: "Smallest carrier footprint -- 3.15 x 1.4 in (80 x 35.5 mm) -- with 40 of the 64 I/O pins at headers"
         mounting: "Four plated mounting holes attached to the ground plane; the P2 Edge Module drops into the board's edge socket."
       size_moderate:
-        recommendation: "P2 Edge Standard Breakout + P2-EC"
+        board: "P2 Edge Standard Breakout + P2-EC"
         part_numbers: ["64029", "P2-EC"]
         rationale: "4 x 1.4 in (101.6 x 35.6 mm), with all 64 I/O pins at headers"
         mounting: "Four 3.2 mm plated mounting holes connected to GND"
@@ -67,12 +54,12 @@ decision_tree:
       question: "For a compact build on a Parallax carrier: do you need PSRAM (32MB of external RAM beyond the 512KB hub)?"
       production_path: "The Mini Breakout is a board for experimenting and developing. For a product, use an Edge module in an edge socket (#450-00308, #450-00309 or #450-00310) on your own PCB."
       psram_needed:
-        recommendation: "P2 Edge Mini Breakout + P2-EC32MB"
+        board: "P2 Edge Mini Breakout + P2-EC32MB"
         part_numbers: ["64019", "P2-EC32MB"]
         rationale: "Smallest carrier with 32MB of PSRAM. Only P0-P31 and P58-P63 are connected at its headers with this module: P40-P57 are the module's PSRAM pins and do not reach the carrier."
         memory: "16MB Flash + 32MB PSRAM"
       no_psram:
-        recommendation: "P2 Edge Mini Breakout + P2-EC"
+        board: "P2 Edge Mini Breakout + P2-EC"
         part_numbers: ["64019", "P2-EC"]
         rationale: "Smallest carrier, with P0-P31 and P56-P63 at headers"
         memory: "16MB Flash (no PSRAM)"
@@ -91,54 +78,16 @@ application_specific_guides:
       - "Stereo audio from an amplified headphone jack, or audio on the four RCA sockets with the DIP switch set to AUDIO"
       - "Digital video experimentation"
       - "LED matrix displays for graphics"
-    development_path:
-      1: "Start with the A/V Breakout's VGA socket and headphone jack (the Eval Board has neither)"
-      2: "Try the A/V Breakout's component and composite video on its RCA sockets"
-      3: "Add Digital Video Out for an HDMI-type connector"
-      4: "Add LED Matrix for supplementary displays"
-      
+
   usb_communication_projects:
     primary_hardware: "P2 Eval Board"
     required_addons: ["64006B - Serial Host", "64006F - Serial Device"]
     capabilities:
       - "USB host for connecting peripherals (two USB-type A sockets on the Serial Host board)"
       - "USB device emulation (up to two USB devices on the Serial Device board)"
-    development_path:
-      1: "Start with basic USB programming via the Eval Board PC micro-USB socket"
-      2: "Add Serial Host for connecting USB devices: move the ACC HDR jumper across both pins, connect a supply to the AUX USB socket, and do not use the P24-P31 or P56-P63 header (neither has a 5 V pin)"
-      3: "Add Serial Device for custom device emulation"
-      4: "Develop complex USB ecosystems"
-      
-  educational_curriculum:
-    beginner_level:
-      hardware: "P2 Eval Board + Control Board"
-      concepts: ["Basic I/O", "LED control", "Switch input", "Programming basics"]
-    intermediate_level:
-      hardware: "Previous + LED Matrix + Mini Prototyping"
-      addons: ["64006C", "64006E"]
-      concepts: ["Matrix control", "Charlieplexing", "Custom circuits", "Advanced I/O"]
-    advanced_level:
-      hardware: "Previous + USB boards + A/V breakout"
-      addons: ["64006B", "64006F", "64006H"]
-      concepts: ["Communication protocols", "A/V interfaces", "System integration"]
-      
-  maker_hobbyist_projects:
-    starter_configuration:
-      hardware: "P2 Eval Board"
-      immediate_addons: ["64006A - Control", "64006E - Prototyping"]
-      rationale: "Maximum flexibility with simple I/O and custom circuit capability"
-    expansion_priority:
-      1: "64006C - LED Matrix (visual projects)"
-      2: "64006H - A/V Breakout (multimedia)"
-      3: "64006G - Goertzel (touch and position sensing projects)"
-    
+    requirements: "The Serial Host needs 5 V: move the ACC HDR jumper across both pins and connect a supply to the AUX USB socket. The P24-P31 and P56-P63 headers have no 5 V pin on Eval Board Rev C (Rev B has one on each)."
+
   industrial_iot_development:
-    development_phase:
-      hardware: "P2 Eval Board"
-      focus: "Proof of concept, protocol development"
-    prototype_phase:
-      hardware: "P2 Edge Standard Breakout + P2-EC"
-      focus: "Custom circuit integration, field testing"
     production_phase:
       hardware: "Edge module (P2-EC or P2-EC32MB) in an edge socket on your own PCB"
       focus: "Product integration"
@@ -146,20 +95,17 @@ application_specific_guides:
 configurations_by_programming_setup:
   edge_carrier:
     configuration: "P2 Edge Standard Breakout + P2-EC"
-    programming: "Prop Plug (#32201) required"
-    best_for: "Projects that will reuse or swap the Edge module"
+    programming: "Prop Plug (#32201) for wired programming, or wireless with the WX Adapter (#64007) + WX SIP module (#32420S)"
 
   eval_board:
     configuration: "P2 Eval Board"
     programming: "Integrated programming -- built-in FTDI USB-to-serial over the PC micro-USB socket"
     expansion: "Add specific add-on boards as needed"
-    best_for: "A first P2 board: no Edge module or Prop Plug needed"
 
   eval_board_and_accessory_set:
     configuration: "P2 Eval Board + Complete Add-on Set"
     programming: "Integrated, as above"
     expansion: "All eight #64006 boards can be connected at the same time"
-    best_for: "Educational institutions, comprehensive development"
 
 memory_sizing_guide:
   source: "P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Key Specifications, p.2; P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Key Specifications, p.2, and Edge Connector Pin Assignments, p.10"
@@ -169,27 +115,10 @@ memory_sizing_guide:
     runtime_data_beyond_the_hub: "P2-EC32MB (adds 32MB PSRAM)"
 
   memory_upgrade_decision:
-    pin_impact: "The P2-EC32MB has the same processor but fewer usable pins: P40-P57 are its PSRAM pins and do not reach the carrier, which leaves P0-P39 free"
+    pin_impact: "The P2-EC32MB has the same processor but fewer usable pins: P40-P57 are its PSRAM pins and do not reach the carrier, which leaves P0-P39 free (P58-P63 also reach the carrier; they are the boot and programming pins)"
     when_to_upgrade: "Runtime data larger than the 512KB hub RAM"
-    when_standard_sufficient: "Runtime data fits the hub, or the project needs any of P40-P57"
-
-development_workflow_optimization:
-  beginner_workflow:
-    1: "Start with P2 Eval Board for integrated development"
-    2: "Add Control Board for hands-on I/O learning"
-    3: "Expand with additional add-on boards as skills develop"
-    
-  advanced_workflow:
-    1: "Prototype on P2 Eval Board with relevant add-ons"
-    2: "Validate concepts and develop code"
-    3: "Transition to Standard Breakout for custom hardware integration"
-    4: "For production, an Edge module in an edge socket on your own PCB"
-    
-  production_workflow:
-    development: "P2 Eval Board (full featured development)"
-    integration: "Standard Breakout (custom hardware integration)"
-    production: "Edge module in an edge socket on your own PCB"
-    programming: "In-circuit via PropPlug or custom programmer"
+    when_standard_sufficient: "Runtime data fits the hub"
+    pins_rule_out_32mb: "A project that needs any of P40-P57 cannot use the P2-EC32MB; if it also needs more than the 512KB of hub RAM, add external RAM"
 
 compatibility_considerations:
   source: >-
@@ -200,6 +129,7 @@ compatibility_considerations:
     P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, Key Specifications, p.2.
     P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Serial Host Add-on Board (#64006B) (up to 500 mA continuous per USB socket), p.3.
     P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval LED Matrix Add-on Board (#64006C) (~4 mA per lit LED), p.5.
+    Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, overview, p.1.
   power_supply_requirements:
     eval_board: "5 VDC (absolute maximum 5.5 VDC) at either micro-USB socket -- PC-USB is limited to 500 mA, AUX-USB to 2000 mA, and the source is auto-selected. Optional AUX 5V/GND pads accept 4.5-5.5 V. The #64000 has no USB-C socket and no barrel jack."
     breakouts: "5 VDC only, absolute maximum 5.5 VDC, at the 2.1 mm centre-positive barrel jack -- the same on #64029, #64019 and #64020, whichever Edge module is fitted. Recommended minimum 100 mA; 1000 mA typical on the #64020. VIO 3.3 V (up to 300 mA per 8 I/O pins) is supplied by the P2 Edge Module, not by the carrier."
@@ -208,59 +138,17 @@ compatibility_considerations:
 
   programming_infrastructure:
     eval_board: "No additional hardware required"
-    breakouts: "PropPlug or compatible programmer needed"
-    production: "In-circuit programming capability recommended"
+    breakouts: "Prop Plug (#32201) for wired programming, or wireless with the WX Adapter (#64007) + WX SIP module (#32420S)"
     
   mechanical_integration:
-    eval_board: "Large form factor -- 3.55 x 3.55 in (90 x 90 mm), octagonal outline -- not production-ready"
-    standard_breakout: "PCB-mount friendly -- 4 x 1.4 in (101.6 x 35.6 mm)"
-    mini_breakout: "Compact integration -- 3.15 x 1.4 in (80 x 35.5 mm)"
+    eval_board: "3.55 x 3.55 in (90 x 90 mm), octagonal outline; designed for experimentation and characterization"
+    standard_breakout: "4 x 1.4 in (101.6 x 35.6 mm)"
+    mini_breakout: "3.15 x 1.4 in (80 x 35.5 mm)"
     mounting: "0.1 inch header sockets on every carrier, plus four plated mounting holes; the #64020 adds a solderless breadboard"
 
-common_mistakes_to_avoid:
-  overbuying_initially:
-    mistake: "Buying complete add-on set before understanding needs"
-    solution: "Start with core hardware, add specific boards as needed"
-    
-  underestimating_programming_needs:
-    mistake: "Choosing breakout without considering programming setup"
-    solution: "Plan for a Prop Plug (#32201): the carriers have no USB-to-serial converter"
-    
-  ignoring_form_factor_constraints:
-    mistake: "Choosing Eval Board for size-constrained applications"
-    solution: "Consider final application requirements from the start"
-    
-  memory_miscalculation:
-    mistake: "Choosing the no-PSRAM P2-EC when the application needs RAM beyond the 512KB hub"
-    solution: "Estimate runtime RAM and pin needs together: the P2-EC32MB adds 32MB PSRAM but leaves only P0-P39 free (P58-P63 also reach the carrier, but they are the boot and programming pins)"
-
-upgrade_and_expansion_paths:
-  natural_progression:
-    entry: "P2 Eval Board (learning and development)"
-    intermediate: "Add relevant add-on boards (capability expansion)"
-    advanced: "Standard Breakout (custom hardware integration)"
-    production: "Edge module in an edge socket on your own PCB"
-    
-  expansion_priorities_by_domain:
-    general_purpose: ["Control Board", "Prototyping Board"]
-    multimedia: ["A/V Breakout", "LED Matrix", "Digital Video Out"]
-    communication: ["USB Host", "USB Device"]
-    education: ["Control Board", "LED Matrix", "Prototyping"]
-
-final_recommendations:
-  most_versatile: "P2 Eval Board - the broadest single-board starting point"
-  all_pins_with_an_edge_module: "P2 Edge Standard Breakout + P2-EC - all 64 I/O pins at headers"
-  most_compact: "P2 Edge Mini Breakout + P2-EC - 3.15 x 1.4 in (80 x 35.5 mm)"
-  educational_optimal: "P2 Eval Board + Control Board + Prototyping Board"
-  maker_ideal: "P2 Eval Board + selective add-on boards based on interests"
-  industrial_path: "Eval Board → Standard Breakout → Edge module in an edge socket on your own PCB"
-  
 decision_summary:
   key_questions:
-    1: "New to P2 development? → Choose P2 Eval Board"
-    2: "Need integrated programming? → Choose P2 Eval Board"
-    3: "Size critical? → Choose the Mini Breakout with an Edge module"
-    4: "Need RAM beyond the 512KB hub, and P0-P39 are enough pins? → Choose P2-EC32MB (32MB PSRAM)"
-    5: "Specific I/O needs? → Add relevant add-on boards"
-  
-  default_choice: "P2 Eval Board - the P2 is soldered on the board, so it needs no Edge module and no Prop Plug"
+    1: "Need integrated programming? → Choose P2 Eval Board"
+    2: "Size critical? → Choose the Mini Breakout with an Edge module"
+    3: "Need RAM beyond the 512KB hub, and P0-P39 are enough pins? → Choose P2-EC32MB (32MB PSRAM)"
+  eval_board: "The P2 is soldered on the Eval Board, so it needs no Edge module and no Prop Plug."

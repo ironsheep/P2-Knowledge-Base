@@ -12,9 +12,11 @@ description: |
   Predefined constant (value 27) that, when sent via DEBUG(), cleanly ends the
   debug session. When it executes, any open DEBUG.LOG file and DEBUG window(s)
   are closed; if PNut was launched with `-rd`, PNut closes too. The P2 itself
-  continues executing. Added to facilitate AI-assisted code development: an
-  assistant deletes DEBUG.LOG, recompiles with `-rd`, then waits for DEBUG.LOG
-  to be closed as the signal that the run's debug output is complete.
+  continues executing. For an automated run with PNut: set DEBUG_LOG_SIZE
+  non-zero in CON (its default, 0, writes no log), delete DEBUG.LOG, compile
+  and run with `PNut <filename> -rd` (`-rd` is a PNut option), then wait for
+  DEBUG.LOG to exist with a length above 0: that shows DEBUG_END_SESSION was
+  reached and the file closed.
   REQUIRES: {Spin2_v52} or later version directive at start of source file.
 
 value: 27
@@ -59,6 +61,17 @@ examples:
         DEBUG(END_DEBUG)                       ' Same effect
     description: "Using constant in CON block"
 
+  - code: |
+      {Spin2_v52}                              ' REQUIRED directive
+      CON
+        _clkfreq = 200_000_000
+        DEBUG_LOG_SIZE = 100_000               ' 0, the default, writes no DEBUG.LOG
+
+      PUB main()
+        debug("Test complete")
+        DEBUG(DEBUG_END_SESSION)               ' closes DEBUG.LOG
+    description: "Automated run: the log is written, then closed as the completion signal"
+
 debug_behavior:
   - step: "DEBUG(DEBUG_END_SESSION) executes on the P2"
   - step: "Any open DEBUG.LOG file is closed"
@@ -71,8 +84,10 @@ notes:
   - "Value is 27"
   - "Closes any open DEBUG.LOG file and DEBUG window(s); the P2 keeps executing"
   - "If PNut was launched with `-rd`, PNut closes too"
-  - "Added for AI-assisted code development; the DEBUG.LOG close is the completion signal an assistant waits on"
+  - "As a completion signal for automated runs: DEBUG_LOG_SIZE must be non-zero, and the wait is for DEBUG.LOG to exist with a length above 0"
   - "Can be used in CON block assignments"
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, version history v52 (DEBUG_END_SESSION, DEBUG.LOG, PNut -rd) and Symbols you can define to modify DEBUG behavior (DEBUG_LOG_SIZE)"
 
 related:
   - language/spin2/constants/debug-mask.yaml

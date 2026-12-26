@@ -3,25 +3,25 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "4b788133b62dc7c0"
+    fp: "077461d812cffe49"
     compile: program
   - at: examples[1].code
-    fp: "4792076503065418"
+    fp: "2b3fec30cd239525"
     compile: fragment
     wrap: spin2-top
     assumes: [read_adc()->1/1]
   - at: examples[2].code
-    fp: "8db719da9631e293"
+    fp: "ae192257192fd30e"
     compile: fragment
     wrap: spin2-top
     assumes: [serial.rx_handler(0)]
   - at: examples[3].code
-    fp: "6e781567cf5b7d53"
+    fp: "ed8105c42d9e9537"
     compile: fragment
     wrap: spin2-top
     assumes: [process_chunk()->0/1]
   - at: stack_array_example.indexed_stack_allocation.code
-    fp: "eb981343d2629908"
+    fp: "1f9fb6dc1b244064"
     compile: fragment
     wrap: spin2-top
-    assumes: [NUM_COGS=con, STACK_SIZE=con, worker()->1/1]
+    assumes: [worker()->1/1]

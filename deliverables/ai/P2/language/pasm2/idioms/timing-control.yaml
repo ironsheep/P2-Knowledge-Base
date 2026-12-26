@@ -27,8 +27,8 @@ idioms:
     description: |
       Run work at a fixed period, set in system clocks, that does not
       drift with the work's own duration. ADDCT1 adds the period to the
-      previous target and sets the CT1 event; WAITCT1 waits for the counter to
-      pass it.
+      previous target, makes the sum the CT1 target and clears the CT1 event
+      flag; WAITCT1 waits for the counter to reach it.
     examples:
       - |
         start   getct   ct1

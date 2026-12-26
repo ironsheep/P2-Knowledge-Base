@@ -18,7 +18,7 @@ blocks:
     wrap: spin2-method
     assumes: [target]
   - at: examples[3].code
-    fp: "081a6e1ff3983f74"
+    fp: "a9d77ffa8a7178b4"
     compile: fragment
     wrap: spin2-method
     assumes: [next_time, do_10hz_task()->1/0]

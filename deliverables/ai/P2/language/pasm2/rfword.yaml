@@ -9,8 +9,13 @@ encoding:
 timing:
   cycles: 2
   type: mode_dependent
-description: Used after RDFAST. Read zero-extended word from FIFO into D. C = MSB of
-  word. Not usable in hub execution, where the FIFO is in use.
+description: >-
+  Used after RDFAST. Read zero-extended word from FIFO into D. C = MSB of
+  word. Not usable in hub execution, where the FIFO is in use. After a no-wait RDFAST
+  (D[31]=1), a read made too early returns $0000_0000 with no error: allow 15 clocks
+  from the RDFAST start (WAITX #11 directly after it); see language/pasm2/rdfast.yaml.
+sources:
+  - "description (reads after a no-wait RDFAST): EF-073"
 flags_affected:
   C: Set to MSB of word
   Z: Set if result equals zero

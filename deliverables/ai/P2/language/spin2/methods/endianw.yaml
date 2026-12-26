@@ -64,6 +64,7 @@ notes:
   - "Only lower 16 bits are processed"
   - "Upper 16 bits of result are ALWAYS zero"
   - "Input upper bits are ignored, not preserved"
+  - "The same result in PASM2: shift the word to the upper half, then reverse the bytes (SHL x, #16 then MOVBYTS x, #%%0123)"
   - "Double application returns original word (with upper bits zeroed)"
   - "WORDSWAP exchanges two memory ranges; it does not reverse the bytes of a word"
 

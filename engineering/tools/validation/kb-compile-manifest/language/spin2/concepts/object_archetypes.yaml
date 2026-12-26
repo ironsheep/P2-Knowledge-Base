@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: archetypes[0].template
-    fp: "1f448e732c065ab3"
+    fp: "65070e25705c1d75"
     compile: fragment
     wrap: spin2-top
     assumes: [serial.start(3)]
@@ -14,7 +14,7 @@ blocks:
     fp: "9c9f42098d6d4614"
     compile: program
   - at: archetypes[3].template
-    fp: "9ceb6117ff001bed"
+    fp: "ea5132b425427110"
     compile: program
   - at: archetypes[4].child_template
     fp: "024b3a579d004d86"
@@ -25,13 +25,12 @@ blocks:
     wrap: spin2-top
     assumes: [fast_timer.start(0)]
   - at: archetypes[5].template
-    fp: "995fb92ff550d0b4"
+    fp: "ca0e70cc1d27458c"
     compile: program
   - at: archetypes[6].template
-    fp: "813f6a53327f9620"
+    fp: "3e2cd9b65c400698"
     compile: fragment
     wrap: spin2-top
-    assumes: [handle_idle()->1/1, handle_connecting()->1/1, handle_connected()->1/1, handle_error()->1/1]
   - at: archetypes[7].template
     fp: "fabcd7fdb69bcbbc"
     compile: fragment
@@ -54,7 +53,7 @@ blocks:
     fp: "fc141e2b3016e206"
     compile: program
   - at: data_sharing_patterns[3].code
-    fp: "fd186dec5c6a6c4f"
+    fp: "7aae6bef6392349b"
     compile: program
   - at: anti_patterns[0].wrong
     fp: "b9508425485f76d6"
@@ -66,46 +65,50 @@ blocks:
     compile: fragment
     wrap: spin2-top
     assumes: [cog_plus_1, lock_plus_1]
-  - at: anti_patterns[1].wrong
+  - at: alternatives[0].first_form
     fp: "26cabb4458c68cce"
     compile: program
-  - at: anti_patterns[1].correct
+  - at: alternatives[0].second_form
     fp: "9f68c2e76df24530"
     compile: program
-  - at: anti_patterns[2].wrong
+  - at: anti_patterns[1].wrong
     fp: "20324017c2fb6895"
     compile: fragment
     wrap: spin2-top
-  - at: anti_patterns[2].correct
+  - at: anti_patterns[1].correct
     fp: "691e69a134d5905d"
     compile: program
-  - at: anti_patterns[3].wrong
+  - at: anti_patterns[2].wrong
     fp: "165c9e072d6aafa7"
     compile: fragment
     wrap: spin2-top
     assumes: [worker()->0/0, stack]
-  - at: anti_patterns[3].correct
+  - at: anti_patterns[2].correct
     fp: "cd14d485de19e89e"
     compile: fragment
     wrap: spin2-top
     assumes: [cog_plus_1, worker()->0/0, stack]
-  - at: anti_patterns[4].wrong
+  - at: anti_patterns[3].wrong
     fp: "6e5dab4cca097a4a"
     compile: fragment
     wrap: spin2-top
     assumes: [state]
-  - at: anti_patterns[4].correct
+  - at: anti_patterns[3].correct
     fp: "2c0a8f25408c5369"
     compile: fragment
     wrap: spin2-top
     assumes: [STATE_IDLE=con, STATE_RUNNING=con, STATE_ERROR=con, state]
-  - at: anti_patterns[5].wrong
+  - at: anti_patterns[4].wrong
     fp: "cbf50c6f78e0640c"
     compile: fragment
     wrap: spin2-top
     assumes: [worker()->0/0, stack]
-  - at: anti_patterns[5].correct
+  - at: anti_patterns[4].correct
     fp: "ad7573067be6140e"
     compile: fragment
     wrap: spin2-top
     assumes: [worker()->0/0, stack]
+  - at: description
+    fp: "56a4cacc54f40c84"
+    compile: not-code
+    reason: "YAML description prose (English sentences), not code"

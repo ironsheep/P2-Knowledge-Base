@@ -11,40 +11,39 @@ returns:
 examples:
   - code: |
       ' Display uptime in seconds
-      debug("System uptime: ", udec(GETSEC()), " seconds")
+      debug("System uptime: ", udec_(GETSEC()), " seconds")
     description: "Show system uptime"
   - code: |
       ' Long-running timer
       start_sec := GETSEC()
       ' ... much later ...
       elapsed_sec := GETSEC() - start_sec
-      debug("Process ran for ", udec(elapsed_sec), " seconds")
+      debug("Process ran for ", udec_(elapsed_sec), " seconds")
     description: "Measure long durations"
   - code: |
       ' Periodic task every 10 seconds
-      next_run := GETSEC() + 10
+      last_run := GETSEC()
       repeat
-        if GETSEC() >= next_run
+        if GETSEC() - last_run >= 10     ' compare elapsed time, not a deadline
           do_periodic_task()
-          next_run += 10
+          last_run += 10
     description: "Schedule periodic tasks"
 notes:
   - "Uses the 64-bit system counter and CLKFREQ"
   - "32-bit value wraps after ~136 years"
   - "1-second resolution"
-  - "The result is the 64-bit count divided by the current CLKFREQ, so changing the clock frequency at run time rescales the time already elapsed: do not time an interval across a clock change"
+  - "The result is the 64-bit count divided by the current CLKFREQ, so changing the clock frequency at run time rescales the time already elapsed, and an interval that spans the change comes out wrong"
   - "Good for long-duration timing -- in a cog whose four-cog group was kept running (see silicon_errata)"
-  - "More convenient than GETMS for human-readable times"
 silicon_errata:
   stale_upper_long_after_missed_wrap:
     effect: "GETSEC() is computed from the calling cog's 64-bit counter (GETCT WC + GETCT, divided by clkfreq), so it reads short in a cog whose group of four (cogs 0-3 or 4-7) had no running cog at a wrap of the lower long, until that group runs through its next wrap: 2^32 clocks = 21.47 s at 200 MHz per missed wrap. Workaround: keep a cog of the group running at every wrap (a keeper cog started first), or take no time in that group until it has run through one wrap. Full account: language/pasm2/getct.yaml silicon_errata."
     source: "EF-068, EF-082"
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, or time a sequence with GETCT() before and after. The instructions of an ORG..END in-line PASM block run from cog registers at their PASM2 clock counts.
 
 aliases:
-  - "GETSEC reads short in cogs 4-7"
+  - "GETSEC reads short after a late cog start"
 
 related:
   - language/spin2/methods/getms.yaml
@@ -62,3 +61,4 @@ see_also:
 sources:
   - "description, returns and notes (64-bit system counter and CLKFREQ; rolls over every 136 years): Parallax Propeller 2 Spin2 Language Documentation v55, GETSEC() : Seconds"
   - "current CLKFREQ as divisor: Parallax Spin2 interpreter v55 (getms_); execution_model: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), hub RAM slice access, and interpreter v55"
+  - "in-line PASM: Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG..END code is copied into cog registers and run there); clock counts: P2 Instructions v35 - Rev B/C Silicon"

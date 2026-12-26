@@ -43,9 +43,14 @@ code_examples:
       PUB main() | high_time, low_time, duty, duration
         pinstart(pwm_pin, P_STATE_TICKS, 0, 0)
 
+        ' Discard the first report: with a state already running at DIRH it may cover
+        ' only part of that state
+        repeat until pinr(pwm_pin)               ' never ends if nothing arrives on the pin
+        duration := rdpin(pwm_pin)               ' Acknowledge; the value is not used
+
         repeat
           ' Wait for state change and get duration
-          repeat until pinr(pwm_pin)             ' Wait for transition
+          repeat until pinr(pwm_pin)             ' Wait for transition: never ends if nothing arrives on the pin
 
           duration := rdpin(pwm_pin)             ' Read ONCE: bit 31 = C (state), bits[30:0] = ticks
           if duration & $80000000                ' C flag in bit 31 = was high
@@ -56,16 +61,30 @@ code_examples:
             ' Calculate duty cycle when we have both
             if high_time and low_time
               duty := muldiv64(high_time, 100, high_time + low_time)   ' 64-bit intermediate: high_time * 100 can overflow 32 bits
-              debug("Duty: ", udec(duty), "%")
-      
+              debug("Duty: ", udec_(duty), "%")
+
+      ' Wait with a time limit: if wait_in(pwm_pin, 1000) replaces a bare wait
+      PUB wait_in(pin, wait_ms) : ready | t
+        ' ready = FALSE if IN has not risen within wait_ms
+        t := getms()
+        repeat until pinread(pin)
+          if getms() - t >= wait_ms
+            return FALSE
+        ready := TRUE
+
       DAT
       ' PASM2 continuous state timing
         org
         dirl    #pwm_pin                         ' Reset smart pin
         wrpin   ##P_STATE_TICKS, #pwm_pin
         dirh    #pwm_pin                         ' Enable timing
+      .first
+        testp   #pwm_pin wc                      ' never ends if nothing arrives on the pin
+        if_nc   jmp #.first
+        akpin   #pwm_pin                         ' discard the first report: it may be partial
+        nop                                      ' 2 clocks for IN to drop
       .loop
-        testp   #pwm_pin wc                      ' Wait for transition
+        testp   #pwm_pin wc                      ' Wait for transition: never ends if nothing arrives on the pin
         if_nc   jmp #.loop
         rdpin   duration_reg, #pwm_pin wc        ' Read duration, C=state
         if_c    mov high_reg, duration_reg       ' Was high
@@ -101,3 +120,4 @@ notes:
 sources:
   - "operation, timing, notes (overrun and the two-pin workaround), registers: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%10000 time A-input states)"
   - "notes (Spin2 RDPIN() bit 31): Parallax Propeller 2 Spin2 Language Documentation v55, smart pin methods (RDPIN (Pin) : Zval, Zval[31] = C flag from RDPIN, other bits are RDPIN data)"
+  - "code_examples (a wait on IN with no time limit never ends with no input; wait_in): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%10000: IN is raised upon each state change); GETMS and debug() underscore formatter: Parallax Propeller 2 Spin2 Language Documentation v55"

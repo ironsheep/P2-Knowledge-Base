@@ -23,13 +23,13 @@ blocks:
     compile: not-code
     reason: "an expression or symbol followed by a prose gloss ('resolves to $1D8', 'resolve WORD-sized pointer'); notation, not a statement"
   - at: examples[0].code
-    fp: "ae713f0f09515044"
+    fp: "7bf00eb970fb8eda"
     compile: program
   - at: examples[1].code
-    fp: "94b7e8ce83145420"
+    fp: "89ea319eeb28e54a"
     compile: program
   - at: examples[2].code
-    fp: "df6abadb04d89742"
+    fp: "fad55c27591d7417"
     compile: program
   - at: examples[3].code
     fp: "f5c8e327bd88764c"

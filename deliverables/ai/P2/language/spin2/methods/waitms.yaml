@@ -8,7 +8,7 @@ type: "method"
 description: |
   Delay execution for a specified number of milliseconds.
   Provides a simple timing delay that automatically accounts for the system clock frequency.
-  More convenient than WAITCT for simple delays as it handles the math internally.
+  WAITCT, by contrast, takes a counter value that the program computes.
 
 syntax: "WAITMS(Milliseconds)"
 
@@ -26,7 +26,7 @@ returns: "none"
 
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out (in a cog that runs tasks, loop on POLLCT() and TASKNEXT() instead, since WAITCT() does not yield), or time a sequence with GETCT() before and after. The instructions of an ORG..END in-line PASM block run from cog registers at their PASM2 clock counts.
 
 
 examples:
@@ -54,9 +54,12 @@ examples:
     
   - code: |
       ' Debounce a button
-      IF PINREAD(0)
+      WRPIN(0, P_HIGH_15K)  ' button from P0 to ground
+      PINHIGH(0)  ' weak pull-up on
+      WAITMS(1)
+      IF NOT PINREAD(0)
         WAITMS(50)  ' Debounce delay
-        IF PINREAD(0)
+        IF NOT PINREAD(0)
           ' Button really pressed
     description: "Button debouncing"
 
@@ -89,7 +92,7 @@ notes:
   clkfreq_dependent: "Because the wait is computed from CLKFREQ, the same Milliseconds argument is a different number of clocks at every clock frequency, and the ceiling moves with it."
   choosing_between_waits:
     - "For sub-millisecond delays use WAITUS -- WAITUS(Microseconds), same $8000_0000-clock bound."
-    - "For cycle-accurate delays use WAITCT(Tick) -- Wait for system counter to get past 'Tick'."
+    - "To wait to an absolute counter value use WAITCT(Tick) -- Wait for system counter to get past 'Tick'. It returns a few clocks after Tick."
   blocking: "The cog polls the system counter in a loop for the duration of the wait, and does not yield to other tasks: in a multi-task cog, time with GETMS() and call TASKNEXT() instead."
 
 limitations:
@@ -104,14 +107,16 @@ limitations:
 
 anti_patterns:
   - anti_pattern: "periodic_drift"
-    description: "Using WAITMS in loops causes timing drift"
+    description: "waitms(100) after do_work() makes each period 100 ms plus the work's time"
+# computation_note: the 100 ms is the argument of waitms(100) in the code shown; a period is that wait plus the time do_work() takes.
+    source: "Parallax Propeller 2 Spin2 Language Documentation v55, Timing Methods (WAITMS waits the given milliseconds)"
     wrong: |
       ' Drifts because delay is AFTER work, not TO fixed time
       REPEAT
         do_work()
         waitms(100)    ' 100ms AFTER work completes
     correct: |
-      ' Use WAITCT with an absolute target, so lateness does not accumulate
+      ' Use WAITCT with a fixed target: the period stays 100 ms while do_work() takes less
       next_time := getct()
       REPEAT
         next_time += clkfreq / 10
@@ -124,3 +129,7 @@ see_also:
   - "language/spin2/methods/getct.yaml"
   - "language/pasm2/waitx.yaml"
   - "language/spin2/concepts/timing_operations.yaml"
+
+sources:
+  - "button example (weak pull-up): Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Modes (Pin Mode Legend), p.24"
+  - "in-line PASM: Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG..END code is copied into cog registers and run there); clock counts: P2 Instructions v35 - Rev B/C Silicon"

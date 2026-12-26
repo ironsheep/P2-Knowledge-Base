@@ -18,7 +18,7 @@ syntax:
   with_comment: |
     #IFDEF MY_FEATURE
         ' feature code
-    #ENDIF   ' MY_FEATURE (comment for clarity)
+    #ENDIF   ' MY_FEATURE (a comment may follow #ENDIF)
 
 examples:
   - code: |
@@ -94,7 +94,6 @@ notes:
   - "Block designators (CON, VAR, OBJ, DAT, PUB, PRI) must start in column 1, also inside a conditional branch"
   - "Every #IFDEF and #IFNDEF MUST have a matching #ENDIF"
   - "#ENDIF takes no parameters"
-  - "Comments after #ENDIF are recommended for clarity in nested blocks"
   - "Missing #ENDIF causes compile error: 'Expected #ENDIF' -- pnut-ts reports it at the END of the file, so look back for the block that was never closed"
   - "Extra #ENDIF causes compile error: 'Must be preceeded by #IFDEF or #IFNDEF'"
   - "Proper nesting is required - #ENDIF closes innermost open block"

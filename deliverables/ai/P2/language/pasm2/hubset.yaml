@@ -135,6 +135,9 @@ safe_clock_switching:
       code: |
         HUBSET  ##%1_100111_0100101000_1111_10_11   ' now switch to PLL running at 148.5 MHz
 
+notes:
+  - "The clock-mode sequence and clock examples here are for PASM-only programs. In a Spin2 program use CLKSET(), which also updates clkmode and clkfreq."
+
 examples:
   enable_crystal:
     description: "Enable 20 MHz crystal oscillator, starting from RCFAST (the low nibble is %CC_SS). The wait runs on RCFAST (20 MHz min, 24 MHz typical, 30 MHz max), so size it for the fastest: 200_000 clocks are at least 6.7ms, more than the 5ms the crystal needs; 100_000 clocks (##20_000_000/200) would be only 3.3ms to 5ms."
@@ -175,6 +178,8 @@ flags_affected:
   C: No effect
   Z: No effect
 documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup (CLKSET; safe transition); Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.154; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB (Configuration; Configuring the Clock Generator; Write-Protecting the Last 16KB of Hub RAM and Enabling Debug Interrupts; Seeding the Xoroshiro128** PRNG; Rebooting the Chip)"
+sources:
+  - "PASM-only note: Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup (Spin2 programs keep the hub variables clkmode and clkfreq, which CLKSET updates)"
 documentation_level: enhanced
 syntax_variants:
 - HUBSET {#}D

@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: implementation
-    fp: "f97b082ef032a5bd"
+    fp: "3d7dfe6ec53ee9fe"
     compile: fragment
     wrap: spin2-top
     assumes: [hal.initialize(0), hal.get_interface(0), svc.configure(1), svc.get_services(0), app.run(1)]

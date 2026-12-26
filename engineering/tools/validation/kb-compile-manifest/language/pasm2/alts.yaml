@@ -3,21 +3,19 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: usage_notes
-    fp: "632e481babc29f66"
+    fp: "63ad6d71a618f15e"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: examples[0].code
-    fp: "5b79dcbdaa9278ba"
+    fp: "f18227e4103f45c2"
     compile: fragment
     wrap: pasm2-dat
     assumes: [portctr, rxpin, rxd]
   - at: examples[1].code
-    fp: "b2b19133f94c8409"
+    fp: "5766ddab3cec5c7e"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [portctr, rxpin, rxd, txpin, txd, rx_service, tx_service]
   - at: examples[2].code
-    fp: "134735899bf35eb8"
+    fp: "8cd4ba7573db0b6b"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [portctr, p_rxbuf, buffer_ptr, p_rxhead, head_ptr, head_idx]

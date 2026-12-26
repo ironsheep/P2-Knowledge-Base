@@ -19,9 +19,9 @@ aliases:
 THE_GOLDEN_RULE: |
   WITHOUT underscore → "expression = value"
   WITH underscore → just "value"
-  This applies to every output command
+  This applies to every output command except C_Z, which has no underscore form
 
-# Most common user questions answered:
+# Questions answered:
 quick_answers:
   how_to_display_temperature:
     - "DEBUG(SDEC(temp)) → 'temp = -25'"
@@ -36,7 +36,7 @@ quick_answers:
     binary: "UBIN (bit patterns)"
     floating: "FDEC (the value must already be floating point)"
 
-# Common beginner mistakes:
+# Mistakes:
 avoid_these:
   - mistake: "DEBUG(SDEC_(temp)) without context"
     problem: "Just shows '-25' with no label"
@@ -55,8 +55,8 @@ formatters:
   value_only: "Add _ after the whole name"
   arrays: "Integer forms: _BYTE_ARRAY, _WORD_ARRAY, _LONG_ARRAY with (hub address, count), _REG_ARRAY with (register address, count). Float: FDEC_ARRAY (hub longs), FDEC_REG_ARRAY (registers)"
 
-# Real examples new users need:
-essential_patterns:
+# Examples:
+patterns:
   status_line: 'DEBUG("X:", SDEC_(x), " Y:", SDEC_(y), " Z:", SDEC_(z))'
   hex_dump: "DEBUG(UHEX_BYTE_ARRAY_(@buffer, 16))"
   error_with_context: 'DEBUG("ERROR at address ", UHEX_(addr), ": ", SDEC_(error_code))'
@@ -64,7 +64,7 @@ essential_patterns:
 
 detailed_reference: "language/spin2/debug-commands/debug-formatters-complete.yaml"
 
-documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG and its output commands"
+documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG and its output commands; PNut-TS v1.55.13 (DEBUG(C_Z_) is rejected)"
 
 related:
   - language/spin2/debug-commands/debug.yaml

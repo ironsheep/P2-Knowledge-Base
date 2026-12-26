@@ -3,10 +3,8 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "f911067e6d58cbd0"
-    compile: fragment
-    wrap: spin2-method
-    assumes: [pasm_code]
+    fp: "557fa1aaf2b48113"
+    compile: program
   - at: examples[1].code
     fp: "0722215ffca53d21"
     compile: fragment

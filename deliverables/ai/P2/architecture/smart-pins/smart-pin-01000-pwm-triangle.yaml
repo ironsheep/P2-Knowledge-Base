@@ -80,4 +80,4 @@ notes:
 sources:
   - "operation, timing, registers, notes: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%01000 PWM triangle) and SMART PINS (IN acknowledgement)"
   - "notes (Y=0 with a frame count of 0): EF-396"
-  - "notes (inverted output in reset): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), PIN CONFIGURATION MODES (%TT x1 = output enabled, regardless of DIR); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Mode table (O = 1: inverted), p.24"
+  - "notes (inverted output in reset): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (%TT x1 = output enabled, regardless of DIR); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Mode table (O = 1: inverted), p.24"

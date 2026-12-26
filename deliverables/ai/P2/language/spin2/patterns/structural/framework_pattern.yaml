@@ -1,14 +1,19 @@
 pattern_id: "framework_pattern"
 description: |
-  Full application framework pattern with layered architecture.
+  Application framework pattern: a top object with four single child objects and an array of four drivers.
   See language/spin2/concepts/object_archetypes.yaml for detailed archetype templates.
 
 when_use:
-  - "8+ objects with hierarchy"
-  - "Full application framework"
-  - "All 8 COGs may be utilized"
+  - "Eight child object instances, including an array of four drivers"
+  - "Application skeleton"
 
 implementation: |
+  ' The child objects are not supplied. Each needs:
+  '   core.initialize() : cfg      core.run()      (the application loop)
+  '   ui.setup(cfg)
+  '   storage.mount()
+  '   network.connect()
+  '   drivers[0..3]                one object of the same kind for each device
   OBJ
     core    : "app_core"
     ui      : "ui_manager"
@@ -22,10 +27,11 @@ implementation: |
     storage.mount()
     network.connect()
     core.run()
+    repeat                      ' keep this cog, and any pins it drives, running
 
 resources:
-  dependencies: "8+"
-  cogs: "4-8 (all cogs utilized)"
+  dependencies: "8"
+  cogs: "depends on the drivers (the P2 has 8)"
 
 combines_with:
   - "layered_architecture"
@@ -36,3 +42,5 @@ related:
 
 see_also:
   - "The generative decomposition method (a framework is the orchestrator-as-sequencer at the top altitude): p2kbArchDecompositionMethod"
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, OBJ, PUB|PRI methods; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), overview (8 cogs); EF-105 (a stopped cog's pins)"

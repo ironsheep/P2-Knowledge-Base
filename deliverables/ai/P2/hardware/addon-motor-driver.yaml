@@ -2,7 +2,6 @@ component: Universal Motor Driver P2 Add-on Board
 part_number: "64010"
 series: "P2 Accessory Add-on Boards"
 manufacturer: "Parallax Inc."
-status: "active_production"
 board_revision: "Rev B"
 board_revisions:
   source: "Universal Motor Driver P2 Add-on Board (#64010) v2.0 5/5/2022, Revision History, p.12"
@@ -111,20 +110,21 @@ current_sense:
   technique: "low-side sensing, with a 3 mOhm current sense resistor between the common MOSFET GND and the common system GND"
   amplifier: "INA180B2 current sense amplifier beside the shunt, gain 50 V/V"
   conversion: "Vsense = 3 mOhm x 50 V/V gain = 150 mV per Amp (mV/A)"
-  measuring_limit: "SENSE_COMMON reaches 3.3 V at 22 A and cannot report a higher current. Treat a reading near 3.3 V as an overcurrent, not as a measurement."
+  measuring_limit: "SENSE_COMMON reaches 3.3 V at 22 A, above the 20 A continuous maximum, and cannot report a higher current."
   formula: "Isense = Vsense / 150 (Vsense in mV, Isense in A)"
   worked_example: "If the voltage measured at Sense Common is 1500 mV, the MOSFET current is 1500 mV / 150 (mV/A) = 10 Amp."
   pin: "SENSE_COMMON, offset +4"
   usage: "typically used to determine overall system load and provide overcurrent protection"
 
 specifications:
-  source: "Universal Motor Driver P2 Add-on Board (#64010) v2.0 5/5/2022, Specifications, p.1-2 and p.9; Absolute Maximum Ratings, p.9; Features, p.1; Feature Descriptions 2, 3, 5, 6 and 9, p.6-8"
+  source: "Universal Motor Driver P2 Add-on Board (#64010) v2.0 5/5/2022, Specifications, p.1-2 and p.9; Absolute Maximum Ratings, p.9; Features, p.1; Feature Descriptions 2, 3, 5, 6 and 9, p.6-8; #64029 as a host: P2 Edge Breakout Board (#64029) v1.0 03/01/2023, Parallax Add-on Boards, p.3"
   io_pins_used: 16
   connector: "dual 2x6 pass-thru headers with 0.1 inch spacing, following the standard P2 header pinout"
   compatible_hosts:
     - "Propeller 2 Evaluation Board (#64000)"
     - "P2 Edge Module Mini-Breakout (#64019)"
     - "P2 Edge Module Breadboard (#64020)"
+    - "P2 Edge Breakout Board (#64029) with a P2 Edge Module"
   power:
     input_voltage_range: "6-40 VDC"
     absolute_maximum_vin: "50 V"

@@ -7,10 +7,10 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
   - at: examples[1].code
-    fp: "1aa6bcd951d33079"
+    fp: "14b113a25d160797"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [tail_idx, BUF_SIZE=con:16, head_idx, buffer_full, buffer_ptr, new_data]
+    assumes: [tail_idx, BUF_SIZE=con:16, head_idx, buffer_full, buffer_ptr, new_data, next_idx]
   - at: examples[2].code
     fp: "a41da92558ddefb5"
     compile: fragment

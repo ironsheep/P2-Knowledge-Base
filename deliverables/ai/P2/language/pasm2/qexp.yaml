@@ -52,9 +52,15 @@ result_details:
   GETQX: 32-bit unsigned integer
 timing_notes: A cog waits for its hub slot, zero to (cogs-1) clocks away, to hand the
   command to the CORDIC solver. Fifty-five clocks later the result is available via
-  GETQX.
+  GETQX. With interrupts enabled while CORDIC commands overlap, an interrupt service
+  routine can steal enough clocks that one or more results are overwritten before they
+  are read; language/pasm2/concepts/cordic_solver.yaml (interrupt_protection) shows
+  how to shield such a sequence from interrupts.
+usage_notes: "The last bits of the result are not exact, so compare within a tolerance."
+related:
+  - language/pasm2/concepts/cordic_solver.yaml
 result_collection: GETQX returns only the latest X result to arrive. With several CORDIC commands in flight, read a command's result before the next command's result arrives, or it is lost.
-documentation_source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet Release November 1, 2022 (2022/11/01), CORDIC Solver, p.21, and CORDIC Solver Instructions, p.44; P2 Instructions v35 - Rev B/C Silicon, Sheet1; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC SOLVER (EXPONENT); one held result per channel: EF-178"
+documentation_source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet Release November 1, 2022 (2022/11/01), CORDIC Solver, p.21, and CORDIC Solver Instructions, p.44; P2 Instructions v35 - Rev B/C Silicon, Sheet1; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC SOLVER (EXPONENT); one held result per channel: EF-178; result accuracy: EF-418; interrupts during overlapped commands: EF-178, OVERLAPPING CORDIC COMMANDS"
 documentation_level: comprehensive
 last_updated: '2025-09-19T16:04:17.411047'
 category: CORDIC Solver

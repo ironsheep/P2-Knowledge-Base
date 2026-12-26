@@ -55,7 +55,7 @@ examples:
         seed := TEST_SEED
         REPEAT i FROM 0 TO 9
           value := ??seed
-          DEBUG("Random[", UDEC(i), "] = ", UHEX(value))
+          DEBUG("Random[", UDEC_(i), "] = ", UHEX_(value))
 
   - description: "Top byte of the ?? result"
     code: |
@@ -67,6 +67,7 @@ common_patterns:
   - pattern: "seeded_prng"
     description: "Properly initialized PRNG"
     code: |
+      ' prng_state: your VAR long
       PUB init_prng()
         prng_state := GETRND()
         IF prng_state == 0
@@ -75,6 +76,7 @@ common_patterns:
   - pattern: "deterministic_sequence"
     description: "Same sequence every run (for testing)"
     code: |
+      ' prng_state: your VAR long
       prng_state := $12345678    ' Fixed seed
       ' Sequence will be identical each run
 

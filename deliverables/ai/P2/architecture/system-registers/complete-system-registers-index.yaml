@@ -125,9 +125,9 @@ special_purpose_registers:
     yaml_file: "architecture/system-registers/dira-dirb-registers.yaml"
     key_features:
       - "Controls output enable for pins P31-P0"
-      - "1=output enabled, 0=input (float); DAC modes use DIR as 0: disable, 1: enable"
+      - "1=output enabled, 0=input (this cog does not drive); DAC modes use DIR as 0: disable, 1: enable"
       - "Interacts with smart pin configuration"
-      - "With all the cogs terminated (also while RESn is low), all I/O pin DIR bits are low (input); the program started after a reset finds DIRA and DIRB at 0"
+      - "With all the cogs terminated (also while RESn is low), all I/O pin DIR bits are low (input). A program started by COGINIT (a serial load, or the application a flash loader starts) finds DIRA and DIRB at 0; a flash boot image, which the boot ROM enters with JMP #0, finds DIRB bits 28 and 29 set (P60 SPI clock and P61 chip select, driven low)"
       - "A program started by COGINIT reads DIRA = 0"
 
   "$1FB":
@@ -138,9 +138,9 @@ special_purpose_registers:
     yaml_file: "architecture/system-registers/dira-dirb-registers.yaml"
     key_features:
       - "Controls output enable for pins P63-P32"
-      - "1=output enabled, 0=input (float); DAC modes use DIR as 0: disable, 1: enable"
+      - "1=output enabled, 0=input (this cog does not drive); DAC modes use DIR as 0: disable, 1: enable"
       - "Interacts with smart pin configuration"
-      - "With all the cogs terminated (also while RESn is low), all I/O pin DIR bits are low (input); the program started after a reset finds DIRA and DIRB at 0"
+      - "With all the cogs terminated (also while RESn is low), all I/O pin DIR bits are low (input). A program started by COGINIT (a serial load, or the application a flash loader starts) finds DIRA and DIRB at 0; a flash boot image, which the boot ROM enters with JMP #0, finds DIRB bits 28 and 29 set (P60 SPI clock and P61 chip select, driven low)"
       - "A program started by COGINIT reads DIRB = 0"
 
   "$1FC":
@@ -274,7 +274,7 @@ register_interactions:
   dir_out_relationship:
     dependency: "For a pin with its smart-pin mode off, a cog's OUT bit drives the pin only while that same cog's DIR bit is 1; another cog's DIR does not let it out. With a smart-pin mode on, %TT decides the output enable"
     several_cogs: "Each cog has its own DIR and OUT registers; the bits of all cogs are OR'd before going to the pins"
-    floating: "DIR = 0: input (float); DIR = 1: output (drive)"
+    floating: "DIR = 0: input (this cog does not drive); DIR = 1: output (drive)"
 
   smart_pin_override:
     dir_override: "In smart pin modes the DIR bit is used as an active-low reset signal to the smart pin circuitry, while the output enable state is controlled by a configuration bit; while a smart pin is configured, the %TT bits govern the pin's output enable regardless of the DIR state"
@@ -288,10 +288,10 @@ register_interactions:
 
 # Performance Considerations
 performance_notes:
-  hub_access_timing: "PTRA/PTRB hub access follows hub timing rules: from cog-exec code a hub read (RDLONG) takes 9...16 clocks and a hub write (WRLONG) 3...10 clocks, depending on when the cog's hub slot arrives"
+  hub_access_timing: "PTRA/PTRB hub access follows hub timing rules: from cog-exec code a hub read (RDLONG) takes 9...16 clocks and a hub write (WRLONG) 3...10 clocks, depending on when the cog's hub slot arrives, one more for a long that crosses a hub long boundary; these are with the FIFO idle: a streamer pulling from hub through the FIFO can make a single RDLONG take longer (8 or 16 clocks at one long every 2 clocks)"
   io_update_timing: "When a DIRx/OUTx bit is changed by any instruction, it takes three additional clocks after the instruction before the pin starts transitioning to the new state"
   in_read_timing: "When an INx register is read by an instruction, it reflects the state of the pins registered three clocks before the start of the instruction; TESTP/TESTPN reflect the state registered two clocks before the start of the instruction"
-  source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, I/O pin timing, p.22; P2 Instructions v35 - Rev B/C Silicon, Sheet1 (RDLONG and WRLONG rows)"
+  source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, I/O pin timing, p.22; P2 Instructions v35 - Rev B/C Silicon, Sheet1 (RDLONG and WRLONG rows); the RDLONG beside a pulling streamer: EF-302"
 
 # Common Usage Patterns
 usage_patterns:
@@ -312,19 +312,21 @@ usage_patterns:
   parameter_passing:
     pattern: "A SETQ before COGINIT writes its value into the target cog's PTRA"
     example: |
-      SETQ ##params
-      COGINIT #COGEXEC_NEW, ##entry
+      SETQ ##@params
+      COGINIT #COGEXEC_NEW, ##@entry
 
 see_also:
-  - "Hub Memory Access Instructions"
-  - "I/O Pin Control Instructions"
-  - "Interrupt System"
-  - "Smart Pin Configuration"
-  - "COGINIT Parameter Passing"
-  - "Debug ISR System"
+  - "language/pasm2/rdlong.yaml"
+  - "language/pasm2/wrlong.yaml"
+  - "language/pasm2/drvh.yaml"
+  - "language/pasm2/fltl.yaml"
+  - "architecture/interrupts.yaml"
+  - "architecture/smart_pins.yaml"
+  - "language/pasm2/coginit.yaml"
+  - "architecture/debug_interrupt.yaml"
   - "architecture/cog_state.yaml"
 
 source:
-  document: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), COGS, COG RAM (Dual-Purpose Registers and Special-Purpose Registers), RANDOM ACCESS INTERFACE (PTRx expressions), DEBUG INTERRUPT, SMART PINS (the IN bit; %TT; DIR and OUT bits OR'd); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Shutdown, p.12 (DIR bits with all the cogs terminated); EF-114 (OUT gated by the cog's own DIR); EF-145; Parallax ROM booter v33j (the serial loader starts the program with COGINIT); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, the CALLA/CALLB, RETA/RETB, PUSHA/PUSHB and POPA/POPB rows, pp.40-42"
+  document: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), COGS, COG RAM (Dual-Purpose Registers and Special-Purpose Registers), RANDOM ACCESS INTERFACE (PTRx expressions), DEBUG INTERRUPT, SMART PINS (the IN bit; %TT; DIR and OUT bits OR'd); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Shutdown, p.12 (DIR bits with all the cogs terminated); EF-114 (OUT gated by the cog's own DIR); EF-145; Parallax ROM booter v33j (the serial loader starts the program with COGINIT; reset_pins keeps the SPI pins' DIR bits and a flash image is entered with JMP #0); Parallax SPI Flash Programmer and Boot Loader v51, Loader (COGINIT #0,#$00000 starts the application); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, the CALLA/CALLB, RETA/RETB, PUSHA/PUSHB and POPA/POPB rows, pp.40-42"
 
 hub_symbols: "Fragments here that use a hub symbol as an immediate assume a PASM-only file, where hub addresses are absolute. In a Spin2 object, DAT hub addresses are relative to the object: see language/spin2/integration/spin2-pasm2-integration.yaml hub_address_resolution."

@@ -14,12 +14,10 @@ description: |
   Variables without an explicit type default to LONG.
 
 instance_model: |
-  Think of VAR variables as INSTANCE variables and DAT variables as CLASS variables.
-  The Spin2 documentation: "each instance of this object will have its own VAR memory".
-  Choose VAR for state that belongs to one instance — its configuration, its counters,
-  and a mailbox or buffer it shares only with the cog it started itself (that is still
-  instance state: "shared" with its own cog, not across instances). Put in DAT only what
-  every instance must share (see language/spin2/keywords/DAT.yaml instance_model). VAR space is zeroed per
+  Each instance of this object will have its own VAR memory.
+  A value in VAR belongs to one instance; a value in DAT is one value for every instance
+  that shares the image, so a write by one instance replaces what another wrote (see
+  language/spin2/keywords/DAT.yaml instance_model). VAR space is zeroed per
   instance; DAT can be pre-initialized.
 
 type_propagation: |
@@ -48,7 +46,7 @@ notes:
   - "Variables default to LONG if no type specified"
   - "Type is sticky across comma-separated names on the same line"
   - "Variables are packed in memory in the order they are declared, beginning at a long-aligned address"
-  - "ALIGNW and ALIGNL word-align or long-align to hub memory, advancing the variable pointer as necessary"
+  - "ALIGNW and ALIGNL word-align or long-align to hub memory, advancing the variable pointer as necessary. Put ALIGNL before a WORD or LONG that cogs share when BYTE or WORD variables, or a structure whose size is not a multiple of 4, come before it: a word or long that crosses a hub long boundary can be read half old and half new"
   - "Variables are initialized to zero at run time"
 
 related:
@@ -61,6 +59,6 @@ related:
   - language/spin2/concepts/object-image-dedup.yaml
   - language/fundamentals/variable-scoping-best-practices.yaml
 
-documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, VAR Variable Declarations (variables are packed in the order declared, beginning at a long-aligned address; initialized to zero at run time; ALIGNW and ALIGNL; the default variable size is LONG); Structure variables in VAR: v45 revision note; CP-034 (a type specifier applies to the later names on its own line only; a line with no specifier is LONG; no alignment between variables)"
+documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, VAR Variable Declarations (variables are packed in the order declared, beginning at a long-aligned address; initialized to zero at run time; ALIGNW and ALIGNL; the default variable size is LONG); Structure variables in VAR: v45 revision note; CP-034 (a type specifier applies to the later names on its own line only; a line with no specifier is LONG; no alignment between variables); Parallax Propeller 2 Spin2 Language Documentation v55, VAR Blocks (each instance of an object gets its own set of variables); shared long across a long boundary: EF-389, EF-417"
 
 oneliner: "Variables section — declares instance variables with sticky type propagation"

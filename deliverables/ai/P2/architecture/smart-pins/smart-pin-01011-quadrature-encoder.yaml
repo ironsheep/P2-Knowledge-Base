@@ -22,12 +22,12 @@ registers:
   y_register:
     function: "No Y parameter: the mode uses X only."
   z_register:
-    function: "32-bit quadrature step count (counts up and down with the direction of rotation)"
+    function: "32-bit quadrature step count (counts up and down with the direction of rotation). Each change of A or B is one count, so a full A/B cycle is 4 counts, and A rising first counts up; counts per detent come from the encoder's data sheet."
 
 flags:
   in_flag: "Raised at end of measurement period (periodic mode only)"
   a_input: "Encoder phase A signal"
-  b_input: "Encoder phase B signal (typically from adjacent pin)"
+  b_input: "Encoder phase B signal, routed by the B input selector from this pin or one up to three away"
 
 code_examples:
   - title: "Position and Velocity Tracking"
@@ -45,13 +45,16 @@ code_examples:
         ' Smart pin 33 measures velocity: A = the pin below, B = its own pin (100ms periods)
         pinstart(enc_b, P_QUADRATURE | P_MINUS1_A, _clkfreq/10, 0)
 
+        wrpin(0, P_HIGH_15K)                      ' P0: weak high, for a button to ground
+        pinhigh(0)
+
         repeat
           position := rdpin(enc_a)                ' Signed step count since the counter was last zeroed
           if pinread(enc_b)                       ' IN rises at the end of each 100ms period
             velocity := rdpin(enc_b)              ' Signed steps counted in that period
 
-          ' Zero the position while a button on P0 is high
-          if ina.[0]
+          ' Zero the position while a button from P0 to ground is pressed
+          if ina.[0] == 0
             pinfloat(enc_a)                       ' DIR low zeroes the count
             pinlow(enc_a)                         ' DIR high restarts it
 
@@ -94,3 +97,5 @@ notes:
 sources:
   - "operation, timing, registers, notes, P_FILT1_AB (global filt1 settings): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%01011 A/B-input quadrature encoder) and SMART PINS (%FFF logic and filtering; C is either a mode-related flag or the MSB of the Z result)"
   - "notes (Spin2 RDPIN() returns the whole count): Parallax Propeller 2 Spin2 Language Documentation v55, smart pin methods (Zval[31] = C flag from RDPIN); C is Z[31] in this mode: EF-426"
+  - "registers.z_register (one count per A or B change, 4 per cycle, A rising first counts up): EF-432"
+  - "code_examples (button from P0 to ground, weak high on P0): Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Symbols for Smart Pin Configuration (P_HIGH_15K)"

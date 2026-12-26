@@ -11,11 +11,11 @@ blocks:
     compile: fragment
     wrap: spin2-top
   - at: implementation_patterns.hub_cog_transfer.code
-    fp: "7f6630a9fdfe0601"
+    fp: "5a9c2be932462f8f"
     compile: fragment
     wrap: spin2-top
   - at: examples.serial_port_multiplexer.example
-    fp: "bb35576916b81e9b"
+    fp: "dd1275caff571ae8"
     compile: fragment
     wrap: spin2-top
     assumes: [serial.addPort(5), serial.start(0), serial.txStr(2)]

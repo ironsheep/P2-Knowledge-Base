@@ -21,7 +21,8 @@ description:
   source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, PACKAGING, p.49 (the ON Semiconductor MECHANICAL CASE OUTLINE / PACKAGE DIMENSIONS sheet: CASE 932BR, ISSUE O, dated 03 JUL 2018, document 98AON94348G)"
   text: >-
     The P2X8C4M64P ships in a 100-pin TQFP, 14x14 mm body on a 0.5 mm pitch. This record
-    carries the package outline and the recommended mounting footprint.
+    carries the package outline, the recommended mounting footprint and the signal
+    on each pin.
 
 package:
   type: "TQFP-100"
@@ -64,17 +65,28 @@ pin_numbering:
   source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, PACKAGING (TOP VIEW: corner pin callouts and the PIN ONE INDICATOR), p.49"
   corners: "pins 1, 25, 26, 50, 51, 75, 76, 100"
   pin_one: "marked by a PIN ONE INDICATOR on the top view"
-  note: >-
-    This record covers the PACKAGE. Which P2 signal appears on which package pin is a
-    different question -- see hardware/p2-eval-board.yaml and the boot-pin records for
-    signal-level pin assignments.
+
+signal_to_pin:
+  source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Descriptions (TQFP-100 pinout figure and table), p.6"
+  note: "Signal on each package pin. The exposed pad is GND. Vxxyy powers smart pins Pxx through Pyy."
+  pins: |
+    1 TEST, 2 VDD, 3 P0, 4 P1, 5 V0003, 6 P2, 7 P3, 8 VDD, 9 P4, 10 P5,
+    11 V0407, 12 P6, 13 P7, 14 VDD, 15 P8, 16 P9, 17 V0811, 18 P10, 19 P11, 20 VDD,
+    21 P12, 22 P13, 23 V1215, 24 P14, 25 P15, 26 VDD, 27 P16, 28 P17, 29 V1619, 30 P18,
+    31 P19, 32 VDD, 33 P20, 34 P21, 35 V2023, 36 P22, 37 P23, 38 VDD, 39 P24, 40 P25,
+    41 V2427, 42 P26, 43 P27, 44 VDD, 45 P28, 46 P29, 47 V2831, 48 P30, 49 P31, 50 XO,
+    51 XI, 52 VDD, 53 P32, 54 P33, 55 V3235, 56 P34, 57 P35, 58 VDD, 59 P36, 60 P37,
+    61 V3639, 62 P38, 63 P39, 64 VDD, 65 P40, 66 P41, 67 V4043, 68 P42, 69 P43, 70 VDD,
+    71 P44, 72 P45, 73 V4447, 74 P46, 75 P47, 76 VDD, 77 P48, 78 P49, 79 V4851, 80 P50,
+    81 P51, 82 VDD, 83 P52, 84 P53, 85 V5255, 86 P54, 87 P55, 88 VDD, 89 P56, 90 P57,
+    91 V5659, 92 P58, 93 P59, 94 VDD, 95 P60, 96 P61, 97 V6063, 98 P62, 99 P63, 100 RESN
 
 board_design_guidance:
   source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet, Release November 1, 2022, Minimal Propeller 2 Connections, p.7; Pin Descriptions, p.6 (TEST, XI, XO and RESn rows)"
   bypass_capacitors: "All VDD and all Vxxyy pins must have closely-located bypass caps to GND."
   ground_pad: >-
-    The common GND (EP) pad under the chip is also used for thermal dissipation. The
-    datasheet recommends connecting the GND pad to a solid ground plane with multiple vias.
+    The common GND (EP) pad under the chip is also used for thermal dissipation. Connecting
+    it to a solid ground plane with multiple vias is recommended.
   supplies: "All VDD pins must be connected to a single 1.8 V supply. All Vxxyy pins must be connected to 3.3 V; they can share a common 3.3 V supply or be split across multiple supplies, typically with the pins powering analog and digital functions on different supplies."
   test_pin: "The TEST pin is tied to ground, and must always be connected to GND."
   reset_pin: "The RESN (reset) pin must always have a pullup resistor to 3.3 V (typically 10 KΩ)."
@@ -83,10 +95,8 @@ board_design_guidance:
 
 thermal_note:
   status: >-
-    The package drawing gives the exposed-pad dimensions (D2/E2, 9.50 REF). The datasheet
-    gives no thermal resistance figure or derating curve; its only thermal guidance is the
-    ground-pad recommendation under board_design_guidance. Do not infer a thermal solution
-    from the pad size alone.
+    The exposed pad (D2/E2, 9.50 REF) is the chip's heatsink as well as its ground: see
+    ground_pad under board_design_guidance.
 
 see_also:
   - hardware/p2-eval-board.yaml

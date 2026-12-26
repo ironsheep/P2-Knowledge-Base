@@ -18,9 +18,12 @@ result: >-
 parameters:
 - Dest is a register containing the signed 16-bit value to multiply with Src,
   and is where the result is written.
-- Src is a register, 9-bit literal, or augmented literal whose lower 16 bits
-  (S[15:0]) are multiplied with Dest[15:0].
+- "Src is a register, 9-bit literal, or augmented literal whose lower 16 bits
+  (S[15:0]) are multiplied with Dest[15:0]. A #literal is 0..511; use
+  ##Value for a negative value."
 - WZ is an optional effect to update the Z flag.
+notes:
+- "For factors wider than 16 bits there is QMUL, which multiplies two unsigned 32-bit numbers (language/pasm2/qmul.yaml)."
 flags_affected:
   C: No effect
   Z: Set if D or S equals zero
@@ -36,6 +39,8 @@ encoding:
   z: (D == 0) | (S == 0)
   clocks: '2'
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, MULS, p.100"
+sources:
+  - "wider factors: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC Solver, Multiply (QMUL multiplies two unsigned 32-bit numbers)"
 documentation_level: comprehensive
 last_updated: '2025-11-26'
 manual_extraction_date: '2025-01-19'

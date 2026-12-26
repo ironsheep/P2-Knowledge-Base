@@ -7,8 +7,8 @@ version_directive: "{Spin2_v52}"
 
 description: |
   Reverses the byte order of a 32-bit long value, converting between big-endian 
-  and little-endian formats. Equivalent to MOVBYTS(value, %%0123). Useful for 
-  network protocol handling where data is often transmitted in big-endian format.
+  and little-endian formats. Equivalent to MOVBYTS(value, %%0123). Useful for
+  network protocol handling of big-endian data.
   REQUIRES: {Spin2_v52} or later version directive at start of source file.
 
 syntax: "result := ENDIANL(value)"
@@ -63,7 +63,7 @@ notes:
   - "Equivalent to MOVBYTS(value, %%0123)"
   - "Double application returns original value"
   - "Useful for network protocol handling (big-endian)"
-  - "P2 is little-endian; network protocols often big-endian"
+  - "P2 is little-endian"
   - "BYTESWAP, WORDSWAP and LONGSWAP exchange two memory ranges; they do not reverse byte order"
 
 related:

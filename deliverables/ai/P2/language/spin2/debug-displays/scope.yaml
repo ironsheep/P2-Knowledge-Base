@@ -5,7 +5,7 @@ description: |
   channels of a streamed sample series against time (Y vs sample index), with a
   level-based arm/fire trigger and holdoff. It is a time-domain plotter only: there
   is NO automatic measurement (no Vpp/RMS/frequency/period/duty/rise-fall), NO
-  cursors, NO XY/phase mode (that is the separate SCOPE_XY window), and NO FFT
+  measurement cursors, NO XY/phase mode (that is the separate SCOPE_XY window), and NO FFT
   overlay (FFT is its own window).
 documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, SCOPE Display"
 documentation_level: comprehensive
@@ -22,6 +22,7 @@ syntax:
   create: "DEBUG(`SCOPE MyScope <config directives>)   ' config keys ONLY on the create line"
   channel_setup: "DEBUG(`MyScope <channel-def strings> {TRIGGER...} {HOLDOFF...})   ' SEPARATE message after create -- a channel-def on the create line prevents the window from being created"
   update: "DEBUG(`MyScope <sample longs / directives>)   ' reference the window by name"
+  several_windows: "DEBUG(`MyFFT MyScope `(k))   ' one message can feed several windows the same data"
 
 configuration_directives:
   note: "Accepted at window creation."
@@ -47,7 +48,7 @@ channel_definition:
     y_size: "channel height in pixels (default = window height)"
     y_base: "vertical baseline offset in pixels (default 0)"
     legend: "%abcd (default 0): a = max legend text, b = min legend text, c = line at max, d = line at min"
-    color: "trace color, named {brightness 0..15} or RGB24 (default: a different color per channel)"
+    color: "trace color, named or RGB24; ORANGE..GRAY accept an optional brightness 0..15, BLACK and WHITE take none (default: a different color per channel)"
 
 display_directives:
   note: "Accepted when streaming to the named window."

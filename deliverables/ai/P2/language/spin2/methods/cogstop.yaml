@@ -3,7 +3,7 @@
 # Purpose: Stop a running cog
 
 method: "COGSTOP"
-documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, REPEAT ('if you don't want the cog to stop and cease driving its I/O's'); DEBUG (LOCK[15] is allocated by the debugger); VAR (variables are initialized to zero at run time); FLOW CONTROL ('IF cog / COGSTOP(cog-1)', the cog kept as ID + 1); Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STARTING AND STOPPING COGS (the 4 LSBs of the D/# operand supply the cog ID) and LOCKS (a held lock is implicitly released if its cog is stopped via COGSTOP or restarted via COGINIT; LOCKRET returns an allocated lock to the pool); PASM2 Manual COGINIT (cog RAM is retained during the terminated state; a restart may begin at an address in existing Reg or LUT RAM); EF-105 (pin and smart-pin state after a stop); EF-113 (COGINIT of a stopped cog resets DIR, OUT, C and Z; the lookup RAM long survives); EF-120 (a stopped cog returns to the free pool: the next start returns its ID); EF-145, EF-147 (a second COGSTOP; state after the later COGINIT); EF-218 (lock number after a stop); hub-slice timing: Parallax Propeller 2 Documentation v35, hub RAM slice access, and Parallax Spin2 interpreter v55; smart pin held in reset when no cog holds DIR high, Y zeroed in pulse and transition modes: Parallax Propeller 2 Documentation v35, SMART PINS and SMART PIN MODES (%00100, %00101)"
+documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, REPEAT ('if you don't want the cog to stop and cease driving its I/O's'); DEBUG (LOCK[15] is allocated by the debugger); VAR (variables are initialized to zero at run time); FLOW CONTROL ('IF cog / COGSTOP(cog-1)', the cog kept as ID + 1); Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STARTING AND STOPPING COGS (the 4 LSBs of the D/# operand supply the cog ID) and LOCKS (a held lock is implicitly released if its cog is stopped via COGSTOP or restarted via COGINIT; LOCKRET returns an allocated lock to the pool); PASM2 Manual COGINIT (cog RAM is retained during the terminated state; a restart may begin at an address in existing Reg or LUT RAM); EF-105 (pin and smart-pin state after a stop); EF-113 (COGINIT of a stopped cog resets DIR, OUT, C and Z; the lookup RAM long survives); EF-120 (a stopped cog returns to the free pool: the next start returns its ID); EF-145, EF-147 (a second COGSTOP; state after the later COGINIT); EF-218 (lock number after a stop); hub-slice timing: Parallax Propeller 2 Documentation v35, hub RAM slice access, and Parallax Spin2 interpreter v55; smart pin held in reset when no cog holds DIR high, Y zeroed in pulse and transition modes: Parallax Propeller 2 Documentation v35, SMART PINS and SMART PIN MODES (%00100, %00101); PINCLEAR: Parallax Propeller 2 Spin2 Language Documentation v55, Pin Methods (PINCLEAR: DIR=0, then WRPIN=0); in-line PASM: Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG..END code is copied into cog registers and run there); clock counts: P2 Instructions v35 - Rev B/C Silicon"
 category: "cog_management"
 type: "method"
 description: |
@@ -27,7 +27,7 @@ returns: "none"
 
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, or time a sequence with GETCT() before and after. The instructions of an ORG..END in-line PASM block run from cog registers at their PASM2 clock counts.
 
 
 examples:
@@ -71,11 +71,11 @@ effects:
   pin_state_after_stop:
     - "A stopped cog's DIR and OUT no longer drive pins"
     - "A smart pin's WRPIN mode belongs to the pin, not the cog: a smart pin the stopped cog configured keeps running while another cog holds its DIR high; when none does, it is held in reset, which zeroes some mode state (Y in pulse and transition modes)"
-    - "Clear any pin that must not keep running with PINCLEAR from a running cog, and configure a pin afresh before reuse"
+    - "PINCLEAR from a running cog stops a pin that must not keep running: it lowers DIR and clears the mode. A pin left configured keeps its WRPIN mode"
 
   resources:
     - "A lock the cog HELD goes free: a held lock is released when its cog is stopped by COGSTOP (or restarted by COGINIT), so nothing has to release it"
-    - "The lock's ALLOCATION does not go free: the number stays allocated until LOCKRET returns it (any cog may). A cog LOCKRETs every lock it allocated before it stops"
+    - "The lock's ALLOCATION does not go free: the number stays allocated until LOCKRET returns it (any cog may)"
     - "Hub RAM is NOT affected"
     - "Other cogs continue running"
 
@@ -96,14 +96,11 @@ notes:
   - "A cog that has written hub RAM with WRFAST and then stops itself should first execute WAITX #20, to let lingering FIFO data reach the hub"
   - "Stopping current cog ends execution immediately"
   - "No cleanup code runs in stopped cog"
-  - "LOCKRET every lock the cog allocated before stopping it. Not to free the lock - stopping frees the held state by itself - but to return the NUMBER to the pool"
+  - "Stopping frees a held lock by itself; LOCKRET is what returns the NUMBER to the pool"
 
 best_practices:
   - "Track cog numbers in variables, kept as ID + 1 so a VAR's starting zero means no cog"
   - "Clear the cog variable to 0 after stopping"
-  - "LOCKRET before stopping a cog, on every path including error and shutdown paths - every LOCKNEW needs a matching LOCKRET"
-  - "Stop dependent cogs in correct order"
-  - "Ensure pins are in safe state first"
 
 warnings:
   - "Stopping a cog does not return its lock numbers: a held lock reads free afterwards while its number stays allocated"

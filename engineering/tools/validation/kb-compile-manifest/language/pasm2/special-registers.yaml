@@ -27,7 +27,7 @@ blocks:
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: dual_purpose_registers.PA.usage
-    fp: "6e61c2eba63f6f3e"
+    fp: "fe983fa715b9b7e1"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: dual_purpose_registers.PA.examples[0].code
@@ -36,7 +36,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [subroutine, param, handler, label]
   - at: dual_purpose_registers.PB.usage
-    fp: "ce0c22c9c347c259"
+    fp: "465617020eb37d3f"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: dual_purpose_registers.PB.examples[0].code
@@ -45,7 +45,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [subroutine, param, handler, label]
   - at: fixed_special_registers.PTRA.usage
-    fp: "2154d9c1eb2f52ac"
+    fp: "a2129287143ae2c9"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: fixed_special_registers.PTRA.examples[0].code
@@ -54,7 +54,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [data, hub_addr]
   - at: fixed_special_registers.PTRB.usage
-    fp: "27429929a3f25e2a"
+    fp: "79c9ff3c0e0aeaf6"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: fixed_special_registers.PTRB.examples[0].code
@@ -63,19 +63,19 @@ blocks:
     wrap: pasm2-dat
     assumes: [data, hub_addr]
   - at: fixed_special_registers.DIRA.usage
-    fp: "9900f0f546127325"
+    fp: "67fa5bb5fd13db44"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: fixed_special_registers.DIRA.examples[0].code
-    fp: "dec1dd99674d0b2c"
+    fp: "07181cc27293cec7"
     compile: fragment
     wrap: pasm2-dat
   - at: fixed_special_registers.DIRB.usage
-    fp: "99d0d811a38706b8"
+    fp: "c2eae1ea491ee407"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: fixed_special_registers.DIRB.examples[0].code
-    fp: "34419ac4aa3ebe5b"
+    fp: "788126f7158a493b"
     compile: fragment
     wrap: pasm2-dat
   - at: fixed_special_registers.OUTA.usage
@@ -96,7 +96,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [pattern, mask]
   - at: fixed_special_registers.INA.usage
-    fp: "ca24d3979a79c50b"
+    fp: "9aa5003a974ff35e"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: fixed_special_registers.INA.examples[0].code
@@ -105,7 +105,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [state, inputs]
   - at: fixed_special_registers.INB.usage
-    fp: "0684943a868cbdbd"
+    fp: "e757fddaebbe5c9d"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: fixed_special_registers.INB.examples[0].code

@@ -2,11 +2,6 @@
 # ENH-03 compile manifest. LEGALITY ONLY: a pass proves pnut-ts accepts the block in the
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
-  - at: dynamic_overlay_system.debug_overlay_implementation.architecture
-    fp: "b4293410b1f17b7a"
-    compile: fragment
-    wrap: pasm2-dat
-    assumes: [dbg_addr, bp_handler, debugger, overlay_begin, overlay_end=con:16]
   - at: execution_control.switching_modes.cog_to_hub.example
     fp: "2a505ce128c0e113"
     compile: fragment
@@ -28,7 +23,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [count, a, b, c, d, e]
   - at: performance_comparison.memory_intensive.cogexec
-    fp: "0ce7917a9e78e1b1"
+    fp: "6dcc00aff0efe591"
     compile: fragment
     wrap: pasm2-dat
     assumes: [value, ptr]
@@ -38,10 +33,9 @@ blocks:
     wrap: pasm2-dat
     assumes: [value, ptr]
   - at: code_organization.hybrid_approach.example
-    fp: "baefef78593cc71c"
+    fp: "772b12b1e84a6ff8"
     compile: fragment
     wrap: spin2-top
-    assumes: [load_critical_code, data, sum, peak, valley]
   - at: loading_strategies.initial_load.code
     fp: "9608e92d7a67515d"
     compile: fragment
@@ -53,7 +47,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [cog_start, cog_end=con:16]
   - at: loading_strategies.overlay_system.code
-    fp: "58a1918e6462b785"
+    fp: "ea6c67af5f3e454f"
     compile: fragment
     wrap: pasm2-dat
     assumes: [overlay1, overlay2]
@@ -83,7 +77,11 @@ blocks:
     fp: "156f4b5b2b3dfb58"
     compile: not-code
     reason: "English prose (a step, sentence or caption shown under a one-line key), not code"
-  - at: common_mistakes[3].wrong
+  - at: common_mistakes[4].wrong
     fp: "066c7d4163c1dab9"
+    compile: not-code
+    reason: "English prose (a step, sentence or caption shown under a one-line key), not code"
+  - at: common_mistakes[3].wrong
+    fp: "63f9580d92225a65"
     compile: not-code
     reason: "English prose (a step, sentence or caption shown under a one-line key), not code"

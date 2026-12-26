@@ -18,7 +18,7 @@ blocks:
     wrap: spin2-method
     assumes: [adc_value, read_temp_sensor()->1/0, temp_c]
   - at: anti_patterns.conversion_in_loop.wrong
-    fp: "5eae5928cf596904"
+    fp: "79159b3d0ed253f8"
     compile: fragment
     wrap: spin2-method
     assumes: [i, sum]

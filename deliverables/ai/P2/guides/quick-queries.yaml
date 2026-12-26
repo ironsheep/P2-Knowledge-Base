@@ -4,6 +4,10 @@
 
 version: "2.1"
 last_updated: "2025-11-30"
+sources:
+  - "clock comment: Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup; the oscillator on the P2 Edge modules is in their module documentation"
+  - "button example: Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Mode Legend, p.24; Parallax Propeller 2 Spin2 Language Documentation v55, built-in pin constants (P_HIGH_15K); EF-063, EF-064"
+  - "cog start test: Parallax Propeller 2 Spin2 Language Documentation v55, COGSPIN; EF-120 (no free cog: a negative result)"
 description: |
   Quick reference for common P2 programming questions.
   Each question maps to relevant p2kb index keys.
@@ -81,10 +85,16 @@ questions:
       - p2kbPasm2Testp
       - p2kbSpin2Pinread
     example: |
-      PUB main() | level
-        PINFLOAT(0)
+      PUB main()             ' button from P0 to ground; LED on P56 (on a P2-EC32MB use 38)
+        WRPIN(0, P_HIGH_15K)     ' weak 15k pull-up, so the input does not float
+        PINHIGH(0)               ' DIR = 1, OUT = 1: the pull-up is live only while the pin drives
+        WAITMS(1)                ' settle before the first read
         REPEAT
-          level := PINREAD(0)    ' 1 = pin high, 0 = pin low; which one means pressed depends on the wiring
+          REPEAT WHILE PINREAD(0)    ' wait for a press (pressed reads 0)
+          PINTOGGLE(56)
+          WAITMS(20)                 ' debounce
+          REPEAT UNTIL PINREAD(0)    ' wait for the release
+          WAITMS(20)
 
   "how do I set up the clock":
     keys:
@@ -92,7 +102,7 @@ questions:
       - p2kbSpin2Clkset
     example: |
       CON
-        _CLKFREQ = 200_000_000
+        _CLKFREQ = 200_000_000    ' crystal+PLL, assumes a 20 MHz crystal; an oscillator board declares _xinfreq (see the module's hardware file)
 
   "how do I start another COG":
     keys:
@@ -105,6 +115,9 @@ questions:
 
       PUB main() | cog
         cog := COGSPIN(NEWCOG, worker(), @stack)    ' cog < 0: no cog was free
+        if cog < 0
+          debug("no free cog")
+        REPEAT                                      ' keep this cog running
 
       PRI worker()
         REPEAT
@@ -132,7 +145,7 @@ questions:
       - p2kbSpin2Pinfloat
       - p2kbSpin2Pinlow
     complexity: intermediate
-    tip: "I2C lines are open-drain with pull-ups: pull a line low with DRVL (Spin2 PINLOW), release it with FLTL (Spin2 PINFLOAT), and never drive it high."
+    tip: "I2C lines have pull-up resistors: pull a line low with DRVL (Spin2 PINLOW), release it with FLTL (Spin2 PINFLOAT), and do not drive it high with the pin's full-strength output, because the device on the bus pulls SDA low to answer."
 
   "how do I implement USB":
     keys:
@@ -178,8 +191,10 @@ questions:
   "how do I synchronize COGs":
     keys:
       - p2kbArchLocks
+      - p2kbPasm2Locknew
       - p2kbPasm2Locktry
       - p2kbPasm2Lockrel
+      - p2kbPasm2Lockret
     complexity: intermediate
 
   "how do I share data between COGs":
@@ -193,7 +208,7 @@ questions:
     keys:
       - p2kbArchCog
       - p2kbSpin2InlinePasm
-    tip: "Use inline PASM for critical sections"
+    tip: "Spin2 compiles to bytecode that the interpreter executes; inline PASM (ORG ... END) is copied into cog registers and runs there as PASM2."
 
   "how do I reduce power consumption":
     keys:
@@ -221,17 +236,19 @@ troubleshooting:
       - p2kbSpin2Coginit
 
   "why is my timing wrong":
+    source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics, p.48 (RCFAST range); Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup and Timing Methods; Parallax Spin2 Interpreter v55 (2026.05.07), WAITMS/WAITUS (the WAITCT loop); P2 hardware verification, EF-414 (past the bound)"
     checklist:
-      - "Verify _CLKFREQ setting"
+      - "Verify _CLKFREQ setting. With no clock symbol declared (DEBUG off) the program runs on RCFAST, 20 to 30 MHz, so baud rates and delays are inexact."
+      - "A WAITX count is in clocks: one worked out for one clock frequency lasts a different time at another. WAITMS and WAITUS scale by clkfreq."
+      - "WAITCT returns at once if its target has already passed."
+      - "Check the longest interval: a WAITMS or WAITUS duration must not exceed $8000_0000 clocks (about 10.7 s at 200 MHz), and a GETCT interval or WAITCT target must be under 2^31 clocks. Time longer waits with GETMS."
     keys:
       - p2kbArchClockSystem
       - p2kbArchHub
 
   "why is my serial not working":
     checklist:
-      - "Verify baud rate calculation"
-      - "Check pin assignments"
-      - "Confirm smart pin configuration"
+      - "Async serial: X[31:16] is the clocks per bit period and X[4:0] is the number of bits minus 1, in both %11110 and %11111; %11111 receives on its A input."
     keys:
       - p2kbArchSmartPin11110AsyncSerialTransmit
       - p2kbArchSmartPin11111AsyncSerialReceive

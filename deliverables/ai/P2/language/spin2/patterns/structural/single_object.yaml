@@ -9,16 +9,24 @@ when_use:
   - "Hardware driver with clean abstraction"
 
 implementation: |
+  ' The child object is not supplied. It needs:
+  '   driver.start(pin) : ok            stop a running driver first; false if it could not start
+  '   driver.stop()                     stop it (a driver with a cog can store cog ID + 1, so 0 means no cog)
+  '   driver.set_brightness(percent)
+  CON
+    LED_PIN = 16                        ' set for your wiring
+
   OBJ
     driver : "p2_led_driver"
 
-  PUB main() | status
-    status := driver.init(LED_PIN)
-    driver.set_brightness(50)
+  PUB main()
+    if driver.start(LED_PIN)
+      driver.set_brightness(50)
+    repeat                              ' keep this cog, and any pins it drives, running
 
 resources:
   dependencies: 1
-  cogs: "0-1 (driver dependent)"
+  cogs: "depends on the driver"
 
 combines_with:
   - "no_objects"
@@ -26,3 +34,5 @@ combines_with:
 
 related:
   - language/spin2/concepts/object_archetypes.yaml
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, OBJ, PUB|PRI methods, TASKSTOP (a top-level return stops the last task and the cog); EF-105 (a stopped cog's pins)"

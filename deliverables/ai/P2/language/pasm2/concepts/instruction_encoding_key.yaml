@@ -54,7 +54,7 @@ letters:
   "0, 1":
     meaning: "A fixed bit. The fixed bits of INSTR, FX, DEST and SRC are what identify the instruction. Some instructions fix some or all of the FX bits when C, Z or I would have no use there, or when DEST or SRC has a special meaning."
   EEEE:
-    meaning: "The 4-bit condition code, bits 31:28. 1111 (execute always) is the value when the instruction line has no condition. The 16 values are in condition_codes below."
+    meaning: "The 4-bit condition code, bits 31:28. 1111 (execute always) is the value when the instruction line has no condition; NOP is the exception: it is the all-zero long ($0000_0000), EEEE = 0000, and takes no condition. The 16 values are in condition_codes below."
   C:
     meaning: "FX bit 20. 1 when the instruction line carries WC or WCZ, so the instruction writes the C flag. 0 when it does not."
   Z:
@@ -105,13 +105,13 @@ condition_codes:
   "1100": "IF_C (IF_LT, IF_B, IF_1X)"
   "1101": "IF_C_OR_NZ (IF_NZ_OR_C, IF_NOT_01)"
   "1110": "IF_C_OR_Z (IF_Z_OR_C, IF_LE, IF_BE, IF_NOT_00)"
-  "1111": "execute always (the value when no prefix is written)"
+  "1111": "execute always (the value when no prefix is written; NOP is $0000_0000, EEEE = 0000)"
 
 other_encoding_entries:
   write: "The register or registers the instruction writes. Most often D, the register addressed by the D operand; PC for a branch; K for the 8-level hardware stack; Hub for a hub long used to store calling context (C, Z and the return address); Per W or Pxxx for the special register the WW bits choose; Hidden D Queue or Hidden S Queue for the pending value of AUGD or AUGS; DIRx and OUTx for the DIR and OUT register bits of the pin or pins named, DIRx* + OUTx meaning both, where * is the instruction list's mark for data not forwarded. A dash means nothing is written."
   c: "The value the instruction writes to the C flag when the instruction line carries WC or WCZ. A dash means the flag is never updated. Without the effect the flag is left as it was."
   z: "The value the instruction writes to the Z flag when the instruction line carries WZ or WCZ. A dash means the flag is never updated. Without the effect the flag is left as it was."
-  clocks: "The clock cycles the instruction takes. A single value or range is the count wherever the instruction executes (cog, LUT or hub). Two values or ranges separated by a slash are the count for cog or LUT execution (left) and for hub execution (right). In a conditional branch, two values joined by the word or are the counts when not branching and when branching. Other forms: 2+ is 2 or more (a wait), 2 + D adds the value of D, '+2 if result' adds 2 clocks when the instruction writes a result, and '*' marks 1 more clock when the hub access crosses a hub long."
+  clocks: "The clock cycles the instruction takes. A single value or range is the count wherever the instruction executes (cog, LUT or hub). Two values or ranges separated by a slash are the count for cog or LUT (left) and for hub (right). For most instructions that is where the instruction executes; for a taken JMP, JMPREL, CALL, CALLD, CALLPA, CALLPB, RET or conditional branch, the left count is from cog or LUT code to a cog or LUT target and the right count is to a hub target. In a conditional branch, two values joined by the word or are the counts when not branching and when branching. Other forms: 2+ is 2 or more (a wait), 2 + D adds the value of D, '+2 if result' adds 2 clocks when the instruction writes a result, and '*' marks 1 more clock when the hub access crosses a hub long."
 
 unnamed_encodings:
   note: "Two instruction slots in the encoding list have no mnemonic; the list shows <empty> in place of the name. Both take a D operand and an S operand, each of which may be a literal (the L and I bits). No instruction name assembles to them, and programs do not use them."

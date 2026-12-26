@@ -9,8 +9,8 @@ description: >-
   values at SETPAT becomes true: (INA & D) != S with C=0 and Z=0; (INA & D) == S
   with C=0 and Z=1; (INB & D) != S with C=1 and Z=0; (INB & D) == S with C=1 and
   Z=1. A condition that is already true when SETPAT executes does not set it, and
-  one that stays true does not set it again after it is cleared; to act on the
-  present pin state, read INA or INB.
+  do not count on one that stays true to set it again after it is cleared; to act
+  on the present pin state, read INA or INB.
   It is cleared by SETPAT, POLLPAT, WAITPAT, JPAT and JNPAT. A COGINIT of a cog
   that has already run keeps the flag; SETPAT clears it.
 result: Pin-pattern-detected event flag is optionally copied into C and/or Z, then
@@ -37,7 +37,7 @@ sources:
   - "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Event instructions, p.43 (POLLPAT {WC/WZ/WCZ}, 2 clocks)"
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, POLLPAT, p.113 (Result line, WC / WZ / WCZ parameter, encoding row 000001000 / 000100100, write none, C and Z PAT Event, 2 clocks, Related list; the flag is set whenever the masked input pins match or don't match the pattern described by a previous SETPAT; cleared upon SETPAT, POLLPAT, WAITPAT, JPAT or JNPAT)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (the POLLxxx instructions simultaneously return their event-occurred flag into C and/or Z and clear it unless it is set again by the event sensor; POLLPAT event flag: cleared on SETPAT, set by the SETPAT match or mismatch condition on INA or INB, also cleared on POLLPAT / WAITPAT / JPAT / JNPAT), instruction encoding listing (EEEE 1101011 CZ0 000001000 000100100 POLLPAT {WC/WZ/WCZ})"
-  - "EF-193, EF-194 (the flag is raised when the condition goes from false to true; an already-true or continuing condition raises nothing)"
+  - "EF-193, EF-194 (the flag is raised when the condition goes from false to true; an already-true condition raises nothing; a continuing one set nothing within 32 clocks)"
   - "EF-216 (COGINIT of a cog that has run keeps the flag)"
 documentation_level: comprehensive
 last_updated: '2025-09-19'

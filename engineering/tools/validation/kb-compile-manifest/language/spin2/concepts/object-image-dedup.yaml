@@ -15,7 +15,7 @@ blocks:
     compile: not-code
     reason: "two-file listing: the mid-tier file (CON/OBJ leaf/DAT) and the top file (OBJ a/b overriding MID_TAG) printed one after the other under comments; the two parts are separate source files and cannot be one compilation unit"
   - at: verification.var_ledger_across_instances
-    fp: "4a08e2dc1f1d481e"
+    fp: "9aa7beb95a52d5b2"
     compile: not-code
     reason: "YAML prose (English sentences), not code"
   - at: singleton_rule.effective_means
@@ -23,7 +23,7 @@ blocks:
     compile: not-code
     reason: "YAML prose (English sentences), not code"
   - at: forking_a_dat_region.the_other_silent_trap
-    fp: "f5d3ed05390e147e"
+    fp: "b234254dd50cd709"
     compile: not-code
     reason: "prose sentences followed by a two-line OBJ excerpt that names an external file; not one compilable unit"
   - at: cascade_through_tiers.completeness_rule

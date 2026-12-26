@@ -3,13 +3,13 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: code_examples[0].code
-    fp: "40a8c9e9c7cac13c"
+    fp: "4cc9ff54965d6388"
     compile: program
   - at: code_examples[1].code
-    fp: "386a9dcfa431d62c"
+    fp: "6a7975900c1d8e29"
     compile: program
   - at: code_examples[2].code
-    fp: "d95f401b205f1ef4"
+    fp: "4e932af540e69043"
     compile: program
   - at: configuration_constants.bit_period_calculation.formula
     fp: "6630d1820edb6ea6"

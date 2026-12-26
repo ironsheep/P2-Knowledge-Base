@@ -2,14 +2,12 @@
 #
 # This pattern-analysis file predates the decomposition reasoning layer AND
 # was substantively incorrect for the P2: it described a heap with
-# malloc/free-style dynamic allocation and garbage collection. The P2 has
-# NO heap and no runtime allocator — memory is statically partitioned across
-# hub RAM, the eight cogs' register space, and LUT RAM, decided at design
-# time. The "how much can I afford" question it gestured at is the resource
-# budget. Retained as a corrective stub so existing references keep resolving
-# (Sacred Rule #7: redirect, never delete) and so no agent is steered toward
-# a heap that does not exist. The original (incorrect) content is in git
-# history; the defect is logged in the correction-findings register.
+# malloc/free-style dynamic allocation and garbage collection. An object can
+# manage a fixed pool of its own. The "how much can I afford" question it
+# gestured at is the resource budget. Retained as a corrective stub so existing
+# references keep resolving (Sacred Rule #7: redirect, never delete). The
+# original (incorrect) content is in git history; the defect is logged in the
+# correction-findings register.
 #
 # The `category` field was removed: the original "hardware_utilization"
 # tag mislabeled content that does not describe real P2 hardware behavior.
@@ -19,10 +17,12 @@ status: "superseded-corrected"
 superseded_by: "decomposition reasoning layer (architecture/decomposition/)"
 
 correction: >
-  The P2 has no heap, no malloc/free, and no garbage collection. Memory is
-  statically allocated: hub RAM (shared), each cog's 512-long register space
-  plus 512-long LUT, decided at design time. Treat memory as a fixed budget
-  to spend, not a pool to allocate from at runtime.
+  Spin2 has no heap and no malloc/free. Each object instance gets its own set of variables, as the object's VAR blocks
+  declare them; an object can manage a fixed pool of its own
+  (language/spin2/patterns/implementation/spin2_resource_pool.yaml,
+  language/spin2/patterns/implementation/spin2_memory_allocation.yaml).
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, VAR Blocks and Built-In Methods (the complete method list: no allocator); Parallax Spin2 Interpreter v55, method table"
 
 see_also:
   - "Counting fixed hub/cog/LUT memory against the resource budget: p2kbArchResourceBudget"

@@ -32,8 +32,9 @@ clock_edges: >-
   The examples are SPI mode 0: the clock idles low, and the receive pin (X[5] = 0) takes
   MISO just before the rising edge. The transmit pin changes MOSI two clocks after it
   registers the rising edge on its B input, so a bit is held only that long after the edge.
-  For a device that needs more hold time, add P_INVERT_B to the MOSI mode word: MOSI then
-  changes after the falling edge, which gives half a clock period of hold.
+  With P_INVERT_B in the MOSI mode word the pin shifts on the clock's falling edge instead,
+  so MOSI is held for at least half a clock period after the rising edge, for a device that
+  needs that hold time.
 
 sources:
   - "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS, the B input selector table; SMART PIN MODES, %11100 and %11101; Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Symbols for Smart Pin Configuration"

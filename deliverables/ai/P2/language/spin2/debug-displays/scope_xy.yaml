@@ -24,6 +24,7 @@ aliases:
 syntax:
   create: "DEBUG(`SCOPE_XY MyXY <config directives> <trace label strings>)"
   update: "DEBUG(`MyXY <XY/rho-theta pairs / directives>)   ' reference the window by name"
+  several_windows: "DEBUG(`WinA WinB `(value))   ' one message can feed several windows the same data"
 
 configuration_directives:
   note: "Accepted at window creation."
@@ -32,8 +33,8 @@ configuration_directives:
   POS: "POS left top -- optional window screen offset. Without POS the host places the window: PNut opens every such window at its display origin, so successive windows overlap; pnut-term-ts tiles such windows so they do not overlap."
   SIZE: "SIZE radius -- one value, the display radius in pixels, 16..1024 (default 128). The display is a square 2*radius pixels on a side: SIZE 128 gives 256x256. Every number on the create line must follow its keyword."
   RANGE: "RANGE n -- coordinate extent, 1..$7FFFFFFF (default $7FFFFFFF). +-n on both axes (Cartesian) or 0..n radius (polar). At the default, ordinary samples all land on the center, so set RANGE to your signal's peak."
-  SAMPLES: "SAMPLES n -- persistence, 0..512 (default 256). 0 = points stay until CLEAR; n > 0 = a fading trail of the last n points per trace."
-  RATE: "RATE n -- number of samples before each display update, 1..512 (default 1)"
+  SAMPLES: "SAMPLES n -- persistence, 0..2048 (default 256). 0 = points stay until CLEAR; n > 0 = a fading trail of the last n points per trace."
+  RATE: "RATE n -- number of samples before each display update, 1..2048 (default 1)"
   DOTSIZE: "DOTSIZE n -- dot size in HALF-pixels, 2..20 (default 6): the rendered diameter is n/2 pixels (DOTSIZE 20 draws a 10-pixel dot). SCOPE's DOTSIZE is in whole pixels; this one is not."
   TEXTSIZE: "TEXTSIZE n -- label font point size, 6..200 (default 10)"
   COLOR: "COLOR back {grid} -- window background and grid colors (named or RGB24; default black, gray)"
@@ -45,7 +46,7 @@ configuration_directives:
 
 display_directives:
   note: "Accepted when streaming to the named window."
-  numeric_data: "x y pairs (rho theta in polar mode), one pair per trace in the order the traces were named; nothing is plotted until every trace has its pair."
+  numeric_data: "x y pairs (rho theta in polar mode), one pair per trace in the order the traces were named; send every trace's pair in the same message -- an incomplete set at the end of a message is discarded."
   CLEAR: "CLEAR -- clear the bitmap and reset sample/rate counters"
   SAVE: "SAVE {WINDOW} 'filename' -- write a .bmp of the display area, or of the entire window if WINDOW is given, to <filename>.bmp. The filename is required: a bare SAVE writes nothing, and a keyword in its place is discarded."
   CLOSE: "CLOSE -- close (free) this named window; reclaims one of the 32 display slots. CLOSE takes no arguments, is accepted only as a command to an existing window, accepts more than one window name in a message, and runs after the rest of the message: `Win SAVE 'shot' CLOSE saves and then closes. Ending the whole DEBUG session is DEBUG(DEBUG_END_SESSION); see language/spin2/constants/debug-end-session.yaml"

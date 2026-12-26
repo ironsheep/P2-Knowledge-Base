@@ -82,8 +82,8 @@ spin2_complete: |
       ORG
   .wait
         TESTP   #TX_PIN WC                   ' IN into C
-        IF_NC   JMP #.wait                   ' Wait for IN to be raised
-        WYPIN   next_word, #TX_PIN           ' Load the next word
+        IF_NC   JMP #.wait                   ' Wait for IN to be raised: never ends without the external clock
+        WYPIN   next_word, #TX_PIN          ' Load the next word
         NOP                                  ' 2 clocks for IN to drop before it is polled again
       END
 
@@ -154,7 +154,7 @@ spin2_inline: |
 
 # Key Points
 timing:
-  continuous_mode: "Double-buffered for gapless transmission. Write the FIRST word with WYPIN while DIR is low: it primes the shifter and is the first word sent. Then raise DIR, and only after that WYPIN the second word into the buffer. A first word written after DIR rises is not sent at all, and no wait fixes it. So at every start, write the first word (or an idle word) with WYPIN while DIR is low. Of two words written while DIR is low only the later is kept (it is sent first, and again if nothing else is written); the earlier one is never sent. The word written while DIR is low survives a WRPIN #0 and a new configuration made while DIR stays low. For gapless data, write each next word after IN rises and before the word now being shifted out is complete."
+  continuous_mode: "Double-buffered for gapless transmission. Write the FIRST word with WYPIN while DIR is low: it primes the shifter and is the first word sent. Then raise DIR, and only after that WYPIN the second word into the buffer. A word written after DIR rises goes into the buffer behind the word the shifter already holds, and a further write made before any clock replaces it, so of two words written after DIR rises with no clock between them the first is never sent, however long the wait. So at every start, write the first word (or an idle word) with WYPIN while DIR is low. Of two words written while DIR is low only the later is kept (it is sent first, and again if nothing else is written); the earlier one is never sent. The word written while DIR is low survives a WRPIN #0 and a new configuration made while DIR stays low. For gapless data, write each next word after IN rises and before the word now being shifted out is complete."
   source: "continuous_mode: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %11100 = synchronous serial transmit ('a first word is written via WYPIN during reset (DIR=0) to prime the shifter'); EF-090, EF-222, EF-223"
   start_stop_mode: "The current output word can always be updated via WYPIN before the first clock, flowing right through the buffer into the shifter. A WYPIN issued after the first clock is buffered and loaded into the shifter after the last clock of the current output word, at which time it can be changed again via WYPIN. Useful for setting up the output word before a stream of clocks is issued to shift it out."
   bit_timing: "Each new bit is output two internal clock cycles after registering a positive edge on the B input (in either update mode), and the data is steady for two internal clocks after the B edge was registered. X[5] selects the update mode (0 = continuous, 1 = start-stop)."
@@ -179,3 +179,4 @@ sources:
   - "clock_routing (own read state as B input): EF-233; timing.start_stop_mode: EF-224"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (after WRPIN/WXPIN/WYPIN/RDPIN/AKPIN it takes two clocks for IN to drop before it can be polled again; the TESTP polling example)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %11100 = synchronous serial transmit (output two internal clock cycles after a registered B rise; start-stop buffering after the first clock; output held low in reset, then the LSB of the word written in reset); Propeller 2 P2X8C4M64P Hardware Manual, Nov 1, 2022 Release, Synchronous Serial Transmit (%11100), p.58"
+  - "spin2_complete (the wait on IN needs a clock edge to end): Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %11100 (bits are output on B-input edges; IN is raised as the buffer advances)"

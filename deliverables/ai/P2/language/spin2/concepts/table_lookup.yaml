@@ -70,11 +70,12 @@ range_support:
     - pattern: '"A".."Z"'
       expands_to: "26 values: A, B, C, ... Z"
     - pattern: '"0".."9"'
-      expands_to: "10 values: 0, 1, 2, ... 9"
+      expands_to: '10 values: the characters "0", "1", ... "9" (codes 48..57, not the numbers 0..9)'
     - pattern: "100..105"
       expands_to: "6 values: 100, 101, 102, 103, 104, 105"
   code_example: |
     ' Character classification using ranges
+    ' CAT_*: your constants, e.g. CON CAT_DIGIT = 0, CAT_UPPER = 1, CAT_LOWER = 2, CAT_OTHER = 3
     PUB classify_char(char) : category
       if LOOKDOWN(char : "0".."9")
         category := CAT_DIGIT
@@ -95,14 +96,13 @@ choosing_the_right_function:
     use_lookupz:
       - "Array-style 0-based access"
       - "C-style enums starting at 0"
-      - "When index comes from LOOKDOWNZ"
+      - "When the index comes from LOOKDOWNZ and the value is known to be in the list"
 
   lookdown_vs_lookdownz:
     description: "Choose based on index need"
     use_lookdown:
       - "Value validation (non-zero = found)"
       - "When 'not found' must be unambiguous"
-      - "Most validation use cases"
     use_lookdownz:
       - "Need 0-based index for array access"
       - "First item cannot possibly be the search value"
@@ -110,35 +110,31 @@ choosing_the_right_function:
 comparison_with_alternatives:
   lookup_vs_case_vs_array:
     lookup:
-      max_practical_size: "~20 items"
-      runtime_modifiable: "No"
+      runtime_modifiable: "Items may be variables or expressions, evaluated when the statement runs"
       code_execution: "No (returns value only)"
       memory: "Inline"
       index_type: "Sequential"
-      best_for: "Small constant tables, inline expressions"
+      use_when: "Tables written in the statement, inline expressions"
 
     case:
-      max_practical_size: "~20 cases"
-      runtime_modifiable: "No"
+      runtime_modifiable: "Match values and ranges may be variables or expressions (CASE_FAST: constants only)"
       code_execution: "Yes (each case runs code)"
       memory: "Inline"
       index_type: "Any (non-sequential OK)"
-      best_for: "Complex logic per case, state machines"
+      use_when: "Code run per case, state machines"
 
     array:
-      max_practical_size: "Unlimited"
       runtime_modifiable: "Yes"
       code_execution: "No (returns value only)"
       memory: "DAT/VAR section"
       index_type: "Sequential"
-      best_for: "Large tables, runtime modification"
+      use_when: "Runtime modification"
 
   decision_guide:
     use_lookup_when:
-      - "Index-to-value mapping with small, fixed list"
-      - "Values are compile-time constants"
+      - "Index-to-value mapping with the list written in the statement"
+      - "Values are written in the list; they may be constants, variables or expressions"
       - "Need inline expression (no separate data structure)"
-      - "List has ~20 items or fewer"
 
     use_case_when:
       - "Complex logic per case (need code execution)"
@@ -146,7 +142,6 @@ comparison_with_alternatives:
       - "Need to execute multiple statements per match"
 
     use_array_when:
-      - "Large number of values (>20)"
       - "Values change at runtime"
       - "Need random access by computed index"
 
@@ -167,6 +162,7 @@ common_patterns:
   - pattern: "value_validation"
     description: "Check if value is in valid set"
     code: |
+      ' VALID1..VALID3: your constants
       PUB validate_input(value) : valid
         valid := LOOKDOWN(value : VALID1, VALID2, VALID3) <> 0
 
@@ -184,11 +180,15 @@ common_patterns:
   - pattern: "thousands_separator"
     description: "Insert commas at thousands positions"
     code: |
+      ' SEND must be assigned your output method before this runs
       PUB print_with_commas(value) | flag, place, digit
+        if value < 0
+          send("-")
+          value := -value           ' $8000_0000 stays as is: +/ and +// read it as unsigned
         flag~
         place := 1_000_000_000
         repeat
-          if flag ||= (digit := value / place // 10) || place == 1
+          if flag ||= (digit := value +/ place +// 10) || place == 1
             send("0" + digit)
             if LOOKDOWN(place : 1_000_000_000, 1_000_000, 1_000)
               send(",")
@@ -196,16 +196,15 @@ common_patterns:
 
 anti_patterns:
   - anti_pattern: "wrong_index_base"
-    severity: "common_bug"
     description: "Using 0 index with LOOKUP (1-based)"
     wrong: |
+      ' PIN_A, PIN_B: your pin constants
       index := 0
       pin := LOOKUP(index : PIN_A, PIN_B)   ' Returns 0 (out of range!)
     correct: |
       pin := LOOKUPZ(index : PIN_A, PIN_B)  ' Use LOOKUPZ for 0-based
 
   - anti_pattern: "ambiguous_lookdownz_zero"
-    severity: "critical"
     description: "Cannot distinguish 'not found' from 'found at index 0'"
     wrong: |
       index := LOOKDOWNZ(value : 0, 1, 2, 3)
@@ -217,25 +216,25 @@ anti_patterns:
         found := TRUE
 
   - anti_pattern: "missing_range_check"
-    severity: "crash_risk"
+    severity: "wrong_value"
     description: "Assuming LOOKUP always returns valid pointer"
     wrong: |
+      ' print_string: your method
       day_name := LOOKUP(day_num : @"Sun", @"Mon", @"Tue")
-      print_string(day_name)  ' Crashes if day_num out of range!
+      print_string(day_name)  ' day_num out of range: address 0 is passed
     correct: |
       day_name := LOOKUP(day_num : @"Sun", @"Mon", @"Tue")
       if day_name == 0
         day_name := @"Invalid"
       print_string(day_name)
 
-  - anti_pattern: "inefficient_large_tables"
-    severity: "performance"
-    description: "Using LOOKUP for large tables"
+  - anti_pattern: "long_lookup_list"
+    description: "LOOKUP evaluates and compares its items in order until the index is reached; an indexed array reads one element"
     wrong: |
-      ' LOOKUP with many items is inefficient
+      ' items are compared one at a time until the index is reached
       value := LOOKUP(index : 0, 1, 2, ..., 99)  ' 100+ items
     correct: |
-      ' Use array for large tables
+      ' The same values as an array. TABLE_SIZE: your constant
       DAT
         values    long  0, 1, 2, ...
 
@@ -255,13 +254,9 @@ anti_patterns:
 
 performance:
   characteristics:
-    - "Compile-time evaluation when possible"
-    - "Efficient for small tables (~20 items)"
-    - "Linear search through list"
+    - "Items are evaluated when the statement runs"
+    - "Linear search through the list, in order, so a later item takes longer to reach"
     - "No COG RAM overhead (inline)"
-  recommendation: |
-    For tables larger than ~20 items, consider arrays in DAT section.
-    Arrays provide O(1) access vs O(n) search for LOOKDOWN.
 
 related:
   - language/spin2/methods/lookup.yaml
@@ -270,3 +265,6 @@ related:
   - language/spin2/methods/lookdownz.yaml
   - language/spin2/constructs/case.yaml
   - language/spin2/constructs/repeat.yaml
+  - language/spin2/methods/send.yaml
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Index Value Methods (LOOKUP, LOOKDOWN and their Z forms); SEND method pointer; Parallax Spin2 Interpreter v55 (2026.05.07), lookv (items are compared one at a time)"

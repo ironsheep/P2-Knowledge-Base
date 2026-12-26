@@ -7,7 +7,7 @@ type: "method"
 description: |
   Strobe the attention signal to one or more cogs.
   Each strobed cog sees an attention event for POLLATN/WAITATN and interrupt use.
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, Cog Methods (COGATN(CogMask): strobe ATN input(s) of cog(s) according to 16-bit CogMask); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COG ATTENTION; Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Cog Attention, p.22 (the D operand's lower 8 bits); bits 8..15 signal no cog: EF-124; POLLATN/WAITATN clear the flag, the flag is cleared at cog start: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), Events"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Cog Methods (COGATN(CogMask): strobe ATN input(s) of cog(s) according to 16-bit CogMask); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COG ATTENTION; Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Cog Attention, p.22 (the D operand's lower 8 bits); bits 8..15 signal no cog: EF-124; POLLATN/WAITATN clear the flag, the flag is cleared at cog start: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), Events; in-line PASM: Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG..END code is copied into cog registers and run there); clock counts: P2 Instructions v35 - Rev B/C Silicon"
 
 syntax: "COGATN(CogMask)"
 
@@ -25,7 +25,7 @@ returns: "none"
 
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, or time a sequence with GETCT() before and after. The instructions of an ORG..END in-line PASM block run from cog registers at their PASM2 clock counts.
   underlying_pasm: "COGATN"
   underlying_pasm_timing: "2 clocks (fixed)"
 
@@ -81,8 +81,8 @@ examples:
 
 signal_mechanism:
   hardware: "The attention strobes from all cogs are OR'd together, and each cog receives its own"
-  clearing: "POLLATN and WAITATN clear the attention event flag; taking an attention interrupt does not, so clear it in the service routine with POLLATN. The flag is cleared when a cog starts, so a strobe sent before the receiving cog started is lost. The flag is one bit: strobes that arrive before it is read count as one"
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COG ATTENTION (the OR'd strobes; the event flag is also cleared on POLLATN/WAITATN/JATN/JNATN, Events); P2 Instructions v35 Rev B/C Silicon, POLLATN row (get ATN event flag into C/Z, then clear it)"
+  clearing: "POLLATN and WAITATN clear the attention event flag; taking an attention interrupt does not. The flag is cleared when a cog starts, so a strobe sent before the receiving cog started is lost. The flag is one bit: strobes that arrive before it is read count as one"
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COG ATTENTION (the OR'd strobes; the event flag is also cleared on POLLATN/WAITATN/JATN/JNATN, Events); P2 Instructions v35 Rev B/C Silicon, POLLATN row (get ATN event flag into C/Z, then clear it); taking an attention interrupt does not clear the flag: EF-155"
 
 self_attention:
   behavior: "COGATN(1 << COGID()) delivers the strobe to the issuing cog: its own attention event is raised, as when another cog strobes it, and it triggers an attention interrupt set up for the event"

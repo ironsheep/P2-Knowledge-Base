@@ -47,12 +47,21 @@ code_examples:
         pinstart(signal_pin, P_PERIODS_TICKS, 10, %00)
 
         repeat
-          repeat until pinr(signal_pin)          ' Wait for completion
+          repeat until pinr(signal_pin)          ' Wait for completion: never ends if nothing arrives on the pin
           total_time := rdpin(signal_pin) & $7FFF_FFFF   ' clear bit 31, where RDPIN() puts C
 
           avg_period := total_time / 10
-          debug("Average period: ", udec(avg_period), " clocks")
-      
+          debug("Average period: ", udec_(avg_period), " clocks")
+
+      ' Wait with a time limit: if wait_in(signal_pin, 1000) replaces a bare wait
+      PUB wait_in(pin, wait_ms) : ready | t
+        ' ready = FALSE if IN has not risen within wait_ms
+        t := getms()
+        repeat until pinread(pin)
+          if getms() - t >= wait_ms
+            return FALSE
+        ready := TRUE
+
       DAT
       ' PASM2 phase measurement
         org
@@ -62,7 +71,7 @@ code_examples:
         wypin   #%00, #signal_pin                ' Rise to rise
         dirh    #signal_pin
       .loop
-        testp   #signal_pin wc
+        testp   #signal_pin wc                   ' never ends if nothing arrives on the pin
         if_nc   jmp #.loop
         rdpin   phase_time, #signal_pin          ' A-rise to B-rise time
         jmp     #.loop
@@ -95,3 +104,4 @@ sources:
   - "operation, timing, registers, notes: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%10011 = For X periods, count time: X periods of A-input rise/edge to B-input rise/edge; Y[1:0] sensitivity; the B-input can be set to the same pin as the A-input for single-pin cycle measurement; coincident edges register the next period; Z limited to $80000000; reset Z = $00000000) and SMART PINS (C is either a mode-related flag or the MSB of the Z result; %FFF = 101 uses the global filt1 settings)"
   - "notes (Spin2 RDPIN() bit 31): Parallax Propeller 2 Spin2 Language Documentation v55, smart pin methods (RDPIN (Pin) : Zval, Zval[31] = C flag from RDPIN, other bits are RDPIN data)"
   - "notes (Y written while DIR is low): EF-097"
+  - "code_examples (a wait on IN with no time limit; wait_in): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%10011: IN is raised upon completion of X periods); GETMS and debug() underscore formatter: Parallax Propeller 2 Spin2 Language Documentation v55"

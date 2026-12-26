@@ -27,8 +27,8 @@ description: >-
 
   A prior SETQ overrides Dest[10:6], with the low five bits of its value, only
   when it immediately precedes OUTH (an ALTx, or the AUGD that ##Dest adds, between
-  keeps the override). With any other instruction between them, even a cancelled
-  or skipped one, OUTH uses its own Dest[10:6]. Write the SETQ directly before OUTH.
+  keeps the override). With any other instruction between them, even one cancelled
+  by its condition or by SKIP, OUTH uses its own Dest[10:6]. Write the SETQ directly before OUTH.
 
   OUTH does not set DIR. On a pin with no smart pin mode, the OUT bit reaches the
   pin only while this cog's DIR bit for that pin is high. In some smart pin modes

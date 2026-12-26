@@ -7,3 +7,21 @@ blocks:
     compile: fragment
     wrap: spin2-method
     assumes: [value, low_range()->1/0, high_range()->1/0]
+  - at: description
+    fp: "6c7cedd5bc426085"
+    compile: not-code
+    reason: "prose sentence naming where the range operator is used"
+  - at: examples[1]
+    fp: "0fff442c0b372877"
+    compile: fragment
+    wrap: spin2-method
+    assumes: [x]
+  - at: examples[2]
+    fp: "47266b85d996e762"
+    compile: fragment
+    wrap: spin2-method
+  - at: examples[3]
+    fp: "750a1b9e712a70f3"
+    compile: fragment
+    wrap: spin2-method
+    assumes: [i, x]

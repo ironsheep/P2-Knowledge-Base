@@ -19,8 +19,8 @@ entry_sequence:
   keystrokes:
     - 'Type "> " (greater-than character + space); the ROM sets its baud rate from the ">"'
     - 'Then press ESC (0x1B)'
-  timing: "Must occur during the boot serial window. A pull-up on P59 gives a 60 s window with no flash or microSD boot; with a program in flash and P59 floating the window is 100 ms; with P59 pulled down there is none (architecture/boot-rom/boot-pattern-selection.yaml)."
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), OVERVIEW (hub features: boot ROM, TAQOZ Forth invocation); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, HOST COMMUNICATION, p.11; Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Boot Up (Boot Pattern table), p.11; Parallax Propeller 2 ROM Booter v33_01j, Attempt to get serial command (get_command)"
+  timing: "Must occur during the boot serial window. A pull-up on P59 gives a 60 s window with no flash or microSD boot; with P61 pulled up (FLASH ON), a program in flash and P59 floating, the window is 100 ms (without the P61 pull-up flash is not probed, and with no microSD card the window is 60 s); with P59 pulled down there is none (architecture/boot-rom/boot-pattern-selection.yaml)."
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), OVERVIEW (hub features: boot ROM, TAQOZ Forth invocation); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, HOST COMMUNICATION, p.11; Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Boot Up (Boot Pattern table), p.11; Parallax Propeller 2 ROM Booter v33_01j, Attempt to get serial command (get_command), and Cog init (pull-up checks on spi_di, spi_cs and spi_ck)"
 
 relationship_to_p2_monitor:
   source: "Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, P2 Monitor, p.65, and TAQOZ, p.66"
@@ -36,11 +36,11 @@ relationship_to_p2_monitor:
     taqoz: "Interactive Forth programming environment"
 
 useful_for:
-  source: "Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, TAQOZ, p.66"
+  source: "Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, TAQOZ, p.66; Parallax P2-EC32MB Edge Module documentation, pin assignments (P56 PSRAM CLK, P38 buffered LED)"
   primary_use: >-
     Exploring "what ifs" and quickly exercising P2 hardware for testing or debugging,
     from a serial terminal.
-  example: "Toggle P56 with `56 blink`; stop it with `mute`, which takes no number and acts on the pin last selected by BLINK or PIN. Or type `begin 56 high 250 ms 56 low 250 ms key until` and press any key to stop."
+  example: "Toggle P56 with `56 blink`; stop it with `mute`, which takes no number and acts on the currently selected pin: the one BLINK or PIN selected, unless COM or an SD card word has selected another since. Or type `begin 56 high 250 ms 56 low 250 ms key until` and press any key to stop. On a P2-EC32MB, P56 is PSRAM CLK: use 38 there."
 
 rom_residence:
   source: "Parallax Propeller 2 ROM Booter v33_01j, Start TAQOZ (_Start_TAQOZ, _Enter_TAQOZ)"
@@ -50,18 +50,18 @@ rom_residence:
 
 hub_memory_layout:
   source: "Parallax Propeller 2 ROM Booter v33_01j, TAQOZ CON blocks (codeorg, ramdict, rxbuffers, rxsize, rxrd, rxwr, registers), COLD Force factory defaults (COLDST, FIXDICT), TERMINAL and SD CARD SUPPORT (SDBUFS, INITSD)"
-  in_use: "Do not store data in the ranges below while TAQOZ runs."
+  in_use: "TAQOZ uses the ranges below while it runs."
   low_variables: "$0000C-$0016F: receive pointers and variables; $00010-$0016F is cleared each time the console starts"
   receive_buffer: "$00180-$00FFF"
   registers: "$0FE00-$0FEFF: TAQOZ registers, cleared at a cold start"
   sd_buffers: "$10000-$107FF, when the SD card words are used; !SD clears it"
   rom_copy: "$C000, the 16 KB ROM image copied at start"
-  dictionary: "$B400 (ramdict): the ROM dictionary of 2,890 bytes is copied here at a cold start"
+  dictionary: "$B400 (ramdict): the ROM dictionary of 2,890 bytes is copied here at a cold start; it can be moved elsewhere at runtime"
   code_origin: "$1000 (codeorg): where compiled code starts"
 
 console:
   source: "Parallax Propeller 2 ROM Booter v33_01j, CONSOLE INPUT HANDLERS (doCHAR), main terminal console (WORDLP, execs, UNKNOWN) and the serial receive interrupt (the ESC and Ctrl+Z counts)"
-  input_model: "Each word is compiled when a delimiter is typed; the line is executed at the carriage return."
+  input_model: "Each word is acted on when a delimiter is typed: it is compiled (an immediate word runs at once), and the compiled line is executed at the carriage return."
   letter_case: "A word is looked up as typed first and then, if it is not found, in upper case. So `blink` finds BLINK, but a word listed in lower case (ms, us, s, pub, bytes) must be typed in lower case."
   control_characters:
     - "LF: discarded"
@@ -87,7 +87,7 @@ console:
 word_dictionary:
   source: "Parallax Propeller 2 ROM Booter v33_01j, DICTIONARY (romdict)"
   count: 432
-  note: "SDRDS is entered twice in the dictionary. The 50 words flagged immediate are also listed under immediate_words."
+  note: "Each entry is a byte holding attributes (bits 7..5) and the name length (bits 4..0), the name, and a code address. SDRDS is entered twice in the dictionary. The 50 words flagged immediate are also listed under immediate_words."
   words_in_dictionary_order:
     - "DUP"
     - "OVER"

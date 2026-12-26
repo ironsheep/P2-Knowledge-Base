@@ -5,19 +5,19 @@ aliases:
   - "ROM font glyphs"
   - "VGA text font"
   - "P8X32A font"
-# Source: Parallax P1 (P8X32A) ROM, OBEX #2028 Unicode Mapping (Alex Hajnal)
+# Glyph shapes, storage and four-color cells: Propeller Manual v1.2, Main ROM, Character Definitions (Figure 1-6, Figure 1-7), pp.32-33
 # Purpose: Reference for P2 developers reusing P1 font glyphs in VGA/TV text displays
-# Note: The P1 font ROM is frequently used in P2 projects via direct inclusion
+# Note: The font can be included in a P2 program as data for text output.
 
 component: P1_ROM_Font
 category: font_reference
 description: |
   Complete 256-character font set stored in the Parallax P1 (P8X32A) ROM.
   Each character is 16 pixels wide by 32 pixels tall (interleaved pair encoding).
-  This font is widely reused in P2 projects for VGA text output, TV terminals,
-  and debug displays. Beyond standard ASCII and Latin-1, it includes Parallax-custom
-  glyphs for electronic schematic symbols, signal waveform building blocks,
-  box/line drawing characters, and 3D compositing elements.
+  The font can be included in a P2 program as data for text output. Beyond
+  standard ASCII and Latin-1, it includes Parallax-custom glyphs for electronic
+  schematic symbols, signal waveform building blocks, box/line drawing
+  characters, and 3D compositing elements.
 
 metadata:
   query_tags:
@@ -32,8 +32,6 @@ metadata:
     - unicode mapping
     - P8X32A
   source_chip: P8X32A
-  unicode_mapping_by: Alex Hajnal
-  obex_object_id: 2028
 
 rom_location:
   chip: P8X32A
@@ -44,9 +42,10 @@ rom_location:
     width_pixels: 16
     height_pixels: 32
   encoding: |
-    Interleaved pair format - characters are stored in pairs.
-    Each pair shares a 128-byte block (64 bytes per character within the pair).
-    Even-indexed characters occupy the left column, odd-indexed the right.
+    Interleaved pair format - each even/odd character pair is merged into one
+    128-byte block of 32 longs, one long per pixel row, top row first.
+    The even character takes bits 0,2,4..30 of each long, the odd character
+    bits 1,3,5..31. The leftmost pixel is in the lowest bits.
 
 character_categories:
 
@@ -54,22 +53,22 @@ character_categories:
     char_range: "0-1, 8-13"
     count: 8
     purpose: |
-      Four-color 3D UI compositing elements. Used to build raised/sunken panel
-      edges and window borders in graphical text interfaces.
+      Four-color characters used to draw 3-D box edges, beveled buttons, lines
+      and focus indicators.
     characters:
-      - { code: 0, unicode: "U+F000", name: "PRIVATE USE", description: "Compositing symbol - 3D box edge element" }
-      - { code: 1, unicode: "U+F001", name: "PRIVATE USE", description: "Compositing symbol - 3D box edge element" }
-      - { code: 8, unicode: "U+F008", name: "PRIVATE USE", description: "Compositing symbol - 3D box edge element" }
-      - { code: 9, unicode: "U+F009", name: "PRIVATE USE", description: "Compositing symbol - 3D box edge element" }
-      - { code: 10, unicode: "U+F00A", name: "PRIVATE USE", description: "Compositing symbol - 3D box edge element" }
-      - { code: 11, unicode: "U+F00B", name: "PRIVATE USE", description: "Compositing symbol - 3D box edge element" }
-      - { code: 12, unicode: "U+F00C", name: "PRIVATE USE", description: "Compositing symbol - 3D box edge element" }
-      - { code: 13, unicode: "U+F00D", name: "PRIVATE USE", description: "Compositing symbol - 3D box edge element" }
+      - { code: 0, description: "Compositing symbol - 3D box edge element" }
+      - { code: 1, description: "Compositing symbol - 3D box edge element" }
+      - { code: 8, description: "Compositing symbol - 3D box edge element" }
+      - { code: 9, description: "Compositing symbol - 3D box edge element" }
+      - { code: 10, description: "Compositing symbol - 3D box edge element" }
+      - { code: 11, description: "Compositing symbol - 3D box edge element" }
+      - { code: 12, description: "Compositing symbol - 3D box edge element" }
+      - { code: 13, description: "Compositing symbol - 3D box edge element" }
 
   arrows:
     char_range: "2-7"
     count: 6
-    purpose: "Directional arrows and pointing triangles for UI navigation and indicators."
+    purpose: "Directional arrows and pointing triangles."
     characters:
       - { code: 2, unicode: "U+2190", name: "LEFTWARDS ARROW", description: "Left arrow", glyph: "\u2190" }
       - { code: 3, unicode: "U+2192", name: "RIGHTWARDS ARROW", description: "Right arrow", glyph: "\u2192" }
@@ -81,19 +80,19 @@ character_categories:
   bullets:
     char_range: "14-15"
     count: 2
-    purpose: "Bullet and triangular bullet for list formatting."
+    purpose: "A tall bullet with rounded corners and a round bullet."
     characters:
-      - { code: 14, unicode: "U+2023", name: "TRIANGULAR BULLET", description: "Triangular bullet (rendered as vertical lozenge)", glyph: "\u2023" }
-      - { code: 15, unicode: "U+2022", name: "BULLET", description: "Standard bullet point", glyph: "\u2022" }
+      - { code: 14, unicode: "U+2023", name: "TRIANGULAR BULLET", description: "Tall bullet with rounded corners (not triangular in this font, although the Parallax font sets it at U+2023)", glyph: "\u2023" }
+      - { code: 15, unicode: "U+2022", name: "BULLET", description: "Round bullet point", glyph: "\u2022" }
 
   greek_and_math:
     char_range: "16-21, 181, 255"
     count: 8
-    purpose: "Greek letters and mathematical symbols commonly used in engineering formulas."
+    purpose: "Greek letters commonly used in electronics, and mathematical symbols."
     characters:
-      - { code: 16, unicode: "U+0394", name: "GREEK CAPITAL LETTER DELTA", description: "Delta - change/difference", glyph: "\u0394" }
-      - { code: 17, unicode: "U+03C0", name: "GREEK SMALL LETTER PI", description: "Pi - 3.14159...", glyph: "\u03C0" }
-      - { code: 18, unicode: "U+03A3", name: "GREEK CAPITAL LETTER SIGMA", description: "Sigma - summation", glyph: "\u03A3" }
+      - { code: 16, unicode: "U+0394", name: "GREEK CAPITAL LETTER DELTA", description: "Delta", glyph: "\u0394" }
+      - { code: 17, unicode: "U+03C0", name: "GREEK SMALL LETTER PI", description: "Pi", glyph: "\u03C0" }
+      - { code: 18, unicode: "U+03A3", name: "GREEK CAPITAL LETTER SIGMA", description: "Sigma", glyph: "\u03A3" }
       - { code: 19, unicode: "U+03A9", name: "GREEK CAPITAL LETTER OMEGA", description: "Omega - ohms", glyph: "\u03A9" }
       - { code: 20, unicode: "U+2248", name: "ALMOST EQUAL TO", description: "Approximately equal", glyph: "\u2248" }
       - { code: 21, unicode: "U+221A", name: "SQUARE ROOT", description: "Square root symbol", glyph: "\u221A" }
@@ -102,44 +101,43 @@ character_categories:
 
   electronic_schematic_symbols:
     char_range: "22-31, 127, 160, 162, 166-175, 180, 182-184, 186-190"
-    count: 30
+    count: 32
     purpose: |
       Parallax-custom glyphs for drawing electronic circuit schematics in text mode.
       Includes transistors (FET, BJT), diodes, resistors, capacitors, inductors,
       connectors, and power symbols. Characters combine to form complete circuit elements.
     note: |
-      All mapped to Unicode Private Use Area (U+F000-U+F0FF) since no standard
-      Unicode equivalents exist. Multi-cell components require combining adjacent characters.
+      Multi-cell components require combining adjacent characters.
     characters:
-      - { code: 22, unicode: "U+F016", name: "PRIVATE USE", description: "Superscript minus-one (inverse notation)" }
-      - { code: 23, unicode: "U+F017", name: "PRIVATE USE", description: "Vcc / Vdd power supply symbol" }
-      - { code: 24, unicode: "U+F018", name: "PRIVATE USE", description: "Signal ground" }
-      - { code: 25, unicode: "U+F019", name: "PRIVATE USE", description: "N-channel FET (left half); FET body (use with 186 for P-ch, 187 for N-ch, and 27)" }
-      - { code: 26, unicode: "U+F01A", name: "PRIVATE USE", description: "P-channel FET (left half)" }
-      - { code: 27, unicode: "U+F01B", name: "PRIVATE USE", description: "FET (right half)" }
+      - { code: 22, unicode: "U+F016", name: "PRIVATE USE", description: "Superscript minus-one" }
+      - { code: 23, unicode: "U+F017", name: "PRIVATE USE", description: "Power supply symbol" }
+      - { code: 24, unicode: "U+F018", name: "PRIVATE USE", description: "Ground symbol" }
+      - { code: 25, description: "N-channel FET gate and channel (left half; use with 27)" }
+      - { code: 26, description: "P-channel FET gate with inversion bubble, and channel (left half; use with 27)" }
+      - { code: 27, unicode: "U+F01B", name: "PRIVATE USE", description: "FET source and drain (right half)" }
       - { code: 28, unicode: "U+F01C", name: "PRIVATE USE", description: "BJT (left half)" }
       - { code: 29, unicode: "U+F01D", name: "PRIVATE USE", description: "Phototransistor (left half)" }
       - { code: 30, unicode: "U+F01E", name: "PRIVATE USE", description: "NPN BJT (right half)" }
-      - { code: 31, unicode: "U+F01F", name: "PRIVATE USE", description: "PNP BJT (right half)" }
-      - { code: 127, unicode: "U+F07F", name: "PRIVATE USE", description: "Crystal / Inductor / Core" }
-      - { code: 160, unicode: "U+F0A0", name: "PRIVATE USE", description: "Vertical line with outward arrow at top; variable terminal at bottom" }
-      - { code: 162, unicode: "U+F0A2", name: "PRIVATE USE", description: "Vertical line with outward arrow at bottom; variable terminal at top" }
+      - { code: 31, description: "PNP BJT (right half)" }
+      - { code: 127, unicode: "U+F07F", name: "PRIVATE USE", description: "Two vertical bars with diagonal hatching between them; used as a piezospeaker symbol" }
+      - { code: 160, unicode: "U+F0A0", name: "PRIVATE USE", description: "Vertical line with outward arrow at top" }
+      - { code: 162, unicode: "U+F0A2", name: "PRIVATE USE", description: "Vertical line with outward arrow at bottom" }
       - { code: 166, unicode: "U+F0A6", name: "PRIVATE USE", description: "Diode (left half)" }
       - { code: 167, unicode: "U+F0A7", name: "PRIVATE USE", description: "Diode (right half)" }
       - { code: 168, unicode: "U+F0A8", name: "PRIVATE USE", description: "Light-emitting diode / LED (right half)" }
-      - { code: 169, unicode: "U+F0A9", name: "PRIVATE USE", description: "Horizontal line with inward arrow at left; horizontal socket (left)" }
-      - { code: 170, unicode: "U+F0AA", name: "PRIVATE USE", description: "Horizontal line with inward arrow at right; horizontal socket (right)" }
+      - { code: 169, unicode: "U+F0A9", name: "PRIVATE USE", description: "Horizontal line with inward arrow at left" }
+      - { code: 170, unicode: "U+F0AA", name: "PRIVATE USE", description: "Horizontal line with inward arrow at right" }
       - { code: 171, unicode: "U+F0AB", name: "PRIVATE USE", description: "Horizontal capacitor" }
       - { code: 172, unicode: "U+F0AC", name: "PRIVATE USE", description: "Vertical capacitor (left third)" }
       - { code: 173, unicode: "U+F0AD", name: "PRIVATE USE", description: "Vertical capacitor (middle third)" }
       - { code: 174, unicode: "U+F0AE", name: "PRIVATE USE", description: "Vertical capacitor (right third)" }
-      - { code: 175, unicode: "U+F0AF", name: "PRIVATE USE", description: "Horizontal line with vertical bar at right; battery minus (wire at left)" }
-      - { code: 180, unicode: "U+F0B4", name: "PRIVATE USE", description: "Horizontal line with vertical bar at left; battery minus (wire at right)" }
+      - { code: 175, unicode: "U+F0AF", name: "PRIVATE USE", description: "Horizontal line with vertical bar at left; battery minus (wire at right)" }
+      - { code: 180, description: "Horizontal line with vertical bar at right; battery minus (wire at left)" }
       - { code: 182, unicode: "U+F0B6", name: "PRIVATE USE", description: "Vertical inductor / coil" }
       - { code: 183, unicode: "U+F0B7", name: "PRIVATE USE", description: "Horizontal inductor / coil (left half)" }
       - { code: 184, unicode: "U+F0B8", name: "PRIVATE USE", description: "Horizontal inductor / coil (right half)" }
-      - { code: 186, unicode: "U+F0BA", name: "PRIVATE USE", description: "Horizontal line with outward arrow at left; plug/variable terminal (left); P-channel FET gate (use with 25+27)" }
-      - { code: 187, unicode: "U+F0BB", name: "PRIVATE USE", description: "Horizontal line with outward arrow at right; plug/variable terminal (right); N-channel FET gate (use with 25+27)" }
+      - { code: 186, unicode: "U+F0BA", name: "PRIVATE USE", description: "Horizontal line with outward arrow at left" }
+      - { code: 187, unicode: "U+F0BB", name: "PRIVATE USE", description: "Horizontal line with outward arrow at right" }
       - { code: 188, unicode: "U+F0BC", name: "PRIVATE USE", description: "Vertical resistor" }
       - { code: 189, unicode: "U+F0BD", name: "PRIVATE USE", description: "Horizontal resistor (left half)" }
       - { code: 190, unicode: "U+F0BE", name: "PRIVATE USE", description: "Horizontal resistor (right half)" }
@@ -149,35 +147,37 @@ character_categories:
     count: 16
     purpose: |
       Signal transition glyphs for constructing timing diagrams in text mode.
-      Cover all combinations of low, high, middle (tri-state), and combined states
-      with transitions between them. Essential for documenting digital signal behavior.
-    note: "All mapped to Unicode Private Use Area. Designed to tile horizontally."
+      Cover all combinations of low, high, middle, and combined states
+      with transitions between them.
+    note: |
+      Connecting building-blocks, placed side by side.
     characters:
       - { code: 128, unicode: "U+F080", name: "PRIVATE USE", description: "Signal crossing (X pattern)" }
       - { code: 129, unicode: "U+F081", name: "PRIVATE USE", description: "Signal low (steady)" }
       - { code: 130, unicode: "U+F082", name: "PRIVATE USE", description: "Signal low-to-high transition" }
-      - { code: 131, unicode: "U+F083", name: "PRIVATE USE", description: "Signal low-to-low-and-high (fork)" }
-      - { code: 132, unicode: "U+F084", name: "PRIVATE USE", description: "Signal low-to-middle (tri-state)" }
+      - { code: 131, description: "Signal low-to-low-and-high (fork)" }
+      - { code: 132, description: "Signal low-to-middle" }
       - { code: 133, unicode: "U+F085", name: "PRIVATE USE", description: "Signal high-to-low transition" }
       - { code: 134, unicode: "U+F086", name: "PRIVATE USE", description: "Signal high (steady)" }
-      - { code: 135, unicode: "U+F087", name: "PRIVATE USE", description: "Signal high-to-low-and-high (fork)" }
-      - { code: 136, unicode: "U+F088", name: "PRIVATE USE", description: "Signal high-to-middle (tri-state)" }
-      - { code: 137, unicode: "U+F089", name: "PRIVATE USE", description: "Signal low-and-high-to-low (merge)" }
-      - { code: 138, unicode: "U+F08A", name: "PRIVATE USE", description: "Signal low-and-high-to-high (merge)" }
+      - { code: 135, description: "Signal high-to-low-and-high (fork)" }
+      - { code: 136, unicode: "U+F088", name: "PRIVATE USE", description: "Signal high-to-middle" }
+      - { code: 137, description: "Signal low-and-high-to-low (merge)" }
+      - { code: 138, description: "Signal low-and-high-to-high (merge)" }
       - { code: 139, unicode: "U+F08B", name: "PRIVATE USE", description: "Signal low-and-high (steady, both rails)" }
-      - { code: 140, unicode: "U+F08C", name: "PRIVATE USE", description: "Signal low-and-high-to-middle (merge to tri-state)" }
-      - { code: 141, unicode: "U+F08D", name: "PRIVATE USE", description: "Signal middle-to-low (from tri-state)" }
-      - { code: 142, unicode: "U+F08E", name: "PRIVATE USE", description: "Signal middle-to-high (from tri-state)" }
-      - { code: 143, unicode: "U+F08F", name: "PRIVATE USE", description: "Signal middle-to-low-and-high (from tri-state, fork)" }
+      - { code: 140, unicode: "U+F08C", name: "PRIVATE USE", description: "Signal low-and-high-to-middle (merge)" }
+      - { code: 141, unicode: "U+F08D", name: "PRIVATE USE", description: "Signal middle-to-low" }
+      - { code: 142, description: "Signal middle-to-high" }
+      - { code: 143, unicode: "U+F08F", name: "PRIVATE USE", description: "Signal middle-to-low-and-high (fork)" }
 
   box_and_line_drawing:
     char_range: "144-159"
     count: 16
     purpose: |
-      Standard box and line drawing characters with Unicode equivalents.
-      Light variants are non-joined (lines cross without connecting).
-      Heavy variants are joined (lines connect at intersections).
-      Also used as circuit diagram wire elements.
+      Box and line drawing characters. Plain intersections are non-joined (lines
+      cross without connecting). Intersections with a dot are joined; the
+      Parallax font sets 147, 152, 153 and 155 at Unicode's HEAVY code points,
+      although the lines themselves are not heavier. Also used as circuit
+      diagram wire elements.
     characters:
       - { code: 144, unicode: "U+2500", name: "BOX DRAWINGS LIGHT HORIZONTAL", description: "Horizontal line; also signal middle level", glyph: "\u2500" }
       - { code: 145, unicode: "U+2502", name: "BOX DRAWINGS LIGHT VERTICAL", description: "Vertical line", glyph: "\u2502" }
@@ -189,7 +189,7 @@ character_categories:
       - { code: 151, unicode: "U+252C", name: "BOX DRAWINGS LIGHT DOWN AND HORIZONTAL", description: "Non-joined T down", glyph: "\u252C" }
       - { code: 152, unicode: "U+252B", name: "BOX DRAWINGS HEAVY VERTICAL AND LEFT", description: "Joined T left", glyph: "\u252B" }
       - { code: 153, unicode: "U+2523", name: "BOX DRAWINGS HEAVY VERTICAL AND RIGHT", description: "Joined T right", glyph: "\u2523" }
-      - { code: 154, unicode: "U+253B", name: "BOX DRAWINGS HEAVY UP AND HORIZONTAL", description: "Joined T up", glyph: "\u253B" }
+      - { code: 154, description: "Joined T up (junction dot)" }
       - { code: 155, unicode: "U+2533", name: "BOX DRAWINGS HEAVY DOWN AND HORIZONTAL", description: "Joined T down", glyph: "\u2533" }
       - { code: 156, unicode: "U+2518", name: "BOX DRAWINGS LIGHT UP AND LEFT", description: "Corner: up and left", glyph: "\u2518" }
       - { code: 157, unicode: "U+2514", name: "BOX DRAWINGS LIGHT UP AND RIGHT", description: "Corner: up and right", glyph: "\u2514" }
@@ -213,16 +213,16 @@ character_categories:
 
   latin1_supplement:
     char_range: "161, 163-165, 176-179, 185, 191-254"
-    count: 72
+    count: 73
     purpose: |
       Latin-1 supplement characters including accented letters, currency symbols,
-      and mathematical notation. These occupy the gaps between schematic symbols
-      in the 160-254 range.
+      and mathematical notation. They sit between the schematic symbols in the
+      161-191 range and fill 192-254.
     characters:
       - { code: 161, unicode: "U+00A1", name: "INVERTED EXCLAMATION MARK", glyph: "\u00A1" }
-      - { code: 163, unicode: "U+00A3", name: "POUND SIGN", description: "British pound currency", glyph: "\u00A3" }
+      - { code: 163, unicode: "U+00A3", name: "POUND SIGN", glyph: "\u00A3" }
       - { code: 164, unicode: "U+20AC", name: "EURO SIGN", description: "Euro currency (replaces standard Latin-1 position)", glyph: "\u20AC" }
-      - { code: 165, unicode: "U+00A5", name: "YEN SIGN", description: "Japanese yen / Chinese yuan", glyph: "\u00A5" }
+      - { code: 165, unicode: "U+00A5", name: "YEN SIGN", glyph: "\u00A5" }
       - { code: 176, unicode: "U+00B0", name: "DEGREE SIGN", glyph: "\u00B0" }
       - { code: 177, unicode: "U+00B1", name: "PLUS-MINUS SIGN", glyph: "\u00B1" }
       - { code: 178, unicode: "U+00B2", name: "SUPERSCRIPT TWO", description: "Squared", glyph: "\u00B2" }
@@ -295,14 +295,18 @@ character_categories:
 
 unicode_mapping_notes:
   private_use_area: |
-    Characters with no standard Unicode equivalent are mapped to the Unicode
-    Private Use Area (U+F000-U+F0FF). This mapping was established by Alex Hajnal
-    (OBEX #2028) and is the de facto standard for Propeller font Unicode representation.
-  mapping_formula: "Unicode = 0xF000 + propeller_char_code (for Parallax-custom glyphs)"
+    The Parallax font sets Parallax-custom glyphs at code points in the Unicode
+    Private Use Area.
+  mapping_formula: "Unicode = 0xF000 + propeller_char_code, for every character listed here with a U+F0xx code"
+  greek_code_points: |
+    The Parallax font sets characters 16, 18, 19 and 181 at U+03B4, U+03C3,
+    U+03C9 and U+03BC. The glyphs of 16, 18 and 19 are capital letters.
   standard_chars: |
     Characters 32-126 map directly to their ASCII/Unicode code points.
-    Characters 161, 163-165, 176-179, 181, 185, 191-254 use standard Latin-1 mappings.
-    Character 164 is EURO SIGN (U+20AC) rather than the standard Latin-1 CURRENCY SIGN.
+    Characters 161, 163, 165, 176-179, 181, 185 and 191-254 are the Latin-1
+    characters of the same code.
+    Character 164 is EURO SIGN (U+20AC) rather than the Latin-1 CURRENCY SIGN,
+    and 255 is INFINITY (U+221E) rather than LATIN SMALL LETTER Y WITH DIAERESIS.
   exceptions:
     - { code: 164, note: "Maps to EURO SIGN (U+20AC) instead of Latin-1 CURRENCY SIGN (U+00A4)" }
     - { code: 255, note: "Maps to INFINITY (U+221E) instead of Latin-1 LATIN SMALL LETTER Y WITH DIAERESIS (U+00FF)" }
@@ -310,19 +314,20 @@ unicode_mapping_notes:
 storage_format:
   encoding: "Interleaved pair"
   description: |
-    Characters are stored in pairs sharing a 128-byte block. Within each block,
-    the even character occupies one column and the odd character the other.
-    Each character glyph is 16 pixels wide by 32 pixels tall, stored as a bitmask.
+    Characters are stored in pairs sharing a 128-byte block of 32 longs, one long
+    per pixel row. The bits of the two characters alternate within each long:
+    even character bits 0,2,4..30, odd character bits 1,3,5..31, leftmost pixel
+    in the lowest bits. Each glyph is 16 pixels wide by 32 pixels tall.
   bytes_per_character: 64
   total_rom_size: "16,384 bytes (256 chars x 64 bytes)"
-  pixel_format: "1-bit per pixel monochrome (with 4-color compositing for chars 0-1, 8-13)"
+  pixel_format: "1-bit per pixel monochrome; chars 0-1 and 8-13 are four-color 16x16-pixel compositing cells"
 
 usage_patterns:
   timing_diagrams:
     description: "Build text-mode timing diagrams using waveform characters 128-143 plus horizontal line 144"
     example_sequence: "129,130,134,133,129 = low, rise, high, fall, low"
   circuit_schematics:
-    description: "Draw circuit schematics in source code comments using schematic symbols 22-31, 127, 160-190"
+    description: "Draw circuit schematics in source code comments using schematic symbols 22-31, 127, 160, 162, 166-175, 180, 182-184, 186-190"
     component_assembly:
       resistor_horizontal: "chars 189 + 190 (left + right halves)"
       resistor_vertical: "char 188"
@@ -330,19 +335,19 @@ usage_patterns:
       capacitor_vertical: "chars 172 + 173 + 174 (left + middle + right)"
       diode: "chars 166 + 167 (left + right)"
       led: "chars 166 + 168 (diode left + LED right)"
-      nfet: "chars 187 + 25 + 27 (N-gate + body + right)"
-      pfet: "chars 186 + 25 + 27 (P-gate + body + right)"
+      nfet: "chars 25 + 27 (N-channel left + right)"
+      pfet: "chars 26 + 27 (P-channel left + right)"
       npn_bjt: "chars 28 + 30 (left + NPN right)"
       pnp_bjt: "chars 28 + 31 (left + PNP right)"
+      phototransistor: "chars 29 + 30 (left + right)"
+      battery: "chars 148 + 175, or 180 + 149 (long plate is plus, short plate is minus)"
       inductor_horizontal: "chars 183 + 184 (left + right)"
       inductor_vertical: "char 182"
   vga_text_display:
     description: |
-      P2 projects commonly include the P1 ROM font data for VGA text output.
-      The font is extracted from P1 ROM and included as a DAT block or loaded from file.
-    typical_resolution: "80x25 or 80x40 text mode at 640x480 VGA"
+      The font can be included in a P2 program as data for text output.
   box_drawing:
-    description: "Build text-mode UI panels using box drawing characters 144-159"
+    description: "Draw boxes using box drawing characters 144-159"
     simple_box: |
       159,144,144,158  (top: down-right, horiz, horiz, down-left)
       145,032,032,145  (middle: vert, space, space, vert)
@@ -358,3 +363,5 @@ see_also:
     type: chip_reference
   - description: "VGA text driver objects using this font"
     type: usage_reference
+
+source: "Propeller Manual v1.2, Main ROM, Character Definitions, Figure 1-6 (Propeller Font Characters), pp.32-33: the glyph shapes, numbering, size, storage and four-color cells; Propeller Education Kit Labs Fundamentals v1.2, Drawing Schematics, p.94, and the schematics on pp.89-177: Parallax-font code points and schematic uses; Propeller P8X32A Counters v2.0, Application Note AN001, p.16, and GUI & Graphics Series — Menus and Messaging with the Propeller Window Manager Framework v1.0, Application Note AN013, p.43: further code points and component uses; Parallax Spin2 Documentation v55, DAT Blocks: FILE includes binary data in a P2 program"

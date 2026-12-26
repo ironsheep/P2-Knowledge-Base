@@ -2,7 +2,6 @@ component: P2 RTC Add-on Board
 part_number: "64013"
 series: "P2 Accessory Add-on Boards"
 manufacturer: "Parallax Inc."
-status: "active_production"
 p2kb_key: "p2kbHwAddonRtc"
 category: addon
 aliases:
@@ -45,13 +44,13 @@ pin_group:
   p56_p63_caution: "At base_pin 56 this board uses only P56 (SCL) and P57 (SDA), clear of the boot flash, microSD and serial programming lines on P58-P63. On the Eval Board each of the two pins also drives a buffered LED, and P57 can be routed to the common LDO enable (a user option, not connected by default). On a P2-EC module P56 and P57 drive the module's LEDs. P0-P55 are the fully free pins on the Eval Board and the P2-EC, P0-P39 on the P2-EC32MB."
 
 power:
-  source: "P2 RTC Add-on (#64013) v1.0 11/29/2022, Pin Connections, p.2; Key Specifications, p.2"
+  source: "P2 RTC Add-on (#64013) v1.0 11/29/2022, Pin Connections, p.2; Key Specifications, p.2; backup current: NXP PCF8523 Real-Time Clock (RTC) and calendar, Rev. 7 (28 April 2015), Table 48 Static characteristics, p.50"
   VIO3V3: >-
     3.3 V supply voltage. It powers the RTC board AND trickle-charges the on-board
     backup battery, which keeps time while power is disconnected once Control_3
     enables the switchover (see rtc_chip.register_map 02h).
-  backup_current: "150 nA typical"
-
+  backup_current: "Typical at 3.0 V and 25 C: 150 nA with power management disabled (Control_3 PM = %111) and the clock output off; 1200 nA with power management enabled (PM = %000) and the 32 kHz clock output on"
+  backup_duration: "The RTC backup cell is finite: 1.5 mAh nominal. Backup needs power management enabled: budget with 1200 nA, not 150 nA."
 signal_map:
   - offset: 0
     signal: "SCL / INT / CLKOUT (shared)"
@@ -75,9 +74,8 @@ pin_mode_tip:
   source: >-
     Board fact: P2 RTC Add-on (#64013) v1.0 11/29/2022, Code Tip, p.2.
     clkout_after_reset: NXP PCF8523 Real-Time Clock (RTC) and calendar, Rev. 7 (28 April 2015), 8.3 Reset, p.13, and Table 35 CLKOUT frequency selection, p.33; shared pin: the Pin Connections table and Code Tip above.
-    The P2-side mechanism is corrected against the Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Symbols for Smart Pin Configuration, and the Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Modes (Pin Mode Legend), p.24.
-    Those documentary sources are the authority. EF-063 and EF-064 (real P2, 2026-08-20) corroborate the mechanism only INCIDENTALLY: they are rig apparatus for a streamer-fed DAC %TT finding and a streamer pin-placement finding. Neither is a drive-strength finding.
-    The Code Tip's "input mode to 150 k-ohm pull-up" and "3.3 k-ohm pull-up" are not carried: the P2 has neither.
+    P2-side mechanism: Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Symbols for Smart Pin Configuration; Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Modes (Pin Mode Legend), p.24; EF-063, EF-064.
+    i2c_pull_ups: P2 RTC Add-on (#64013) v1.0 11/29/2022, Code Tip, p.2 (3.3 k-ohm pull-up for SCL); NXP PCF8523 Real-Time Clock (RTC) and calendar, Rev. 7 (28 April 2015), 8.11 I2C-bus interface, p.44 (SDA and SCL connect to a positive supply through pull-up resistors); usable high drive at 400 kHz: Parallax #64013 example driver (64013_RTC_Driver.spin2 calls jm_i2c.spin2 with PU_3K3, which selects P_HIGH_1MA; PU_1K5 selects P_HIGH_1K5).
   board_fact: >-
     SCL, INT and CLKOUT share the single +0 IO pin, so only one of the three can
     be in use at a time. To use INT or CLKOUT, first configure them over I2C per
@@ -91,11 +89,12 @@ pin_mode_tip:
     P_HIGH_150K is a drive strength, not a pull-up resistor: with DIR low it is
     inactive and the pin floats.
   i2c_pull_ups: >-
-    Pull SCL and SDA up from the P2 side: P_HIGH_1K5 or P_HIGH_15K on each pin,
-    then DIR high. OUT high (PINHIGH) releases the line: the high is a weak drive the
-    RTC can pull low. OUT low (PINLOW) drives the line low, so set OUT high before DIR
-    or the line starts low. The P2 has no 3.3 kOhm rung. This works whether or not the bus has other pull-ups. Pick a
-    bus rate that the rung you choose supports.
+    SCL and SDA both need a pull-up; the value this board calls for on SCL is 3.3 kOhm.
+    The P2 has no 3.3 kOhm drive; the high drives it does have are
+    listed in architecture/pin-drive-configuration.yaml. With P_HIGH_1MA or P_HIGH_1K5 (not the
+    P_HIGH_150K used for INT/CLKOUT), or with an external pull-up and P_HIGH_FLOAT, and
+    DIR high, OUT high (PINHIGH) releases the line and OUT low (PINLOW) drives it low, so set
+    OUT high before DIR or the line starts low.
 
 board_interface:
   source: "P2 RTC Add-on (#64013) v1.0 11/29/2022, Features, p.1; Key Specifications (Supply voltage +3.3 VDC; Control interface I2C bus (100, 400, 1000 kHz)), p.2"
@@ -143,7 +142,7 @@ use_cases:
 limitations:
   - "Battery backup is off after a chip reset: write Control_3 (02h) = $00 before relying on it."
   - "Uses a shared +0 pin for SCL/INT/CLKOUT - cannot use all three simultaneously"
-  - "Time and date registers are BCD: convert on every read and write"
+  - "Time and date registers are BCD."
 
 source: "P2 RTC Add-on (#64013) v1.0 11/29/2022, p.1"
 

@@ -7,16 +7,22 @@ encoding:
   z: —
   clocks: '4 / 13...20'
 timing:
-  cycles: '4 to a cog or LUT target; 13...20 to a hub target'
+  cycles: '4 from cog or LUT code to a cog or LUT target; 13...20 to a hub target'
   type: variable
 description: Jump ahead or back by D whole instructions. In cog and LUT execution,
   PC += D[19:0]. In hub execution, PC += D[17:0] << 2.
 notes:
 - "D counts instructions, not bytes, in cog and in hub. A register D can jump back (a negative count); #D is a positive 9-bit count and only jumps forward."
 - "This is the relative jump by a register value. It works unchanged in relocatable code."
-- "For a jump table, add the index to the table's own address and use JMP D, as in the example: the table can then be anywhere in cog RAM."
+- "JMP D also runs a jump table: with D holding the table's address plus the index, the table can be anywhere in cog RAM, as in the Jump Table In Cog Code example."
 - "A taken JMPREL inside a REP block cancels the REP."
 examples:
+- name: Jump By A Register Count
+  description: The operand of JMPREL is a count of instructions held in a register
+  code: |
+    ' hop is your register: a count of instructions, not bytes; negative jumps back
+            jmprel  hop
+    hop     res     1           ' declare it with your other registers
 - name: Jump Table In Cog Code
   description: Jump to entry number index (0, 1, 2) of a table of JMP instructions; index must be 0..2; a larger value jumps past the table
   code: |

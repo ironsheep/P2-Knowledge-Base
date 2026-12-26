@@ -18,12 +18,12 @@ blocks:
     wrap: spin2-method
     assumes: [command_string, begin_process()->1/0, end_process()->1/0, pause_process()->1/0]
   - at: common_patterns[0].code
-    fp: "6c5c08377b3f770f"
+    fp: "988b58163fd88007"
     compile: fragment
     wrap: spin2-method
     assumes: [state, IDLE=con, trigger, ACTIVE=con, process_data()->1/0, done, COMPLETE=con, cleanup()->1/0, ERROR=con, handle_error()->1/0]
   - at: common_patterns[1].code
-    fp: "d5240ab9731dedb9"
+    fp: "39f3c0781b441afd"
     compile: fragment
     wrap: spin2-method
     assumes: [command, value, param, read_register()->1/1, write_register()->0/2, show_status()->0/0, show_help()->0/0, send_string()->0/1, UPPER()->1/1]
@@ -37,10 +37,10 @@ blocks:
     compile: fragment
     wrap: spin2-method
     assumes: [state, idle()->0/0, running()->0/0, stopped()->0/0, log_error()->0/1]
-  - at: design_philosophy
-    fp: "2e023c6d823747f3"
+  - at: features
+    fp: "876ca6202e2b493a"
     compile: not-code
-    reason: "YAML description prose (English sentences), not code (design_philosophy: a bulleted paragraph that opens with CASE)"
+    reason: "YAML description prose (English sentences), not code (features: a bulleted paragraph that opens with CASE)"
   - at: syntax_forms[0].syntax
     fp: "a7452ad738a33cc8"
     compile: not-code
@@ -76,7 +76,7 @@ blocks:
     wrap: spin2-top
     assumes: [process()->1/0]
   - at: pitfalls[1].wrong
-    fp: "2836bf0e8f978259"
+    fp: "c627255e918406ff"
     compile: fragment
     wrap: spin2-method
     assumes: [state, idle()->1/0, running()->1/0, stopped()->1/0]

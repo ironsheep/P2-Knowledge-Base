@@ -111,8 +111,6 @@ notes:
   - "Diagnostics go to stderr, one per line in source order, as <filespec>:<line>:error:<message>. #ERROR ends the preprocessing pass where it stands, so problems after it are reported only by the next build"
   - "Use for required configuration and hard errors"
   - "For non-fatal warnings, use #WARN instead"
-  - "Place validation checks early in source file"
-  - "Error message should be actionable - tell user how to fix"
 
 related:
   - language/spin2/preprocessor/warn.yaml

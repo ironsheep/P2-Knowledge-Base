@@ -49,7 +49,7 @@ code_examples:
           repeat until pinr(sig_pin)
           freq := rdpin(sig_pin) & $7FFF_FFFF    ' A rises counted while B was high, over 1 second: Hz if the gate stayed high; clear bit 31, where RDPIN() puts C
           
-          debug("Frequency: ", udec(freq), " Hz")
+          debug("Frequency: ", udec_(freq), " Hz")
       
       DAT
       ' PASM2 continuous totalizer example
@@ -90,7 +90,7 @@ notes:
   - "Only counts positive edges (0→1 transitions)"
   - "B-input is a level gate, not an edge trigger"
   - "No edges lost at measurement period boundaries"
-  - "Does not provide switch debouncing - add filtering if needed"
+  - "The mode counts each positive edge its A input presents while B is high; the %FFF input filters act on the inputs before the count."
   - "During reset (DIR=0), IN is low and Z is set to the adder value (0/1)"
   - "The Spin2 RDPIN() method returns the C flag in bit 31: a periodic count with X below $8000_0000 cannot reach bit 31, so rdpin(pin) & $7FFF_FFFF is correct; read a continuous total (X=0) with inline PASM2 RDPIN, which keeps all 32 bits of Z"
 

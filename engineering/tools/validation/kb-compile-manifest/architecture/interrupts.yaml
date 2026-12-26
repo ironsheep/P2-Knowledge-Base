@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: instructions[0].usage_example
-    fp: "4daa097aa759cafc"
+    fp: "2aace393a30578e5"
     compile: fragment
     wrap: pasm2-dat
   - at: instructions[1].usage_example
@@ -27,7 +27,7 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
   - at: instructions[11].operation
-    fp: "8c1ea8d49a810d61"
+    fp: "441879d8e6239c0a"
     compile: not-code
     reason: "operation / usage notation (pseudo-code with `:=`, `D[n:m]` fields and English), not Spin2 or PASM2 source (field layout / flag-effect description of the instruction; its facts were read against the silicon doc)"
   - at: instructions[11].usage_example
@@ -40,7 +40,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [timeout, isr1]
   - at: programming_patterns[0].code
-    fp: "a8ed944a7ed45e5a"
+    fp: "1d58aefca57d0cfd"
     compile: fragment
     wrap: pasm2-dat
   - at: programming_patterns[1].code
@@ -52,7 +52,7 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
   - at: programming_patterns[3].code
-    fp: "c0e5f2e50972b666"
+    fp: "8293b6cab3d9f0a3"
     compile: fragment
     wrap: pasm2-dat
   - at: debugging_considerations[0].code

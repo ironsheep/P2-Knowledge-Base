@@ -39,7 +39,6 @@ sources:
   - "EF-383, EF-155 (the CT flag is a level: it stays set while CT is less than 2^31 clocks past the target)"
   - "EF-287 (a never-used cog reads CT1 to CT3 set)"
 documentation_level: comprehensive
-examples: []
 syntax_variants:
 - WAITCT1 {WC|WZ|WCZ}
 last_updated: '2025-09-19'

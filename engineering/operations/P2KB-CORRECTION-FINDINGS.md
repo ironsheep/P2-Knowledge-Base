@@ -32,11 +32,11 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 
 **Batch v1.27.0 is OPEN — the YAML hold is lifted (Stephen, 2026-12-22).** "Tomorrow, we will start with updating the YAML, all of the YAML, per the outstanding work that we've just done." Every entry marked `in batch v1.27.0` is worked from 2026-12-23; it releases as KB v1.27.0, a minor bump (Stephen, 2026-12-23). The hold this replaces ran from 2026-11-10.
 
-**Every `in batch v1.27.0` entry is applied; read its `CONFIRMED` as `PENDING-VALIDATION` (2026-12-23).** The served place of each, and the ones applied otherwise than proposed, are in `correction-details/2026-12-23-batch-v1.27.0-applied.md`. What is owed is the release and its live read; then this file is archived whole and the entries still open (the application notes F-812 to F-817 and the `held` and `not KB` ones) are carried forward.
+**Every `in batch v1.27.0` entry is applied; read its `CONFIRMED` as `PENDING-VALIDATION` (2026-12-23).** The served place of each, and the ones applied otherwise than proposed, are in `correction-details/2026-12-23-batch-v1.27.0-applied.md`. Fresh readers checked the 172 entries against the served files on 2026-12-25; four had a line left over, now fixed (`correction-sweeps/2026-12-25-v1.27.0-register-check.md`). What is owed is the release and its live read; then this file is archived whole and the entries still open (the application notes F-812 to F-817 and the `held` and `not KB` ones) are carried forward.
 
 **Served text carries no citation (applies to every proposal in this batch).** Many proposals below predate the rule and write EF/CP/XF ids, document titles, versions or test scope ("scoped to cog 6", "one board", "measured on …") into the served sentence. They are applied without them: the fact goes in the served field, the citation in the file's `source:` field, which the delivery filter strips (`engineering/ingestion/AUTHORITATIVE-SOURCES.md` §1.7.1; `.claude/doctrine-overlay.md`, *Provenance is for us*). Where a scope limit matters to code, the served line gives the form that is right beyond it, never the limit as prose. A missing figure, rating, count or rule is not served at all (§1.7.1, Stephen 2026-12-23). A `**Settled for v1.27.0**` line under an entry supersedes its proposal's wording; the served-unknowns lines' text is in `correction-details/2026-12-22-served-unknowns-lines.md`. The release gate refuses a served field that still carries an id or a document title.
 
-**Next finding ID: `F-818`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
+**Next finding ID: `F-819`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
 
 **Archives** — search them before re-filing; a finding that reappears is usually a regression:
 - F-001…F-124 → `correction-sweeps/2026-06-13-P2KB-CORRECTION-FINDINGS-archive.md`
@@ -657,6 +657,12 @@ The application notes' `.yaml` companions are corrected in batch v1.27.0. These 
 **Where:** `P2AN006.md:83, 192, 316`; `P2AN007.md:57`. Fixed in `application-notes/p2an006-sizing-cog-task-stacks.yaml` and `p2an007-data-structures-new-facilities.yaml`.
 **Evidence:** `Spin2_interpreter.spin2` (v55) `:683-691, 713-717` (each call adds its frame, so depth has no fixed bound); pnut-ts 1.55.13 refuses `:=:` on a nameless structure ("Variable needs an operator").
 **Fix:** "128 longs is a starting size; if the reading equals the buffer, enlarge it and measure again"; "swap works at any size, except on a nameless structure: write `a, b := b, a`".
+
+### F-818 — whole-set reading for v1.27.0: core files served statements no trusted source supports, and some wrong ones — `PENDING-VALIDATION` (found 2026-12-23)
+> **KB decision:** in batch v1.27.0
+**Where:** 969 core files read; `architecture/decomposition/` is not yet settled. Wrong facts include `hardware/addon-rtc.yaml` (I2C pull-ups), `hardware/edge-32mb-module.yaml` (PSRAM clock, chip temperature), `application-notes/p2an004-frequency-rotation-rc-timing-measurement.yaml` (sensor dark output) and `hardware/p1_rom_font_character_set.yaml` (character 14).
+**Evidence:** per statement, in `correction-details/2026-12-23-v1.27.0-identify/`: `APPLY-1.md` to `APPLY-14.md` (changes), `CHECK-1.md` to `CHECK-7.md` (independent checks), `REMOVALS.md` (what came out and why).
+**Fix:** applied in the working tree; the release and its live read are owed.
 
 ## Found by the second retirement pass (2026-12-01) — F-735
 

@@ -3,7 +3,7 @@
 # Purpose: Read pin(s) state
 
 method: "PINREAD"
-documentation_source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (in smart pin modes the IN bit serves as a flag), I/O PIN TIMING (INx read timing); bit mapping: Parallax Spin2 interpreter v55 (pinread_: ina/inb, ror by the base pin, zero-extend to the pin count); timing.execution_model: hub RAM slice access and interpreter v55"
+documentation_source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (in smart pin modes the IN bit serves as a flag), I/O PIN TIMING (INx read timing; the output delay after a DIRx/OUTx change); bit mapping: Parallax Spin2 interpreter v55 (pinread_: ina/inb, ror by the base pin, zero-extend to the pin count); timing.execution_model: hub RAM slice access and interpreter v55; button and switch examples (weak pull-up): Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Modes (Pin Mode Legend), p.24; in-line PASM: Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG..END code is copied into cog registers and run there); clock counts: P2 Instructions v35 - Rev B/C Silicon"
 aliases: ["PINR"]
 category: "pin_control"
 type: "method"
@@ -28,9 +28,8 @@ parameters:
       WARNING - a NEGATIVE value is a legal pin field, not a "no pin" marker.
       -1 is all ones: base pin 63 with 31 additional pins, which wraps within the
       upper port and therefore means P32..P63. PINREAD(-1) acts on half the chip.
-      The -1-as-no-pin idiom is near-universal in driver code, so a pin held in a
-      variable is checked before use: `if pin >= 0`. Note the guard itself must be a
-      SIGNED compare - see language/spin2/operators/op_gteq.yaml.
+      If a variable uses -1 to mean no pin, test it before the call: `if pin >= 0`.
+      That is a signed compare, see language/spin2/operators/op_gteq.yaml.
 returns:
   name: "PinStates"
   type: "long"
@@ -43,7 +42,7 @@ returns:
 
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, or time a sequence with GETCT() before and after. The instructions of an ORG..END in-line PASM block run from cog registers at their PASM2 clock counts.
   underlying_pasm: "a read of INA or INB, rotated and masked to the field"
   pin_sampling: "A read of INA or INB reflects the pin states registered three clocks before the start of the reading instruction"
 
@@ -55,18 +54,28 @@ examples:
         ' Pin 0 is low
     description: "Read single pin as boolean"
     
-  - code: "buttons := PINREAD(0 ADDPINS 7)"
+  - code: |
+      ' each button from its pin to ground
+      WRPIN(0 ADDPINS 7, P_HIGH_15K)
+      PINHIGH(0 ADDPINS 7)  ' weak pull-up on
+      WAITMS(1)
+      buttons := PINREAD(0 ADDPINS 7) ^ $FF  ' 1 = pressed
     description: "Read 8 buttons into a byte"
-    
+
   - code: |
-      ' Read 4-bit DIP switch
-      setting := PINREAD(12 ADDPINS 3)
-      ' Returns 0-15 based on switch positions
+      ' Read 4-bit DIP switch: each switch from its pin to ground
+      WRPIN(12 ADDPINS 3, P_HIGH_15K)
+      PINHIGH(12 ADDPINS 3)  ' weak pull-up on
+      WAITMS(1)
+      setting := PINREAD(12 ADDPINS 3) ^ $F  ' 1 = switch closed
     description: "Read multi-bit value from pins"
-    
+
   - code: |
-      ' Wait for button press (active high)
-      REPEAT UNTIL PINREAD(8)
+      ' Wait for button press: button from P8 to ground
+      WRPIN(8, P_HIGH_15K)
+      PINHIGH(8)  ' weak pull-up on
+      WAITMS(1)
+      REPEAT WHILE PINREAD(8)
       ' Button is now pressed
     description: "Poll for pin state change"
     
@@ -99,7 +108,7 @@ related_methods:
 
 notes:
   - "Works regardless of pin direction (input or output)"
-  - "On an output pin it reads the state of the pin, which can differ from what this cog drives (another cog's output, an external load, or a change made less than three clocks before the read)"
+  - "On an output pin it reads the state of the pin, which can differ from what this cog drives (another cog's output, an external load, or a change of its own made too recently: an output change takes three clocks to start at the pin, and the read shows the pin as it was three clocks earlier)"
   - "Does not affect pin configuration"
   - "Can read pins configured as smart pins. In a smart-pin mode the IN bit serves as a flag. See architecture/smart_pins.yaml"
   - "Atomic read - all pins sampled simultaneously"

@@ -3,17 +3,17 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: string_creation_methods[0].example
-    fp: "c03725db8f119f92"
+    fp: "d638e7b8f8ce9985"
     compile: fragment
     wrap: spin2-method
     assumes: [ptr]
   - at: string_creation_methods[1].example
-    fp: "5321094e9d3db1a2"
+    fp: "652e0ef87331339d"
     compile: fragment
     wrap: spin2-method
     assumes: [ptr]
   - at: string_creation_methods[2].example
-    fp: "3c43053cf8511388"
+    fp: "58c94e47d217edf6"
     compile: fragment
     wrap: spin2-top
     spin2_version: 43
@@ -22,7 +22,7 @@ blocks:
     fp: "612a651b31b0a3d0"
     compile: program
   - at: string_creation_methods[3].example
-    fp: "3b7482b0b5dce72a"
+    fp: "564d1e5610faa85a"
     compile: fragment
     wrap: spin2-top
     assumes: [print_string()->1/1]
@@ -39,13 +39,13 @@ blocks:
     compile: not-code
     reason: "prose sentence followed by a short DAT excerpt; mixed prose + excerpt, not one compilable unit"
   - at: string_table_pattern.example
-    fp: "bc2b771867b2d1db"
+    fp: "3c2afa9d3972a659"
     compile: program
   - at: string_table_pattern.compact_pattern.code
     fp: "2e219135df21dec4"
     compile: program
   - at: common_patterns[0].code
-    fp: "5460d6890e4acfac"
+    fp: "09fb1b60ba848704"
     compile: fragment
     wrap: spin2-top
     assumes: [print_string()->0/1, print_char()->0/1]
@@ -53,7 +53,7 @@ blocks:
     fp: "d6fb89e7cae2bb42"
     compile: program
   - at: common_patterns[2].code
-    fp: "bf34971cfedc667b"
+    fp: "3eafb4e3924d8114"
     compile: fragment
     wrap: spin2-top
     assumes: [print_string()->1/1, print_dec()->1/1]
@@ -101,10 +101,10 @@ blocks:
     compile: fragment
     wrap: spin2-top
   - at: anti_patterns[4].wrong
-    fp: "8caf826aba8745f9"
+    fp: "f54fc8d9f1a53cc8"
     compile: program
   - at: anti_patterns[4].correct
-    fp: "fb2d3212acec0ea3"
+    fp: "6b45a11487ab2ad4"
     compile: program
   - at: memory_considerations.alignment_tip
     fp: "1e98a45477d2a555"

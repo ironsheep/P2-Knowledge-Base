@@ -47,7 +47,7 @@ blocks:
     compile: not-code
     reason: "English prose (a step, sentence or caption shown under a one-line key), not code"
   - at: anti_patterns.missing_crystal_frequency.correct
-    fp: "62872282994d4152"
+    fp: "f4eb332283428cfe"
     compile: not-code
     reason: "English prose (a step, sentence or caption shown under a one-line key), not code"
   - at: anti_patterns.no_stabilization_wait.wrong

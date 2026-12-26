@@ -3,8 +3,8 @@ type: operator
 category: Memory Access
 
 description: |
-  Provides access to packed bit-fields stored in memory. The FIELD operator enables 
-  efficient manipulation of data structures where multiple values are packed into 
+  Provides access to packed bit-fields stored in memory. The FIELD operator reads
+  and writes data structures where multiple values are packed into
   bytes, words, or longs (1-bit flags, 2-bit states, 12-bit IDs, etc.).
   
   Part of base Spin2 language - no version directive required.
@@ -22,7 +22,7 @@ field_pointer_creation:
     Creates a field pointer that encodes the base address, the BYTE/WORD/LONG size
     of the variable and the bit range. The width is (highBit - lowBit + 1) bits;
     with no bit range the field is the whole variable. The variable can be in hub
-    memory or a cog register, or a named STRUCT bitfield (^@s_var.member.bitfield).
+    memory or a cog register, or a named STRUCT bitfield (^@s_var.member.bitfield; needs {Spin2_v54}).
 
 examples:
   - code: |
@@ -105,7 +105,7 @@ bitfield_specifications:
     max_value: 255
   - specifier: ".[11..0]"
     width: "12 bits"
-    array_storage: "LONG (ten bits or larger need a LONG array)"
+    array_storage: "WORD or LONG"
     max_value: 4095
 
 operations:
@@ -154,7 +154,7 @@ when_to_use_field:
 notes:
   - "A field write reads the whole BYTE, WORD or LONG at the field's byte address, changes the field and writes it all back. A cog that writes a field, or a variable, sharing those bytes at the same time can have its write undone: let one cog do the writing or guard it with a lock"
   - "A field reads as an unsigned value, and a write keeps only the low bits that fit the field"
-  - "Pick an array size (BYTE/WORD/LONG) large enough that an indexed access never crosses its boundary: single-bit fields always work within a BYTE array, three-bit fields can span two bytes so they need a WORD array, and anything ten bits or larger needs a LONG array because it may span three bytes. Do not index fields of 27, 29, 30 or 31 bits: some elements do not fit in one LONG access and overwrite other bits. Use one LONG per value"
+  - "Pick an array size (BYTE/WORD/LONG) large enough that an indexed access never crosses its boundary. With a field pointer whose lowest bit is 0: single-bit, 2-, 4- and 8-bit fields fit a BYTE array; 3, 5, 6, 7, 9, 10, 12 and 16 bit fields need no more than a WORD array; 11, 13-15, 17-26, 28 and 32 bit fields need a LONG array. Do not index fields of 27, 29, 30 or 31 bits: some elements do not fit in one LONG access and overwrite other bits. Use one LONG per value"
   - "Fields are NOT aligned - they pack contiguously"
   - "FIELD is a reserved word: it cannot name a variable, a method or a STRUCT member (a local list containing `field` is rejected with \"Expected a unique variable name\"); choose another name such as `fld`"
   - "Indexing fields of non-power-of-two width works only when the pointer is to a WORD or LONG in hub memory"
@@ -174,4 +174,4 @@ aliases:
   - "FIELD[ptr]"
   - "^@ field pointer"
 
-oneliner: "Access packed bit-fields in memory for efficient small-value storage"
+oneliner: "Access packed bit-fields in memory for compact small-value storage"

@@ -9,26 +9,49 @@ encoding:
 timing:
   cycles: 2
   type: fixed
+  note: "2 clocks is the instruction when no break is taken (debug interrupt disabled, or cancelled by SKIP). When it fires, it generates a debug interrupt, and the debug ISR's time is added."
 description: 'BRK triggers a breakpoint in the current cog and either defines a breakpoint code or the next breakpoint condition(s). The cog must have debug interrupts enabled, and if BRK is to be executed within the normal program (outside the Debug ISR), the "BRK instruction" interrupt must first be enabled from within a prior Debug ISR. During normal program execution, the BRK instruction is used to generate a debug interrupt with an 8-bit code (from D[7:0]) which can be read within the Debug ISR using a GETBRK instruction. During a Debug ISR, the BRK instruction is used instead to establish the next debug interrupt condition(s) and to select INA/INB, instead of the IJMP0/IRET0 registers exposed during the ISR, so that the pins'' inputs states may be read. The format of Dest for Debug ISR use is %aaaaaaaaaaaaaaaaeeee_LKJIHGFEDCBA where %aaaaaaaaaaaaaaaaeeee is the 20-bit breakpoint address or the 4-bit event code (%eeee). L: 1 = map INA/INB normally, 0 = map IJMP0/IRET0 at INA/INB (the default during the ISR; if the Debug ISR sets it to 1, it must be reset to 0 before exiting the Debug ISR so that RETI0 can see IJMP0 and IRET0). K: 1 = enable interrupt on breakpoint address match. J: 1 = enable interrupt on event %eeee. I: 1 = enable interrupt on asynchronous breakpoint (via COGBRK on another cog). H: 1 = enable interrupt on INT3 ISR entry. G: 1 = enable interrupt on INT2 ISR entry. F: 1 = enable interrupt on INT1 ISR entry. E: 1 = enable interrupt on BRK instruction. D: 1 = enable interrupt on INT3 ISR code (single step). C: 1 = enable interrupt on INT2 ISR code (single step). B: 1 = enable interrupt on INT1 ISR code (single step). A: 1 = enable interrupt on non-ISR code (single step). On Debug ISR entry, bits L to A are cleared to 0; if a subsequent debug interrupt is desired, a BRK instruction must be executed before exiting the Debug ISR to establish the next breakpoint condition(s).'
 flags_affected:
   C: No effect
   Z: No effect
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, BRK, p.55; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), DEBUG INTERRUPT (BRK); Parallax Spin2 Documentation v55 (the BRK #0 / BRK #1..255 DEBUG() mapping)"
 documentation_level: comprehensive
+sources:
+  - "timing note: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), DEBUG INTERRUPT"
+  - "BRK codes in -d builds: Parallax Spin2 Documentation v55, DEBUG (plain DEBUG is BRK #0, DEBUG() commands are BRK #1..255)"
+  - "NIXINT: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (interrupts waiting to branch may be nixed by NIXINTx)"
 examples:
 - name: Conditional Breakpoint
   description: "Break only when a condition holds. A condition on BRK itself does NOT do this (see condition_behavior): in main code put the opposite condition on a SKIP #1 before an unconditional BRK, as the Spin2 compiler does for a conditional DEBUG."
-  code: "' Break only when value >= limit\n        cmp     value, limit    wc       ' C = 1 if value is below limit\nif_c    skip    #1                       ' opposite condition: skip the BRK\n        brk     #LIMIT_EXCEEDED          ' breaks only when C = 0\n"
+  code: |
+    ' For your own debug ISR, in a build without -d
+    CON
+      LIMIT_EXCEEDED = 1                 ' code your debug ISR reads with GETBRK
+
+    DAT
+            org     0
+    ' Break only when value >= limit
+            cmp     value, limit    wc       ' C = 1 if value is below limit
+    if_c    skip    #1                       ' opposite condition: skip the BRK
+            brk     #LIMIT_EXCEEDED          ' breaks only when C = 0
+            jmp     #$                       ' your program goes on here
+    value   long    0
+    limit   long    100
   source: "Parallax Spin2 Documentation v55 (conditional DEBUG: 'an opposite-condition SKIP instruction is placed before it'); behaviour hardware-verified (EF-085)"
 - name: Break Code From A Register
   description: Raise a break with an 8-bit code taken from a register; only D[7:0] reaches the debug ISR
   code: |
+    ' For your own debug ISR, in a build without -d
     ' The low 8 bits of state are the break code; GETBRK in the debug ISR reads it
+            org     0
             mov     state, #3
             brk     state
+            jmp     #$                       ' your program goes on here
+    state   res     1
 - name: Multi-Level Debug
   description: Different debug levels with codes
   code: |
+    ' For your own debug ISR, in a build without -d
     CON
       DEBUG_TRACE     = 1
       DEBUG_INFO      = 2
@@ -39,18 +62,21 @@ examples:
             org     0
     ' Break with appropriate level
             brk     #DEBUG_WARNING           ' Warning-level break
+            jmp     #$                       ' your program goes on here
 
-    ' Debugger filters based on level
+    ' Your own debug ISR can read the BRK code with GETBRK and dispatch on it
 condition_behavior: "Regardless of its execution condition, BRK triggers the debug interrupt (if enabled); the condition only gates the writing of the 8-bit code. So 'if_c brk #code' with C = 0 still enters the debug ISR, and GETBRK there shows the code of the last BRK whose condition was true, not this one. To make a break conditional: in main code, an opposite-condition SKIP #1 before it; in an interrupt service routine (where skipping does not work), a JMP around an unconditional BRK. Both cancel the break and the code. A conditional DEBUG() is compiled to the SKIP form."
 related_instructions:
 - GETBRK: Get breakpoint status/code
 - COGBRK: Trigger breakpoint in another COG
-- NIXINT1/2/3: Cancel a triggered interrupt that is waiting to branch
+- NIXINT1: Cancel a waiting INT1 branch
+- NIXINT2: Cancel a waiting INT2 branch
+- NIXINT3: Cancel a waiting INT3 branch
 notes:
 - Requires debug interrupts enabled to function
 - Only the 8-bit code in D[7:0] is passed to the debug ISR; BRK does not carry other data
 - "A condition on BRK does not make the break conditional -- see condition_behavior"
-- "Under the Spin2 debugger, BRK #0 is what a plain DEBUG compiles to: it launches the debugger or forces an update of one already open; DEBUG() commands compile to BRK #1..255, each code indexing its record in the DEBUG() database"
+- "Under the Spin2 debugger, BRK #0 is what a plain DEBUG compiles to: it launches the debugger or forces an update of one already open; DEBUG() commands compile to BRK #1..255, each code indexing its record in the DEBUG() database (architecture/debug_interrupt.yaml, installing_a_debug_isr)"
 last_updated: '2025-09-19'
 brief_description: Break
 category: Interrupt

@@ -73,29 +73,25 @@ tt_field:
 
 examples:
   - code: |
-      ' Configure pin for UART TX (async serial)
-      mode := %0000_0000_000_0000000000000_01_11110_0    ' P_ASYNC_TX | P_OE
-      WRPIN(30, mode)
-    description: "Setup UART transmit mode"
-    
+      ' UART transmit, 115_200 baud, 8 bits; send with WYPIN(30, char)
+      PINSTART(30, P_ASYNC_TX | P_OE, ((clkfreq / 115_200) << 16) | 7, 0)
+    description: "Run a mode with PINSTART, which does DIR = 0, WRPIN, WXPIN, WYPIN, DIR = 1: a WRPIN alone does not run the mode"
+
   - code: |
-      ' Configure for PWM output
-      mode := %0000_0000_000_0000000000000_01_01001_0    ' P_PWM_SAWTOOTH | P_OE
-      WRPIN(16, mode)
-    description: "Setup PWM mode"
-    
+      ' PWM sawtooth: frame 1000, base period 1 clock, 50 % duty
+      PINSTART(16, P_PWM_SAWTOOTH | P_OE, (1000 << 16) | 1, 500)
+    description: "Run PWM"
+
   - code: |
-      ' Configure quadrature encoder
-      mode := %0000_0001_000_0000000000000_00_01011_0    ' P_QUADRATURE, B input from the pin at relative +1
-      WRPIN(0, mode)
-    description: "Setup quadrature decoder"
-    
+      ' Quadrature decoder, B from the pin at +1, continuous count
+      PINSTART(0, P_QUADRATURE | P_PLUS1_B, 0, 0)
+    description: "Run a quadrature decoder"
+
   - code: |
-      ' Configure ADC mode
-      mode := %0000_0000_000_1000110000000_00_11000_0    ' P_ADC_1X | P_ADC
-      WRPIN(pin, mode)
-    description: "Setup ADC conversion mode"
-    
+      ' ADC, SINC2 sampling, 1_024-clock period
+      PINSTART(pin, P_ADC | P_ADC_1X, %00_1010, 0)
+    description: "Run ADC conversion"
+
   - code: |
       ' Reset to normal I/O
       WRPIN(pin, 0)
@@ -163,6 +159,7 @@ see_also:
   - "architecture/smart_pins.yaml"
 
 sources:
-  - "notes (Y and result kept through WRPIN #0): EF-223, EF-351, EF-399"
+  - "PINSTART examples: Parallax Spin2 interpreter v55 (pinstart_); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%01001, %01011, %11000, %11110)"
+  - "notes (X, Y and result kept through WRPIN #0): EF-341, EF-223, EF-351, EF-399"
   - "smart_pin_workflow (WYPIN after DIR for pulse, transition and async transmit; WXPIN after DIR for long repository): EF-011, EF-261; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES"
   - "notes and mode_persistence (configure while DIR is low; a WRPIN while DIR is high gives unpredictable behavior; DIR low resets the pin without losing its WRPIN configuration; WRPIN #0 returns a pin to normal mode): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS"

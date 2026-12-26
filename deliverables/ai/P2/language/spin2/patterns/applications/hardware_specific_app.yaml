@@ -7,21 +7,21 @@ description: |
 
 selection_criteria:
   use_when:
-    - "The program uses parts that sit on the board: LEDs, clock source, memory, connectors"
+    - "The program uses the board's LEDs and clock source, and must keep off the pins the board already uses"
     - "The same program must run on two or three known boards or board revisions"
   avoid_when:
-    - "You are writing a driver for others to use: take the pins as parameters of start(), and leave board names out of it"
+    - "You are writing a driver object for others to use: this is a top-level program with the board's pins and clock in its own CON"
     - "The settings change after the program is built: use language/spin2/patterns/applications/configuration_manager.yaml"
 
 board_facts:
   p2_eval_board:
     leds: "P56 and P57 are free to use; an LED lights when its pin is LOW"
     clock: "20 MHz crystal: _xtlfreq = 20_000_000"
-    source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 12. LED Bank, p.10, and I/O Pin Assignments, pp.15-16"
+    source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 8. Crystal, p.7; 12. LED Bank, p.10; 20. LED Buffer, p.13; I/O Pin Assignments, pp.15-16"
   p2_edge:
     leds: "P56 and P57; an LED lights when its pin is HIGH"
     clock: "Rev C and later, 20 MHz oscillator: _xinfreq = 20_000_000. Rev A and B have a crystal: use _xtlfreq."
-    source: "P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, 7. LED Buffer and 8. LEDs P56 and P57, pp.6-7; Revision History, pp.12-13"
+    source: "P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, 4. TXCO Oscillator, p.5; 7. LED Buffer and 8. LEDs P56 and P57, pp.6-7; Revision History, pp.12-13"
   p2_edge_32mb:
     leds: "P38 and P39; an LED lights when its pin is HIGH"
     clock: "20 MHz oscillator: _xinfreq = 20_000_000"
@@ -29,7 +29,7 @@ board_facts:
     source: "P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, 4. TXCO Oscillator, p.4; 7. LED Buffer and 8. LEDs P38 and P39, pp.6-7; Edge Connector Pin Assignments, p.10"
   all_three:
     pins_taken: "P58 to P61 go to the flash chip and the microSD socket, P62 and P63 to the PC serial port. Put your own signals on other pins."
-    source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, I/O Pin Assignments, pp.15-16; P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10"
+    source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, I/O Pin Assignments, pp.15-16; P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Edge Connector Pin Assignments, p.10; P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10"
 
 implementation_template: |
   {Spin2_v48}
@@ -87,13 +87,13 @@ implementation_template: |
 
 design_rules:
   - "Declare the clock symbols in the top-level file. In a child object read CLKFREQ, which has the running frequency; the child does not inherit the top file's clkfreq_."
-  - "Pass pins and polarity to child objects as parameters. Then only the top file knows the board."
-  - "Read the board's page before giving out pins, and write the free pins down next to the constants."
 
 anti_patterns:
-  - "LED code copied from another board -- the pin number and the polarity both differ between the boards above."
+  - "LED code copied from another board -- check both the pin number and the polarity: between any two of the boards above at least one of them differs."
   - "Revision straps on P58 to P61 -- the boot memory is there, and its own signals are what you read."
-  - "Reading a floating input as if it had a pull-up -- set the pull-up, wait for it to settle, then read."
+# computation_note: the 1 ms is the argument of waitms(1) in pull_up() of the template above.
+# source: Parallax Propeller 2 Spin2 Language Documentation v55, Timing Methods (WAITMS waits the given milliseconds)
+  - "Reading a switch or strap to ground with no pull-up set -- with the switch open nothing drives the pin, so do not count on what it reads; pull_up() drives it weakly high and waits 1 ms before the read."
   - "_xtlfreq, or _clkfreq alone, on a board whose clock is an oscillator -- both select crystal mode; an oscillator on XI is declared with _xinfreq."
 
 related:

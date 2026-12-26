@@ -3,6 +3,6 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: useful_for.example
-    fp: "68084305d31a90da"
+    fp: "3a6abc8adf161531"
     compile: not-code
     reason: "English sentence with TAQOZ Forth console words, not Spin2 or PASM2"

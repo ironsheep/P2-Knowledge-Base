@@ -30,6 +30,8 @@ parameters:
       - Data byte/word/long for serial modes
       - Duty cycle for PWM modes
       - Count value for pulse modes
+      - ADC period override, count/decrement and sensitivity selects, and USB
+        line state or packet bytes (see y_register_usage_by_mode)
 
 returns: "none"
 
@@ -51,6 +53,24 @@ y_register_usage_by_mode:
     Output level (the 16-bit dither modes P_DAC_DITHER_RND and P_DAC_DITHER_PWM):
     Y[15:0] = 16-bit DAC value; values larger than $FF00 are invalid and are clipped down to $FF00
 
+  adc_modes: |
+    ADC %11000/%11001 with X[5:4] > %00: WYPIN after WXPIN replaces the sample period:
+    filtering modes: Y[13:0]
+    raw bitstream of %11000: Y mod 512 (0 and 512 both give 512)
+    raw bitstream of %11001: keep Y at 512 or less
+
+  counting_and_timing_modes: |
+    %01110, %01111: Y[0] = 0 count A, 1 increment on A and decrement on B
+    %10010: Y[2] = 0 time X events, 1 timeout on X clocks; Y[1:0] = high/rise/edge
+    %10011..%10111: Y[1:0] = A-input and B-input rise/edge sensitivity
+
+  usb_mode: |
+    USB (%11011), written on the lower (even) pin: line state (0 idle, 1 SE0, 2 K,
+    3 J, 4 EOP), $80 = start of packet, then the packet bytes
+    Before each packet byte wait for IN of the upper (odd) pin, which shows room for another
+    byte, and AKPIN that pin to lower it
+    (architecture/smart-pins/smart-pin-11011-usb-host-device.yaml)
+
 examples:
   - code: |
       ' Send byte via UART
@@ -70,8 +90,12 @@ examples:
     description: "Generate pulse burst"
     
   - code: |
-      ' Set DAC to mid-level
-      WYPIN(dac_pin, $8000)  ' 16-bit mid-scale
+      ' Start a 16-bit dithered DAC, then set it to mid-level
+      PINCLEAR(dac_pin)
+      WRPIN(dac_pin, P_DAC_990R_3V | P_DAC_DITHER_RND | P_OE)
+      WXPIN(dac_pin, 256)            ' sample period in clocks
+      PINHIGH(dac_pin)               ' DIR = 1
+      WYPIN(dac_pin, $8000)          ' 16-bit mid-scale
     description: "Set DAC output level"
     
   - code: |
@@ -81,7 +105,7 @@ examples:
 
 mode_specific_y_values:
   P_ASYNC_TX: "Word to transmit, 1 to 32 bits (word size set by X[4:0])"
-  P_ASYNC_RX: "None: the mode is configured by WXPIN alone (bit period in X[31:16], fractional clocks in X[15:10], word size minus 1 in X[4:0]); the mode uses no Y and needs no WYPIN"
+  P_ASYNC_RX: "None: the mode is configured by WXPIN alone (bit period in X[31:16], fractional clocks in X[15:10] only when X[31:26] is zero, word size minus 1 in X[4:0]); the mode uses no Y and needs no WYPIN"
   P_PULSE: "Number of pulses"
   P_TRANSITION: "Number of transitions"
   P_NCO_FREQ: "Frequency increment, added into the NCO accumulator at each base period"
@@ -132,7 +156,7 @@ timing_notes:
   - "Async serial transmit: the word goes into a one-stage buffer and is sent once it advances into the shifter; sync serial transmit: the word is shifted out by clocks on the B input"
   - "Async serial transmit: a WYPIN while a word is still waiting in the buffer replaces it, and the waiting word is never sent"
   - "Pulse (%00100), transition (%00101) and async serial transmit (%11110): a WYPIN issued before the pin is enabled (DIR high) does not take effect"
-  - "Sync serial transmit (%11100) in continuous mode: write the first word (or an idle word) while DIR is low, then raise DIR, then write the second; a first word written after DIR rises is not sent"
+  - "Sync serial transmit (%11100) in continuous mode: write the first word (or an idle word) while DIR is low, then raise DIR, then write the second. A word written after DIR rises goes into the buffer behind the word the shifter already holds, and a further write made before any clock replaces it, so of two words written after DIR rises with no clock between them the first is never sent, however long the wait"
   - "PWM modes: Y is captured at the start of each PWM frame"
   - "Pulse and transition modes: a non-zero Y starts the output at the next base period"
 
@@ -151,7 +175,9 @@ see_also:
   - "architecture/smart_pins.yaml"
 
 sources:
-  - "timing_notes and warnings (word replaced in buffer; init order per mode): EF-354, EF-261, EF-011, EF-090, EF-222; PINSTART order: Parallax Propeller 2 Spin2 Language Documentation v55, Pin Methods; data_smart_pin status: Silicon Documentation, SMART PIN MODES"
+  - "y_register_usage_by_mode (adc_modes, counting_and_timing_modes, usb_mode): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES; raw bitstream period: EF-355, EF-406"
+  - "DAC example (configure in reset, then enable): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%00010)"
+  - "timing_notes and warnings (word replaced in buffer; init order per mode): EF-354, EF-261, EF-011, EF-090, EF-222; PINSTART order: Parallax Propeller 2 Spin2 Language Documentation v55, Pin Methods; smart_pin_data_flow.status: Silicon Documentation, SMART PIN MODES"
   - "mode_specific_y_values (P_ASYNC_RX): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%11111)"
   - "multi_cog_access, mode_specific_y_values (P_REPOSITORY): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (cog-to-smart-pin buses) and SMART PIN MODES (%00001..%00011 long repository)"
   - "y_register_usage_by_mode.dac_modes and mode_specific_y_values (P_DAC_DITHER_RND, P_DAC_DITHER_PWM limit): Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, DAC 16-Bit With Noise Dither (%00010 and DAC_MODE) and DAC 16-Bit With PWM dither (%00011 and DAC_MODE), p.46"

@@ -12,7 +12,7 @@ selection_criteria:
   avoid_when:
     - "The work must go on when the master board fails: use language/spin2/patterns/applications/multi_instance_coordination.yaml"
     - "The job fits in the 8 cogs of one P2: use language/spin2/patterns/implementation/spin2_cog_management.yaml"
-    - "There is one partner board: use language/spin2/patterns/applications/single_communication.yaml"
+    - "There is one partner board and this board only answers it: use language/spin2/patterns/applications/single_communication.yaml"
 
 implementation_template: |
   ' "array_bus" is a placeholder for the master side of your bus. Each call returns within a few ms:
@@ -97,15 +97,14 @@ implementation_template: |
       present[n] := bus.ping(NODE_ADDRESS + n)
 
 design_rules:
-  - "Choose chunks several times smaller than job / nodes: a fast worker then takes more of them, and a lost worker costs little."
-  - "Make the chunk time long against the time to send it, or the bus becomes the limit and more workers do not help."
-  - "Have each worker put its outputs in a safe state when the master has been silent for a set time."
+  - "With more chunks than workers, a worker that finishes first is given the next one, and a lost worker's one chunk of CHUNK_ITEMS items is done again."
+  - "The master sends one chunk at a time over one bus, so while one worker is being sent its chunk the others cannot be sent theirs."
 
 anti_patterns:
   - "chunk = items / node_count -- it divides by zero with no nodes, and drops the remainder."
   - "REPEAT n FROM 0 TO node_count - 1 when node_count can be 0 -- the loop counts down through 0 and -1. Loop over all addresses and test a flag, as here, or guard with IF node_count > 0."
   - "Collecting only from the nodes that still answer -- the failed node's share is missing from the total with no sign of it. Track chunks, not nodes."
-  - "Two boards driving the bus at the same time -- workers answer only when the master asks."
+  - "A worker that sends on its own -- this master takes in only what its own ping() and get_result() calls return."
 
 related:
   - language/spin2/patterns/applications/multi_instance_coordination.yaml

@@ -1,14 +1,14 @@
 concept: rate_adaptation
 title: "Force 3 — Rate Adaptation Across Time Domains (+ Cooperative Tasks-in-a-Cog)"
 category: decomposition_reasoning
-source: "P2 facts: Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Cogs (each cog has its own RAM and can start, stop, and execute instructions independently; all active cogs share the same System Clock, Hub RAM, and I/O pins), p.13; Parallax Propeller 2 Documentation v35 (Rev B/C silicon), OVERVIEW (8 cogs, 64 smart I/O pins); Parallax Propeller 2 Spin2 Language Documentation v55, cooperative multitasking (up to 32 tasks per cog; all tasks must periodically execute TASKNEXT() to maintain multitasking); P2 hardware verification, EF-037 (a one-long record published in one store: no torn snapshots). PRINCIPLE, HEURISTIC and EXAMPLE text carries the layer's design guidance."
+source: "P2 facts: Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Cogs (each cog has its own RAM and can start, stop, and execute instructions independently; all active cogs share the same System Clock, Hub RAM, and I/O pins), p.13; Parallax Propeller 2 Documentation v35 (Rev B/C silicon), OVERVIEW (8 cogs, 64 smart I/O pins). PRINCIPLE, HEURISTIC and EXAMPLE text carries the layer's design guidance."
 
 summary: |
-  The third primary force, and the easiest to overlook. Devices and signals live in
-  different TIME DOMAINS: a WS2812 chain wants sub-microsecond bit timing, servos want a
-  smooth stream at their frame rate, a voice recognizer is polled lazily and
-  clock-stretches, a battery reading is meaningful only occasionally, an ultrasonic echo
-  is a one-shot event. Whenever data crosses from one cadence to another, something must
+  The third primary force, and the one the catalogue is most blind to. Devices and
+  signals live in different TIME DOMAINS: a WS2812 chain wants nanosecond-precise bit
+  timing, servos want a smooth stream at their frame rate, a voice recognizer is polled lazily and
+  clock-stretches, a battery reading is meaningful only occasionally, an ultrasonic echo is a
+  one-shot event. Whenever data crosses from one cadence to another, something must
   adapt the rate — and that adapter is its own responsibility, hence its own object.
 
   Two sub-forces drive decomposition: (3a) rate-domain crossing — decoupling a fast
@@ -16,6 +16,8 @@ summary: |
   into a continuous, rate-limited trajectory. A third element belongs here too: when one
   bus must serve multiple cadences, the resolution is cooperative tasks WITHIN the single
   owning cog (the Force 1 x Force 3 tension), not a second cog on the bus.
+
+  This entry carries the five force-fields. Tiers are PRINCIPLE/HEURISTIC.
 
 what_it_is:
   authority_tier: PRINCIPLE
@@ -31,18 +33,20 @@ what_it_is:
 why_on_p2:
   authority_tier: PRINCIPLE
   body: |
-    [PHYSICS] Eight cogs execute independently and 64 smart pins run on their own once
-    configured, so each cadence can have hardware of its own. All of them run from one
-    system clock. [PRINCIPLE] What differs between two cogs is their CADENCE: how often
-    each loop comes round, and how long each pass takes with its hub waits and branches.
-    Where two cadences meet, treat the seam with the care hardware designers give a
-    clock-domain crossing. That is an analogy: there is one clock, so no synchronizer is
-    needed; the risks are missed, repeated or half-written data. Putting each cadence on
-    its own cog or smart pin CREATES these seams, and each one needs an object to cross
-    it.
+    [PHYSICS] The P2 actively encourages putting different time domains on different cogs
+    and different smart pins — eight deterministic cores and 64 autonomous smart pins
+    exist precisely so each cadence can run undisturbed. [PRINCIPLE] But the moment you
+    do, you have created the software equivalent of a CLOCK-DOMAIN CROSSING, and like its
+    hardware namesake it must be handled deliberately or it produces glitches. The
+    architecture orientation tells the agent to CREATE these domains ("smart pins first,"
+    "a dedicated cog for sustained real-time"); it does not say that CROSSING between
+    them is itself a design problem with its own objects. That is the missing half this
+    force supplies. The canon names the discipline: GALS (globally asynchronous, locally
+    synchronous) is the analogy for the P2 — each cog runs at its own cadence, though
+    all cogs share one system clock.
   grounding:
     - "64 smart pins / autonomous timing modes — architecture/smart_pins.yaml (pin_count, independence)"
-    - "Independent cogs on one shared clock — architecture/p2-architecture-mental-model.yaml (cog_independence); architecture/cog.yaml"
+    - "Deterministic cogs (each its own time domain) — architecture/p2-architecture-mental-model.yaml (cog_independence); architecture/cog.yaml"
     - "Streamer + hub FIFO for elastic buffering — architecture/fifo.yaml; architecture/streamer/overview.yaml"
 
 how_it_cuts:
@@ -53,7 +57,7 @@ how_it_cuts:
       A fast producer and a slow consumer (or vice versa) must not stall each other. The
       decoupling element — a latest-value sampler, a ring buffer, a freshness counter —
       is a real object with a real job.
-    choice_rule: "Choose a BUFFER when the consumer needs EVERY sample; choose a latest-wins SLOT when it needs only the FRESHEST. A buffer absorbs bursts, not a lasting rate difference: if the consumer is slower on average, the buffer fills, so decide what happens then (drop, decimate, or stall the producer)."
+    choice_rule: "Choose a BUFFER when the consumer needs EVERY sample; choose a latest-wins SLOT when it needs only the FRESHEST."
     escape_condition: "When producer and consumer already share one cadence (no crossing), no decoupler is needed — do not insert ceremony."
   sub_force_3b_slew_shaping:
     authority_tier: PRINCIPLE
@@ -71,34 +75,30 @@ how_it_cuts:
       The Force 1 x Force 3 tension: Force 1 says "one cog per bus," but several devices
       on ONE bus may want different cadences (servos, an IMU and a battery gauge; the
       example below gives figures).
-      Do not split the bus across cogs just to separate cadences: they would still have
-      to take turns on the wire. The resolution is
-      COOPERATIVE TASKING within the one owning cog: several tasks sharing the cog and
-      the bus, each running at its own cadence and yielding only between complete bus
-      transactions. In Spin2 these are TASKSPIN() tasks ({Spin2_v47} or later), and a
-      switch happens where a task executes TASKNEXT(). A task that sits in WAITMS() or a
-      long loop without TASKNEXT() holds up the others, so wait by checking elapsed time
-      and calling TASKNEXT() in the loop.
+      You cannot split the bus across cogs (Force 1 forbids it). The resolution is
+      COOPERATIVE TASKING within the one owning cog: multiple coroutines sharing the cog
+      and the bus, each running at its own cadence and yielding for bus coherence. This
+      is a first-class decomposition tool for "shared resource, multiple rates."
     escape_condition: |
-      Re-cut when the fastest task cannot meet its deadline because the longest stretch
-      between yields in the other tasks is too long. Shorten those stretches first; if
-      that is not enough, move the demanding device onto its own wires and give those
-      wires their own cog or smart pin. A second cog on the same bus would still have to
-      wait for the wire.
+      Break toward a second cog only if the cadences are so far apart that the fastest
+      task cannot meet its deadline while cooperatively yielding to the others — at which
+      point the devices do not truly share one timing domain and Force 1 re-cuts them
+      (e.g. move the nanosecond-timed device to its own smart pin or cog).
   decimation_placement:
     authority_tier: HEURISTIC
     body: |
       When a fast producer fans out to consumers at different REDUCED rates (multi-rate
       decimation), where does the rate-reduction live? Two placements:
       - FOLD into the producer's commit when the decimation state is bounded (a counter
-        per output) and the computation is cheap (a 1-in-N skip). No extra stage or cog.
+        per output) and the computation is cheap (a 1-in-N skip). Elegant, zero extra cog.
       - PROMOTE to a visible stage or cog when the policy is non-trivial (averaging,
-        peak-hold, adaptive rates) OR when the rate decision must be OBSERVABLE at runtime.
+        peak-hold, adaptive / jitter-rejecting rates) OR when the rate-domain decision
+        must be OBSERVABLE at runtime.
     observability_note: |
-      Folding the skip into the commit hides the per-output decision inside a critical
-      section, where debug() does not belong. A separate stage costs a little more code
-      and lets you watch its counters. See the observability lens in
-      p2kbArchEvaluationVocabulary.
+      The fold-into-commit form is elegant but makes the per-output decision INVISIBLE in
+      debug(); a visible Spin2 stage is uglier but lets you watch the counters directly. A
+      real design reversed a folded decimator back to a visible stage purely for this —
+      see the observability lens in p2kbArchEvaluationVocabulary.
 
 example:
   authority_tier: EXAMPLE
@@ -107,12 +107,10 @@ example:
     (Illustrative, frozen at one point — read it to see the force in motion; do not copy
     it as law.)
 
-    3a (rate-domain crossing): a recognized voice word reaches the orchestrator's lazy
-    poll as one aligned long holding a count and the word's code, stored once. The
-    orchestrator acts when the long differs from the last one it saw, and only the newest
-    word matters — a latest-wins slot, not a buffer. With the value and the count in two
-    longs it could act twice on one word: on the new value with the old count, then again
-    when the count changes (see act_once_event in p2kbArchDataFlowContracts).
+    3a (rate-domain crossing): fast device events are "decelerated" into the
+    orchestrator's lazy poll via a published value + a bumped seq counter. The
+    orchestrator samples the latest and ignores the rest, because for a voice command
+    only the newest matters — a latest-wins slot, not a buffer.
 
     3b (slew/shaping): the frame-advancing easing engine inside the motion task. A "walk"
     command arrives ONCE; a 50 Hz loop then blends current pose toward target over many
@@ -128,10 +126,10 @@ failure_if_ignored:
   body: |
     Two classic embedded bugs. Without 3a: a slow consumer back-pressures a fast producer
     (or a fast producer floods a slow consumer), giving dropped frames, stalls, or torn
-    state. Without 3b: servos snap to position instead of moving, with current spikes
-    and mechanical shock, because a step was written straight to the device with
+    state. Without 3b: servos snap to position instead of moving, drawing huge current
+    spikes and mechanical shock, because a step was written straight to the device with
     no ramp between intent and actuator. Ignoring one-bus-many-cadences forces a wrong
-    cut — either a second cog sharing the bus uncoordinated (corruption) or one cadence
+    cut — either a second cog illegally sharing the bus (corruption) or one cadence
     starving another.
 
 related:
@@ -153,8 +151,8 @@ see_also:
   - "Force 1 — the bus ownership this force adapts across: p2kbArchResourceOwnership"
   - "Force 2 — the contract that carries the decoupled data: p2kbArchDataFlowContracts"
   - "Force 4 — layering above the rate adapters: p2kbArchAltitudeLayering"
-  - "Spatial-computing pipelines, the funnel and the timing-coupled-cogs smells: p2kbArchSpatialComputing"
-  - "The observability lens behind the decimation fold-vs-stage choice: p2kbArchEvaluationVocabulary"
+  - "Spatial-computing pipelines and the funnel/hub-saturation smells: p2kbArchSpatialComputing"
+  - "The observability lens behind the decimation fold-vs-stage reversal: p2kbArchEvaluationVocabulary"
   - "The streaming derivation whose fan-out decimation exercises this force: p2kbArchWorkedDerivationStreamingPipeline"
   - "P2 architecture orientation: p2kbArchP2ArchitectureMentalModel"
 

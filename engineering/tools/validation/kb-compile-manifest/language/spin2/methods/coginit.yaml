@@ -6,7 +6,7 @@ blocks:
     fp: "04fbdcdebb54f136"
     compile: program
   - at: examples[1].code
-    fp: "7eaab62ffdad2680"
+    fp: "8f24472b49fda2dc"
     compile: fragment
     wrap: spin2-top
     assumes: [buffer, buffer_size, pin_number, driver_code]
@@ -16,7 +16,7 @@ blocks:
     wrap: spin2-method
     assumes: [new_code, config]
   - at: examples[3].code
-    fp: "02ea27b142f176c9"
+    fp: "88a9f100e05a19c3"
     compile: fragment
     wrap: spin2-method
     assumes: [hub_code, data]

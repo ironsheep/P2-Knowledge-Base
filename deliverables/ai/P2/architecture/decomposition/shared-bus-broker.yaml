@@ -1,7 +1,7 @@
 concept: shared_bus_broker
 title: "Shared-Bus Broker with Per-Cog Mailboxes (One Bus, Many Cogs)"
 category: decomposition_reasoning
-source: "P2 facts: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), HUB RAM (each cog has a hub FIFO interface), STREAMER (each cog has a streamer), SMART PINS ('in the same way DIR and OUT bits are OR'd before going to the pins') and LOCKS; CP-019 (a child object's VAR is per instance and its DAT is shared); P2 hardware verification, EF-036 (a publishing long written after the fields: no torn records; before: torn), EF-114 (OUT reaches a pin only through that cog's own DIR), EF-105 (one board: a stopped cog's OUT and DIR no longer reach a pin) and EF-120 (one board: a COGSPIN with no cog free returns a negative value); Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Methods (COGSPIN, COGINIT with its PTRA value, COGSTOP, COGID). PATTERN and HEURISTIC text carries the layer's design guidance."
+source: "P2 facts: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), HUB RAM (each cog has a hub FIFO interface), STREAMER (each cog has a streamer) and EVENTS (the streamer-finished event, WAITXFI); CP-019 (a child object's VAR is per instance and its DAT is shared); P2 hardware verification, EF-036 (a publishing long written after the fields: no torn records; before: torn), EF-105 (one board: a stopped cog's OUT and DIR no longer reach a pin) and EF-120 (one board: a COGSPIN with no cog free returns a negative value); Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Methods (COGSPIN, COGINIT with its PTRA value, COGSTOP, COGID); Parallax Propeller 2 Documentation v35 (Rev B/C silicon), FAST SEQUENTIAL FIFO INTERFACE (a waiting WRFAST before another cog is told that FIFO-written data is in hub RAM). PATTERN and HEURISTIC text carries the layer's design guidance."
 aliases:
   - shared bus broker
   - per-cog mailbox
@@ -12,9 +12,11 @@ aliases:
 
 summary: |
   Force 1's DAT singleton covers ONE cog with MANY register-level callers (the robot-dog I2C
-  singleton). This covers the other case: ONE serialized bus used by MANY COGS, served by a
-  resident broker cog that gives each client cog a private mailbox slot. (Contrast
-  p2kbArchSharedBusReplication, which is the N-IDENTICAL-buses case.)
+  singleton). This is the orthogonal case it does not: ONE serialized bus shared by MANY COGS,
+  arbitrated by a resident broker cog that gives each client cog a private mailbox slot. It is the
+  resolution when a Force-1-owned resource must serve multiple cogs rather than multiple in-cog
+  callers. (Contrast p2kbArchSharedBusReplication, which is the N-IDENTICAL-buses case; this is the
+  one-bus-many-cogs case.)
 
 authority_tier: PATTERN
 illustrative_not_normative: true
@@ -22,34 +24,34 @@ illustrative_not_normative: true
 why_a_broker_cog:
   authority_tier: PHYSICS  # premise PHYSICS, conclusion PRINCIPLE (inline-tagged)
   body: |
-    [PHYSICS] The pins OR the cogs' outputs and arbitrate nothing. The chip's bulk movers, the
-    streamer and the hub FIFO, belong to one cog each: they move data for the cog that sets them up,
-    and neither takes turns between cogs.
-    [PRINCIPLE] So cogs that share a bus must take turns in software. Two ways:
-      - A broker cog owns the bus and does every transfer; the other cogs send it requests. One cog
-        drives the pins, one place holds the bus state, and the broker decides the order.
-      - A lock held around each WHOLE transaction (LOCKTRY ... LOCKREL). It costs no cog, but every
-        user must run the bus driver itself, leave the bus idle, and float its pins (DIR low), with a
-        pull-up on every chip select, before it releases the lock.
+    [PHYSICS] The P2 has no cog-independent DMA engine. Its DMA-class movers — the streamer and the
+    FIFO — are PER-COG resources. There is no central controller a cog can hand a bus to and walk
+    away.
+    [PRINCIPLE] Therefore a hardware bus shared ACROSS cogs cannot be arbitrated by hardware alone —
+    it needs an always-resident arbiter COG that owns the bus and serializes every client's access.
+    The owning cog IS the mutex.
 
 the_pattern:
   authority_tier: PATTERN
   body: |
-    A resident broker cog owns the bus. Each client cog gets a private mailbox slot, chosen by its
-    cog ID, so clients never write each other's slots. Client and broker take turns with a slot: the
-    client writes it while the command is 0; from then on it is the broker's until the broker writes
-    the command back to 0. That hand-over needs no lock.
+    A resident broker cog owns the bus. Each client cog gets a private mailbox slot at a fixed offset
+    (e.g. base + cogid() * SLOT_LONGS), so there is exactly one writer per slot at a time (no lock
+    needed on the slot itself). A client writes its request into its own slot; the broker round-robins
+    the slots, services each non-idle request on the bus, and acks. One direction bit (or the sign of a
+    length field, or the command value as in the skeleton) tells the broker read-vs-write. Force 1
+    holds: one owner (the broker) per bus.
   rules:
     - "Write the command long last. The broker acts as soon as it is non-zero, so 0 must mean idle and no command may be 0."
     - "Keep the mailbox in DAT (or pass its address to every user). In VAR, each instance of the object would have its own mailbox and the broker would not see the others' requests."
     - "One request at a time per cog. Cooperative tasks in one cog share that cog's slot, so let only one of them make requests."
-    - "request() blocks its caller for the wait plus the transfer. A client with a deadline should take its slot's address from mySlot(), write the slot when the command long is 0 (arguments, then command), go on working, and check the command long later."
+    - "request() blocks its caller for the wait plus the transfer. To post without waiting, take the slot's address from mySlot(), write the slot when the command long is 0 (arguments, then command), and check the command long later."
     - "A PASM client cannot call these methods, so it works out its own slot: mailbox base + its COGID * SLOT_LONGS * 4. Start it from a method in this object so that it gets @mailbox in PTRA, and only after start() has returned true."
     - "true from request() means the broker has finished, not that the device accepted the transfer. If your device can report an error, have the broker store it in the slot before it clears the command long."
     - "A posted request belongs to the broker until its command long is 0, and so does the hub buffer it names. A caller that gives up waiting, or whoever stops a client cog with a request pending, must leave the slot and the buffer alone until then."
-    - "Call stop() only when all eight command longs are 0 and no client can post another request. A stopped cog no longer drives its pins, so give the bus pull resistors that hold it idle."
-    - "The broker visits the slots in turn, so a client can wait for one transfer from each of the other clients. If one client has a pixel or sample deadline, cap the transfer length, or check that client's slot between the others."
+    - "Call stop() only when all eight command longs are 0 and no client can post another request. A stopped cog no longer drives its pins."
+    - "The broker visits the slots in turn, so a client can wait for one transfer from each of the other clients."
     - "Do not call request() from the broker cog: it would wait on itself."
+    - "If serviceOnBus captures to hub with the streamer, its PASM waits for the streamer to finish (WAITXFI) before it returns. A broker written wholly in PASM also does a waiting WRFAST #0,#0 after that, before it clears the command long."
   skeleton: |
     CON
       SLOT_LONGS   = 4                        ' command, bus address, hub address, count
@@ -80,8 +82,8 @@ the_pattern:
       return @mailbox + cogid() * SLOT_LONGS * 4
 
     PUB request(command, busAddr, pHub, count) : ok | slot   ' called from a client cog
-      if brokerUp == 0
-        return false                          ' nothing would ever answer
+      if brokerUp == 0 or command == 0
+        return false                          ' no broker to answer, or 0, which means idle
       slot := cogid() * SLOT_LONGS
       repeat while mailbox[slot]              ' an earlier posted request still owns the slot
       mailbox[slot + 1] := busAddr
@@ -97,7 +99,7 @@ the_pattern:
           slot := cog * SLOT_LONGS
           if mailbox[slot]                    ' a request is waiting
             serviceOnBus(mailbox[slot], mailbox[slot + 1], mailbox[slot + 2], mailbox[slot + 3])
-            mailbox[slot] := 0                ' done: hand the slot back to its client
+            mailbox[slot] := 0                ' done: hand the slot back
 
     PRI serviceOnBus(command, busAddr, pHub, count)
       ' your bus driver: one whole transfer, start to finish
@@ -105,13 +107,11 @@ the_pattern:
 when_to_use:
   authority_tier: HEURISTIC
   body: |
-    Reach for this when ONE serialized hardware bus must be reached from MORE THAN ONE cog: a PSRAM or
-    HyperRAM framebuffer, an SD card, a multi-channel DAC, a network controller. If the bus is reached
-    from many callers in ONE cog, use the DAT singleton (Force 1). If you need N IDENTICAL independent
-    buses, see p2kbArchSharedBusReplication.
-  escape_condition: |
-    Use a lock around each whole transaction instead when no cog is free and the cogs use the bus
-    rarely, with short transfers and no hard deadline.
+    Reach for this whenever ONE serialized hardware bus must be reached from MORE THAN ONE cog and
+    the P2's lack of cog-independent DMA forces a cog to be the arbiter: PSRAM/HyperRAM framebuffers,
+    SD cards, multi-channel DACs, network controllers. If instead the bus is reached from many
+    callers in ONE cog, use the DAT singleton (Force 1). If you need N IDENTICAL independent buses,
+    see p2kbArchSharedBusReplication.
 
 related:
   - architecture/decomposition/resource-ownership.yaml
@@ -131,4 +131,4 @@ see_also:
   - "The streaming derivation that uses a PSRAM broker (step 3): p2kbArchWorkedDerivationStreamingPipeline"
   - "Per-cog attention signaling that can wake the broker or its clients: p2kbArchCogAttention"
 
-oneliner: "One serialized bus used by many COGS is owned by a resident broker cog with a private mailbox slot per client cog (arguments first, command long last, 0 = idle), because the pins arbitrate nothing. The many-cogs counterpart to the DAT singleton and to shared-bus replication."
+oneliner: "One serialized bus shared by many COGS is owned by a resident broker cog with a private per-cog mailbox slot (base + cogid()*N) — the owning cog is the mutex, because the P2 has no cog-independent DMA. The many-cogs counterpart to the DAT singleton and to shared-bus replication."

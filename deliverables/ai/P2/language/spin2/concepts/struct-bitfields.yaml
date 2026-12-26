@@ -168,7 +168,7 @@ errors:
   - error: "Lower bit number cannot exceed upper bit number"
     condition: "lower > upper in [upper..lower]"
   - error: "Variable needs an operator"
-    condition: ":=: between two nameless structures, two members or two bitfields"
+    condition: ":=: between two nameless structures, two BYTE/WORD/LONG members or two bitfields"
   - error: "@ is not allowed for bitfields, use ^@ to get field pointer"
     condition: "@pin.flags.mode; write ^@pin.flags.mode and access it with FIELD[pointer]"
 

@@ -3,14 +3,15 @@ type: operator
 category: Shift/Rotate
 description: |
   Rotate right: `x ROR y` rotates x right by y bits; the bits shifted out of the bottom
-  re-enter at the top. Priority 3.
+  re-enter at the top. Priority 3. Only the low 5 bits of y are used (the count is
+  taken modulo 32).
 priority: 3
 term_form: "x ROR y"
 assign_form: "var ROR= y   (PUB/PRI only, priority 17)"
 block_usage: "Term in all blocks; assignment form in PUB/PRI only"
 examples:
   - "rotated := 7 ROR 1   ' $8000_0003"
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators; rotate count: Parallax Spin2 Interpreter v55 (2026.05.07), sha_mod (ROR); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, instruction table, ROR (S[4:0]), p.37"
 aliases:
   - "ROR"
   - "rotate right"

@@ -4,14 +4,14 @@ category: Logical
 description: |
   Logical XOR, the word spelling of `^^`: x XOR y is -1 when exactly one of x <> 0 and
   y <> 0 holds, otherwise 0 (it returns 0 or -1). It is not the bitwise XOR (use `^`),
-  and it is not the PASM2 instruction XOR, which XORs two registers bit by bit.
+  and it is not the PASM2 instruction XOR, which is bitwise.
 priority: 14
 term_form: "x XOR y"
-assign_form: "var ^^= y (the symbol spelling; the Spin2 operator table lists no word-spelled assignment form)"
+assign_form: "var ^^= y (XOR= is also accepted and compiles to the same bytes)"
 block_usage: "Term in all blocks; assignment form in PUB/PRI only"
 examples:
   - "IF state1 XOR state2\n  toggle()"
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators; XOR=: PNut-TS 1.55.13 compile; PASM2 XOR: Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, instruction table, XOR, p.38"
 aliases:
   - "XOR"
   - "logical xor"

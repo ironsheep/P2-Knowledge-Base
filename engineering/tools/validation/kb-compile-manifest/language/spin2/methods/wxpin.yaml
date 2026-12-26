@@ -33,5 +33,5 @@ blocks:
     fp: "d0a03df0af9f035d"
     compile: program
   - at: calculation_examples.measurement_time
-    fp: "60b9dfdef60b9e0f"
+    fp: "a18774f8db6191b1"
     compile: program

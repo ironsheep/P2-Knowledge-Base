@@ -2,6 +2,11 @@ symbol: ".."
 type: special_symbol
 category: "Special"
 description: |
-  Range operator for CASE statements
+  Forms a range: in CASE match values, in bitfields and pin fields, and in
+  LOOKUP/LOOKDOWN lists
 examples:
   - "CASE value\n  1..10: low_range()\n  11..20: high_range()"
+  - "x.[15..8] := $FF"
+  - "PINLOW(49..40)"
+  - "i := LOOKDOWN(x: 10, 20..29, 40)"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, CASE, Bitfields, Pinfields, Built-In Methods (LOOKUP, LOOKDOWN)"

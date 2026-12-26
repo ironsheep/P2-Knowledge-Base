@@ -3,13 +3,12 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "08f15257baae3aaf"
+    fp: "913bd9720c2dbbcb"
     compile: program
   - at: examples[1].code
-    fp: "33e6e2d40f4615fb"
+    fp: "ed0a80b79a7e496a"
     compile: fragment
     wrap: spin2-top
-    assumes: [LED_PINS=con, SENSOR_MASK=con]
   - at: examples[2].code
     fp: "7f781fce4b21057a"
     compile: program

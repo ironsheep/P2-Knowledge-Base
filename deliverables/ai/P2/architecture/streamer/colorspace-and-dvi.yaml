@@ -314,7 +314,7 @@ dvi:
       '
                       orgh    $1000 - 70              'justify pixels at $1000
                       file    "birds_16bpp.bmp"       'rayman's picture (640 x 350)
-    notes: "The FILE directive names the bitmap, birds_16bpp.bmp."
+    notes: "Supply your own 640 x 350 16-bpp bitmap under the name birds_16bpp.bmp, or change the FILE line; the file is not provided. orgh $1000 - 70 assumes a 70-byte header."
   board: >-
     The P2 Eval Digital Video Out add-on board: hardware/addon-digital-video-out.yaml
     (its pin labels CLK-, CLK+, D0-, D0+, D1-, D1+, D2-, D2+ on pins 0 to 7).

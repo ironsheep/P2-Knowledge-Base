@@ -14,11 +14,11 @@ blocks:
     fp: "d86d79e19bd55428"
     compile: program
   - at: examples[3].code
-    fp: "749ca671d3ea0c5e"
+    fp: "95679e4bed464064"
     compile: fragment
     wrap: spin2-method
   - at: anti_patterns[0].correct
-    fp: "976e9a87517084fc"
+    fp: "7cce876c2bebdc2a"
     compile: fragment
     wrap: spin2-method
     assumes: [next_time, do_work()->0/0]
@@ -31,3 +31,7 @@ blocks:
     fp: "3dc9a0de6a3df5ef"
     compile: not-code
     reason: "limitation prose (English sentences with inline call names), not code"
+  - at: description
+    fp: "5d567cc1ba91b6f9"
+    compile: not-code
+    reason: "YAML description prose (English sentences), not code"

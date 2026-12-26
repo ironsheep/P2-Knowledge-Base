@@ -9,6 +9,9 @@ source_metadata:
   source_section: null
   source_page: null
 
+sources:
+  - "the closing REPEAT: Parallax Propeller 2 Spin2 Language Documentation v55, REPEAT (put at the end of a program so the cog does not stop and cease driving its I/O pins); EF-105 (a stopped cog's OUT and DIR no longer reach a pin)"
+
 code_content:
   language: "spin2"
   code_type: "method"
@@ -20,13 +23,14 @@ code_content:
         DIRH #56            ' Make P56 an output (Direction High): it now drives low
         OUTH #56            ' Set P56 output to 1 (Output High): it now drives high
       END
+      REPEAT                  ' keep this cog running so P56 stays driven
   code_comments:
     - line_number: 3
       comment: "DIRL #56"
       explanation: "Sets pin direction to input by clearing DIR bit for pin 56"
     - line_number: 4
       comment: "OUTL #56"
-      explanation: "Sets output value to low by clearing OUT bit for pin 56. Set OUT before DIR, so the pin does not first drive an old level"
+      explanation: "Sets output value to low by clearing OUT bit for pin 56. Doing this while DIR is still low means that when DIRH runs, the pin drives low rather than whatever level OUT held before."
     - line_number: 5
       comment: "DIRH #56"
       explanation: "Sets pin direction to output by setting DIR bit for pin 56"
@@ -57,7 +61,7 @@ application_context:
 
 notes:
   - "The four pin instructions are PASM2 instructions, so they sit in an inline-PASM ORG ... END region inside the Spin2 method"
-  - "As a program's first method it needs a REPEAT after END: when the method returns, its cog stops and P56 is released"
+  - "The REPEAT after END keeps the cog running: when the method returns, its cog stops and P56 is released"
 
 cross_references:
   related_instructions:
@@ -67,6 +71,6 @@ cross_references:
     - "language/pasm2/outh.yaml"
   related_examples: []
   see_also:
-    - "P2 I/O fundamentals"
-    - "GPIO basics"
+    - "language/pasm2/concepts/basic-io.yaml"
+    - "language/spin2/concepts/basic-io.yaml"
   builds_upon: []

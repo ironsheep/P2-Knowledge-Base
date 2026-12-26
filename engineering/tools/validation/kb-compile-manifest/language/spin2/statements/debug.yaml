@@ -11,7 +11,7 @@ blocks:
     compile: not-code
     reason: "usage description: backtick DEBUG commands joined by English words ('then', 'to declare the channel'), prose, not one compilable statement"
   - at: display_types[2].usage
-    fp: "179950b521b9ee43"
+    fp: "4059ec065f4316c3"
     compile: not-code
     reason: "usage description: backtick DEBUG commands joined by English words ('then', 'to declare the channel'), prose, not one compilable statement"
   - at: display_types[3].usage

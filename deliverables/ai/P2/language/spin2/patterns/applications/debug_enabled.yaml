@@ -15,12 +15,13 @@ selection_criteria:
 
 which_tool:
   - "Bench, text or graphs on the PC: DEBUG statements; compile with pnut-ts -d."
-  - "Fast or timing-critical code: store values in a hub array there, and print them later or from another cog."
+  - "Timed code: a cog waits while its DEBUG message is sent, so a debug() there changes the timing; see measuring_with_debug_on in language/spin2/debug-commands/debug-strategy-guide.yaml."
   - "In the field: the error log, read through the device's own link or shown on an LED."
 
 implementation_template: |
   ' Complete program: watches four switches to ground and logs when all are closed at once.
-  ' It works with and without -d. Without -d, read the log through get_error().
+  ' It works with and without -d. main() does not call get_error(): add your own caller
+  ' (a link command, an LED) to read the log without -d.
   CON
     _clkfreq = 200_000_000
     DBG_ERROR = 0                             ' debug groups: bit numbers in DEBUG_MASK
@@ -71,8 +72,8 @@ implementation_template: |
       other:         p_text := @"unknown"
 
   PRI self_test() : ok | x, y
-    ' test here what can be broken on this device; as an example, that each open input follows a
-    ' weak pull. Only for pins that nothing drives at start-up: here, all switches open
+    ' your own test goes here; this example checks that each open input follows a weak pull.
+    ' Only for pins that nothing drives at start-up: here, all switches open
     wrpin(INPUT_PINS, P_HIGH_15K | P_LOW_15K)
     pinlow(INPUT_PINS)
     waitms(1)
@@ -85,7 +86,7 @@ implementation_template: |
 
 debug_build_costs:
   rules:
-    - "A -d build takes the top 16 KB of hub RAM, P62 for output, P63, and LOCK[15]. Leave them free from the start, or the program will not run the same with DEBUG."
+    - "A -d build takes the top 16 KB of hub RAM, P62 for output, P63, and LOCK[15]: they are not free for the program in a -d build."
     - "A cog waits while its DEBUG message is sent, so a debug() in a timed loop changes the timing."
     - "Without -d every DEBUG statement disappears, with everything inside its parentheses."
   source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (top 16 KB of hub RAM; text sent serially on P62 at 2 Mbaud; LOCK[15]; P63 holds the clock frequency; DEBUG statements are ignored when debug is not enabled)"
@@ -93,8 +94,8 @@ debug_build_costs:
 anti_patterns:
   - "Calling a method that does real work inside debug() -- the work is not done in the release build. Call it first, then print the result."
   - "Switching debug output with a run-time variable around every statement -- DEBUG_MASK removes the unwanted groups at compile time, code and all."
-  - "A debug() on every pass of a fast loop -- the port carries about 200 characters a millisecond at 2 Mbaud. Print changes, or every Nth pass."
-  - "An error log that stops when it is full -- keep the newest entries in a ring and count them all."
+  - "A debug() on every pass of a fast loop -- a cog waits while its message is sent. With DEBUG_MASK as set here, main() prints only when the input changes: its every-pass debug() is in the trace group, which is off."
+  - "An error log that stops when it is full -- this one is a ring: when full, each new error overwrites the oldest, and error_count still counts them all."
 
 related:
   - language/spin2/debug-commands/debug-strategy-guide.yaml
@@ -107,4 +108,4 @@ related:
   - language/spin2/patterns/implementation/spin2_error_handling.yaml
   - architecture/pin-drive-configuration.yaml
 
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (DEBUG_MASK and DEBUG[bit], output formatters, 2 Mbaud 8-N-1: 10 bits a character), Pin Methods, GETMS; Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Modes (Pin Mode Legend, HHH / LLL drive table), p.24; EF-063 (a 15 kOhm drive with DIR high holds a pin, and a hard drive overpowers it)"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (DEBUG_MASK and DEBUG[bit], output formatters), Pin Methods, GETMS; Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Modes (Pin Mode Legend, HHH / LLL drive table), p.24; EF-063 (a 15 kOhm drive with DIR high holds a pin, and a hard drive overpowers it)"

@@ -16,16 +16,13 @@ metadata:
     - "How do I include other objects?"
     - "Why use DAT instead of VAR?"
 
-philosophical_overview: |
-  Spin2's block system reflects the P2's architecture philosophy:
+overview: |
+  Spin2's blocks:
   - CON: Compile-time constants - no runtime memory usage
   - VAR: Instance variables - each object instance gets unique copy
   - OBJ: Object composition - building complex systems from components
   - DAT: Shared data/code - one copy per object image, shared by its instances (critical for COG code)
   - PUB / PRI: Methods - the object's executable Spin2 code
-  
-  This isn't arbitrary - it maps directly to how the P2 manages memory and
-  enables efficient multi-COG, multi-instance designs.
 
 block_types:
   - block: "CON"
@@ -34,8 +31,7 @@ block_types:
     scope: "Public - accessible from parent objects"
     
     why_this_matters: |
-      CON blocks enable configuration without memory cost.
-      In embedded systems, every byte matters. CON lets you
+      CON blocks enable configuration without memory cost: CON lets you
       parameterize code without runtime overhead.
     
     syntax: |
@@ -74,7 +70,7 @@ block_types:
     scope: "Private to object instance"
     
     why_this_matters: |
-      VAR enables true object-oriented design. Each instance of
+      Each instance of
       an object gets its own VAR space. This is how you can have
       multiple UART objects, each with their own buffers and state.
     
@@ -107,9 +103,8 @@ block_types:
     scope: "Private to parent object"
     
     why_this_matters: |
-      OBJ is how you build complex systems from reusable components.
-      The P2's architecture encourages modular design - each COG
-      can run different objects, communicating through hub RAM.
+      OBJ includes other objects as components; each cog can run different
+      objects, communicating through hub RAM.
     
     syntax: |
       OBJ
@@ -138,17 +133,21 @@ block_types:
     scope: "Shared by the instances of one object image"
     
     why_this_matters: |
-      DAT is crucial for P2's multi-COG architecture:
+      What DAT holds:
       1. A PASM2 program started with COGINIT lives in DAT (COGs load it from hub);
          short PASM2 can also sit inline (ORG..END) in a PUB or PRI method
       2. Buffers the instances share (e.g. the mailbox of one worker cog that
-         serves every instance). A mailbox for a cog EACH instance starts is
-         instance state and belongs in VAR — in DAT, instances overwrite each
-         other. DAT = class variables, VAR = instance variables (see
-         language/spin2/keywords/DAT.yaml instance_model).
+         serves every instance). A DAT mailbox is one for all instances of one
+         object image, so cogs started by different instances would use the
+         same longs; VAR gives each instance its own. DAT = class variables,
+         VAR = instance variables (see language/spin2/keywords/DAT.yaml
+         instance_model).
       3. Lookup tables used by multiple instances
       4. Constants that need runtime address access
-    
+      An @symbol stored in DAT data is an offset from the object base in a
+      Spin2 program: convert it with @@ before use
+      (language/spin2/special-symbols/double_at.yaml).
+
     syntax: |
       DAT
         ' PASM2 code for COG
@@ -180,10 +179,14 @@ block_types:
 
     why_this_matters: |
       The first PUB method of the top-level file is where execution starts.
+      When it returns and its cog has no other task, running or halted, the cog
+      stops and releases its pins: to keep this cog's pins driven, end that method
+      in a loop (REPEAT).
 
     syntax: |
       PUB go()              ' first PUB of the top file: the program starts here
         blink()
+        REPEAT              ' keep this cog running, so P16 stays driven
 
   - block: "PRI"
     purpose: "Private methods - executable Spin2 code"
@@ -220,12 +223,12 @@ memory_organization_example: |
 block_order_rules:
   - "Blocks can appear in any order"
   - "Multiple blocks of same type are concatenated"
-  - "A Spin2 program's top-level file needs at least one PUB (a file with no PUB is a PASM-only program)"
+  - "A Spin2 program's top-level file needs at least one PUB (a PASM-only program has only CON and DAT blocks)"
   - "Symbolic constants can be referenced by every block within the file, including CON blocks"
 
 common_patterns:
   - pattern: "singleton_enforcement"
-    description: "Use DAT to ensure single instance"
+    description: "A DAT flag, shared by the instances of one object image, so that start() returns TRUE only the first time"
     code: |
       DAT
         initialized  BYTE  0
@@ -238,11 +241,13 @@ common_patterns:
         r := TRUE
 
   - pattern: "cog_communication"
-    description: "DAT mailbox for the ONE worker cog every instance shares; a cog EACH instance starts needs its own mailbox, in VAR (see language/spin2/keywords/DAT.yaml instance_model)"
+    description: "DAT mailbox for the ONE worker cog every instance shares; cogs started by different instances would use the same longs, and VAR gives each instance its own (see language/spin2/keywords/DAT.yaml instance_model)"
     code: |
       DAT
         ' ONE mailbox for every instance: right for one shared worker cog.
-        ' A cog each instance starts: declare these in VAR instead.
+        ' Cogs started by two instances would share these longs: VAR gives each instance its own.
+        ' One calling cog at a time (lock it for more); cmd must be non-zero;
+        ' the worker loop that clears command must be running.
         command  LONG  0
         param1   LONG  0
         param2   LONG  0
@@ -274,16 +279,21 @@ common_patterns:
       PUB give()
         LOCKREL(lock_plus_1 - 1)
 
+      PUB stop()                   ' after every user of the lock has stopped
+        IF lock_plus_1
+          LOCKRET(lock_plus_1 - 1)
+          lock_plus_1 := 0
+
 performance_implications:
-  var_overhead: "Duplicated for each instance - watch memory usage"
-  dat_efficiency: "Shared - perfect for read-only data and COG code"
-  con_zero_cost: "No runtime memory - use liberally"
+  var_overhead: "Duplicated for each instance"
+  dat_efficiency: "Shared by the instances of one object image; holds data and PASM code"
+  con_zero_cost: "No runtime memory"
   obj_consideration: "Each instance multiplies VAR usage"
 
 p2_specific_insights:
   hub_memory: "All blocks allocate from 512KB hub RAM"
   cog_loading: "COGs load PASM2 from DAT via COGINIT"
-  alignment_matters: "ALIGNW / ALIGNL place variables and data on word / long boundaries; hub RAM has no special alignment rules for words and longs"
+  alignment_matters: "ALIGNW / ALIGNL place variables and data on word / long boundaries; hub RAM has no special alignment rules for words and longs, but keep a word or long that cogs share inside one hub long (ALIGNL before a shared long): one that crosses a long boundary can be read half old and half new"
   object_limit: "Up to 32 different child objects per parent object, instantiated singly or in arrays of up to 255, with up to 1024 child objects in all"
 
 related_constructs:
@@ -295,3 +305,5 @@ related_concepts:
   - "Object-oriented design"
   - "COG architecture"
   - "Hub RAM organization"
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks and DAT Data Pointers, REPEAT (the cog stops and ceases driving its I/O's), Version History v47 (top-level returns execute TASKSTOP(-1)), lock methods; EF-105; VAR Blocks (each instance of an object gets its own variables); CP-024; shared values across a long boundary: EF-389, EF-417"

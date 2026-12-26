@@ -13,6 +13,6 @@ blocks:
     wrap: spin2-method
     assumes: [next_time]
   - at: examples[2].code
-    fp: "c75fb5733a16f9fe"
+    fp: "d07df0e8365e441b"
     compile: fragment
     wrap: spin2-top

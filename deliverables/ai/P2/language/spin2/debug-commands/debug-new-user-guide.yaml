@@ -37,7 +37,7 @@ choosing_the_right_formatter:
   bit_flags_masks: "UBIN (binary)"
   voltages_ratios: "FDEC (the value must already be floating point, e.g. FDEC(FLOAT(mv) /. 1000.0))"
 
-most_useful_examples:
+examples:
   sensor_with_units: 'DEBUG("Temperature: ", SDEC_(temp), " C")'
   multiple_values: 'DEBUG("X:", SDEC_(x), " Y:", SDEC_(y), " Z:", SDEC_(z))'
   percentage: 'DEBUG("Progress: ", UDEC_(done*100/total), "%")'

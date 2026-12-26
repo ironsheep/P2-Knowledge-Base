@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: implementation
-    fp: "e199d2dc0f4327ec"
+    fp: "e23ac560c2abe27f"
     compile: fragment
     wrap: spin2-top
     assumes: [test_gpio()->1/0, test_uart()->1/0, report()->1/2]

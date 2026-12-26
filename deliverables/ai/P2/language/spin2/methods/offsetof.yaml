@@ -155,7 +155,7 @@ notes:
   - "REQUIRES {Spin2_v53} or later at start of source file"
   - "Structures are packed with no padding or alignment"
   - "OFFSETOF takes a STRUCT name only: PNut-TS rejects a structure variable or pointer, which SIZEOF accepts"
-  - "Particularly useful for low-level buffer manipulation, binary protocol parsing, and interop with C-style data layouts"
+  - "Useful for buffer manipulation and binary protocol parsing"
   - "Works with nested structures to any depth"
   - "Array indexing supported at any level of nesting"
   - "For a nameless single-member STRUCT such as STRUCT io_t(LONG.ready[0]), OFFSETOF(io_t) is 0; OFFSETOF(io_t.ready) does not compile (PNut-TS), because ready is a bitfield, not a member"

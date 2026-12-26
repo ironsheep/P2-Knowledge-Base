@@ -2,7 +2,8 @@ operator: "FRAC"
 type: operator
 description: |
   Unsigned fraction: x FRAC y = (x << 32) / y. 1 FRAC 3 = $5555_5555,
-  2 FRAC 7 = $4924_9249.
+  2 FRAC 7 = $4924_9249. Keep x below y (x +< y); for x at or above a nonzero y the result cannot
+  be relied on; it does not saturate. FRAC runs as CORDIC QFRAC.
 category: Math
 priority: 7
 term_form: "x FRAC y"
@@ -11,7 +12,7 @@ block_usage: "Term in all blocks; assignment form in PUB/PRI only"
 examples:
   - "frac_part := dividend FRAC divisor"
 divide_by_zero: "x FRAC 0 returns NOT x with a run-time divisor (1 -> $FFFF_FFFE, $8000_0000 -> $7FFF_FFFF, $FFFF_FFFF -> 0), every time."
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators; divide by zero: hardware-verified EF-089"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators; divide by zero: hardware-verified EF-089; FRAC is QFRAC: Parallax Spin2 Interpreter v55 (2026.05.07), mul_mod; over-range quotients: EF-183, EF-184"
 aliases:
   - "FRAC"
   - "unsigned fraction"

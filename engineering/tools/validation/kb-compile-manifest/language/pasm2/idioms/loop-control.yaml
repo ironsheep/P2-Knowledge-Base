@@ -64,6 +64,6 @@ blocks:
     wrap: pasm2-dat
     assumes: [count, x]
   - at: idioms[3].context
-    fp: "b229813b59400c8b"
+    fp: "b168bdcf95cdace7"
     compile: not-code
     reason: "YAML description prose (English sentences on DJNZ/DJNF tests), not code"

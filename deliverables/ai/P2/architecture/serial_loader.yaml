@@ -13,6 +13,7 @@ boot_sequence:
   source:
     - "Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Boot Up (Boot Pattern table), p.11; Download Propeller Application, p.61; Prop_Hex (checksum response), p.63"
     - "rom_listing_confirmation: Parallax Propeller 2 ROM Booter v33_01j, Serial done (serial_done: reset_pins, then jmp #0 when there is a program); the P60 check after a failed SPI load, _start_sdcard"
+    - "example_program wait time: Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics (RCFAST 20 / 24 / 30 MHz), p.48"
   see_pattern_table: architecture/boot-rom/boot-pattern-selection.yaml
 
   serial_triggered_when:
@@ -83,13 +84,14 @@ protocol_commands:
       With a '?' terminator the loader sends '.' for a valid checksum (then runs
       the code) or '!' for an invalid one (then waits for another command).
     example: "Prop_Hex 0 0 0 0 FB F7 23 F6 FD FB 23 F6 25 26 80 FF 1F 80 66 FD F0 FF 9F FD ~"
-    example_note: "This test image makes all of P32-P63 outputs, including the boot pins P58-P63 (boot memory and host serial): use it only where that is acceptable. An image of your own drives only the pins it owns."
+    example_note: "This test image makes all of P32-P63 outputs, including the boot pins P58-P63 (boot memory and host serial), so it drives whatever is attached to them."
     example_program: |
       DAT
               org
               not     dirb                    ' all outputs
       .lp     not     outb                    ' toggle the states
-              waitx   ##20_000_000/4          ' wait a quarter second
+              waitx   ##20_000_000/4          ' about a quarter second: 0.17 to 0.25 s on
+                                              ' RCFAST if no Prop_Clk changed the clock
               jmp     #.lp                    ' loop
     example_program_bytes: "The program above assembles to the 20 bytes FB F7 23 F6 FD FB 23 F6 25 26 80 FF 1F 80 66 FD F0 FF 9F FD (five little-endian longs)."
 
@@ -156,6 +158,7 @@ multi_chip_support:
     description: "No masking loads all chips"
 
 programming_examples:
+  note: "The sample image drives P32-P63, boot and serial pins included (see example_note)."
   basic_loader_session: |
     > Prop_Chk 0 0 0 0
     Prop_Ver G

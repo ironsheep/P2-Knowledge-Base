@@ -16,8 +16,3 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
     assumes: [lock_num, timeout]
-  - at: examples[3].code
-    fp: "7dc8246fae9ee785"
-    compile: fragment
-    wrap: pasm2-dat
-    assumes: [lock_a, lock_b, lock_c, got]

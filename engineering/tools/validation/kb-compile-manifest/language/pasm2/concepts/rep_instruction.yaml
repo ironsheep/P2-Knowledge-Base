@@ -60,10 +60,10 @@ blocks:
     wrap: pasm2-dat
     assumes: [x, result]
   - at: common_patterns.bitbang_msb_first.code
-    fp: "c52eb63b7d037b40"
+    fp: "67b1b92c2050f490"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [data, sda, scl, delay]
+    assumes: [data, dat_pin, clk_pin, delay]
   - at: advanced_usage.conditional_rep.code
     fp: "4178dfadc6fdf99b"
     compile: fragment

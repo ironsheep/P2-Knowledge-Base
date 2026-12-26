@@ -16,6 +16,7 @@ key_features:
   calling_the_methods:
     - No pipeline management in the calling code
     - Results returned directly to variables
+    - "The Spin2 interpreter shields its own CORDIC sequences with REP, so an interrupt cannot branch between a Spin2 CORDIC command and its result; in inline or PASM2 code, do not have interrupts enabled while CORDIC commands are overlapped: an interrupt service routine can take enough clocks that a result is overwritten before it is read. Do not count on a pending result if the interrupt routine issues CORDIC commands of its own"
 
   angle_format:
     description: P2 uses a 32-bit angle representation
@@ -79,8 +80,9 @@ available_methods:
       example: "avg := MULDIV64(total, 1000, count)  ' (total × 1000) / count; total unsigned, count not 0"
 
 result_handling:
-  - "Results are not exact in the last bit or so: compare within a tolerance, never for equality (see architecture/cordic.yaml)"
-  - "Do not use $8000_0000 as X in ROTXY or XYPOL, or as length in QSIN or QCOS: the result can come back 0"
+  - "ROTXY, POLXY, XYPOL, QSIN, QCOS, QLOG and QEXP results are not exact in the last bits: compare within a tolerance, never for equality (QEXP errors above 2 LSB occur for large results; see architecture/cordic.yaml). In QSIN and QCOS, when stepsInCircle does not divide 2^32 (360, 1000, ...), the error also grows with step and with length (see language/spin2/methods/qsin.yaml)"
+  - "MULDIV64 gives an exact integer quotient (the remainder is dropped)"
+  - "Do not use $8000_0000 as X in ROTXY or XYPOL, as rho in POLXY, or as length in QSIN or QCOS: the result can come back 0"
   - "XYPOL's theta read as a signed long runs from -180° to +180°"
   - "QLOG takes an unsigned value and QLOG and QEXP results are unsigned: compare with +< and +>, shift with >>"
 
@@ -90,7 +92,7 @@ common_patterns:
       repeat ang from 0 to 359
         amplitude := QSIN(max_amplitude, ang, 360)
         output(amplitude)
-    description: "Generate smooth sine wave output (one cycle over 360 steps)"
+    description: "Sine values over one cycle in 360 steps"
 
   circular_motion:
     code: |
@@ -117,11 +119,10 @@ common_patterns:
 
 performance_notes:
   - "In PASM2 a result is available via GETQX / GETQY 55 clocks after the cog's hub slot takes the command, and a cog can issue one command every 8 clocks, so commands can be overlapped."
-  - "A Spin2 method call waits for its own result. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT(), time a sequence with GETCT() before and after, or use inline PASM for clock-exact work."
+  - "A Spin2 method call waits for its own result. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, or time a sequence with GETCT() before and after. The instructions of an ORG..END in-line PASM block run from cog registers at their PASM2 clock counts."
 
 comparison_with_pasm2:
   spin2_advantages:
-    - Simpler syntax - just call the method
     - Results returned directly
 
   pasm2_advantages:
@@ -131,6 +132,9 @@ comparison_with_pasm2:
 sources:
   - "performance_notes (55 clocks, one command per 8 clocks): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC SOLVER and FAST BLOCK MOVES; call duration: the same document, THE COG -to- HUB RAM INTERFACE, P2 Instructions v35 - Rev B/C Silicon, RDLONG, and Parallax Spin2 Interpreter v55 (2026.05.07), hub bytecodes"
   - "result_handling: EF-418; theta range: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC SOLVER; unsigned results: Parallax Propeller 2 Spin2 Language Documentation v55, Operators; MULDIV64: Parallax Propeller 2 Spin2 Language Documentation v55, Math Methods (unsigned), EF-089, EF-116"
+  - "X = $8000_0000 gives 0: EF-418; interrupt shield: Parallax Spin2 Interpreter v55 (2026.05.07), REP around its CORDIC sequences"
+  - "interrupts and overlapped commands: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC SOLVER, Overlapping CORDIC Commands; an interrupt routine that issues its own CORDIC commands was not tested: EF-160"
+  - "Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG..END code is loaded into cog registers and runs from them)"
 
 related:
   - architecture/cordic.yaml

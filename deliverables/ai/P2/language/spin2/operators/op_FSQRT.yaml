@@ -3,13 +3,15 @@ type: operator
 category: Float
 description: |
   Floating-point square root: `FSQRT x`. Priority 2, a term in all blocks. It has no
-  assignment form. For an unsigned integer square root use `SQRT`.
+  assignment form. For an unsigned integer square root use `SQRT`. At run time the square
+  root of a negative value is NaN ($FFFF_FFFF); `FSQRT` of a negative constant in a CON
+  block does not compile.
 priority: 2
 term_form: "FSQRT x"
 block_usage: "Term in all blocks"
 examples:
   - "side := FSQRT(float_area)"
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators; NaN result: Parallax Spin2 Interpreter v55 (2026.05.07), fsqrt_ and packf; negative CON constant: PNut-TS 1.55.13 compile"
 aliases:
   - "FSQRT"
   - "float square root"

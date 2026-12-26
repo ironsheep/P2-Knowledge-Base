@@ -133,12 +133,12 @@ event_clearing:
       cleared_on_cog_start: "A COGINIT of a cog that ran leaves it as it was. Clear it with an instruction from cleared_by before waiting on or testing it."
     - event: 10
       name: "streamer took a command (XCONT or XZERO)"
-      set_by: "The streamer taking an XCONT or XZERO command (a queued one when it takes over, at once on an idle streamer). A lone XINIT, an idle streamer and an empty command buffer do not set it; an XINIT given while a command is still buffered sets it"
+      set_by: "The streamer taking an XCONT or XZERO command (a queued one when it takes over, at once on an idle streamer). Do not count on a lone XINIT, an idle streamer or an empty command buffer to set it; issue an XCONT or XZERO before relying on it. An XINIT given while a command is still buffered sets it"
       cleared_by: "XINIT, XZERO, XCONT, POLLXMT, WAITXMT, JXMT, JNXMT"
       cleared_on_cog_start: "A COGINIT of a cog that ran leaves it as it was. Clear it with an instruction from cleared_by before waiting on or testing it."
     - event: 11
       name: "streamer finished"
-      set_by: "The streamer running out of commands. After XSTOP do not wait for it: see language/pasm2/jxfi.yaml"
+      set_by: "The streamer running out of commands. After XSTOP, or after any other XINIT with a count of 0, do not wait for it: see language/pasm2/jxfi.yaml"
       cleared_by: "XINIT, XZERO, XCONT, POLLXFI, WAITXFI, JXFI, JNXFI"
       cleared_on_cog_start: "A COGINIT of a cog that ran leaves it as it was. Clear it with an instruction from cleared_by before waiting on or testing it."
     - event: 12
@@ -163,7 +163,7 @@ event_clearing:
       cleared_on_cog_start: "Cleared"
 
 event_selectors:
-  across_restart: "A SETSEn setting can survive COGSTOP and COGINIT: a program that uses an SE event, or relies on one being off, writes its own SETSEn at start (SETSEn #0 disables one)."
+  across_restart: "A SETSEn setting can survive COGSTOP and COGINIT: a program that uses an SE event writes its own SETSEn at start. SETSEn #0 is not off: it selects this cog's reads of LUT address $1FC."
   SE1:
     configuration: "SETSE1 instruction"
 
@@ -176,7 +176,7 @@ event_selectors:
   SE4:
     configuration: "SETSE4 instruction"
 
-  source: "EF-288 (SETSE1 setting kept across a restart)"
+  source: "EF-288 (SETSE1 setting kept across a restart); SETSEn #0: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), EVENTS, SETSEn D/# configuration values (%000_00_00AA)"
 
 instructions:
   - instruction: "SETSE1"
@@ -288,8 +288,8 @@ instructions:
         C=1, Z=0  ->  event set when (INB & D) != S becomes true
         C=1, Z=1  ->  event set when (INB & D) == S becomes true
       SETPAT also clears the PAT event flag. A condition already true when SETPAT
-      executes does not set it, and one that stays true does not set it again after
-      it is cleared: to act on the present pin state, read INA or INB.
+      executes does not set it, and do not count on one that stays true to set it
+      again after it is cleared: to act on the present pin state, read INA or INB.
     usage_example: |
       CMP     mask, mask WCZ  ' C := 0 (watch INA), Z := 1 (fire on ==)
       SETPAT  mask, pattern   ' Set the pattern to detect
@@ -352,7 +352,7 @@ event_configurations:
     note: "The CT-passed-CTn event flag is set when CT passes the CTn target; ADDCTn clears it. POLLCTn does not keep it clear while CT is less than 2^31 clocks past the target, so set a target with GETCT and ADDCTn before waiting on or testing the flag"
 
     setup_example: |
-      ' Setup 1ms timer event
+      ' Setup 1ms timer event (assumes a 160 MHz clock: CON _clkfreq = 160_000_000)
       GETCT   timeout
       ADDCT1  timeout, ##160_000  ' 1ms at 160MHz
       WAITCT1                     ' Wait for CT to pass CT1
@@ -365,6 +365,9 @@ programming_patterns:
       events each have their own POLL/WAIT instructions.
       Each WAITSEn waits for its own selectable event (SETSEn / WAITSEn / POLLSEn are matched by n).
     code: |
+      CON
+        _clkfreq = 160_000_000
+
       DAT     org
       ' Set up four selectable events: three pin edges and a hub lock
               SETSE1  #%001_000001     ' Pin 1 rises (positive edge)
@@ -414,6 +417,7 @@ programming_patterns:
     description: "State machine triggered by events"
     code: |
       CON
+        _clkfreq = 160_000_000
         STATE_IDLE = 0, STATE_ACTIVE = 1, STATE_DONE = 2
 
       DAT     org
@@ -475,7 +479,8 @@ programming_patterns:
       ' Wait 100us (at 160 MHz) from the start of each pass, then sample.
       ' Start the cog with PTRA = a buffer of 2 * SAMPLES longs.
       CON
-        SAMPLES = 100
+        _clkfreq = 160_000_000
+        SAMPLES  = 100
 
       DAT     org
               MOV     count, #SAMPLES
@@ -527,36 +532,42 @@ event_interrupt_mapping:
     isr3    POLLSE3
             RETI3
   
+  codes_listed: "SE event codes only; all sixteen SETINTx source codes are under critical_distinction"
   event_to_interrupt_codes:
     - code: "%0100"
       source: "SE1 event"
       interrupt: "Any (1/2/3)"
-    
+
     - code: "%0101"
       source: "SE2 event"
       interrupt: "Any (1/2/3)"
-    
+
     - code: "%0110"
       source: "SE3 event"
       interrupt: "Any (1/2/3)"
-    
+
     - code: "%0111"
       source: "SE4 event"
       interrupt: "Any (1/2/3)"
 
 usage_examples:
   - application: "button_debouncing"
-    description: "Wait for a pin rising edge, then wait 10 ms at a 160 MHz clock"
+    description: "Wait for a button to pull the pin low, then wait 10 ms at a 160 MHz clock"
     implementation: |
-      ' Wait for button press with debounce
+      ' Wait for button press with debounce. The button connects the pin to
+      ' ground; the pull-up gives the open button a defined high level.
       CON
+        _clkfreq   = 160_000_000
         BUTTON_PIN = 16
 
       DAT     org
-              SETSE1  #%001_000000 | BUTTON_PIN ' INA/INB bit of pin rises
+              WRPIN   ##P_HIGH_15K, #BUTTON_PIN ' high drive through 15k
+              DRVH    #BUTTON_PIN               ' drive high: the pull-up
+              WAITX   ##16_000                  ' let the pin settle (100us)
+              SETSE1  #%010_000000 | BUTTON_PIN ' INA/INB bit of pin falls
               WAITSE1                            ' Wait for press
               WAITX   ##1_600_000               ' 10ms debounce
-              TESTP   #BUTTON_PIN WC            ' C = pin is still high (pressed)
+              TESTP   #BUTTON_PIN WC            ' C = 0: pin is still low (pressed)
       .done   JMP     #.done                    ' use C before this; do not run off the end
 
   - application: "pulse_measurement"
@@ -585,6 +596,7 @@ usage_examples:
     implementation: |
       ' Wait for response with timeout
       CON
+        _clkfreq = 160_000_000
         DATA_PIN = 16
 
       DAT     org
@@ -618,7 +630,7 @@ performance_characteristics:
   response_latency:
     polling: "POLLxxx: 2 clocks"
     waiting: "From the start of the instruction that makes the event to the start of the instruction after the wait: WAITSE1 on a pin edge 14 clocks, WAITPAT on a pin 13, WAITATN 4, WAITXFI the command's clocks + 6"
-    interrupt: "The branch is an inserted 'CALLD IRETx,IJMPx WCZ': 4 clocks to a cog ISR, 13...20 to a hub ISR; a CT1 interrupt reaches a cog ISR 8 or 9 clocks after its target"
+    interrupt: "The branch is an inserted 'CALLD IRETx,IJMPx WCZ': 4 clocks to a cog ISR, 13...20 to a hub ISR; a CT1 interrupt reaches a cog ISR 8 or 9 clocks after its target (main code running 2-clock instructions)"
 
   simultaneous_events: "Each cog can track up to four selectable events"
   
@@ -655,9 +667,19 @@ critical_distinction:
        - Example: SETINT1 #4 = INT1 triggered by SE1 event
 
     Instructions that wait for or poll the other events:
+    - Interrupt occurred: WAITINT, POLLINT
     - Timer: WAITCT1, WAITCT2, WAITCT3, POLLCT1, POLLCT2, POLLCT3
-    - ATN: WAITATN, POLLATN
     - Pattern: WAITPAT, POLLPAT
+    - FIFO block wrap: WAITFBW, POLLFBW
+    - Streamer: WAITXMT, WAITXFI, WAITXRO, WAITXRL, POLLXMT, POLLXFI, POLLXRO, POLLXRL
+    - ATN: WAITATN, POLLATN
+    - CORDIC read with no result: POLLQMT (there is no WAITQMT)
+
+    Every event also has a branch on its flag set (Jxxx) and clear (JNxxx):
+    JINT, JCT1..JCT3, JSE1..JSE4, JPAT, JFBW, JXMT, JXFI, JXRO, JXRL, JATN,
+    JQMT and the JNxxx forms. A SETQ immediately before a WAITxxx supplies a
+    future CT target that ends the wait early; with WC, C is set if the timeout
+    occurred before the event.
 
 aliases:
   - "events"
@@ -687,7 +709,7 @@ related_topics:
     relationship: "CT comparisons are event sources"
   
   - topic: "pattern_matching"
-    relationship: "PAT instructions work with event system"
+    relationship: "The pattern event (event 8) is set when INA or INB, masked, comes to equal or differ from the SETPAT value: language/pasm2/setpat.yaml"
 
 sources:
     - "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), EVENTS"
@@ -696,6 +718,6 @@ sources:
     - "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), INTERRUPTS (interrupt branch is a CALLD IRETx,IJMPx WCZ inserted into the instruction pipeline)"
     - "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF (SETPAT), p.43"
     - "EF-099, EF-125 (COGATN with the issuing cog's own bit raises that cog's attention event, event 14, and its attention interrupt)"
-    - "EF-149, EF-216, EF-287 (flag state at cog start and across COGINIT); EF-193, EF-194 (PAT on the condition becoming true); EF-195, EF-196 (XMT)"
-    - "EF-153, EF-154 (interrupt branch); EF-204, EF-289, EF-385, EF-422 (detection and wait-release clocks); EF-383 (the CT flag is a level)"
+    - "EF-149, EF-216, EF-287 (flag state at cog start and across COGINIT); EF-193, EF-194 (PAT on the condition becoming true); EF-195, EF-196, EF-328 (XMT); EF-327, EF-375 (XFI)"
+    - "EF-153, EF-154 (interrupt branch); EF-204, EF-284, EF-289, EF-385, EF-422 (detection and wait-release clocks); EF-383 (the CT flag is a level)"
     - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, instruction groups list, p.24 (WAITSE1..4 'Wait for and clear selectable event n flag', JSE1..4 / JNSE1..4 'selectable event n flag')"

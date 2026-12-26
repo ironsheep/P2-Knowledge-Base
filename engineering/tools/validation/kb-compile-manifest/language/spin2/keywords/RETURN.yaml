@@ -11,3 +11,7 @@ blocks:
     compile: fragment
     wrap: spin2-method-result
     assumes: [result]
+  - at: description
+    fp: "f75972f8ef96d78f"
+    compile: not-code
+    reason: "YAML description prose (English sentences), not code"

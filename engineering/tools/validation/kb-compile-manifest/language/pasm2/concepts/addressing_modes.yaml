@@ -136,7 +136,7 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
   - at: special_cases.rep_block.examples[1]
-    fp: "a6b66fd4774bd9f7"
+    fp: "9ab2b9311851596f"
     compile: fragment
     wrap: pasm2-dat
     assumes: [end_label, count]

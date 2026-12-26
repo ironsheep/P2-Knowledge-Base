@@ -28,7 +28,7 @@ returns:
 
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, or time a sequence with GETCT() before and after. The instructions of an ORG..END in-line PASM block run from cog registers at their PASM2 clock counts.
 
 
 examples:
@@ -111,13 +111,10 @@ notes:
   - "Just checks running/stopped state"
 
 best_practices:
-  - "Check before stopping to avoid unnecessary operations"
   - "Test the result of a free-cog start (COGINIT/COGSPIN) with < 0 before using it as a cog number: a failed result has $F in its low four bits, so COGCHK of it returns 0 forever"
-  - "Monitor critical cogs periodically"
-  - "Use for graceful shutdown sequences"
 
 typical_patterns:
-  - pattern: "Safe cog stop"
+  - pattern: "Stop only if running"
     code: |
       IF COGCHK(n)
         COGSTOP(n)
@@ -135,9 +132,10 @@ typical_patterns:
         driver_cog := restart_driver()
 
 sources:
-  - "Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Methods (COGCHK returns -1 if running or 0; COGINIT/COGSPIN return -1 if no cog free)"
+  - "Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Methods (COGCHK returns -1 if running or 0); a failed COGINIT/COGSPIN start returns $8000_000F, test it with < 0: EF-120"
   - "Parallax Spin2 interpreter v55 (Spin2_interpreter.spin2: cogid x wc then muxc x,_FFFFFFFF; a failed start is returned as $8000_000F)"
   - "execution_model: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), hub RAM slice access; P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 interpreter v55 (bytecode stream)"
+  - "in-line PASM: Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG..END code is copied into cog registers and run there); clock counts: P2 Instructions v35 - Rev B/C Silicon"
 
 see_also:
   - "language/spin2/methods/cogid.yaml"

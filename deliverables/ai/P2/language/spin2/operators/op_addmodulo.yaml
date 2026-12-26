@@ -22,7 +22,7 @@ term_form: "x +// y"
 assign_form: "var +//= y   (PUB/PRI only, priority 17)"
 block_usage: "Term in all blocks; assignment form in PUB/PRI only"
 
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators; modulus 0 at run time: EF-089; constant modulus 0: PNut-TS 1.55.13 compile"
 
 aliases:
   - "+//"
@@ -33,10 +33,9 @@ aliases:
   - "wrap-around index"
 
 overview: |
-  The `+//` operator returns the remainder of an unsigned division. Its usual role
-  is the wrap step of circular arithmetic -- add first, then take the remainder --
-  which makes it the natural tool for ring-buffer indices and wrap-around counters.
-  The addition in those idioms is written explicitly; `+//` supplies only the wrap.
+  The `+//` operator returns the remainder of an unsigned division. In
+  `(index + 1) +// size` the addition is written explicitly; `+//` supplies the
+  remainder, 0 to size-1, so the index wraps back to 0.
 
 syntax:
   format: "result := value +// modulus"
@@ -49,8 +48,9 @@ operation:
   description: |
     The unsigned remainder of value divided by modulus (both operands treated as
     unsigned 32-bit values). Result ranges from 0 to (modulus - 1).
-    Gives the same result as value // modulus only while both operands are below
-    $8000_0000 (// is the SIGNED remainder).
+    Gives the same result as value // modulus while both operands are below
+    $8000_0000; with bit 31 set in either, the two can differ (// is the SIGNED
+    remainder).
 
   formula: "result = value MOD modulus (unsigned)"
 
@@ -88,22 +88,19 @@ examples:
       distance := (head - tail + BUFFER_SIZE) +// BUFFER_SIZE
 
   queue_management:
-    description: Circular queue push operation
+    description: Circular queue pop, matching addByte above (same head, tail and buffer)
     code: |
-      PRI rxCheckInternal(portHandle) : nChar
-        nChar := NO_CHAR
-        if rxTailIdx[portHandle] <> rxHeadIdx[portHandle]
-          ' Increment with modulo
-          rxHeadIdx[portHandle] := (rxHeadIdx[portHandle] + 1) +// BUF_SIZE
-          ' Read from new head position
-          nChar := BYTE[pRxBuf[portHandle]][rxHeadIdx[portHandle]]
+      PUB takeByte() : ok, data
+        if head <> tail
+          data := buffer[head]            ' read, then advance
+          head := (head + 1) +// 32
+          ok := true
 
 common_patterns:
   buffer_sizes:
     - "Power of 2 not required (unlike & mask method) for the wrap step (index + 1) +// size"
     - "That wrap step works for any size: +// 30, +// 100, etc."
     - "A subtraction that can go below 0 needs size added first: (head - tail) +// 30 gives 13 when head - tail is -3, not 27"
-    - "Typically used with constants for clarity"
     
   typical_usage:
     - Circular buffer index management
@@ -132,11 +129,6 @@ comparison_with_alternatives:
       ' Using +// operator
       index := (index + 1) +// BUFFER_SIZE    ' One line, same result
 
-best_practices:
-  - Use parentheses for clarity with complex expressions
-  - Define buffer sizes as constants
-  - Remember result range is 0 to (modulus-1)
-  - Consider using for all circular arithmetic
 related_operators:
   - "//": Signed remainder (modulo) -- the signed counterpart of this operator
   - "+/": Unsigned divide quotient
@@ -145,9 +137,7 @@ related_operators:
 notes:
   - Works with any modulus value, not only powers of two
   - Result range is 0 to (modulus - 1)
-  - "Modulus 0: x +// 0 does not trap -- it returns x unchanged, every time (x +//= 0 the same)."
-  - The worked patterns above come from production driver code; they are usage
-    examples, not a Parallax statement about the operator
+  - "Modulus 0 held in a variable: x +// y does not trap -- it returns x unchanged, every time (x +//= y the same). A constant expression with a literal 0 modulus does not compile."
   - "Unsigned means a negative left operand is read as a large positive number: -3 +// 30 is 13, while -3 // 30 is -3"
 
 related:

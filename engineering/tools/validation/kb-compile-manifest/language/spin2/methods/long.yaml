@@ -19,3 +19,8 @@ blocks:
     compile: fragment
     wrap: spin2-method
     assumes: [calculate()->1/1]
+  - at: examples[4].code
+    fp: "b575937591251567"
+    compile: fragment
+    wrap: spin2-method
+    assumes: [p]

@@ -3,9 +3,5 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: solution_families.families[0].snippet
-    fp: "d0c0a89be028e174"
+    fp: "456c17c75950677b"
     compile: program
-  - at: the_reframe.body
-    fp: "d2620cddf81db3a0"
-    compile: not-code
-    reason: "YAML description prose (English sentences), not code"

@@ -5,7 +5,7 @@ description: |
 
 when_use:
   - "Data streaming between cogs"
-  - "UART/SPI/I2C communication"
+  - "Buffering bytes for a UART, SPI or I2C driver (the driver is your code)"
   - "Lock-free single producer, single consumer"
 
 quick_reference:
@@ -34,7 +34,7 @@ quick_reference:
       count := (head - tail) & BUFFER_MASK
 
 resources:
-  memory: "256+ bytes typical"
+  memory: "264 bytes as written (256-byte buffer and two longs)"
   cogs: 0
 
 anti_patterns:

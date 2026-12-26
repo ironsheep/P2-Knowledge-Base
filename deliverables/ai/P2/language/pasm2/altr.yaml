@@ -19,7 +19,7 @@ usage_notes: |
   The change is made in the pipeline only; code is not altered and the values do not persist.
   If the next instruction is skipped: under SKIP the alteration is lost; under SKIPF in cog execution it passes to the next instruction that executes. Skip ALTR and its target together, and give them the same IF_ condition.
   SETQ / SETQ2 does not affect ALTx instructions: the Q value passes through to the next instruction.
-  An ALTx between SETQ/SETQ2 and a block RDLONG/WRLONG/WMLONG with PTRx: every long moves, but PTRx steps only by the plain expression (+4 for ptra++), not past the block. Use ptra or ptra++ there and advance PTRx yourself: for a block of n longs add (n-1)*4 more after ptra++, or n*4 with plain ptra.
+  An ALTx between SETQ/SETQ2 and a block RDLONG/WRLONG/WMLONG with PTRx: every long moves, but PTRx steps only by the plain expression (+4 for ptra++), not past the block. With ptra++ there, an ADD of (n-1)*4 to the pointer after the transfer leaves it at the end of the n-long block; with plain ptra the ADD is n*4.
   An ALTx with an immediate #S (including the one-operand form, which assembles as #0) between an AUGS and the instruction the AUGS is for also uses the AUGS value, and the AUGS still applies to its target: give that ALTx a register S.
 timing:
   cycles: 2
@@ -50,5 +50,19 @@ documentation_level: comprehensive
 last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'
 oneliner: Alter Result register address of next instruction
+examples:
+- name: Keep Both Operands
+  description: Send a sum to a third register
+  code: |
+    ' a and b stay unchanged; the sum goes to results + idx
+    add_keep
+            mov     idx, #2
+            altr    idx, #results       ' next result is written to results + 2
+            add     a, b                ' results + 2 = a + b
+            ret
+    a       long    3
+    b       long    4
+    idx     res     1
+    results res     4
 related:
 - architecture/silicon_errata.yaml

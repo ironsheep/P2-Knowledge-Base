@@ -1,28 +1,33 @@
 pattern_id: "few_objects"
 description: |
-  A small composition of coordinated objects — shown as a SHAPE example.
-  The object COUNT does not drive the design; composition depth and resource
-  ownership do (see note). See language/spin2/concepts/object_archetypes.yaml for archetype templates.
+  A composition of two child objects — shown as a SHAPE example.
+  See language/spin2/concepts/object_archetypes.yaml for archetype templates.
 
 when_use:
-  - "2-3 coordinated components"
+  - "Two child objects coordinated by main()"
   - "Minimal inter-object communication"
   - "Display + sensor combinations"
 
 implementation: |
+  ' The child objects are not supplied. Each needs:
+  '   display.init()               set up the display
+  '   display.show_value(v)        show one number
+  '   sensor.start() : ok          start the sensor; false if it could not
+  '   sensor.read_temp() : t       latest reading
   OBJ
     display : "p2_oled_driver"
     sensor  : "p2_temp_sensor"
 
   PUB main()
     display.init()
-    sensor.start()
+    if not sensor.start()
+      repeat                       ' no sensor: stay here, or report it
     repeat
       display.show_value(sensor.read_temp())
 
 resources:
-  dependencies: "2-3"
-  cogs: "1-3 typical"
+  dependencies: "2"
+  cogs: "depends on the drivers (the P2 has 8)"
 
 combines_with:
   - "state_machine"
@@ -31,14 +36,12 @@ combines_with:
 related:
   - language/spin2/concepts/object_archetypes.yaml
 
-status: "retagged"
 note: >
-  Object COUNT is not a design driver — two objects with a deep ownership
-  hierarchy can be harder to reason about than several flat peers. What
-  matters is composition DEPTH and which object OWNS which resource. Derive
-  the cut with the decomposition method and Force 1 (resource ownership);
-  treat this entry as a shape example, not a selection-by-count rule.
+  This entry is a shape example. For how to divide a program into objects,
+  see the two entries under see_also.
 
 see_also:
-  - "The generative decomposition method (don't select by object count): p2kbArchDecompositionMethod"
+  - "The generative decomposition method: p2kbArchDecompositionMethod"
   - "Force 1 — resource ownership (which object owns which resource): p2kbArchResourceOwnership"
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, OBJ, PUB|PRI methods; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), overview (8 cogs)"

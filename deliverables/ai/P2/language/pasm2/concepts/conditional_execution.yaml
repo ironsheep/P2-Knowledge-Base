@@ -24,7 +24,8 @@ fundamental_concept: |
 
   NOP, the all-zero word, cannot carry a condition or _RET_.
   When an instruction's condition evaluates to false, the instruction still takes
-  2 clock cycles but affects no flags or registers.
+  2 clock cycles but affects no flags or registers (except BRK: a false
+  condition does not stop its breakpoint, see language/pasm2/brk.yaml).
 
 flag_system:
   c_flag:
@@ -198,10 +199,11 @@ ret_prefix_rule:
     executes. A return is then performed if that instruction did not branch:
     the return pops stack[19:0] into PC, with no C/Z context restore.
     If the instruction did branch, the branch stands and no return happens.
-    '_RET_ PUSH #M' and '_RET_ POP D' move the stack once, by the PUSH or POP
-    alone: both return to the instruction after the CALL; after the PUSH the
-    stack holds M, then the return address, then the older entries; the POP
-    writes the return address to D and leaves the stack one level lower.
+    In cog code '_RET_ PUSH #M' and '_RET_ POP D' move the stack once, by the
+    PUSH or POP alone: both return to the instruction after the CALL; after the
+    PUSH the stack holds M, then the return address, then the older entries; the
+    POP writes the return address to D and leaves the stack one level lower.
+    '_RET_ PUSH #M' does the same in hub code.
   on_branching_instructions: |
     '_RET_ CALL #target' assembles, with EEEE=%0000 in the instruction word, and
     the CALL pushes the address of the next instruction and jumps, as a plain
@@ -260,7 +262,7 @@ special_patterns:
       IF_NC   JMP #.wait      ' Loop back to the TESTB above
       ' continue when ready
 
-timing_rule: "An instruction whose condition is false still takes 2 clock cycles and affects no flags or registers."
+timing_rule: "An instruction whose condition is false still takes 2 clock cycles and affects no flags or registers (except BRK, whose breakpoint a false condition does not stop)."
 
 common_mistakes:
   - mistake: "Expecting '_RET_ CALL' to call and return in one instruction"
@@ -301,3 +303,5 @@ related_concepts:
   - "language/pasm2/test.yaml"
   - "language/pasm2/concepts/special_registers.yaml"
   - "language/pasm2/concepts/cog_hub_execution.yaml"
+
+source: "A false condition does not stop a BRK: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), DEBUG INTERRUPT (the execution condition only gates the writing of the code); EF-085"

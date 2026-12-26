@@ -9,6 +9,8 @@ description: >-
   whether or not the branch is taken, unless the event sets it again.
   A COGINIT of a cog that has already run keeps the flag;
   SETSE4 clears it.
+  For a LUT write event, do not count on a JSE4 in the very next instruction after
+  this cog's own WRLUT to see it; test again later.
 
   The address (Src) can be absolute or relative. To specify an absolute address,
   Src must be a register containing a 20-bit address value. To specify a relative
@@ -30,8 +32,11 @@ flags_affected:
 syntax_variants:
 - JSE4 {#}S
 timing:
-  cycles: '2 if not taken; if taken, 4 (cog/LUT) or 13...20 (hub-exec)'
+  cycles: '2 if not taken; if taken, 4 from cog or LUT code to a cog or LUT target, 13...20 to a hub target'
   type: variable
+  source: "P2 hardware verification, EF-152, EF-153 (the target of a taken branch sets its cost; measured on JMP and CALLD); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION REPEATING (a branch within the block cancels the REP)"
+notes:
+- "A taken JSE4 inside a REP block cancels the REP."
 encoding:  # [bits|write|c|z|clocks] See language/pasm2/concepts/instruction_encoding_key.yaml
 - bits: EEEE 1011110 01I 000000111 SSSSSSSSS
   write: PC
@@ -46,9 +51,9 @@ anti_patterns:
     In Cog execution it misses its label: the offset field is added to PC as a
     positive number, so execution goes to Hub RAM at PC plus the field. In Hub
     execution it lands on its label. In Cog and LUT code use a #Label within -256
-    to +255 instructions; for a farther target, replace JSE4 by JNSE4 #past
-    followed by JMP #target, with the label past after the JMP. An IF_ condition
-    on the JSE4 goes on both lines.
+    to +255 instructions; for a farther target, JNSE4 #past followed by JMP #target,
+    with the label past after the JMP, goes to target when JSE4 #target would. An
+    IF_ condition on the JSE4 goes on both lines.
   source: "P2 hardware verification, EF-136, EF-137 (backward ##label: Cog misses, landing in hub at PC plus the field; Hub lands on the label); CP-031 (the ## S-branch assembles an AUGS word plus the instruction, an 18-bit offset field; shown for DJNZ and TJZ of the family); CP-056 (a backward ##label assembles for all 47 S-branch instructions as AUGS plus the instruction with an 18-bit field that counts longs, -303 for this distance; a register Src assembles with no AUGS for DJNZ, TJS and JINT, assembled only, not run on the board); Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, JSE1/2/3/4 / JNSE1/2/3/4, p.94 (##Label given as a 20-bit signed offset, -524288 to +524287)"
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, JSE1/2/3/4 / JNSE1/2/3/4, p.94"
 sources:
@@ -57,8 +62,9 @@ sources:
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, JSE1/2/3/4 / JNSE1/2/3/4, p.94 (encoding row 000000111, write PC, clocks 2 or 4 / 2 or 13-20, footnote 1; selectable event 4 flag; absolute address in a register of 20 bits, #Label 9-bit signed offset -256 to +255 instructions, offsets relative to the instruction following, in whole instructions in cog/LUT mode and times 4 in hub mode; the manual's text gives the ## offset as 20-bit)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (Jxxx/JNxxx: the event-occurred flag is cleared whether or not a branch occurs, unless set again by the event sensor; JSE4/JNSE4 jump if the selectable-event-4 event flag is set/clear), Selectable Events (SEn is set whenever the configured event occurs; the events are established by SETSEn; cleared on matched POLLSEn / WAITSEn / JSEn / JNSEn and when the matched SETSEn is called); instruction encoding listing (EEEE 1011110 01I 000000111 SSSSSSSSS JSE4 S/#rel9)"
   - "CP-031, shown for DJNZ and TJZ of the same S-branch family (the 9-bit S field is in instructions in cog and times four in hub; the ## S-branch assembles an AUGS word plus the instruction, an 18-bit offset field)"
-  - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, p.31, Clocks column ('# or #' is not branching / branching) and p.50, AUGS (a ## operand costs 2 extra clocks)"
+  - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, p.31, Clocks column ('# or #' is not branching / branching) and p.51, AUGS (a ## operand costs 2 extra clocks)"
   - "EF-149 (COGINIT of a cog that has run keeps the flag)"
+  - "EF-289 (the later flag after a WRLUT, run on SE1)"
 documentation_level: structured
 last_updated: '2025-09-19T16:04:17.221179'
 group_membership:

@@ -110,13 +110,16 @@ usage_patterns:
 
 interrupt_protection:
   applicability: |
-    This section applies to PASM2 code with interrupts enabled.
+    This section applies to PASM2 code with interrupts enabled. The Spin2 interpreter shields
+    its own CORDIC sequences with REP; inline or PASM2 code needs its own shield when it
+    overlaps CORDIC commands, or when an interrupt routine in that cog uses the CORDIC.
   description: |
-    The 55-clock delay between queuing and retrieval creates a timing window vulnerable to
-    interrupts. For timing-critical PASM2 applications with interrupts enabled, place the
-    sequence within a REP block, which is automatically shielded from interrupts, including
-    non-stallable debug interrupts. A pending interrupt is allowed to branch once REP is no
-    longer active and the other branch conditions are met.
+    Interrupts must not be enabled while CORDIC commands are overlapped: the interrupt
+    service routine can take enough clocks that one or more results are overwritten before
+    they are read. The protection examples below use a REP block, which is automatically
+    shielded from interrupts, including non-stallable debug interrupts. A pending interrupt
+    is allowed to branch once REP is no longer active and the other branch conditions are
+    met.
 
   basic_protection:
     description: Protect a single CORDIC operation
@@ -140,7 +143,8 @@ interrupt_protection:
       _ret_ MOV output, value       ' REP exits at _ret_
 
   when_needed:
-    - "Interrupts must not be enabled while overlapping CORDIC commands: the interrupt service routine can steal enough clocks that one or more results are overwritten before they are read"
+    - "Interrupts are enabled and the code overlaps CORDIC commands"
+    - "Interrupts are enabled and an interrupt routine in that cog uses the CORDIC"
 
 result_retrieval:
   blocking_behavior: |
@@ -155,6 +159,8 @@ timing_considerations:
   - Each COG gets CORDIC access every 8 clocks (hub rotation)
   - GETQX/GETQY will stall if called too early
   - Multiple COGs share the CORDIC; each cog's active CORDIC instructions and forthcoming results are completely isolated from each other, as well as from other cogs, and each result must be retrieved on time or else it is overwritten by the following result, if any
+
+source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC Solver; interpreter shields: Parallax Spin2 Interpreter v55 (REP around its CORDIC sequences); interrupts during overlapped commands: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), OVERLAPPING CORDIC COMMANDS; REP shields from interrupts: the same document, INSTRUCTION REPEATING"
 
 related:
   - language/pasm2/qmul.yaml

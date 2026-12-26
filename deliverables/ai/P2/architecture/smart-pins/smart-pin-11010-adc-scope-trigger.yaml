@@ -40,7 +40,7 @@ registers:
 flags:
   in_flag: "Raised on trigger (after arming); the 'armed' state is then cancelled"
   a_input: "The incoming ADC bit: on each clock it is shifted into a tap string and the weighted tap bits are summed to produce the sample"
-  b_input: "The B input has no role in this mode: the sample is computed from the incoming ADC bit, and the A and B trigger values are X fields."
+  b_input: "The sample is computed from the incoming ADC bit; the trigger values named A and B are X fields."
 
 code_examples:
   - title: "Basic Triggered Capture"
@@ -59,10 +59,19 @@ code_examples:
         repeat
           akpin(adc_pin)                         ' Drop an IN left high by a trigger during the printing
           ' Wait for trigger event
-          repeat until pinread(adc_pin)
+          repeat until pinread(adc_pin)          ' never ends if the samples never arm and then trigger
 
           captured_value := rdpin(adc_pin) & $FF ' The current 8-bit sample, read after the trigger (rdpin() puts the armed state, C, in bit 31)
-          debug("Triggered: ", udec(captured_value))
+          debug("Triggered: ", udec_(captured_value))
+
+      ' Wait with a time limit: if wait_in(adc_pin, 1000) replaces a bare wait
+      PUB wait_in(pin, wait_ms) : ready | t
+        ' ready = FALSE if IN has not risen within wait_ms
+        t := getms()
+        repeat until pinread(pin)
+          if getms() - t >= wait_ms
+            return FALSE
+        ready := TRUE
 
       DAT
       ' PASM2 example - triggered acquisition
@@ -73,7 +82,7 @@ code_examples:
         dirh    #adc_pin                         ' Enable smart pin
       .loop
         testp   #adc_pin wc                      ' IN into C (IN is raised on the trigger)
-        if_nc   jmp #.loop                       ' Wait for the trigger
+        if_nc   jmp #.loop                       ' Wait for the trigger: never ends if the samples never arm and then trigger
         rdpin   sample, #adc_pin                 ' Read 8-bit sample
         ' Process triggered sample...
         jmp     #.loop
@@ -106,8 +115,8 @@ code_examples:
 
           akpin(adc_pin)                         ' Drop an IN left high by a trigger during the printing
           ' Wait for trigger
-          repeat until pinread(adc_pin)
-          
+          repeat until pinread(adc_pin)          ' never ends if the samples never arm and then trigger
+
           ' Capture waveform after trigger
           repeat i from 0 to buffer_size-1
             waveform_buffer[i] := rdpin(adc_pin) & $FF   ' 8-bit sample; bit 31 of rdpin() is the armed state
@@ -118,7 +127,7 @@ code_examples:
       
       PRI debug_waveform() | i
         repeat i from 0 to buffer_size-1
-          debug("Sample ", udec(i), ": ", udec(waveform_buffer[i]))
+          debug("Sample ", udec_(i), ": ", udec_(waveform_buffer[i]))
 
 related_modes:
   - "Mode %11000: ADC internal clock - continuous sampling"
@@ -145,6 +154,7 @@ sources:
   - "notes (ADC input mode needed): EF-231"
   - "notes (A and B inside the range the pin reads with P_ADC_1X): EF-231"
   - "Spin2 RDPIN()/RQPIN() bit 31: Parallax Propeller 2 Spin2 Language Documentation v55, smart pin methods (RDPIN (Pin) : Zval, Zval[31] = C flag from RDPIN, other bits are RDPIN data; RQPIN the same)"
+  - "code_examples (a wait on IN with no time limit; wait_in): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%11010: triggering raises the IN signal); GETMS and debug() underscore formatter: Parallax Propeller 2 Spin2 Language Documentation v55"
 
 power_domain:
   fact: "VIO_{x}_{y} and GIO_{x}_{y} are the power and ground for smart pins x through y; smart pins are powered in groups of 4. Each smart pin has its own ADC with VIO/GIO calibration (P_ADC_VIO, P_ADC_GIO) and is externally powered in blocks of 4 for a clean analog Vdd reference. Calibrate each pin with its own GIO and VIO readings."

@@ -108,7 +108,7 @@ when_to_use:
     - "Checking if value exists in a set"
     - "Value validation"
     - "Character classification"
-    - "Finding position of value in small list"
+    - "Finding the position of a value in a list"
   use_lookdownz_instead:
     - "Need 0-based index for array access"
     - "Working with 0-based enums"

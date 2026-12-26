@@ -19,6 +19,10 @@ implementation: |
   generates an IF_<opposite> SKIP #1 instruction before the BRK instruction
   that implements DEBUG, because a condition on BRK does not stop the break.
 
+clock_requirement:
+  rule: "A DEBUG build needs a clock of at least 10 MHz from a crystal or external input, not RCFAST or RCSLOW."
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG"
+
 limitations:
   - "In an interrupt service routine skipping does not work, so the condition does not hold a DEBUG back. There, jump around an unconditional DEBUG on the opposite condition. For if_c: if_nc jmp #.past, then DEBUG(...), then the label .past"
   - "A conditional DEBUG is two instructions (SKIP and BRK) in a -d build and none without -d: never count it by hand in a REP #count or a #$+n branch; use REP @label and labels"
@@ -45,7 +49,7 @@ examples:
 
       check_zero      cmp     value, #0       wz      ' Set Z if value is zero
               if_z    DEBUG("Value is zero")
-              if_nz   DEBUG("Value is non-zero: ", uhex(value))
+              if_nz   DEBUG("Value is non-zero: ", uhex_(value))
                       ret
 
       value           long    0
@@ -74,7 +78,7 @@ examples:
                       nop
 
                       sub     count, #1       wz      ' Z set when done
-              if_nz   DEBUG("Iterations left: ", udec(count))
+              if_nz   DEBUG("Iterations left: ", udec_(count))
               if_nz   jmp     #.loop
               if_z    DEBUG("Loop complete")
                       ret
@@ -88,7 +92,7 @@ examples:
 
       process         rdlong  result, ptra            ' Read result
                       test    result, ##$8000_0000 wz ' Check error bit
-              if_nz   DEBUG("ERROR: result = ", uhex(result))
+              if_nz   DEBUG("ERROR: result = ", uhex_(result))
                       cmp     result, #0      wz
               if_z    DEBUG("Warning: zero result")
                       ret
@@ -108,7 +112,7 @@ generated_code: |
 
 notes:
   - "Available in v50+ compilers - no version directive required"
-  - "_RET_ before DEBUG is allowed (no SKIP generated) and the return executes"
+  - "_RET_ before DEBUG is allowed (no SKIP generated); the return executes only in a -d build. Under PNut-TS, without -d or with DEBUG_DISABLE the whole line, _RET_ and condition included, emits nothing, so never make it a routine's only return"
   - "A DEBUG whose condition is false is not free: the SKIP executes and the skipped BRK still takes 2 clocks"
 
 documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55 (PASM DEBUG conditions: opposite-condition SKIP before the BRK; version 50); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION SKIPPING (skipping only in main code)"

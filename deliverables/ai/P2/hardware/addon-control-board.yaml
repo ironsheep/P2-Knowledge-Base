@@ -2,7 +2,6 @@ component: P2 Eval Control Add-on Board
 part_number: "64006A"
 series: "P2 Eval Add-on Boards (#64006)"
 manufacturer: "Parallax Inc."
-status: "active_production"
 p2kb_key: "p2kbHwAddonControlBoard"
 category: addon
 aliases:
@@ -56,19 +55,19 @@ signal_map:
     - offset: 4
       signal: "Tactile push switch 0"
       direction: in
-      notes: "470 ohm series resistor; active high (pressed = high). Hold the pin low with a weak drive (WRPIN P_LOW_15K, then PINLOW so DIR is high) so an unpressed switch reads 0; software debounce."
+      notes: "470 ohm series resistor; active high (pressed = high). Hold the pin low with a weak drive (WRPIN P_LOW_15K, then PINLOW so DIR is high) so an unpressed switch reads 0. Debounce in software."
     - offset: 5
       signal: "Tactile push switch 1"
       direction: in
-      notes: "470 ohm series resistor; active high (pressed = high). Weak low drive as on offset 4; software debounce."
+      notes: "470 ohm series resistor; active high (pressed = high). Weak low drive and software debounce as on offset 4."
     - offset: 6
       signal: "Tactile push switch 2"
       direction: in
-      notes: "470 ohm series resistor; active high (pressed = high). Weak low drive as on offset 4; software debounce."
+      notes: "470 ohm series resistor; active high (pressed = high). Weak low drive and software debounce as on offset 4."
     - offset: 7
       signal: "Tactile push switch 3"
       direction: in
-      notes: "470 ohm series resistor; active high (pressed = high). Weak low drive as on offset 4; software debounce."
+      notes: "470 ohm series resistor; active high (pressed = high). Weak low drive and software debounce as on offset 4."
 
 # Physical placement differs from pin order; the offsets above are the electrical truth.
 physical_layout:
@@ -77,13 +76,14 @@ physical_layout:
   leds: "Offsets 3 and 2 along the top, 1 and 0 along the bottom (left to right)"
 
 specifications:
-  source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Control Add-on Board (#64006A), p.2, and the shared connector / compatibility / mounting facts, p.1. Host VIO rail: Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, Key Specifications (\"VIO power supplies: 3.3 V up to 300 mA per 8 I/O pins\"), p.2"
+  source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Control Add-on Board (#64006A), p.2, and the shared connector / compatibility / mounting facts, p.1. Host VIO rail: Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, Key Specifications (\"VIO power supplies: 3.3 V up to 300 mA per 8 I/O pins\"), p.2; #64029 as a host: P2 Edge Breakout Board (#64029) v1.0 03/01/2023, Parallax Add-on Boards, p.3"
   requires_host: true
   io_pins_used: 8
   compatible_hosts:
     - "P2 Eval Board (64000)"
     - "P2 Edge Module Breadboard (64020)"
     - "P2 Edge Mini Breakout Board (64019) with P2 Edge Module"
+    - "P2 Edge Breakout Board (64029) with P2 Edge Module"
   electrical:
     supply_voltage: "3.3V from host"
   physical:
@@ -99,6 +99,7 @@ protocol_constraints:
     notes: "Use PWM for LED brightness."
 
 code_patterns:
+  source: "led_off: Parallax Propeller 2 Spin2 Language Documentation v55, Pin and Smart Pin methods (PINCLEAR: DIR=0, then WRPIN=0; PINLOW); Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES (PWM modes override OUT)"
   spin2:
     initialization: |
       PUB init_control_board(base_pin)
@@ -111,6 +112,10 @@ code_patterns:
       PUB led_on(base_pin, led_num)
         PINCLEAR(base_pin + led_num)     ' leave PWM mode, if led_pwm set it
         PINHIGH(base_pin + led_num)
+
+      PUB led_off(base_pin, led_num)
+        PINCLEAR(base_pin + led_num)     ' leave PWM mode first: PINLOW alone leaves PWM running
+        PINLOW(base_pin + led_num)
 
       PUB led_pwm(base_pin, led_num, brightness)
         ' brightness: 0 (off) to 255 (always on)
@@ -173,7 +178,6 @@ compatibility:
     edge_carriers: "Compatible with 2x6 headers"
 
 educational:
-  complexity_level: "beginner_friendly"
   concepts_taught:
     - "Digital I/O control"
     - "Button debouncing techniques"

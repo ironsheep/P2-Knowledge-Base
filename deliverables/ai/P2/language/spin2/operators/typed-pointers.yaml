@@ -158,6 +158,7 @@ pointer_arithmetic:
 
 common_patterns:
   array_traversal: |
+    ' buffer: your byte array of 256
     PUB clearBuffer() | ^BYTE ptr
       [ptr] := @buffer
       repeat 256
@@ -197,13 +198,14 @@ common_patterns:
     PUB traverseList() | ^node current
       [current] := [head]
       repeat while [current] <> 0
-        processNode([current])
+        processNode([current])     ' your method
         [current] := current.nxt
 
   pointer_table_workaround: |
     ' Pointers cannot be arrays, but LONG arrays can store raw addresses:
     VAR
       LONG ptrTable[10]
+      BYTE buffer0[32], buffer1[32]
     PUB example() | ^BYTE ptr
       ptrTable[0] := @buffer0
       ptrTable[1] := @buffer1
@@ -239,6 +241,7 @@ gotchas:
     example: |
       VAR
         LONG ptrTable[10]         ' Array of raw addresses
+        BYTE buffer0[32]
       PUB example() | ^BYTE ptr
         ptrTable[0] := @buffer0
         [ptr] := ptrTable[0]      ' Point the typed pointer at the stored address
@@ -247,13 +250,13 @@ notes:
   - "^structName needs {Spin2_v45} or later before any code; ^BYTE, ^WORD, ^LONG, @ and BYTE[]/WORD[]/LONG[] need no directive"
   - "A typed pointer steps by the size of the type it points to"
   - "Pointers themselves cannot be arrays: ^BYTE ptr[10] is invalid"
-  - "Initialize pointers before use to avoid accessing invalid memory"
+  - "A VAR, result or local pointer starts at 0: until it is given an address it points at hub address $00000"
   - "[ptr]++ advances the POINTER; ptr++ increments the pointed-to variable"
   - "ptr += v modifies the pointed-to variable in place"
   - "In PUB/PRI parameter and result lists every name is a long unless it carries ^BYTE, ^WORD, ^LONG or ^StructName, which makes that one name a pointer, or a STRUCT name, which makes it a structure of up to 15 longs passed by value"
   - "Use [pVar] := obj.method() bracket notation when receiving a struct pointer from a method, in any object"
 
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, VAR Blocks (pointer variables); CP-084 (^BYTE, ^WORD and ^LONG with no version directive; the 15-long limit)"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, VAR Blocks (pointer variables); CP-084 (^BYTE, ^WORD and ^LONG with no version directive; the 15-long limit); Parallax Propeller 2 Spin2 Language Documentation v55, VAR Blocks (variables are initialized to zero at run time) and PUB and PRI Blocks (results and local variables are initialized to zero on method entry)"
 
 related:
   - language/spin2/methods/byte.yaml

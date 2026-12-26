@@ -114,6 +114,6 @@ see_also:
   - "Conditional compilation"
   - "Symbol absence testing"
 
-source: "Parallax Spin2 Documentation v55, version history, v48 entry (directives); CP-065 and the PNut-TS v1.55.13 Preprocessor page (order of branches, Undefined symbol)"
+source: "Parallax Spin2 Documentation v55, version history, v48 entry (directives); PNut-TS v1.55.13 Preprocessor page (order of branches); CP-065 (Undefined symbol; a bare name declares a constant)"
 
 oneliner: "Else-if branch when preprocessor symbol is NOT defined (v48+)"

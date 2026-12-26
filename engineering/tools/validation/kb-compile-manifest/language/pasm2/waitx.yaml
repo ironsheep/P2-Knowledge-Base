@@ -16,7 +16,5 @@ blocks:
     wrap: pasm2-dat
     assumes: [pwm_pin, high_time, low_time]
   - at: examples[3].code
-    fp: "f09a14dc7c807297"
-    compile: fragment
-    wrap: pasm2-dat
-    assumes: [button_pin]
+    fp: "c6049449f35a3e11"
+    compile: program

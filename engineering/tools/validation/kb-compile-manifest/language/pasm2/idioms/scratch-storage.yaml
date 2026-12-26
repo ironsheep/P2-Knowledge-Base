@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: idioms[0].examples[0]
-    fp: "5e358bc81b581556"
+    fp: "d550f6fc612d42bb"
     compile: fragment
     wrap: pasm2-dat
     assumes: [s, v, stop]

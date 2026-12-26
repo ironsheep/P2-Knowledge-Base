@@ -17,9 +17,9 @@ description: >-
   cleared by XINIT, XZERO, XCONT, POLLXFI, WAITXFI, JXFI and JNXFI.
   Without a SETQ this wait can hang. A perpetual ($FFFF) command with nothing
   buffered does not run out. XSTOP (XINIT #0,#0) differs: after it stops a running
-  command the flag reads set, and on an idle streamer it raises none, so do not wait
-  for XFI after XSTOP. Do not wait for XFI after any other XINIT with a count of 0
-  either.
+  command the flag reads set, but on an idle streamer do not count on it to set the
+  flag, so do not wait for XFI after XSTOP or after any other XINIT with a count
+  of 0.
   A COGINIT of a cog that has already run keeps the flag; XINIT, XZERO or XCONT
   clears it (for XSTOP, see above).
 result: Waits for the streamer-finished event, clears the flag, and resumes. With a prior SETQ and the WC, WZ or WCZ effect, C and/or Z are set if the timeout occurred before the event.
@@ -46,7 +46,7 @@ sources:
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, WAITXFI, p.143 (Result line, WC / WZ / WCZ parameter, encoding row 000011011 / 000100100, write none, C and Z Timeout Abort, 2+ clocks, Related list, wait-then-clear explanation, SETQ timeout, C and Z set if a timeout occurred before the event and cleared if the event occurred before the timeout, pipeline stalled during a wait, set condition and clearing list)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (WAITxxx waits for the event flag and then clears it unless it is set again by the event sensor; a SETQ right before supplies a future CT target that ends the wait prematurely, and with WAITxxx WC, C is set if the timeout occurred before the event and otherwise cleared; POLLXFI / WAITXFI event flag: cleared on XINIT / XZERO / XCONT, set whenever the streamer runs out of commands, also cleared on POLLXFI / WAITXFI / JXFI / JNXFI), and instruction encoding listing (EEEE 1101011 CZ0 000011011 000100100 WAITXFI {WC/WZ/WCZ})"
   - "EF-020 (SETQ plus WAITSEx releases on whichever of event and timeout comes first and reports it in C, and with no SETQ a WCZ wait clears C and Z; the ledger states the mechanism is shared by the wait family)"
-  - "EF-327 (XSTOP of a running command raises XFI; of an idle streamer, none), EF-375 (count-0 XINIT on an idle streamer raises no XFI), EF-149 (COGINIT keeps the flag); perpetual commands: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER"
+  - "EF-327 (XSTOP of a running 1000-rollover command left XFI set; of an idle streamer XFI read clear), EF-375 (count-0 XINIT on an idle streamer raised no XFI within about 2,000 clocks), EF-149 (COGINIT keeps the flag); perpetual commands: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER"
 documentation_level: comprehensive
 last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'

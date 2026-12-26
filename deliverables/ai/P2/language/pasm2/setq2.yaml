@@ -16,19 +16,22 @@ description: >-
   SETQ2 + RDLONG reads hub longs into LUT; SETQ2 + WRLONG/WMLONG writes LUT longs to hub.
   The D (RDLONG) or D-source (WRLONG, WMLONG) operand is the first LUT address.
 
-  Put SETQ2 directly before the block transfer (an ALTx, or the AUGS or AUGD that ## adds,
-  may come between).
+  Put SETQ2 directly before the block transfer: with any other instruction between, do
+  not count on a block transfer. An ALTx, or the AUGS or AUGD that ## adds, keeps the
+  block but breaks the PTRx step. In inline PASM or CALLed code in a Spin2 cog, SETQ2 may load LUT $000..$00F
+  only (the Spin2 interpreter occupies LUT $010..$1FF): the examples that load 512 or 128
+  longs at LUT 0 are for a PASM2 cog.
 flags_affected:
   C: No effect
   Z: No effect
 silicon_errata:
   block_transfer_ptrx_delta:
-    description: "An ALTx, AUGS or AUGD between SETQ2 and a block RDLONG/WRLONG/WMLONG that uses a PTRx expression cancels the block-size handling of that expression: every long still transfers, but PTRx moves only by the plain expression's amount (+4 for ptra++, +12 for ptra++[3]), not n*4; after an ALTD a ++PTRx or --PTRx form starts one long from PTRx. Keep SETQ2 adjacent to the transfer; a ## operand on the transfer itself counts too, so then use plain PTRA/PTRB and add the block size to the pointer afterwards. Full detail: language/pasm2/concepts/setq_block_ops.yaml."
+    description: "An ALTx, AUGS or AUGD between SETQ2 and a block RDLONG/WRLONG/WMLONG that uses a PTRx expression cancels the block-size handling of that expression: every long still transfers, but PTRx moves only by the plain expression's amount (+4 for ptra++, +12 for ptra++[3]), not n*4; after an ALTD a ++PTRx or --PTRx form starts one long from PTRx. Keep SETQ2 adjacent to the transfer; a ## operand on the transfer itself counts too; with plain PTRA/PTRB on that transfer and an ADD of the block size to the pointer afterwards, the pointer ends past the block. Full detail: language/pasm2/concepts/setq_block_ops.yaml."
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), KNOWN SILICON BUGS; EF-067, EF-133, EF-134, EF-135"
   block_read_after_no_wait_rdfast:
     description: "A SETQ2 block RDLONG started fewer than 16 clocks after a no-wait RDFAST does not reliably deliver the block. Start it 16 or more clocks after the no-wait RDFAST, or use the waiting RDFAST. Full account: language/pasm2/rdfast.yaml silicon_errata."
     source: "EF-213"
-documentation_source: "P2 Instructions v35 - Rev B/C Silicon, Sheet1 (SETQ2, RDLONG, WRLONG rows); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SETQ CONSIDERATIONS; FAST BLOCK MOVES"
+documentation_source: "P2 Instructions v35 - Rev B/C Silicon, Sheet1 (SETQ2, RDLONG, WRLONG rows); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SETQ CONSIDERATIONS; FAST BLOCK MOVES; adjacency and ALTx/AUGx between: KNOWN SILICON BUGS, FAST BLOCK MOVES, EF-067, EF-134, EF-135; Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (LUT areas)"
 documentation_level: comprehensive
 examples:
 - name: Load Waveform Table to LUT

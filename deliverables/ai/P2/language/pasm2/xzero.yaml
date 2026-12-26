@@ -24,10 +24,11 @@ oneliner: Buffer new streamer command, zeroing phase
 examples:
   - context: Horizontal sync in a 640x480 digital video driver
     code: |
+      ' at setup, for commands that drive pins:  drvl  #7<<6 + hdmi_base
       hsync           xcont   m_bs,hsync0             'horizontal sync
                       xzero   m_sn,hsync1
               _ret_   xcont   m_bv,hsync0
-    notes: The sync segment is issued with XZERO, so the phase accumulator is cleared once per line. The whole driver is in architecture/streamer/colorspace-and-dvi.yaml (dvi.example).
+    notes: The sync segment is issued with XZERO, so the phase accumulator is cleared once per line. The driver enables the pins at setup (the streamer supplies output state only, so DIR must be high). The whole driver is in architecture/streamer/colorspace-and-dvi.yaml (dvi.example).
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER, Digital Video Output (DVI/HDMI), Table 22 (the hsync subroutine)"
 waiting: >-
   The command is issued on the prior command's final NCO rollover. The XZERO
@@ -51,6 +52,7 @@ related_instructions:
   - XINIT: Issue streamer command immediately, zeroing phase
   - XSTOP: 'Stop streamer immediately (alias for XINIT #0,#0)'
 sources:
+  - "examples (DIR high for pins the streamer drives): EF-062"
   - "related_instructions (XSTOP alias for XINIT #0,#0): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER"
   - "description (clears the phase accumulator), waiting, fractional_frequency_glitch: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER (the XZERO/XCONT waiting paragraph and the XZERO paragraph, which writes the ~1/3 fraction as '%5555_5555'; the same section's SETXFRQ multiplier table gives 1/3 as '$2AAA_AAAA+1' on the scale where the D/# value is the multiplier times $8000_0000)"
   - "waiting (2 clocks into an empty buffer, wait when a command is buffered): EF-197, EF-424"

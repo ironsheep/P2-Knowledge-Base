@@ -1,29 +1,31 @@
 pattern_id: "audio_processor"
 when_use:
-  - "Sound generation/playback"
-  - "Audio signal processing"
+  - "Sound generation: a sine tone of a set length on a DAC smart pin"
 implementation: |
   CON
     SAMPLE_RATE = 44_100
-    
-  VAR
-    word audio_buffer[256]
-    
-  PUB play_tone(freq, duration) | t, phase_step, deadline
+
+  PUB play_tone(pin, freq, duration_ms) | t, phase_step
     phase_step := freq * $1_0000 / SAMPLE_RATE  ' phase increment, 16-bit brads per sample
     t := 0
-    deadline := getct()
-    repeat duration * SAMPLE_RATE / 1000
+    pinclear(pin)
+    wrpin(pin, P_DAC_990R_3V | P_DAC_DITHER_RND | P_OE)
+    wxpin(pin, clkfreq / SAMPLE_RATE)           ' sample period in clocks
+    pinhigh(pin)
+    wypin(pin, $7F80)                           ' mid level
+    ' MULDIV64 divides the 64-bit product: long durations do not overflow the multiply
+    repeat muldiv64(duration_ms, SAMPLE_RATE, 1000)
+      repeat until pinread(pin)                 ' IN rises at the end of each sample period
       ' QSIN(length, step, stepsInCircle) -> length * sin(step/stepsInCircle * 2Pi).
-      ' $1_0000 steps per circle makes t a 16-bit brad angle; +$8000 recentres the
-      ' signed result into the unsigned word the buffer holds.
-      audio_buffer[0] := QSIN($7FFF, t, $1_0000) + $8000
+      ' $1_0000 steps per circle makes t a 16-bit brad angle; the DAC takes 0..$FF00.
+      ' $7F7E, not $7F80: QSIN can be a count or so off, and a sum of -1 would clip to full scale
+      wypin(pin, qsin($7F7E, t, $1_0000) + $7F80)
       t += phase_step
-      deadline += clkfreq / SAMPLE_RATE
-      waitct(deadline)
+    pinclear(pin)
 resources:
-  pins: "1-2 DAC outputs"
-  memory: "512+ bytes buffer"
+  pins: "1 DAC output"
+  smart_pins: "DAC 16-bit dither mode"
 combines_with:
   - "buffer_management"
   - "timing_control"
+source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%00010 with DAC_MODE: sample period in X, Y[15:0] captured each period, IN raised) and SMART PINS (WYPIN acknowledges the pin); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, DAC 16-Bit With Noise Dither (values above $FF00 are clipped), p.46; amplitude $7F7E: EF-418 (QROTATE errors of just over one count); Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Methods (QSIN, MULDIV64, pin methods), Built-In Symbols for Smart Pin Configuration"

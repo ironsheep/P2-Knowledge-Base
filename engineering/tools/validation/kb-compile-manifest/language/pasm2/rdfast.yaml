@@ -3,17 +3,17 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "a724e43ac348dd53"
+    fp: "a9b9af24fe9ae66d"
     compile: fragment
     wrap: pasm2-dat
     assumes: [app_longs2, x, app_sum]
   - at: examples[1].code
-    fp: "48ae2678fb0cd4fe"
+    fp: "62e2dde6faa34713"
     compile: fragment
     wrap: pasm2-dat
     assumes: [source_addr, dest_addr, count, block_size, temp]
   - at: examples[2].code
-    fp: "21eda3a52b265972"
+    fp: "95f91b97d23a6926"
     compile: fragment
     wrap: pasm2-dat
     assumes: [data_addr, crc, count, data_length, data, bit_count]

@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: implementation
-    fp: "04c5677b344d1f77"
+    fp: "32fe260e5ab5e3c9"
     compile: fragment
     wrap: spin2-top
     assumes: [core.initialize(0), core.run(0), ui.setup(1), storage.mount(0), network.connect(0), drivers.__kbstub(0)]

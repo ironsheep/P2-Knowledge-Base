@@ -4,8 +4,7 @@ category: instruction_encoding
 description: Methods for specifying operands in PASM2 instructions
 
 overview: |
-  PASM2 provides multiple addressing modes for flexible operand specification. Understanding these modes
-  is critical for efficient code generation. Each mode has specific use cases and encoding requirements.
+  PASM2 provides multiple addressing modes for flexible operand specification.
   The operand syntax selects the mode: no prefix, #, ##, or a PTRx expression.
 
 modes:
@@ -28,7 +27,6 @@ modes:
     examples:
       - MOV dest, source      ' Register to register
       - ADD accumulator, value
-    notes: Most common mode for cog operations
 
   register_indirect:
     syntax: "PTRx"
@@ -37,7 +35,7 @@ modes:
     examples:
       - RDLONG value, PTRA    ' Read from hub[PTRA]
       - WRLONG value, PTRB    ' Write to hub[PTRB]
-    notes: "Hub memory access only. A plain register S is also a hub address for these instructions: its 20 LSBs are used as the address."
+    notes: "PTRx addresses hub memory, except in RDLUT/WRLUT, which take the same PTRx expressions as lookup RAM addresses with SCALE 1 (index and ++/-- count LUT longs; the low 9 bits are used). A plain register S is also a hub address for the hub instructions: its 20 LSBs are used as the address."
 
   indexed:
     syntax: "PTRx[index]"
@@ -102,7 +100,7 @@ modes:
     notes: Bit operations only
 
 ptr_expression_encoding:
-  applies_to: "The S/#/PTRx operand of RDBYTE, RDWORD, RDLONG, WRBYTE, WRWORD, WRLONG and WMLONG"
+  applies_to: "The S/#/PTRx operand of RDBYTE, RDWORD, RDLONG, WRBYTE, WRWORD, WRLONG and WMLONG; RDLUT and WRLUT take the same PTRx forms, as lookup RAM addresses, with SCALE 1"
   hub_address_operands:
     - "$000..$1FF: a register whose 20 LSBs are used as the hub address"
     - "#$00..$FF: an 8-bit immediate hub address"
@@ -119,7 +117,7 @@ ptr_expression_encoding:
     INDEX6: "-32..+31 for non-updating offsets; IIIIII uses %100000..%111111 for -32..-1 and %000000..%011111 for 0..31"
     INDEX: "1..16 for the ++ and -- forms; NNNNN uses %00001..%01111 for 1..15 and %00000 for 16"
     nnnnn: "-INDEX: %10000..%11111 for -16..-1"
-    SCALE: "1 for RDBYTE/WRBYTE, 2 for RDWORD/WRWORD, 4 for RDLONG/WRLONG/WMLONG"
+    SCALE: "1 for RDBYTE/WRBYTE, 2 for RDWORD/WRWORD, 4 for RDLONG/WRLONG/WMLONG, 1 for RDLUT/WRLUT"
   forms:
     - {bits: "100000000", form: "PTRA", meaning: "use PTRA"}
     - {bits: "110000000", form: "PTRB", meaning: "use PTRB"}
@@ -152,7 +150,7 @@ ptr_expression_encoding:
     encoded_examples:
       - "ptra[##1000] assembles the 20-bit index word $8003E8"
       - "ptra++[##1000] assembles the 20-bit index word $B003E8"
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), RANDOM ACCESS INTERFACE (the five ways to express a hub address; PTRx expressions without AUGS; PTRx expressions with AUGS); the S values and the two index words above are what the assembler emits (CP-032, pnut-ts v1.55.10)"
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), RANDOM ACCESS INTERFACE (the five ways to express a hub address; PTRx expressions without AUGS; PTRx expressions with AUGS); the S values and the two index words above are what the assembler emits (CP-032, pnut-ts v1.55.10); RDLUT/WRLUT with PTRx expressions, scale 1: the same document, list of changes (RDLUT/WRLUT can now handle PTRx expressions); EF-118, EF-174"
 
 special_cases:
   altx_modified:
@@ -174,7 +172,7 @@ special_cases:
     description: REP repeats instructions without branching delays in cog/LUT memory
     examples:
       - "REP #4, #10           ' Repeat next 4 instructions 10 times"
-      - "REP @end_label, count ' Repeat until end_label, count times"
+      - "REP @end_label, count ' Repeat until end_label, count times; a count of 0 repeats without end"
     notes: Not addressing per se, but affects instruction flow
 
 encoding_selection:

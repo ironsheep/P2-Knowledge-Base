@@ -116,8 +116,8 @@ examples:
       
       PUB main()
         my_reading := sens.get_reading()
-        debug("Value: ", sdec(my_reading.value))
-        debug("Status: ", uhex(my_reading.status))
+        debug("Value: ", sdec_(my_reading.value))
+        debug("Status: ", uhex_(my_reading.status))
     description: "Structure import: object.struct_t names a structure the child object defines"
 
   - code: |
@@ -241,7 +241,7 @@ notes:
   - "A member with no type is a LONG, even after a typed one: STRUCT s(BYTE x, y) makes y a LONG (5 bytes). Write BYTE x, BYTE y"
   - "Members are packed in declaration order with no padding or alignment: in STRUCT s(BYTE a, LONG b), b is at offset 1, and array elements follow each other every SIZEOF(s) bytes"
   - "Structures can be nested to any depth; define the inner STRUCT before the one that uses it"
-  - "A structure is limited to $FFFF bytes; PNut-TS compiles a larger one without an error, so check big array members yourself"
+  - "A structure is limited to $FFFF bytes; PNut-TS compiles a larger one without an error"
   - "Copy (a := b) and swap (a :=: b) work on structures of any size; passing by value, returning by value and multi-long assignment stop at 15 longs. Pass a larger structure as a pointer: PUB method(^structName p), called with method(@structVar)"
   - "structName[address][index].member with a variable index does not compile (PNut-TS); use a pointer, [p] := address then p[index].member"
   - "Use [pVar] := obj.method() bracket notation when receiving a struct pointer from a method, in any object"

@@ -79,19 +79,20 @@ idioms:
         altd index, #base_reg       ' next instr's D = (base_reg + index) & $1FF
         mov 0-0, value              ' executes as: mov base_reg+index, value
     context: |
-      Prefer ALT* when the modification is per-instruction and one-shot, and in
-      LUT or hub code. Prefer SETD/SETS when the same cog-register instruction
-      will execute many times with the modified field (so the patch cost
-      amortizes). ALTx alters the next instruction whatever it is, so keep them
-      adjacent, and give the instruction after an ALTx no ## operand: the
-      assembler puts an AUGS or AUGD between the two.
+      SETD and SETS write a register, so one patch stays and serves every later
+      execution of an instruction that runs from cog registers. ALTx changes the
+      next instruction in the pipeline without changing the stored code, works
+      in LUT and hub code, and is executed again for each use. ALTx alters the
+      next instruction whatever it is, so keep them adjacent, and give the
+      instruction after an ALTx no ## operand: the assembler puts an AUGS or
+      AUGD between the two.
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), REGISTER INDIRECTION (ALTx substitutes into the next instruction within the pipeline and does not affect the program code; SETS/SETD/SETR patch cog-register code)"
     related_instructions:
       - language/pasm2/altd.yaml
       - language/pasm2/alts.yaml
       - language/pasm2/altr.yaml
 
 caveats:
-  - "Self-modifying code is hard to debug — comments naming each patched field are essential"
   - "SETS, SETD and SETR write a register, so they patch only an instruction that runs from cog registers. For code running from LUT or hub RAM use ALTx"
   - "Two instructions must run between the write and the patched instruction; this includes a patch near the end of a loop whose next pass runs the patched instruction"
 

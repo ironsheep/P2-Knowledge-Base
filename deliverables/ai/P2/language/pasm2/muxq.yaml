@@ -41,7 +41,8 @@ examples:
     ' write the pins selected by Q
             SETQ    maskRgb12        ' load Q bit w/ RGB[12] mask
             MUXQ    OUTA, reg_value  ' copy the reg_value bits selected by the 1 bits of Q into OUTA
-  source: "OBEX 2850 (ISP HUB75 Matrix Driver), isp_hub75_rgb3bit.spin2 (example code, not a Parallax document); the MUXQ behaviour in the comment: P2 Instructions v35 - Rev B/C Silicon, MUXQ row"
+            or      dira, maskRgb12  ' OUT reaches a pin only once its DIR bit is set
+  source: "OBEX 2850 (ISP HUB75 Matrix Driver), isp_hub75_rgb3bit.spin2 (example code, not a Parallax document); the MUXQ behaviour in the comment: P2 Instructions v35 - Rev B/C Silicon, MUXQ row; the DIR line: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (an I/O pin's output enable is controlled by its DIR bit)"
 - name: Masked Bit Update
   description: Update specific bits without affecting others
   code: |
@@ -77,6 +78,7 @@ examples:
     ' Update LED states on multiple pins
             setq    led_mask         ' Which LEDs to update
             muxq    outa, led_states ' Update LED pins
+            or      dira, led_mask   ' make the LED pins outputs
 
     ' data, placed outside the executed path
     led_mask   long   %00001111_00000000_00000000_00000000  ' LEDs on pins 24-27

@@ -12,9 +12,9 @@ description: |
 
 # Top-level summary
 rom_facts:
-  source: "Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, OVERVIEW (Specifications table, ROM row), p.9; Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, FEATURES (16KB boot ROM), p.2, and Hub RAM, p.16"
+  source: "Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, OVERVIEW (Specifications table, ROM row), p.9; Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, FEATURES (16KB boot ROM), p.2, and Hub RAM, p.16; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB RAM (write protection of the last 16KB) and DEBUG INTERRUPT"
   total_size: "16 KB"
-  hub_copy: "On startup the ROM is cached into the last 16 KB of hub RAM, which is addressable at $FC000..$FFFFF as well as at its normal range. That RAM is writable unless the program write-protects it, and it is the same 16 KB that debug interrupts use (architecture/hub.yaml)."
+  hub_copy: "On startup the ROM is cached into the last 16 KB of hub RAM, which is addressable at $FC000..$FFFFF as well as at its normal range. That RAM is writable unless the program write-protects it, as DEBUG does; it is then visible only at $FC000..$FFFFF and $7C000..$7FFFF reads 0. It is the same 16 KB that debug interrupts use (architecture/hub.yaml)."
 
 # ROM residents
 residents:

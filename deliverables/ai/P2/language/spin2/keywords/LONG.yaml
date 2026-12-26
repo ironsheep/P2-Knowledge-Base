@@ -74,7 +74,7 @@ examples:
 notes:
   - "Size: 32 bits (4 bytes)"
   - "Unsigned range: 0 to 4,294,967,295; signed range: -2,147,483,648 to +2,147,483,647"
-  - "LONG is the implicit default type — omitting a type specifier means LONG"
+  - "LONG is the implicit default type — omitting a type specifier means LONG, except in DAT (language/spin2/concepts/type-propagation.yaml)"
   - "All pointers are LONG-sized regardless of what they point to"
   - "Aim a ^LONG pointer with brackets: [ptr] := @var. Without them, ptr := @var writes the long the pointer already points to"
   - "LONG struct members may carry named bitfields (bits 0..31), and a STRUCT may contain a single nameless LONG member. See language/spin2/concepts/struct-bitfields.yaml"

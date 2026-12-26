@@ -139,8 +139,8 @@ control_keywords:
     
   - keyword: "QUIT level / NEXT level"
     syntax: "QUIT level   |   NEXT level"
-    description: "Exit (QUIT) or continue (NEXT) an OUTER loop. The level counts outward, 1-15: 1 = the first enclosing loop, and exiting it also escapes the loops nested inside. Bare QUIT/NEXT acts on the current loop. PNut-TS refuses a level beyond the nesting. Introduced in v52."
-    source: "CP-069; Parallax Propeller 2 Spin2 Language Documentation v55, Spin2 Version History (v52)"
+    description: "Exit (QUIT) or continue (NEXT) an OUTER loop. The level counts outward, 1-15: 1 = the first enclosing loop, and exiting it also escapes the loops nested inside. Bare QUIT/NEXT acts on the current loop. PNut-TS refuses a level beyond the nesting. Introduced in v52; PNut-TS compiles a level with no version directive."
+    source: "CP-069; Parallax Propeller 2 Spin2 Language Documentation v55, Spin2 Version History (v52); compile check (no directive)"
     example: |
       REPEAT x FROM 0 TO 9          ' outer loop
         REPEAT y FROM 0 TO 9        ' inner loop (current)
@@ -150,7 +150,11 @@ control_keywords:
 special_behaviors:
   - behavior: "zero_count"
     description: "A plain REPEAT 0 skips the loop entirely; REPEAT 0 WITH i does not (see count_with_var)"
-    
+
+  - behavior: "unsigned_count"
+    description: "A plain REPEAT count is an unsigned 32-bit number and only 0 skips the loop: REPEAT -1 runs $FFFF_FFFF passes. Guard a computed count that can go below zero"
+    source: "Parallax Spin2 Interpreter v55 (2026.05.07), REPEAT-count entry (tjz) and loop (djnz)"
+
   - behavior: "variable_scope"
     description: "The loop variable must already be declared (VAR, parameter, result or local); REPEAT does not create it. After REPEAT <variable> FROM ... TO it holds the first value past <last>: the last value used plus or minus the step (<last> +/- <step> when the step lands on <last>; FROM 0 TO 10 STEP 3 leaves 12)"
 
@@ -159,7 +163,7 @@ special_behaviors:
 
 common_patterns:
   - pattern: "delay_loop"
-    description: "Delay built from short waits (for an exact period use a WAITCT target)"
+    description: "Delay built from short waits (for an even period use a WAITCT target)"
     code: |
       REPEAT 1000
         WAITMS(1)          ' 1000 x 1 ms, plus loop time: a little over 1 second
@@ -208,13 +212,13 @@ pitfalls:
     note: "After these loops i = -1"
 
   - pitfall: "modifying_loop_variable"
-    description: "Modifying the loop variable inside a FROM..TO loop changes the loop's progress; usually a bug"
+    description: "Modifying the loop variable inside a FROM..TO loop changes the loop's progress"
     wrong: |
       REPEAT i FROM 0 TO 10
-        i += 2                   ' Don't do this!
+        i += 2                   ' changes which values the loop sees
         process(i)
     correct: |
-      ' Use WHILE for complex iteration control
+      ' In a WHILE loop only the body changes i
       i := 0
       REPEAT WHILE i <= 10
         process(i)
@@ -237,9 +241,7 @@ pitfalls:
 
 performance:
   optimization_tips:
-    - "Use REPEAT count for known iterations"
-    - "Place most likely QUIT condition first in nested IFs"
-    - "Consider unrolling small fixed loops"
+    - "REPEAT n WITH i is a smaller and faster form for counting from 0 to n-1 (n > 0)"
 
 related:
   - language/spin2/constructs/if_elseif_else.yaml
@@ -249,3 +251,5 @@ related:
   - language/spin2/methods/waitms.yaml
   - language/spin2/methods/waitus.yaml
   - language/spin2/methods/waitct.yaml
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Document Status (version table, v40: REPEAT n WITH i, the smaller and faster form; n > 0)"

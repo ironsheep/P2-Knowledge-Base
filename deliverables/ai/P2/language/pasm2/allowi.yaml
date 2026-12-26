@@ -2,7 +2,9 @@ instruction: ALLOWI
 syntax: ALLOWI
 brief_description: Allow interrupt branches
 category: Interrupt
-description: ALLOWI allows any stalled and future interrupt branches to occur; this is the default mode on cog start. ALLOWI is the complement of the STALLI instruction; critical blocks of code can be protected from interruption by beginning with STALLI and ending with ALLOWI.
+description: ALLOWI allows any stalled and future interrupt branches to occur; this is the default mode on cog start. ALLOWI is the complement of the STALLI instruction; critical blocks of code can be protected from interruption by beginning with STALLI and ending with ALLOWI. A REP block is automatically shielded from interrupts. Do not rely on STALLI to hold TRGINT2 or TRGINT3.
+sources:
+  - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SETQ CONSIDERATIONS (a REP block is shielded from interrupts); P2 Instructions v35 - Rev B/C Silicon, rows 304-306 (TRGINT1-3: regardless of STALLI mode); P2 hardware verification, EF-112 (only TRGINT1 run under STALLI)"
 result: Any stalled and future interrupt branches are allowed.
 flags_affected:
   C: No effect

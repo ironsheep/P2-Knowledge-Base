@@ -38,8 +38,8 @@ summary: |
   smart pin's dithered DAC takes a 16-bit number once per sample period, and a continuous signal
   is just the right sequence of numbers delivered on time. One shared output stage (dither mode +
   output config + P_OE, paced by the pin's IN flag) underlies five recipes chosen among by task:
-  sample playback and waveform synthesis via a DDS phase accumulator, deliberate dither-mode +
-  RC-filter choice for effective resolution, a real-time ADC->DAC passthrough, and software mixing
+  sample playback and waveform synthesis via a DDS phase accumulator, deliberate dither-mode
+  choice for effective resolution, a real-time ADC->DAC passthrough, and software mixing
   with stereo panning. The DDS phase increment, computed with the Spin2 `frac` operator
   ((x << 32) / y, here f frac sample_rate), decouples pitch from the sample rate; CORDIC
   QROTATE turns the phase into a sine in one op.
@@ -106,11 +106,12 @@ gotchas:
   - flag: pitfall
     text: "Recipe 4: the SINC2 filtering sample is the difference between successive accumulator reads, and the filter becomes accurate starting on the third sample: read and store the previous value on every sample, and discard the first two differences. DIRL does not clear the filter integrators, so the first report after a restart continues from the count the last start left. To drive the 16-bit DAC directly, leave the 256-clock differential unshifted: trim it to 27 bits (ZEROX x,#26), clamp it (FLE x,##$FF00) and WYPIN it; a steady all-ones input would otherwise give 65,536."
   - flag: hardware
-    text: "The 16-bit DAC value is the dithered 8-bit DAC output averaged over time, and in PWM dither mode a frequency of Fclock/256 is present in the output at -48dB. Put a low-pass filter on the pin that passes your signal band and attenuates Fclock/256."
+    text: "The 16-bit DAC value is the dithered 8-bit DAC output averaged over time, and in PWM dither mode a frequency of Fclock/256 is present in the output at -48dB."
   - flag: tip
-    text: "Signed sample -> DAC offset-binary is a single `add $8000`, which can give codes up to $FFFF: everything above $FF00 outputs the $FF00 level, so scale the samples to stay at or below $FF00. The sawtooth and triangle are unipolar and skip it. Volume and pan are the same op — a multiply by a weight."
+    text: "Signed sample -> DAC offset-binary is a single `add $8000`, which can give codes up to $FFFF: everything above $FF00 outputs the $FF00 level, so scale the samples to stay at or below $FF00. The sawtooth and triangle are unipolar and skip it. In Recipe 5 each voice is panned by multiplying it by a left and a right weight (0..256) and shifting right 8."
   - flag: verify
-    text: "Tier-0 known answer: a fixed code produces V=(code/65536)*Vfs, where Vfs is 3.3 V nominal for the 990 and 124 ohm types and 2.0 V nominal for the 600 and 75 ohm types; jumper the DAC pin to a P2AN001 ADC pin and it reads that voltage back — exercises the whole path with no external instruments. reSound (OBEX #2861) is a described reference ceiling, not a starting point."
+    text: "Tier-0 known answer: a fixed code produces V=(code/65536)*Vfs, where Vfs is 3.3 V nominal for the 990 and 124 ohm types and 2.0 V nominal for the 600 and 75 ohm types; jumper the DAC pin to a P2AN001 ADC pin and it reads that voltage back — exercises the whole path with no external instruments."
+    source: "DAC impedances and peak voltages: Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Mode Legend, p.24"
 
 key_parameters:
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %00010 and DAC_MODE = DAC 16-bit with pseudo-random dither and %00011 and DAC_MODE = DAC 16-bit with PWM dither; %11000 ADC sample/filter/capture, internally clocked; DAC pin-mode constants from Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Symbols for Smart Pin Configuration"
@@ -128,7 +129,7 @@ key_parameters:
   output_configs: "P_DAC_990R_3V / P_DAC_600R_2V / P_DAC_124R_3V / P_DAC_75R_2V -- the four DAC output configurations, trading drive impedance against peak voltage: 3.3 V nominal for the 990 and 124 ohm types, 2.0 V nominal for the 600 and 75 ohm types. Per-constant definitions live in language/spin2/symbols/spin2-builtin-symbols-complete.yaml."
   y_limit: "In both 16-bit dither modes (%00010 and %00011), Y[15:0] values larger than $FF00 are invalid and are clipped down to $FF00."
   sample_clock: "The period is set by WXPIN; on completion of each sample period Y[15:0] is captured for the next output value and IN is raised, so an update is coordinated with IN going high."
-  sinc2_differential: "The SINC2 filtering sample is the difference between the new and previous second-accumulator values; the filter becomes accurate starting on the third sample. Shifted right by LOG2(clocks per period)-1 it is a justified sample, which is small and must be scaled up to reach DAC full scale; unshifted, a 256-clock differential spans the DAC's range and needs only the $FF00 clamp."
+  sinc2_differential: "The SINC2 filtering sample is the difference between the new and previous second-accumulator values; the filter becomes accurate starting on the third sample. Shifted right by LOG2(clocks per period)-1 it is a justified sample, which is small and must be scaled up to reach DAC full scale; unshifted, a 256-clock differential, trimmed to 27 bits (ZEROX x,#26), spans the DAC's range and needs only the $FF00 clamp."
   adc_passthrough_config: "SINC2 filtering is X[5:4]=%01; the period is POWER(2, X[3:0]), so X[3:0]=8 gives 256 clocks, a multiple of 256 as the PWM-dither DAC's sample period requires. In filtering mode WYPIN after WXPIN can replace that period with any value in Y[13:0] up to 11,585 clocks."
   formulas: "V = code/65536 * Vfs (Vfs: 3.3 V nominal for the 990 and 124 ohm types, 2.0 V nominal for the 600 and 75 ohm types); DDS phase increment = f * 2^32 / sample_rate (f frac sample_rate). For the streamer's own NCO see frequency_formula in language/pasm2/setxfrq.yaml."
 

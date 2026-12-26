@@ -19,9 +19,9 @@ timing:
 description: |-
   Set "Y" register of smart pins S[10:6]+S[5:0]..S[5:0] to D, acknowledge smart pins. The span wraps within A/B pins.
 
-  A prior SETQ overrides S[10:6], with the low five bits of its value, only when it immediately precedes WYPIN (an ALTx, or the AUG word that ## adds, between keeps the override). With any other instruction between them, even a cancelled or skipped one, WYPIN uses its own S[10:6]. Write the SETQ directly before WYPIN.
+  A prior SETQ overrides S[10:6], with the low five bits of its value, only when it immediately precedes WYPIN (an ALTx, or the AUG word that ## adds, between keeps the override). With any other instruction between them, even one cancelled by its condition or by SKIP, WYPIN uses its own S[10:6]. Write the SETQ directly before WYPIN.
 
-  What Y does, by mode:
+  What Y does, by mode (each mode's page under architecture/smart-pins/ gives the detail, and architecture/smart_pins.yaml gives the reset and enable order):
   - Pulse/cycle (%00100) and transition (%00101) output: Y[31:0] is the pulse/transition count.
   - PWM modes (%01000..%01010): Y[15:0] is the output value captured at each frame start (base period and frame length are set by WXPIN).
   - DAC dither (%00010, %00011): Y[15:0] is the DAC output value captured at each sample period.
@@ -51,10 +51,11 @@ related_instructions:
 - RQPIN
 - AKPIN
 init_order:
-  description: 'Reset (DIRL), then setup (WRPIN and WXPIN), then enable (DIRH), then operate (WYPIN). For the pulse/cycle (%00100) and transition (%00101) output modes and asynchronous serial transmit (%11110), a WYPIN issued before the pin is enabled does not take effect. Synchronous serial transmit (%11100) in continuous mode is the reverse: write the first word (or an idle word) with WYPIN while DIR is low, then DIRH, then WYPIN the second word. A first word written after DIR rises is not sent. The first word sent is the last one written while DIR was low, even one written before a WRPIN #0 or a mode rewrite in the same reset, so write it each time you start the pin.'
+  description: 'Reset (DIRL), then setup (WRPIN and WXPIN), then enable (DIRH), then operate (WYPIN). For the pulse/cycle (%00100) and transition (%00101) output modes and asynchronous serial transmit (%11110), a WYPIN issued before the pin is enabled does not take effect. Synchronous serial transmit (%11100) in continuous mode is the reverse: write the first word (or an idle word) with WYPIN while DIR is low, then DIRH, then WYPIN the second word. A word written after DIR rises goes into the buffer behind the word the shifter already holds, and a further write made before any clock replaces it, so of two words written after DIR rises with no clock between them the first is never sent, however long the wait. The first word sent is the last one written while DIR was low, even one written before a WRPIN #0 or a mode rewrite in the same reset, so write it each time you start the pin.'
   source: "Smart pin init order: EF-261 (pulse and asynchronous transmit), EF-011 (transition), EF-090, EF-222 and EF-223 (synchronous transmit %11100 continuous); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (a first word written with WYPIN during reset primes the shifter)"
 last_updated: '2025-09-19T16:04:17.369522'
 category: Smart Pin
 oneliner: Set "Y" register of smart pins S[10:6]+S[5:0]
 related:
   - architecture/io_pin_timing.yaml
+  - architecture/smart_pins.yaml

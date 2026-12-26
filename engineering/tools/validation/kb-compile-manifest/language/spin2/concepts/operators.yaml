@@ -92,7 +92,7 @@ blocks:
     wrap: spin2-method
     assumes: [a, b]
   - at: anti_patterns[5].correct
-    fp: "caa4c9d4a24dcbcb"
+    fp: "d833ad62573444cd"
     compile: fragment
     wrap: spin2-method
     assumes: [average, a, b]
@@ -151,15 +151,15 @@ blocks:
     wrap: spin2-method
     assumes: [result, value]
   - at: anti_patterns[2].wrong
-    fp: "81813a19c61ad732"
+    fp: "6426f34b6ecc8de9"
     compile: fragment
     wrap: spin2-method
-    assumes: [addr1, addr2]
+    assumes: [pattern1, pattern2]
   - at: anti_patterns[2].correct
-    fp: "4ef35c02505d92d5"
+    fp: "dbb47a9e99b3ceb4"
     compile: fragment
     wrap: spin2-method
-    assumes: [addr1, addr2]
+    assumes: [pattern1, pattern2]
   - at: anti_patterns[3].wrong
     fp: "ffb0869d8d98c622"
     compile: fragment

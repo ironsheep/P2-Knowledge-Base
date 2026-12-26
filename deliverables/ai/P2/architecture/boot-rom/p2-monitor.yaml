@@ -14,7 +14,7 @@ description: |
   serial terminal during the boot serial window, or from TAQOZ.
 
 entry_sequence:
-  source: "Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Interactive Mode, p.65; Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, P2 Monitor, p.65, and Boot Up (Boot Pattern table), p.11; Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, HOST COMMUNICATION, p.11"
+  source: "Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Interactive Mode, p.65; Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, P2 Monitor, p.65, and Boot Up (Boot Pattern table), p.11; Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, HOST COMMUNICATION, p.11; Parallax Propeller 2 ROM Booter v33_01j, Cog init (pull-up checks on spi_di, spi_cs and spi_ck)"
   terminal_setup:
     - "Run serial terminal software (such as Parallax Serial Terminal, TeraTerm or RealTerm)"
     - "Disable character echo"
@@ -23,7 +23,7 @@ entry_sequence:
   keystrokes:
     - 'Type "> " (greater-than character + space)'
     - 'Then press Ctrl+D (0x04)'
-  timing: "Must occur during the boot serial window. A pull-up on P59 gives a 60 s window with no flash or microSD boot; with a program in flash and P59 floating the window is 100 ms; with P59 pulled down there is none (architecture/boot-rom/boot-pattern-selection.yaml)."
+  timing: "Must occur during the boot serial window. A pull-up on P59 gives a 60 s window with no flash or microSD boot; with P61 pulled up (FLASH ON), a program in flash and P59 floating, the window is 100 ms (without the P61 pull-up flash is not probed, and with no microSD card the window is 60 s); with P59 pulled down there is none (architecture/boot-rom/boot-pattern-selection.yaml)."
   prompt: '"*" — the Monitor prompt after entry'
 
 how_the_rom_recognizes_entry:
@@ -68,9 +68,9 @@ command_line:
   source: "Parallax Propeller 2 ROM Booter v33_01j, LMM Monitor (_HubMonitor, Receive String _HubRxString, Parse hex input _ParseHex)"
   line_form: "An optional hexadecimal address, then one command character, then the command's operands, ended by carriage return."
   prompt_and_echo: "The Monitor prompts with '*' and echoes what is typed. Backspace removes the previous character and is echoed as backspace, space, backspace. A carriage return is echoed with a line feed."
-  line_length: "The input buffer is 80 bytes at hub address $FC000, so do not keep data there; once 78 characters are held, further characters are ignored except backspace and carriage return."
+  line_length: "The input buffer is 80 bytes at hub address $FC000, so typed input overwrites data there; once 78 characters are held, further characters are ignored except backspace and carriage return."
   hex_values: "Digits are 0-9, a-f and A-F. Spaces before a value and underscores inside a value are skipped. The first character that is not a hex digit ends the value; it is converted to upper case and read as the command character, so command letters are not case-sensitive."
-  address_space: "In the '-' and ':' commands an address of fewer than four hex digits addresses cog register RAM ($000-$1FF) or lookup RAM ($200-$3FF); an address of four or more hex digits addresses hub RAM, so 100 and 0100 are different addresses. G ignores the digit count: it calls the value itself, so a value below $400 is a cog or lookup RAM address. Cog and lookup RAM addresses count longs; hub addresses count bytes."
+  address_space: "In the '-' and ':' commands an address of fewer than four hex digits and no larger than $3FF addresses cog register RAM ($000-$1FF) or lookup RAM ($200-$3FF) (a three-digit value above $3FF is neither: '-' lists hub RAM there and ':' writes lookup RAM); an address of four or more hex digits addresses hub RAM, so 100 and 0100 are different addresses. G ignores the digit count: it calls the value itself, so a value below $400 is a cog or lookup RAM address. Cog and lookup RAM addresses count longs; hub addresses count bytes."
   unknown_command: "An unrecognized command is answered with '?' CR LF and a new prompt."
 
 commands:

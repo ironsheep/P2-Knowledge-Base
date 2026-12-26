@@ -12,15 +12,17 @@ timing:
 description: 'Set INT1 source to D[3:0].'
 notes:
 - "First point IJMP1 ($1F4) at the ISR (MOV IJMP1,#isr), then execute SETINT1."
-- "D[3:0]: 0 = off (default), 1-3 = CT passed CT1/CT2/CT3, 4-7 = SE1-SE4, 8 = PAT pin pattern, 9 = FBW FIFO block wrap, 10 = XMT streamer took an XCONT or XZERO (an idle streamer or a lone XINIT does not set it; an XINIT given while a command is still buffered does), 11 = XFI streamer finished, 12 = XRO streamer NCO rollover, 13 = XRL streamer read LUT $1FF, 14 = ATN attention, 15 = QMT GETQX/GETQY without a CORDIC result."
-- "On an INT1 interrupt the return address and C/Z are stored in IRET1 ($1F5); return with RETI1 or RESI1. Events that arrive while the interrupt is waiting to branch or its ISR is running are ignored."
+- "D[3:0]: 0 = off (default), 1-3 = CT passed CT1/CT2/CT3, 4-7 = SE1-SE4, 8 = PAT pin pattern, 9 = FBW FIFO block wrap, 10 = XMT streamer took an XCONT or XZERO (do not count on an idle streamer or a lone XINIT to set it; an XINIT given while a command is still buffered does), 11 = XFI streamer finished, 12 = XRO streamer NCO rollover, 13 = XRL streamer read LUT $1FF, 14 = ATN attention, 15 = QMT GETQX/GETQY executed with no CORDIC result available or in progress."
+- "On an INT1 interrupt the return address and C/Z are stored in IRET1 ($1F5); return with RETI1 or RESI1. Events at the same priority level that arrive while the interrupt is waiting to branch or its ISR is running are ignored."
+- "In a cog running Spin2, an interrupt routine stays in cog registers $000..$11F. The interpreter uses PA, PB, PTRA and PTRB and reads its bytecodes through the hub FIFO, and an interrupt saves none of them: a routine that leaves PA, PB, PTRA or PTRB changed, or that uses the FIFO, changes what the interpreter is working with."
 flags_affected:
   C: No effect
   Z: No effect
-documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.157; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS; EF-195, EF-196 (what sets the XMT event)"
+documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.157; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS; EF-195, EF-196 (what sets the XMT event); notes (interrupt routine in a Spin2 cog): Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE and CALLING PASM FROM SPIN2 (interrupt code in $000..$11F); Parallax Spin2 Interpreter v55 (bytecodes read through the FIFO with RDFAST; PA, PB, PTRA and PTRB in use)"
 documentation_level: enhanced
 last_updated: '2025-09-19T16:04:17.290800'
 category: Interrupt
 oneliner: Set INT1 source to D[3:0]
 related:
   - architecture/interrupts.yaml
+  - language/spin2/registers/ijmp1.yaml

@@ -7,7 +7,7 @@ description: |
   side waits for the other, and a value that is replaced before the consumer reads it is
   dropped on purpose.
 
-  Choose the form by what acting twice on one value would do:
+  The two forms differ in whether one published value can be acted on twice:
     EVENT (a command, a recognized word): acting twice is wrong. Put the count and the
       code in ONE aligned long and store it once. A consumer that starts late acts on the
       last event published before it started, unless its start code sets
@@ -22,7 +22,7 @@ description: |
   sample or event matters); this keeps only the freshest. See the rate-adaptation
   decomposition entry for the choice rule.
 
-source: "EF-036 (publish the count after the value); EF-037 (a one-long record is published in one store); EF-389 and EF-417 (aligned hub longs are read and written whole); Parallax Propeller 2 Spin2 Language Documentation v55, VAR variables (packed in the order declared)"
+source: "EF-036 (publish the count after the value); EF-037 (a one-long record is published in one store); EF-389 and EF-417 (aligned hub longs are read and written whole); Parallax Propeller 2 Spin2 Language Documentation v55, VAR variables (packed in the order declared), Built-In Methods (COGSPIN, COGSTOP); EF-120 (COGSPIN result with no cog free)"
 
 when_use:
   - "Fast producer, slow consumer (or vice versa), and only the newest value matters"
@@ -37,6 +37,25 @@ implementation: |
     long  rangeMm                           ' READING: the latest value
     long  rangeSeq                          ' READING: advanced after each new value
     long  lastRangeSeq                      ' consumer's copy of the last count it saw
+    long  prodCog                           ' producer cog id + 1, 0 = not running
+    long  prodStack[64]                     ' size it for your sensor code
+
+  ' --- start and stop the producer cog; the consumer calls dispatchPass() in its own loop ---
+  PUB start() : ok | id
+    stop()                                  ' never two producers
+    id := cogspin(NEWCOG, producerLoop(), @prodStack)
+    if id >= 0                              ' $8000_000F (below 0) = no cog free
+      prodCog := id + 1
+      ok := true
+
+  PUB stop()
+    if prodCog
+      cogstop(prodCog - 1)
+      prodCog := 0
+
+  PRI producerLoop()                        ' readRangeMm: your method
+    repeat
+      onPing(readRangeMm())
 
   ' --- producer cog: the only writer of voiceEvent, rangeMm and rangeSeq ---
   PRI onRecognition(cmdId)                  ' cmdId is 1..255
@@ -61,7 +80,7 @@ implementation: |
 anti_patterns:
   - "A command or other act-once event published as a value long plus a separate count long -- the consumer can act on it twice; use one long."
   - "Reading the value before the count -- the consumer can record the new count with the old value and never act on the new one."
-  - "Buffering every sample when the consumer only ever uses the newest -- wastes hub memory and adds latency; use a buffer only when every sample matters."
+  - "A ring buffer where only the newest value is used -- a buffer hands values out oldest first, so the consumer reaches the newest only after the older ones."
   - "Detecting freshness from the value alone, with no count -- the same value sent twice in a row looks like one event."
   - "Two cogs publishing to the same count -- advancing it is a read and then a write, so an update can be lost. Give each producer its own longs, or a lock."
   - "Two consumers sharing one last-seen copy -- each hides events from the other; give each consumer its own."

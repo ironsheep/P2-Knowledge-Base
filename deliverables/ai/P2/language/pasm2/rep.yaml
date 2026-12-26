@@ -14,13 +14,13 @@ description: Execute next D[8:0] instructions S times. If S = 0, repeat instruct
 constraints:
   - "The instruction count is D[8:0]; it does not extend beyond 9 bits"
   - "The repeat count is S[31:0]. A #immediate S fills the 9-bit S field; ##value or a register supplies the wider count"
-  - "A count of 0 repeats the block forever (when D[8:0] is above 0): test a count held in a register before the REP"
-  - "Do not nest REP: a REP executed inside a running REP block replaces it, in cog, LUT and hub code. The inner block runs its count, the instructions around it run once, and the outer block does not repeat. Use DJNZ for the outer loop"
+  - "A count of 0 repeats the block forever (when D[8:0] is above 0), also a 0 held in a register: a TJZ on the count, to a label after the block, skips it"
+  - "Do not nest REP: a REP executed inside a running REP block replaces it, in cog, LUT and hub code. The inner block runs its count, the instructions around it run once, and the outer block does not repeat. A DJNZ loop around one REP block repeats that block"
   - "PNut-TS refuses REP with a WC, WZ or WCZ effect (\"This effect is not allowed for this instruction\")"
   - "Any taken branch within the block, CALL and RET included, cancels the REP, even a JMP to the next instruction. A conditional JMP that is not taken does not"
-  - "An interrupt event inside a REP block is held, not lost, until the block ends; then the interrupt branch is taken. Several triggers of the same interrupt inside the block give one interrupt"
+  - "An interrupt event inside a REP block is held, not lost, until the block ends; the interrupt branch is then taken once the other branch conditions are met. Several triggers of the same interrupt inside the block give one interrupt"
   - "A REP block is automatically shielded from interrupts, including non-stallable debug interrupts; a long or endless REP holds off every interrupt until it ends"
-  - "End a SKIPF or EXECF pattern (all remaining bits 0) before a REP executes. A SKIP pattern started before a REP loses one bit per instruction on every pass, so it does not repeat with the block"
+  - "End a SKIPF or EXECF pattern (all remaining bits 0) before a REP executes. In a REP block in cog/LUT code, use SKIPF only if every pattern executes the same number of instructions in the block, and give REP that count, not the length of the code (not an @label). A SKIP pattern started before a REP loses one bit per instruction on every pass, so it does not repeat with the block"
   - "In cog and LUT code REP adds no clocks per pass. In hub code it executes a hidden jump back to the top of the block: a pass over a 1-NOP block takes 16 clocks and over a 4-NOP block 24, the same as a DJNZ loop over that block"
 sources:
   - "constraints (instruction count, repeat count, branch cancel): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION REPEATING, p.20"
@@ -31,6 +31,7 @@ sources:
   - "constraints (REP inside REP): P2 hardware verification, EF-121 and EF-162 (cog, hub and LUT; inner block ending on the outer's last instruction; one-instruction inner block)"
   - "constraints (skip patterns): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION SKIPPING; P2 hardware verification, EF-164"
   - "constraints (clocks per pass): P2 hardware verification, EF-151"
+  - "constraints (TJZ skips a zero count): P2 Instructions v35 - Rev B/C Silicon, Sheet1, TJZ row (Test D and jump to S if D is zero)"
 extended_counts:
   - "##reps (the S operand) emits an AUGS prefix for a 32-bit iteration count; S[31:0] may also come from a register"
   - "The D instruction count stays 9 bits (D[8:0]); only the S repeat count extends to 32 bits"

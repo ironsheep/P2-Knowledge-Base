@@ -19,7 +19,7 @@ usage_notes: |
   The change is made in the pipeline only; code is not altered and the values do not persist.
   If the next instruction is skipped: under SKIP the alteration is lost; under SKIPF in cog execution it passes to the next instruction that executes. Skip ALTS and its target together, and give them the same IF_ condition.
   SETQ / SETQ2 does not affect ALTx instructions: the Q value passes through to the next instruction.
-  An ALTx between SETQ/SETQ2 and a block RDLONG/WRLONG/WMLONG with PTRx: every long moves, but PTRx steps only by the plain expression (+4 for ptra++), not past the block. Use ptra or ptra++ there and advance PTRx yourself: for a block of n longs add (n-1)*4 more after ptra++, or n*4 with plain ptra.
+  An ALTx between SETQ/SETQ2 and a block RDLONG/WRLONG/WMLONG with PTRx: every long moves, but PTRx steps only by the plain expression (+4 for ptra++), not past the block. With ptra++ there, an ADD of (n-1)*4 to the pointer after the transfer leaves it at the end of the n-long block; with plain ptra the ADD is n*4.
   An ALTx with an immediate #S (including the one-operand form, which assembles as #0) between an AUGS and the instruction the AUGS is for also uses the AUGS value, and the AUGS still applies to its target: give that ALTx a register S.
 timing:
   cycles: 2
@@ -60,7 +60,7 @@ examples:
     mov     rxd, 0-0            '' 0-0 gets replaced with rxpin[portctr]
 
 
-    '' Where:
+    '' Where (portctr, rxpin and rxd are yours to declare):
 
     '' portctr = index (0-7)
 
@@ -78,7 +78,9 @@ examples:
     \ rxd, #31        wc  ' test for -1 (unused)\nif_nc   call    #rx_service\n  \
     \      \n        testb   txd, #31        wc\nif_nc   call    #tx_service\n   \
     \     \n        ' Next port\n        incmod  portctr, #7     ' 0..7, then 0 again\n        jmp \
-    \    #loop\n"
+    \    #loop\n\nrx_service      ret     ' your code\ntx_service      ret     ' your code\n\
+    portctr long    0\nrxpin   long    8, 10, -1[6]     ' one pin per port, -1 = unused\n\
+    txpin   long    9, 11, -1[6]\nrxd     res     1\ntxd     res     1\n"
 - name: Configuration Array Access
   description: Access configuration parameters by index
   code: ''' Get buffer pointer for port
@@ -98,6 +100,21 @@ examples:
     '' Read head index from hub
 
     rdlong  head_idx, head_ptr
+
+    ret
+
+
+    portctr    long 0
+
+    p_rxbuf    long 0[8]
+
+    p_rxhead   long 0[8]
+
+    buffer_ptr res  1
+
+    head_ptr   res  1
+
+    head_idx   res  1
 
     '
 related:

@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "a2d4a146851524a1"
+    fp: "fdedd74fd3481590"
     compile: fragment
     wrap: spin2-method
     assumes: [start_ms, elapsed]
@@ -13,7 +13,7 @@ blocks:
     wrap: spin2-method
     assumes: [start_ms, check_condition()->1/0]
   - at: examples[2].code
-    fp: "77abd3967c84bbc0"
+    fp: "1f4aea34488cba1e"
     compile: fragment
     wrap: spin2-method
     assumes: [ms, seconds, minutes, hours]

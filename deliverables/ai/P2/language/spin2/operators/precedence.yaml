@@ -11,9 +11,9 @@ precedence_table:
     type: "Var-modify / Address"
     note: "Pre/post inc-dec, random, post-clear/set, address-of; the postfix forms var!, var!! are also priority 1. All PUB/PRI only. The assignment forms of the unary operators (-= != !!= ABS= ENCOD= DECOD= BMASK= ONES= SQRT= QLOG= QEXP=) are priority 1 as well"
   - level: 2
-    operators: ["!", "-", "-.", "ABS", "FABS", "ENCOD", "DECOD", "BMASK", "ONES", "SQRT", "FSQRT", "QLOG", "QEXP"]
+    operators: ["!", "-", "-.", "ABS", "FABS", "ENCOD", "DECOD", "BMASK", "ONES", "SQRT", "FSQRT", "QLOG", "QEXP", "LOG2", "LOG10", "LOG", "EXP2", "EXP10", "EXP"]
     type: "Unary"
-    note: "Single operand operations"
+    note: "Single operand operations. LOG2, LOG10, LOG, EXP2, EXP10 and EXP (need {Spin2_v51}) bind as unary operators, tighter than *. and +.; parenthesize an expression argument"
   - level: 3
     operators: [">>", "<<", "SAR", "ROR", "ROL", "REV", "ZEROX", "SIGNX"]
     type: "Shift/Rotate"
@@ -69,7 +69,7 @@ precedence_table:
   - level: 17
     operators: [":=", "=", "+=", "-=", "*=", "/=", "//=", "+/=", "+//=", "#>=", "<#=", "&=", "|=", "^=", ">>=", "<<=", "SAR=", "ROR=", "ROL=", "REV=", "ZEROX=", "SIGNX=", "SCA=", "SCAS=", "FRAC=", "ADDBITS=", "ADDPINS=", "&&=", "^^=", "||="]
     type: "Assignment"
-    note: "Lowest priority. := and the compound forms are PUB/PRI only; = is the CON equate. Write the logical compound assignments as &&=, ||= and ^^="
+    note: "Lowest priority. := and the compound forms are PUB/PRI only; = is the CON equate. Write the logical compound assignments as &&=, ||= and ^^=; PNut-TS also accepts AND=, OR= and XOR= as spellings of &&=, ||= and ^^=, compiling to the same bytes"
 
 examples:
   - code: "x := a + b * c"
@@ -94,7 +94,7 @@ notes:
   - "&, ^ and | bind tighter than * and +, unlike C: 2 * 6 & 3 is 2 * (6 & 3) = 4"
   - "Use parentheses to override default precedence"
 
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators; CP-081 (one level groups left to right; & binds tighter than *)"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators; CP-081 (one level groups left to right; & binds tighter than *); LOG and EXP operator binding and the AND=, OR=, XOR= spellings: PNut-TS 1.55.13 compile"
 
 related:
   - language/spin2/concepts/operators.yaml

@@ -9,7 +9,7 @@ description: |
   including bitfields. Field pointers encode both the address and the bit
   range, so FIELD[] can read or write just those bits.
   
-  This is distinct from the @ operator which returns only an address.
+  This is distinct from the @ operator, which returns a hub address or a method pointer.
   ^@ creates a compound value that includes address AND bit position information.
 
 syntax:
@@ -27,8 +27,8 @@ why_use_caret_at:
   cog_registers:
     description: |
       The @ operator is NOT allowed with COG registers (DIRA, INA, OUTA, etc.).
-      You MUST use ^@ to access COG registers.
-    example: "fieldPtr := ^@DIRA.[15..0]  ' Correct way to access DIRA bits"
+      To get a pointer to a cog register, use ^@.
+    example: "fieldPtr := ^@DIRA.[15..0]  ' Field pointer to DIRA bits 15..0"
     error_if_using_at: "@register is not allowed, use ^@ to get field pointer"
     
   bitfields:
@@ -144,7 +144,7 @@ when_to_use:
     - "Get address of a variable: @myVar"
     - "Get address of array element: @array[i]"
     - "Get address of structure member: @struct.member"
-    - "Get address of method: @myMethod"
+    - "Get method pointer: @myMethod"
   use_caret_at:
     - "Get field pointer for COG register: ^@DIRA.[15..0]"
     - "Get field pointer for bitfield access: ^@myVar.[7..0]"
@@ -152,7 +152,7 @@ when_to_use:
 
 comparison_with_at:
   "@_operator":
-    returns: "Memory address only"
+    returns: "Hub address, or a method pointer for @method"
     use: "General pointer operations, BYTE[]/WORD[]/LONG[] access"
     restriction: "Cannot be used with COG registers or bitfields"
     

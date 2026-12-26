@@ -116,13 +116,13 @@ blocks:
     fp: "f6a6598edb89c812"
     compile: not-code
     reason: "indentation contrast pair written with placeholder statements (`statement1`, `statement2`, `condition`): pseudo-code for a layout rule, nothing named is a real statement. (Its claim -- the over-indented `statement2` is 'not in IF block' -- is wrong; see observation O10)"
-  - at: pitfalls[3].wrong
+  - at: alternatives[0].first_form
     fp: "b11b305889cabe52"
     compile: fragment
     wrap: spin2-method
     assumes: [a, b, c, do_something()->1/0, do_other()->1/0, do_third()->1/0, do_fourth()->1/0, handle_non_positive_a()->1/0]
-  - at: pitfalls[3].correct
-    fp: "f71bf71155313ba6"
+  - at: alternatives[0].second_form
+    fp: "84be2600750fd6ca"
     compile: fragment
     wrap: spin2-method
     assumes: [a, handle_non_positive_a()->1/0, b, c, do_third()->1/0, do_fourth()->1/0, do_something()->1/0, do_other()->1/0]

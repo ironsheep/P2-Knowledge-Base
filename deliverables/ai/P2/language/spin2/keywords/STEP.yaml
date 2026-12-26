@@ -2,7 +2,11 @@ keyword: "STEP"
 type: keyword
 category: "Control Flow"
 description: |
-  Increment value in REPEAT loop range
+  Increment value in REPEAT loop range. STEP gives the size only: its sign is
+  ignored, and the loop counts down when the TO value is below the FROM value.
+related:
+  - language/spin2/constructs/repeat.yaml
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, REPEAT (stepping by +/-delta); Parallax Spin2 Interpreter v55 (2026.05.07), REPEAT-var routines (sign-correct delta)"
 syntax: |
   REPEAT variable FROM start TO end STEP increment
     statements

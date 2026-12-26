@@ -205,7 +205,7 @@ control:
     see: language/spin2/debug-commands/pc_mouse.yaml
   source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG, IF and IFNOT table and Miscellaneous table"
 
-# MOST USEFUL PATTERNS FOR NEW USERS
+# PATTERNS
 cookbook:
   display_sensor: 'DEBUG("Sensor: ", SDEC_(reading), " units")'
   show_coordinates: 'DEBUG("X:", SDEC_(x), " Y:", SDEC_(y))'

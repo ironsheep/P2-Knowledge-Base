@@ -13,7 +13,9 @@ description: >-
   signed-overflow flag. If the WZ or WCZ effect is
   specified, the Z flag is set (1) if the result of Dest - Src is zero, or is cleared
   (0) if it is non-zero. To subtract signed, multi-long values, use SUB (not SUBS)
-  followed possibly by SUBX, and finally SUBSX.
+  followed possibly by SUBX, and finally SUBSX. Use
+  WC or WCZ on each instruction that feeds the next, and WZ or WCZ along the chain to
+  test for zero.
 result: >-
   Difference of signed Dest and signed Src is stored in Dest and optionally the C
   and Z flags are updated to the sign and zero status.
@@ -46,6 +48,7 @@ sources:
   - "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Math and Logic Instructions, p.38 (SUBS D,{#}S {WC/WZ/WCZ}, C = correct sign of (D - S), 2 clocks)"
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, SUBS, p.131 (Result line, Dest, Src and effect parameters, encoding row 0001110 CZI, write D, Z Result = 0, 2 clocks, Related list, 9-bit literal not sign-extended, Z rule, multi-long note)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), instruction encoding listing (EEEE 0001110 CZI DDDDDDDDD SSSSSSSSS SUBS D,S/# {WC/WZ/WCZ})"
+  - "description (WC or WCZ and WZ or WCZ along a multi-long chain): Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, Subtracting Two Multi-Long Values, pp.12-13; SUBX, p.132 (C and Z rules)"
 documentation_level: comprehensive
 last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'

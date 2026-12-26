@@ -7,10 +7,10 @@ encoding:
   z: —
   clocks: '3...10*'
 timing:
-  cycles: "3...10 (cog or LUT exec) / 3...20 (hub exec), +1 if the long crosses a hub long"
+  cycles: "3...10 (cog or LUT exec, with the FIFO idle) / 3...20 (hub exec), +1 if the long crosses a hub long"
   type: variable
   source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF (clocks column and its footnote '+1 if crosses hub long'), p.155"
-description: Write long in D[31:0] to hub address {#}S/PTRx. The long may be at any byte address. A prior SETQ/SETQ2 invokes a cog/LUT block transfer.
+description: Write long in D[31:0] to hub address {#}S/PTRx. The long may be at any byte address. A SETQ/SETQ2 directly before invokes a cog/LUT block transfer.
 flags_affected:
   C: No effect
   Z: No effect
@@ -18,19 +18,21 @@ block_transfer:
   note: >-
     SETQ #(n-1) directly before WRLONG writes n longs from cog registers starting at D;
     SETQ2 #(n-1) writes them from lookup RAM starting at address D. With an immediate D
-    (WRLONG #value) every long gets that value, which fills hub memory. Write the SETQ
-    directly before WRLONG (an ALTx, or the AUGS/AUGD that ## adds, between keeps the
-    block). With PTRx, the index is replaced by the block size: PTRx++ and PTRx-- move
+    (WRLONG #value) every long gets that value, which fills hub memory. Put SETQ/SETQ2
+    directly before WRLONG: with any other instruction between, do not count on a block
+    transfer. An ALTx, or the AUGS or AUGD that ## adds, keeps the block but breaks the
+    PTRx step.
+    With PTRx, the index is replaced by the block size: PTRx++ and PTRx-- move
     PTRx by n*4, ++PTRx and --PTRx start n*4 away, and PTRx alone has no offset.
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST BLOCK MOVES; EF-067, EF-131, EF-134, EF-135"
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST BLOCK MOVES; EF-067, EF-134, EF-135"
 crossing:
   note: "A long that crosses a hub long boundary (address not a multiple of 4) is written in two parts, the lower first, so it is not atomic: another cog can read it half old and half new. Keep longs shared between cogs long-aligned, or guard them with a lock."
   source: "EF-417, EF-389"
 notes:
-- "A SETQ + WRLONG block that reaches cog registers $1F8..$1FD writes the values of PTRA, PTRB, DIRA, DIRB, OUTA and OUTB. What it writes for $1FE and $1FF is not the content of INA or INB: save INA or INB with their own MOV or WRLONG."
+- "Do not use a SETQ + WRLONG block to save $1F8..$1FF; copy those registers with their own MOV or WRLONG."
 silicon_errata:
   setq_block_ptrx_delta:
-    description: "An ALTx, AUGS or AUGD between SETQ/SETQ2 and this WRLONG (including the AUGS or AUGD that a ## operand adds) cancels the block-size handling of a PTRx expression. Every long still transfers, but PTRx moves only by the plain expression's amount (+4 for ptra++, +12 for ptra++[3], +24 for ptra++[##24]), not n*4; after an ALTD a ++PTRx or --PTRx form starts one long from PTRx, not n longs. Keep SETQ directly before the transfer. If the transfer itself needs a ## operand (a ##value fill, or PTRx++[##n]), give it plain PTRA/PTRB and add the block size to the pointer afterwards, e.g. SETQ #16-1, then WRLONG ##$DEAD_BEEF,PTRA, then ADD PTRA,#64."
+    description: "An ALTx, AUGS or AUGD between SETQ/SETQ2 and this WRLONG (including the AUGS or AUGD that a ## operand adds) cancels the block-size handling of a PTRx expression. Every long still transfers, but PTRx moves only by the plain expression's amount (+4 for ptra++, +12 for ptra++[3], +24 for ptra++[##24]), not n*4; after an ALTD a ++PTRx or --PTRx form starts one long from PTRx, not n longs. Keep SETQ directly before the transfer. If the transfer itself needs a ## operand (a ##value fill, or PTRx++[##n]), with plain PTRA/PTRB instead, an ADD of the block size afterwards leaves the pointer past the block, e.g. SETQ #16-1, then WRLONG ##$DEAD_BEEF,PTRA, then ADD PTRA,#64."
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), KNOWN SILICON BUGS; EF-067, EF-133, EF-135"
   after_no_wait_rdfast:
     description: "In cog execution, started fewer than 16 clocks after a no-wait RDFAST (D[31]=1), WRLONG can complete before its write lands; if a hub read or write follows, the write is lost (the hub keeps its old long), a following read can instead return the previous hub read's long, and a second write to the same long leaves a value neither instruction wrote. Nothing flags it. Workaround: use the waiting RDFAST (D[31]=0), or start this WRLONG at least 16 clocks after the no-wait RDFAST starts (e.g. WAITX #12 directly after it). Full account: language/pasm2/rdfast.yaml silicon_errata."
@@ -65,3 +67,4 @@ related:
   - language/pasm2/wmlong.yaml
   - language/pasm2/rdfast.yaml
   - language/pasm2/concepts/setq_block_ops.yaml
+  - language/pasm2/idioms/self-modifying-code.yaml

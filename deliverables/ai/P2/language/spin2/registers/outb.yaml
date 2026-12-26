@@ -6,7 +6,8 @@ description: |
   this same cog is 1; writing OUTB alone does not drive a pin. The cogs' outputs are OR'd at the pins.
   On a pin running a smart pin mode, the smart pin can take over the output and ignore OUTB.
   P58-P63 serve the boot memory and host serial link, and on a P2-EC32MB module P40-P57 connect to the
-  PSRAM: change only the bits of your own pins, never write OUTB as a whole.
+  PSRAM: a write of the whole of OUTB sets this cog's output bit for all of P32-P63, these pins
+  included; it reaches a pin where this cog's DIRB bit is 1.
 examples:
   - "OUTB.[7..0] := led_pattern  ' write pins 32-39, leave pins 40-63 unchanged"
 address: "509"

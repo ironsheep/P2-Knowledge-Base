@@ -10,9 +10,9 @@ purpose: How the two JonnyMac objects document methods, code and PASM2
 applies_to: Projects that choose the JonnyMac comment style
 
 summary: |
-  The documentation layer of the JonnyMac conventions: a method is documented with '' lines
-  placed after its signature, written in plain English with no tags; code is commented with a
-  single apostrophe in a fixed column. The full set of conventions is in
+  The documentation layer of the JonnyMac conventions: in OBEX 2842 a method is documented with
+  '' lines placed after its signature, written in plain English with no tags; code is commented
+  with a single apostrophe, with trailing comments in column 65. The full set of conventions is in
   language/spin2/conventions/johnny-mac-documentation-style.yaml.
 
 comment_types:
@@ -23,7 +23,7 @@ comment_types:
     language: "Plain English sentences; no @param or @returns tags appear in either object"
   code_comments:
     prefix: "'"
-    placement: "Trailing, starting in column 65 (one comment in OBEX 2842 starts in column 64); mostly beginning in lowercase, no closing period"
+    placement: "Trailing comments start in column 65 (one comment in OBEX 2842 starts in column 64), mostly beginning in lowercase, with no closing period. Comments on lines of their own also occur, as in wait_for_terminal() and the obj block of jm_nec_rx_demo.spin2."
   pasm2_comments:
     prefix: "'"
     placement: "Trailing, starting in column 65, after the optional WC/WZ column (see pasm2_layout in language/spin2/conventions/johnny-mac-documentation-style.yaml)"
@@ -39,9 +39,9 @@ method_documentation_layout:
     - "ONE blank line."
     - "Body, indented two spaces."
   coverage: "Not every method is documented: lower() in OBEX 2842 and main(), setup() and wait_for_terminal() in OBEX 2824 have no documentation lines."
-  parameter_lists: "Parameters are listed with dots filling the name column ('' -- rxpin... receive pin (-1 if not used)); a value table continues on '' lines aligned under the text."
+  parameter_lists: "start() lists its parameters with dots filling the name column ('' -- rxpin... receive pin (-1 if not used)) and continues its mode values on '' lines aligned under the text; format() describes its parameters in sentences ('' -- p_str is a pointer to the format control string)."
   content_observed:
-    - "First line is a verb phrase stating the action: 'Pulls byte from receive buffer if available', 'Emit z-string at p_str', 'Wait for transmit buffer to empty'."
+    - "The first line is usually a verb phrase stating the action: 'Pulls byte from receive buffer if available', 'Emit z-string at p_str', 'Wait for transmit buffer to empty'; null() instead reads 'This is not a top-level object'."
     - "A '' -- line states a blocking behavior or a special return value: '-- will wait if buffer is empty', '-- returns -1 if buffer is empty'."
 
 example_documented_method:
@@ -68,7 +68,7 @@ example_null_method:
 declaration_comments:
   source: "OBEX 2842 (Full Duplex Serial) and OBEX 2824 (NEC RX), con and var blocks"
   rules:
-    - "Most variables of OBEX 2842 carry a short trailing comment in column 65: ' cog flag/id', ' rx smart pin', ' hub address of rxbuf'. For constants, a comment often sits on the first entry of a related group only, and self-explanatory ones (HOME, TAB, CLS, BUF_SIZE) have none."
+    - "Most variables of OBEX 2842 carry a short trailing comment in column 65: ' cog flag/id', ' rx smart pin', ' hub address of rxbuf'. For constants, a comment often sits on the first entry of a related group only; others (HOME, TAB, CLS, BUF_SIZE) have none."
     - "A pin constant carries its direction in braces after the value: IR_SENSE = 15  { I }."
     - "A block label in braces after con or dat, where there is one, names the group: con { fixed io pins }."
 

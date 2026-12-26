@@ -26,7 +26,7 @@ example: |
 
 critical_behavior:
   - "Exits loop completely (not just iteration)"
-  - "Bare QUIT exits the current loop; QUIT level exits the level-th OUTER loop (1-15)"
+  - "Bare QUIT exits the current loop; QUIT level (added in Spin2 v52; PNut-TS compiles it with no directive) exits the level-th OUTER loop (1-15)"
   - "Exiting an outer loop also escapes every loop nested inside it"
 
 common_patterns: |
@@ -55,7 +55,7 @@ sources:
 comparison:
   quit: "Exits loop entirely"
   next: "Skips to next iteration"
-  abort: "Returns from any call depth to the nearest \\method() trap; with no trap the task stops, or the cog if no other task runs in it"
+  abort: "Returns from any call depth to the nearest \\method() trap; with no trap the task stops, and the cog too if it has no other task, running or halted"
 
 related:
   - language/spin2/constructs/repeat.yaml

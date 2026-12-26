@@ -15,7 +15,7 @@ blocks:
     compile: fragment
     wrap: spin2-method
   - at: examples[3].code
-    fp: "3d96f061d688c932"
+    fp: "0f8e0c7f92fb4095"
     compile: program
   - at: examples[4].code
     fp: "ced0df9e4c0aedaa"

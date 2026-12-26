@@ -15,11 +15,12 @@ description: >-
   result: set if the result is negative and cleared if it is positive. When the sum
   overflows, C differs from bit 31 of the stored D; that difference is what TJV
   tests (D[31] != C). With WZ or WCZ, Z is set if the result is zero and cleared if
-  it is non-zero.
+  it is non-zero. A #literal is 0..511; use ##Value for a
+  negative value.
 flags_affected:
   C: With WC or WCZ, the correct sign of (D +/- S) - set if negative, cleared if positive; differs from D[31] when the sum overflows
   Z: With WZ or WCZ, set if the result equals zero, cleared if non-zero
-documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, SUMC / SUMNC, p.132"
+documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, SUMC / SUMNC, p.132; literal range 0..511: pnut-ts 1.55.13 refuses #-1 here (constant must be from 0 to 511)"
 sources:
   - "P2 Instructions v35 - Rev B/C Silicon, row 30 (SUMC D,{#}S: sum +/-S into D by C, if C = 1 then D = D - S, else D = D + S, C = correct sign of (D +/- S), Z = (result == 0); 2 clocks; write D) and row 180 (TJV: jump if D overflowed, D[31] != C, C = 'correct sign' from the last addition/subtraction)"
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, SUMC / SUMNC, p.132 (encoding table C sign of (D +/- S); C set if the result is negative, cleared if positive; Z rule); PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF (SUMC: C = correct sign of (D +/- S)); TJV, p.138 (TJV requires that C be updated to the correct sign by a previous SUMx instruction, and tests Dest[31] != C)"

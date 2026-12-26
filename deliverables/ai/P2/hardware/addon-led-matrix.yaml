@@ -2,7 +2,6 @@ component: P2 Eval LED Matrix Add-on Board
 part_number: "64006C"
 series: "P2 Eval Add-on Boards (#64006)"
 manufacturer: "Parallax Inc."
-status: "active_production"
 p2kb_key: "p2kbHwAddonLedMatrix"
 category: addon
 aliases:
@@ -150,7 +149,6 @@ compatibility:
 source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval LED Matrix Add-on Board (#64006C), pp.4-5"
 
 educational:
-  complexity_level: "intermediate"
   concepts_taught:
     - "Charlieplexing (tri-state LED multiplexing)"
     - "Persistence of vision and refresh timing"

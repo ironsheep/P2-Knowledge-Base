@@ -33,7 +33,7 @@ examples:
       do_work_stage2()
     description: "Multi-stage cog coordination"
 notes:
-  - "Blocks execution until ATN signal received"
+  - "Blocks until an ATN strobe has been received, and returns at once if one has arrived since the flag was last cleared"
   - "ATN flag is cleared after WAITATN returns"
   - "COGATN sends the signal, from another cog or from this cog itself"
   - "Each cog has its own ATN flag"

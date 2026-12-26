@@ -3,14 +3,14 @@ category: "domain_patterns"
 description: |
   Plays sound and pictures together. The audio driver counts the samples it has played, and that
   count is the clock: each picture is shown when the count reaches the picture's own time. Sound
-  is buffered well ahead, because a gap in it is heard at once.
+  is buffered ahead of the output.
 
 selection_criteria:
   use_when:
     - "Sound and pictures from storage must stay together"
     - "Data arrives in bursts and has to be buffered ahead of the output"
   avoid_when:
-    - "Sound only: use language/spin2/patterns/applications/audio_processor.yaml"
+    - "A generated sine tone, with no stored sound and no pictures: use language/spin2/patterns/applications/audio_processor.yaml"
     - "Pictures drawn by the program, with no sound track: use language/spin2/patterns/applications/animation_engine.yaml"
 
 implementation_template: |
@@ -106,13 +106,14 @@ implementation_template: |
         frame_ready := false                  ' shown or skipped: load the next one
 
 design_rules:
-  - "Size the ring for the longest wait of the storage, not the average: samples = rate x longest wait. Measure that wait with GETMS on the real card."
-  - "If reading one picture takes longer than the ring lasts, move media reading into its own cog."
+# computation_note: 256 ms is RING_SAMPLES / SAMPLE_RATE = 8_192 / 32_000 seconds, both constants of the template above.
+# source: Parallax Propeller 2 Spin2 Language Documentation v55, Timing Methods (GETMS returns milliseconds)
+  - "If one call to media.read_audio() or media.read_frame() takes longer than the samples in the ring last (samples / SAMPLE_RATE seconds; a full ring of 8_192 at 32_000 is 256 ms), the ring empties and the sound has a gap. GETMS before and after a call measures it."
   - "If the pictures run longer than the sound, add silence to the sound track; this template stops when the sound ends."
   - "Count the cogs: the main program, the audio driver and the video driver use three of the 8."
 
 anti_patterns:
-  - "Timing pictures with GETMS and sound with its own sample timer -- two clocks drift apart over a long track. Use one, the sample count."
+  - "Timing pictures with GETMS instead of the sample count -- played() does not count while the ring is empty, so after a gap in the sound the pictures are ahead of it by the length of the gap."
   - "REPEAT WHILE NOT audio_full AND NOT video_full to fill two buffers -- it stops when the first one is full, with the other still short. Fill each by its own test."
   - "Stopping when the file has no more sound data -- the ring still holds the end of the track. Stop when the played count reaches the written count."
 

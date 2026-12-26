@@ -16,7 +16,7 @@ blocks:
     fp: "0f51d1d9303fc092"
     compile: program
   - at: common_patterns[0].code
-    fp: "6e2f07d3619cd5b3"
+    fp: "ef771d0c761c0c91"
     compile: fragment
     wrap: spin2-method
     assumes: [highest, pending_flags, handle_priority()->1/1]

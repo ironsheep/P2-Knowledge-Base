@@ -28,12 +28,12 @@ timing_notes: |
   The result may not have arrived yet, in which case the instruction waits for it.
   When no CORDIC result is available or in progress, the instruction takes two
   clocks, the QMT (CORDIC empty) event flag is set, and D receives the last X
-  result, which can be one left by a previous program in the same cog. Read GETQX
-  only for a result this cog's own command produced.
-read_order: "X holds only the latest result to arrive: a result not read before the next one arrives is lost. With two commands in flight, GETQX then GETQX returns the first command's X and then the second's, provided the first GETQX runs before the second result arrives; to collect both X and Y, read X and Y of the first (GETQX, GETQY) before the second result arrives, then X and Y of the second."
+  result, which can be one left by a previous program in the same cog.
+read_order: "X holds only the latest result to arrive: a result not read before the next one arrives is lost. With two commands in flight, GETQX then GETQX returns the first command's X and then the second's, provided the first GETQX runs before the second result arrives; to collect both X and Y, read X and Y of the first (GETQX, GETQY) before the second result arrives, then X and Y of the second. With interrupts enabled, an interrupt routine can steal enough clocks that a result is lost: shield the sequence (language/pasm2/concepts/cordic_solver.yaml, interrupt_protection)."
 sources:
   - "Read order: EF-115"
   - "One held result per channel: EF-178"
+  - "Interrupts during CORDIC commands: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), OVERLAPPING CORDIC COMMANDS"
   - "Empty read: EF-117, EF-179, EF-181"
 related_concepts:
 - language/pasm2/concepts/cordic_solver.yaml

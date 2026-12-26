@@ -44,20 +44,16 @@ blocks:
     fp: "7cc38a16463eb051"
     compile: program
   - at: decision_guide.scenarios[1].recommendation
-    fp: "e129397d818450d2"
-    compile: not-code
-    reason: "YAML description prose (English sentences), not code"
-  - at: decision_guide.scenarios[3].recommendation
-    fp: "1c8c8514db54eee8"
+    fp: "63cf773a8255f988"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: recommended_setups.small_project.code
-    fp: "5fae488008e9f71f"
+    fp: "7d270ee7c31dcc34"
     compile: fragment
     wrap: spin2-top
     assumes: [readSensor()->1/0]
   - at: recommended_setups.medium_project.code
-    fp: "aaaaac0f0bf501af"
+    fp: "e9cc375ef6115aa0"
     compile: fragment
     wrap: spin2-top
     assumes: [readTemp()->1/0, dutyCycle]

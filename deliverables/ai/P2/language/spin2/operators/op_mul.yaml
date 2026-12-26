@@ -5,11 +5,13 @@ description: |
   Signed multiply: `x * y`. Priority 7. To multiply floating-point values use `*.` (the
   floating-point operators treat long values as floats). In a CON block `*` takes on
   floating-point functionality when applied to floating-point constants or symbols.
+  The result is the low 32 bits of the product; to multiply and then divide through a
+  64-bit product (unsigned), use MULDIV64.
 priority: 7
 term_form: "x * y"
 assign_form: "var *= y   (PUB/PRI only, priority 17)"
 block_usage: "Term in all blocks; assignment form in PUB/PRI only"
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators and Built-In Methods (MULDIV64, unsigned); Parallax Spin2 Interpreter v55 (2026.05.07), mul_mod (QMUL, GETQX)"
 aliases:
   - "*"
   - "multiply"

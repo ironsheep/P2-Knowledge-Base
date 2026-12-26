@@ -72,8 +72,7 @@ stack_requirements:
     plus the return pointer) plus that method's parameters, results and locals, plus
     expression temporaries, plus 8 longs if the code on this stack calls TASKSPIN, TASKNEXT
     or TASKHALT on itself (the saved task context). A call used as an argument counts as
-    nested inside the call it feeds. Add margin, and confirm with the fill-pattern
-    high-water measurement (application-notes/p2an006-sizing-cog-task-stacks.yaml).
+    nested inside the call it feeds.
   how_to_settle_it: >-
     application-notes/p2an006-sizing-cog-task-stacks.yaml describes a measurement of a
     stack's high-water mark with a fill pattern, and a checking object.
@@ -112,8 +111,9 @@ top_level_stack:
     The top-level stack starts at the first long after the program's VAR space (all objects')
     and grows upward through hub RAM with no limit check; its room is the hub RAM above it
     that the program does not use for other data (with DEBUG, the debugger uses the last 16 KB
-    of hub RAM). Keep fixed-address hub buffers clear of it, and measure its high-water mark
-    (application-notes/p2an006-sizing-cog-task-stacks.yaml).
+    of hub RAM). Hub data placed at a fixed address above the VAR space is overwritten if the
+    stack grows into it (application-notes/p2an006-sizing-cog-task-stacks.yaml describes a
+    high-water measurement).
   source: "Parallax Spin2 Interpreter v55 (2026.05.07), start-up block (dbase_init, var_longs), launch_spin / launch_method, Drop anchor (drophot), callhot, returnh, build_stack (parameters copied from the caller), calloffh (results cleared) and callgo (locals cleared); Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (the debugger uses the last 16 KB of hub RAM)"
 
 stack_observability:
@@ -131,13 +131,25 @@ examples:
   - code: |
       VAR
         LONG stack[64]
-        LONG cog_id
+        LONG cog_plus_1           ' cog ID + 1; 0 = no worker
 
       PUB main()
-        cog_id := COGSPIN(NEWCOG, worker(), @stack)
-        IF cog_id < 0
-          ' Failed to start
-          
+        IF NOT start()
+          ' Failed to start: no cog was free
+        REPEAT                    ' keep this cog running
+
+      PUB start() : ok | id
+        stop()                    ' a second start() stops the first worker
+        id := COGSPIN(NEWCOG, worker(), @stack)
+        IF id >= 0
+          cog_plus_1 := id + 1
+        ok := id >= 0
+
+      PUB stop()
+        IF cog_plus_1
+          COGSTOP(cog_plus_1 - 1)
+          cog_plus_1 := 0
+
       PRI worker()
         REPEAT
           ' Do work in parallel
@@ -150,13 +162,14 @@ examples:
         LONG stack1[64], stack2[64]
         LONG sensor_data[2]        ' one long per sensor
 
-      PUB start_sensors()
-        COGSPIN(NEWCOG, read_sensor(0, @sensor_data), @stack1)
-        COGSPIN(NEWCOG, read_sensor(1, @sensor_data), @stack2)
-        
+      PUB start_sensors() : ok | id0, id1     ' call once: each call starts two more cogs
+        id0 := COGSPIN(NEWCOG, read_sensor(0, @sensor_data), @stack1)
+        id1 := COGSPIN(NEWCOG, read_sensor(1, @sensor_data), @stack2)
+        ok := (id0 >= 0) AND (id1 >= 0)       ' FALSE: a cog was not free
+
       PRI read_sensor(pin, ptr)
         REPEAT
-          LONG[ptr][pin] := read_adc(pin)
+          LONG[ptr][pin] := read_adc(pin)     ' read_adc() is your method
           WAITMS(10)
     description: "Multiple sensor readers with parameters"
     
@@ -167,18 +180,21 @@ examples:
       VAR
         LONG serial_stack[128]
         
-      PUB init()
-        ' Start serial driver in separate cog
-        COGSPIN(NEWCOG, serial.rx_handler(), @serial_stack)
+      PUB init() : ok                  ' call once: each call starts another cog
+        ' Start your serial driver object's method in a separate cog
+        ok := COGSPIN(NEWCOG, serial.rx_handler(), @serial_stack) >= 0
     description: "Start object method in new cog"
     
   - code: |
       VAR
         LONG cog_stacks[4 * 64]
 
-      PUB parallel_process() | i
+      PUB parallel_process() : ok | i       ' process_chunk() is your method
+        ' call again only after these cogs have ended: a running cog owns its stack
+        ok := TRUE
         REPEAT i FROM 0 TO 3
-          COGSPIN(NEWCOG, process_chunk(i), @cog_stacks[i * 64])
+          IF COGSPIN(NEWCOG, process_chunk(i), @cog_stacks[i * 64]) < 0
+            ok := FALSE                     ' no cog free for this chunk
     description: "Launch multiple parallel processors"
 
 method_execution:
@@ -191,12 +207,18 @@ stack_array_example:
   indexed_stack_allocation:
     description: "One stack buffer in DAT, indexed per cog"
     code: |
+      CON
+        NUM_COGS = 4
+        STACK_SIZE = 64             ' longs per cog
+
       DAT
         stacks LONG 0[NUM_COGS * STACK_SIZE]
-        
-      PUB start_cogs() | i
+
+      PUB start_cogs() : ok | i     ' call once; worker() is your method
+        ok := TRUE
         REPEAT i FROM 0 TO NUM_COGS-1
-          COGSPIN(NEWCOG, worker(i), @stacks[i * STACK_SIZE])
+          IF COGSPIN(NEWCOG, worker(i), @stacks[i * STACK_SIZE]) < 0
+            ok := FALSE             ' no cog free
 
 related_methods:
   - "COGINIT"

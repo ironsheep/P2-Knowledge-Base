@@ -49,12 +49,12 @@ returns:
 coordinate_basis_per_window:
   note: "The xpos and ypos the P2 receives are not always the coordinates the window displays next to the pointer (sample index, signal value, polar rho/theta are display only). For LOGIC, SCOPE, SCOPE_XY, FFT and MIDI they are raw window pixels: convert them yourself using the window geometry you configured."
   LOGIC: "RAW CLIENT PIXELS (the on-screen sample-index x channel-row readout is display-only)"
-  SCOPE: "RAW CLIENT PIXELS (the on-screen value/Y-inverted readout is display-only)"
-  FFT: "RAW CLIENT PIXELS (the on-screen bin/magnitude readout is display-only)"
+  SCOPE: "RAW CLIENT PIXELS (the on-screen readout, pixel offsets from the plot origin with y counted up, is display-only)"
+  FFT: "RAW CLIENT PIXELS (the on-screen readout, pixel offsets from the plot origin with y counted up, is display-only)"
   SCOPE_XY: "RAW CLIENT PIXELS (the on-screen scaled-value / polar (rho,theta) readout is display-only)"
   MIDI: "RAW CLIENT PIXELS"
-  PLOT: "pixel / DOTSIZE, following the window's axis directions; matches the on-screen readout. ORIGIN is not subtracted: after ORIGIN x0 y0, draw at (xpos - x0, ypos - y0) in cartesian mode. While y increases upward, ypos is one higher than the pixel's y at DOTSIZE 1: use ypos-1"
-  SPECTRO_BITMAP: "pixel / DOTSIZE; ypos counts up from the bottom, the reverse of the on-screen readout. For a BITMAP SET, which counts y down from the top, use h-ypos at DOTSIZE 1, or h-1-ypos limited to 0..h-1 at a larger DOTSIZE"
+  PLOT: "pixel / DOTSIZE, following the window's axis directions; matches the on-screen readout. ORIGIN is not subtracted. At DOTSIZE 1, ypos is one higher than the pixel's y while y increases upward (the default) and xpos is one higher than the pixel's x with flipx 1, so subtract 1 there: after ORIGIN x0 y0 with default axes, draw at (xpos - x0, ypos - 1 - y0)"
+  SPECTRO_BITMAP: "pixel / DOTSIZE; ypos counts up from the bottom, the reverse of the on-screen readout. For a BITMAP SET, which counts y down from the top, use h-ypos at DOTSIZE 1, or h-1-ypos limited to 0..h-1 at a larger DOTSIZE (one row high only when the pointer is on the top screen line of a magnified pixel)"
   TERM: "character column,row; outside the text area the mouse counts as outside the display"
 
 examples:

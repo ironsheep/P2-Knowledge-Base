@@ -9,35 +9,35 @@ blocks:
     fp: "c1b2999c0872a970"
     compile: program
   - at: patterns[2].code
-    fp: "0ac82968684658eb"
+    fp: "f07a4861af64d6da"
     compile: fragment
     wrap: spin2-top
     assumes: [do_start()->1/1, do_read()->1/0]
   - at: patterns[3].code
-    fp: "b229d96a192f49d8"
+    fp: "a80c7f8d14ebdd09"
     compile: fragment
     wrap: spin2-top
     assumes: [generate_item()->1/0, process_item()->1/1]
   - at: patterns[4].code
-    fp: "4883df3db30f4a6a"
+    fp: "c2d482b16df624f7"
     compile: program
   - at: anti_patterns[0].wrong
-    fp: "bbcce801cd2d6123"
+    fp: "6c4e0d03e7226cef"
     compile: fragment
     wrap: spin2-top
     assumes: [complex_method()->1/0]
   - at: anti_patterns[0].correct
-    fp: "2273a6ee803a77cb"
+    fp: "15b4bacfc6d14949"
     compile: fragment
     wrap: spin2-top
     assumes: [complex_method()->1/0]
   - at: anti_patterns[1].wrong
-    fp: "d7df74dabd464f91"
+    fp: "20dca7224f7f0536"
     compile: fragment
     wrap: spin2-top
     assumes: [worker()->1/0, stack]
   - at: anti_patterns[1].correct
-    fp: "6f696801ac0f3a69"
+    fp: "f1a2fcb0e133ef8f"
     compile: fragment
     wrap: spin2-top
     assumes: [worker()->1/0, stack]
@@ -46,7 +46,7 @@ blocks:
     compile: fragment
     wrap: spin2-top
   - at: anti_patterns[2].correct
-    fp: "4d09a7d3bff1282a"
+    fp: "60cac75daeee86fe"
     compile: program
   - at: anti_patterns[3].wrong
     fp: "65b6eb9a418fb0a1"
@@ -57,13 +57,13 @@ blocks:
     fp: "7cde8753fe272a8e"
     compile: fragment
     wrap: spin2-top
-  - at: anti_patterns[4].wrong
-    fp: "bd20d00b8efc7a8a"
+  - at: alternatives[0].first_form
+    fp: "15689a2ead73c74f"
     compile: fragment
     wrap: spin2-top
     assumes: [process_command()->1/0]
-  - at: anti_patterns[4].correct
-    fp: "6aba831ed7abe8ac"
+  - at: alternatives[0].second_form
+    fp: "47c63a918d363703"
     compile: fragment
     wrap: spin2-top
     assumes: [process_command()->1/0]

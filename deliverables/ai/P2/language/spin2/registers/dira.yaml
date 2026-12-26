@@ -5,8 +5,8 @@ description: |
   Direction register A (pins 0-31): a 1 bit lets this cog drive that pin from its OUTA bit; a 0 bit
   means this cog does not drive it. Each cog has its own DIRA and the cogs' bits are OR'd at the pins,
   so clearing a bit here does not release a pin another cog is driving. On a pin running a smart pin
-  mode, the DIR bit instead holds the smart pin in reset (0) or enables it (1). Change only the bits
-  of pins you own.
+  mode, the DIR bit instead holds the smart pin in reset (0) or enables it (1). A write of the whole
+  of DIRA sets this cog's direction bit for all of P0-P31.
 examples:
   - "DIRA.[7..0] := %1111_1111  ' Set pins 0-7 as outputs, leave pins 8-31 unchanged"
 address: "506"

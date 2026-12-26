@@ -19,7 +19,6 @@ part_number: "P2-EC"
 p2kb_key: "p2kbHwEdgeModule"
 manufacturer: "Parallax Inc."
 module_revision: "Rev D"
-status: "active_production"
 
 # =============================================================================
 # BASIC INFORMATION
@@ -40,7 +39,7 @@ basic_info:
 # KEY SPECIFICATIONS
 # =============================================================================
 specifications:
-  source: "P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Key Specifications and Features, p.2; 5. Flash Memory, p.5; Recommend and Absolute Maximum Ratings, p.11; chip_marking_note: 1. Propeller 2 P2X8C4M64P, p.3; clock_declaration: Revision History (clock source change at Rev C), p.13; Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup, p.58; Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, GENERAL PURPOSE I/O PIN EXCEPTIONS, p.69"
+  source: "P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Key Specifications and Features, p.2; 5. Flash Memory, p.5; Recommend and Absolute Maximum Ratings, p.11; five_volt_note: P2 Edge Breakout Board (#64029) v1.0 03/01/2023, 6. I/O Pin Accessory Headers (with 5V output) (I/O pins are not 5 V tolerant), pp.5-6; chip_marking_note: 1. Propeller 2 P2X8C4M64P, p.3; clock_declaration: Revision History (clock source change at Rev C), p.13; Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup, p.57; Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, GENERAL PURPOSE I/O PIN EXCEPTIONS, p.69"
   propeller_chip: "P2X8C4M64P (8 cogs, 512 KB shared hub RAM, 64 smart pins)"
   chip_marking_note: >-
     A limited number of P2 Rev C chips carry the extended part number
@@ -59,6 +58,7 @@ specifications:
     volatile: "none -- this module has no PSRAM (contrast the P2-EC32MB)"
   smart_io_pins: "64 accessible at the edge connector, 56 fully free, grouped in 8 sets of 8 I/Os"
   io_logic_voltage: "3.3 V"
+  five_volt_note: "I/O pins are 3.3 V logic and not 5 V tolerant, including on headers that carry a 5 V pin (architecture/io_pin_timing.yaml)."
   power:
     input_voltage: "On a Parallax carrier (#64019, #64020, #64029), feed the DC jack 5 VDC, 5.5 V maximum. On a carrier of your own: 5-16 VDC on Rev C and later, with reverse-polarity protection. On Rev A and Rev B the VIN maximum is 5.5 VDC -- see board_revisions below before applying more than 5.5 V to any module."
     input_current: "recommended minimum 100 mA; typical experimentation 500-1000 mA; maximum according to customer application"
@@ -127,8 +127,8 @@ pin_mapping:
   io_group_electrical: >-
     Every group: 3.3 V logic level, source or sink 30 mA per I/O pin. One on-board
     LDO regulator supplies 300 mA total, shared by the 8-pin group and its edge
-    connector pin Vxx. Vxx is an output: never apply a voltage to it, and never
-    join two of them.
+    connector pin Vxx. Vxx is an output: never apply a voltage to it. Each
+    group's Vxx comes from its own LDO regulator: never join two of them.
   io_groups:
     - {pins: "P0-P7",   vio_edge_pin: "V00"}
     - {pins: "P8-P15",  vio_edge_pin: "V08"}
@@ -203,7 +203,7 @@ pin_mapping:
       good quality supply of at least 5 VDC. The supply voltage MUST NOT exceed
       16 V on Rev C and later, 5.5 V on Rev A and Rev B. Recommended minimum supply
       current 100 mA, up to 3 A depending on customer code and circuit.
-    GND: "common signal and supply voltage ground; connect all edge connector GND pads to a solid ground plane"
+    GND: "common signal and supply voltage ground; connecting all edge connector GND pads to a solid ground plane on an external layer is recommended"
     NC: "Not Connected, reserved for future use; do not connect in customer designs"
 
 # =============================================================================
@@ -227,6 +227,7 @@ boot_modes:
     - {flash: "OFF",       p59_up: "OFF", p59_down: "ON",  sd_card: "fitted",     behavior: "SD card only, no serial window. If the card boot fails, shutdown."}
     - {flash: "OFF",       p59_up: "OFF", p59_down: "ON",  sd_card: "not fitted", behavior: "Shutdown at once: no serial window and no boot memory."}
   printed_reference: "the correct DIP-switch settings for microSD boot are also printed on the back of the Edge module"
+  card_boot_files: "The file names the ROM looks for and the card format it accepts: architecture/boot-rom/sd-card-boot.yaml"
 
 # =============================================================================
 # PROTOCOL CONSTRAINTS
@@ -292,7 +293,6 @@ use_cases:
     - "Multi-peripheral projects requiring full 56-pin access"
   secondary:
     - "Applications not requiring external RAM"
-    - "Cost-sensitive production designs"
     - "Projects using P40-P57 for user I/O"
 
 target_applications:
@@ -403,6 +403,9 @@ availability:
 # =============================================================================
 ecosystem_position: "foundation_module"
 hardware_family: "p2_edge"
+related:
+  - architecture/boot-rom/sd-card-boot.yaml
+  - architecture/io_pin_timing.yaml
 related_modules:
   - key: "p2kbHwEdge32mbModule"
     name: "P2 Edge 32MB Module"

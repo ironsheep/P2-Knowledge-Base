@@ -13,7 +13,7 @@ blocks:
     wrap: spin2-top
     assumes: [lock_plus_1]
   - at: examples[2].code
-    fp: "be1f39b99e5f7e2d"
+    fp: "048a0bb313733d5b"
     compile: fragment
     wrap: spin2-method
     assumes: [i, num_locks, locks]

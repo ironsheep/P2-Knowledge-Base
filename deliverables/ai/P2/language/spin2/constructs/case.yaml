@@ -15,8 +15,8 @@ metadata:
     - "What's the Spin2 equivalent of switch/case?"
     - "How do I handle multiple conditions efficiently?"
 
-design_philosophy: |
-  CASE in Spin2 is more powerful than traditional switch statements:
+features: |
+  CASE in Spin2:
   - Supports ranges and multiple values per condition
   - No fall-through behavior (no break needed)
   - Can use expressions, not just constants
@@ -62,19 +62,18 @@ syntax_forms:
     description: "Uses an indexed jump table of up to 256 entries to branch straight to the matching code"
     constraints:
       - "Match values and ranges must be unique constants, all within 255 of each other"
-      - "Works best with dense integer ranges (0, 1, 2, 3...)"
+      - "With only contiguous match values and no ranges, and more than several of them, the code is smaller than a normal CASE"
       - "May compile to larger code than CASE"
     when_to_use:
       - "Command dispatch with sequential integer codes"
       - "State machine transitions"
       - "Menu selections with numeric choices"
     when_not_to_use:
-      - "Sparse value sets"
       - "Ranges spanning more than 255"
 
 special_features:
   - feature: "expression_matching"
-    description: "Can use full expressions in match conditions"
+    description: "Can use full expressions in match conditions. CASE TRUE matches only a match value of -1: comparisons give -1, but a bit mask or a pin read does not, so write (x & MASK) <> 0 and PINREAD(p) == 1"
     example: |
       CASE TRUE
         x > 100: handle_overflow()
@@ -92,7 +91,6 @@ special_features:
     
   - feature: "no_fall_through"
     description: "Each case is independent, no break needed"
-    rationale: "Prevents common bugs from forgotten breaks"
 
 why_this_matters:
   efficiency: |
@@ -104,6 +102,7 @@ common_patterns:
   - pattern: "state_machine"
     description: "Classic FSM implementation"
     code: |
+      ' CON #0, IDLE, ACTIVE, COMPLETE, ERROR
       REPEAT
         CASE state
           IDLE:
@@ -126,6 +125,7 @@ common_patterns:
   - pattern: "command_processor"
     description: "UART command handler"
     code: |
+      ' read_register, write_register, show_status, show_help, send_string: your methods
       CASE command              ' list both letter cases
         "R", "r":
           value := read_register(param)
@@ -167,13 +167,13 @@ pitfalls:
           0..max_value: process()  ' CASE evaluates the bounds at run time
 
   - pitfall: "forgetting_other"
-    description: "Not handling unexpected values - silent failure if unmatched"
+    description: "Without OTHER, no branch runs for a value that matches nothing"
     wrong: |
       CASE state
         0: idle()
         1: running()
         2: stopped()
-      ' What if state is 3? Silent failure!
+      ' state 3 matches nothing: no branch runs
     correct: |
       CASE state
         0: idle()
@@ -184,7 +184,7 @@ pitfalls:
           state := 0
 
   - pitfall: "case_fast_sparse_values"
-    description: "Using CASE_FAST with sparse values - inefficient or error"
+    description: "CASE_FAST values more than 255 apart do not compile"
     wrong: |
       CASE_FAST code
         1: handle_1()
@@ -197,11 +197,8 @@ pitfalls:
         100: handle_100()
         1000: handle_1000()
 
-  - pitfall: "case_vs_case_fast"
-    description: "Using CASE when CASE_FAST would be better"
-    guideline: "Use CASE_FAST for dense integer constants within 255 range"
-
 performance:
+  comparison: "CASE compares the matches in turn; CASE_FAST jumps through a table, saving time at a possible cost of larger code"
   case_regular:
     description: "Sequential comparison"
     complexity: "O(n) where n is number of cases"
@@ -218,3 +215,5 @@ related:
   - language/spin2/constructs/repeat.yaml
   - language/spin2/keywords/CASE.yaml
   - language/spin2/keywords/CASE_FAST.yaml
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, CASE / CASE_FAST and Built-In Numeric Symbols (TRUE is $FFFF_FFFF)"

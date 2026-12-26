@@ -17,6 +17,7 @@ memory_spaces:
   hub_ram:
     description: "512KB shared memory accessible by all cogs"
     address_range: "$00000-$7FFFF"
+    top_16kb: "The last 16 KB of hub RAM is also at $FC000..$FFFFF. It can be write-protected (DEBUG does this), and then it is visible only there and $7C000..$7FFFF reads 0."
     size: "512KB"
     addressing: "20-bit BYTE addresses"
     address_unit: "bytes"
@@ -36,15 +37,14 @@ memory_spaces:
     size: "512 longs (2KB)"
     addressing: "9-bit LONG addresses"
     address_unit: "longs (not bytes)"
-    access: "RDLUT/WRLUT instructions or via cog register window"
+    access: "RDLUT/WRLUT and SETQ2 block moves; there is no cog-register window into LUT. Code can execute from $200..$3FF."
 
 critical_distinction_byte_vs_long:
   description: |
     COG and LUT addresses are in LONGS, while HUB addresses are in BYTES.
-    This is a common source of confusion.
   cog_lut:
     unit: "longs"
-    example: "COG address $10 means the 16th long (register), not byte $10"
+    example: "COG address $10 means register 16, a long, not byte $10"
   hub:
     unit: "bytes"
     example: "HUB address $1000 means byte address $1000"
@@ -52,8 +52,8 @@ critical_distinction_byte_vs_long:
 address_operators:
   at:
     symbol: "@"
-    purpose: "Get hub address of variable/data/method"
-    returns: "Hub memory address"
+    purpose: "Get hub address of a variable or data symbol; on a method name, get a method pointer"
+    returns: "Hub memory address; for a method, a method pointer"
     context_behavior:
       spin2_pasm: "In PUB/PRI code, the hub address; an @ stored in DAT data is an offset from the object base (convert with @@)"
       pasm_only: "Stored @ values are absolute hub addresses"
@@ -102,13 +102,14 @@ program_types:
     
   pasm_only:
     description: |
-      Programs with only DAT block, no PUB/PRI methods.
+      Programs with a DAT block and no PUB/PRI methods (CON blocks are also
+      permitted; OBJ and VAR are not).
       Assembled to specific memory locations.
     address_behavior:
       - "@ values stored in DAT data are absolute addresses"
       - "@@ typically not needed"
       - "Can use absolute addressing in hub-exec code"
-    compile_command: ".spin2 file with only DAT block"
+    compile_command: ".spin2 file with DAT (and optionally CON) blocks, no PUB"
 
 common_patterns:
   string_table:
@@ -125,7 +126,7 @@ common_patterns:
     notes:
       - "@ in DAT stores relative offset"
       - "@@ at runtime converts to usable address"
-      - "WORD size assumes addresses < 64KB"
+      - "A WORD holds the offset, so each string must start within 64 KB of the object's start"
       
   launch_cog:
     description: "Start assembly code in new cog"
@@ -136,8 +137,20 @@ common_patterns:
               ADD   OUTA, #1
               JMP   #cogcode
               
-      PUB start()
-        COGINIT(COGEXEC_NEW, @cogcode, 0)
+      VAR
+        long cog_plus_1                ' 0 = no cog running
+
+      PUB start_cog() : ok | id
+        stop_cog()
+        id := COGINIT(COGEXEC_NEW, @cogcode, 0)
+        if id >= 0
+          cog_plus_1 := id + 1
+        ok := id >= 0
+
+      PUB stop_cog()
+        if cog_plus_1
+          COGSTOP(cog_plus_1 - 1)
+          cog_plus_1 := 0
     notes:
       - "@cogcode = hub address where code is stored"
       - "Code loads into cog at address 0"
@@ -148,10 +161,20 @@ common_patterns:
     code: |
       VAR
         LONG shared[16]
-        
-      PUB startCog()
-        shared[0] := @shared           ' Store base address
-        COGINIT(COGEXEC_NEW, @cogcode, @shared)
+        long worker_plus_1             ' 0 = no cog running
+
+      PUB start_worker() : ok | id
+        stop_worker()
+        shared[0] := @shared           ' Store base address before the cog starts
+        id := COGINIT(COGEXEC_NEW, @cogcode, @shared)
+        if id >= 0
+          worker_plus_1 := id + 1
+        ok := id >= 0
+
+      PUB stop_worker()
+        if worker_plus_1
+          COGSTOP(worker_plus_1 - 1)
+          worker_plus_1 := 0
     notes:
       - "@ works correctly for runtime address passing"
       - "No @@ needed when @ is evaluated at runtime"
@@ -181,7 +204,7 @@ addressing_mode_comparison:
     
   cog_register_access:
     operator: "#"
-    syntax: "REG[myreg]  or  REG[myreg][index]"
+    syntax: "x := #myreg  (the register's address); REG[myreg] or REG[myreg][index]"
     use: "Reading/writing cog registers"
     
   bitfield_access:
@@ -198,7 +221,8 @@ address_alignment:
   description: |
     Hub RAM has no special alignment rules for words and longs: cogs read and write
     them at any hub address. ALIGNW and ALIGNL place the next data on a word or long
-    boundary when the layout needs it.
+    boundary when the layout needs it. Put ALIGNL before a long that cogs share: a word
+    or long that crosses a hub long boundary can be read half old and half new.
   directives:
     ALIGNL:
       purpose: "Align next data to long (4-byte) boundary"
@@ -219,8 +243,8 @@ org_vs_orgh_addressing:
     The origin directive affects how addresses are interpreted in PASM2.
   ORG:
     context: "COG execution mode"
-    addresses: "0-$1FF (cog register addresses)"
-    behavior: "Code will be loaded into cog RAM and run from there"
+    addresses: "$000-$1FF (cog registers); ORG $200 and above assembles for LUT RAM ($200-$3FF)"
+    behavior: "COGINIT loads cog RAM ($000..$1F7) only. Code assembled for ORG $200 and above runs from LUT RAM after the program has loaded it there (SETQ2 then RDLONG)"
     example: "JMP #label uses cog-relative address"
   ORGH:
     context: "HUB execution mode"
@@ -231,14 +255,15 @@ org_vs_orgh_addressing:
     DAT
             ORG     0                       ' COG mode
     cogCode
-            MOV     PA, ##@hubData          ' Get hub address into PA (## = 20-bit augmented immediate)
+            MOV     PA, ##@hubData          ' Get hub address into PA (## = 32-bit augmented immediate)
             JMP     #cogCode                ' COG-relative jump
     temp    RES     1
 
             ORGH    $400                    ' HUB mode
     hubCode
             RDLONG  temp, ##@hubData        ' Hub addressing
-    
+            JMP     #$                      ' stop here: code must not run on into the data
+
     hubData LONG    $12345678
 
 address_arithmetic:
@@ -300,7 +325,7 @@ notes:
   - "@ in data (DAT) compiles to relative offset in Spin2+PASM"
   - "Always use @@ when reading stored @ values from DAT"
   - "# is for cog/LUT addresses, @ is for hub addresses"
-  - "PASM-only programs have simpler addressing (all absolute)"
+  - "In PASM-only programs, stored addresses are absolute"
 
 hub_symbols: "Fragments here that use a hub symbol as an immediate assume a PASM-only file, where hub addresses are absolute. In a Spin2 object, DAT hub addresses are relative to the object: see language/spin2/integration/spin2-pasm2-integration.yaml hub_address_resolution."
 related:
@@ -326,6 +351,6 @@ related:
   - architecture/cog.yaml
   - language/spin2/integration/spin2-pasm2-integration.yaml
 
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks and Operators (Address Operators table)"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks and Operators (Address Operators table); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB RAM (last 16 KB), LOOKUP RAM, COGINIT (registers $000..$1F7 loaded) and FAST BLOCK MOVES (SETQ2+RDLONG into lookup RAM) sections; Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Protected RAM, p.25 (the write-protected image at $7C000..$7FFFF reads as zeros); Spin2 v55, DAT Cog-exec (ORG ranges) and block table (PASM-only blocks); PASM2 Manual (## gives a 32-bit augmented value); shared values across a long boundary: EF-389, EF-417"
 
 oneliner: "P2 addressing model - when to use @, @@, ^@, and # operators for hub, cog, and field access"

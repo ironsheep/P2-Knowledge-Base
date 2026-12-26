@@ -8,7 +8,8 @@ description: >-
   WAITINT waits until the interrupt-occurred event flag is set (it returns at once
   if the flag is already set), then clears the flag (unless the event sensor is
   setting it again) and resumes with the next instruction. It stalls the cog to save
-  power while it waits for an interrupt to occur.
+  power while it waits for an interrupt to occur: while WAITINT waits, this cog executes
+  no instructions and takes no interrupt branch.
   Do not assume the interrupt service routine has run when WAITINT returns: the
   instruction after WAITINT can run before the routine is entered.
   For a timeout, put SETQ right before WAITINT with the CT value at which to give up
@@ -42,6 +43,7 @@ sources:
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (WAITxxx waits for the event flag and then clears it unless it is set again by the event sensor; a SETQ right before supplies a future CT target that ends the wait prematurely, and with WAITxxx WC, C is set if the timeout occurred before the event and otherwise cleared; POLLINT / WAITINT event flag: cleared on cog start, set whenever interrupt 1, 2, or 3 occurs with debug interrupts ignored, also cleared on POLLINT / WAITINT / JINT / JNINT; WAITINT: wait for an interrupt to occur, stalls the cog to save power), and instruction encoding listing (EEEE 1101011 CZ0 000010000 000100100 WAITINT {WC/WZ/WCZ})"
   - "EF-020 (SETQ plus WAITSEx releases on whichever of event and timeout comes first and reports it in C, and with no SETQ a WCZ wait clears C and Z; the ledger states the mechanism is shared by the wait family)"
   - "EF-285 (the instruction after WAITINT can run before the ISR is entered)"
+  - "description (no interrupt branch during a WAITx stall): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (an interrupt branch needs the cog not to be stalled in any WAITx instruction)"
 documentation_level: comprehensive
 last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'

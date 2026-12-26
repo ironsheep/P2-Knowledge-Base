@@ -1,21 +1,22 @@
 pattern_id: "data_logger"
 when_use:
-  - "SD card/EEPROM storage"
+  - "Records written to SD card, flash or EEPROM through your own write_block()"
   - "Event recording"
 implementation: |
   VAR
     long log_position
     byte log_buffer[512]
-    
+
   PUB log_event(timestamp, event_type, data)
-    long[@log_buffer][0] := timestamp
-    byte[@log_buffer][4] := event_type
-    long[@log_buffer][5] := data
-    write_block(@log_buffer, log_position)
+    long[@log_buffer] := timestamp          ' bytes 0..3
+    byte[@log_buffer][4] := event_type      ' byte 4
+    long[@log_buffer + 5] := data           ' bytes 5..8
+    write_block(@log_buffer, log_position)  ' write_block is yours
     log_position += 512
 resources:
-  memory: "512+ byte sectors"
-  storage: "SD/Flash/EEPROM"
+  memory: "512-byte buffer; log_position advances by 512 per record"
+  storage: "your write_block"
 combines_with:
   - "memory_allocation"
   - "error_handling"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Variables (LONG[address][index])"

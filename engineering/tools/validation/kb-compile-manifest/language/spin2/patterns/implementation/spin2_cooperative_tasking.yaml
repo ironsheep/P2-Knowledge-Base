@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: implementation
-    fp: "7c0ce6e533e96bdb"
+    fp: "12f060ddddb9968c"
     compile: fragment
     wrap: spin2-top
     assumes: [openBus()->1/2, advanceFrame()->1/0, refreshAttitude()->1/0, consumePendingCommands()->1/0]

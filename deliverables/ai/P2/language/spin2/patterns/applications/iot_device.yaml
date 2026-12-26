@@ -3,14 +3,15 @@ category: "domain_patterns"
 description: |
   A sensor device that reports to a server through a radio module. Every sample goes into a
   queue in hub RAM; the queue is sent when the network is there, one record at a time, and a
-  record leaves it only when the server has accepted it. Sampling never waits for the network.
+  record leaves it when the server has accepted it, or when the queue is full and a new sample
+  overwrites it. Sampling never waits for the network.
 
 selection_criteria:
   use_when:
     - "Readings go to a server or a phone over Wi-Fi, cellular or another external radio module"
-    - "The network can be away for a while, and readings taken meanwhile must still arrive"
+    - "The network can be away for a while, and readings taken meanwhile are sent later, as many as the queue holds"
   avoid_when:
-    - "The partner is on a wire or on one point-to-point link: use language/spin2/patterns/applications/single_communication.yaml"
+    - "The partner is on a wire or on one point-to-point link and asks for each reading: use language/spin2/patterns/applications/single_communication.yaml"
     - "Readings are kept on the device only: use language/spin2/patterns/applications/data_logger.yaml"
 
 implementation_template: |
@@ -100,18 +101,17 @@ implementation_template: |
         ' ignore every command that is not listed here
 
 design_rules:
-  - "One record goes out per server answer: when that takes longer than period_ms, the queue fills for good. Send several records in one upload then."
-  - "Have the server ignore a record whose boot_id and number it already holds: when an answer is lost, the same record is sent again."
-  - "R_TIME_MS counts from the board's start. Send the present GETMS value with the upload, or fetch the time of day, so the server can place each record in time."
-  - "Check that the radio module or the program encrypts the link and verifies the sender of every command. If it does not, accept no commands from the network that move or switch anything."
-  - "Keep the network password and keys out of the source file and out of DEBUG messages."
-  - "Readings that must survive a power loss belong on flash or an SD card: hub RAM is lost."
+  - "One record goes out per upload: while an upload takes longer than period_ms the queue grows, and when it is full each new sample overwrites the oldest (lost counts them)."
+  - "When an answer is lost or late, the same record is sent again with the same boot_id and number, so the server can receive it twice."
+  - "R_TIME_MS counts from the board's start: it is not a time of day, and the upload carries no other time."
+  - "get_command() must return only commands whose sender was verified: service_commands() acts on every listed command it returns and checks nothing about the sender."
+  - "The queue is in hub RAM and head and tail start at zero, so after a restart it is empty: readings not yet accepted are gone."
 
 anti_patterns:
   - "Calling an upload that waits for the server from the sampling loop -- samples are missed whenever the network is slow."
   - "Clearing the queue when an upload is started -- the readings are gone if it fails. Remove a record when it is accepted."
-  - "Retrying at once after a failure -- double the wait each time up to a limit, and reset it on success."
-  - "Powering a radio module from a P2 board's VIO pin without checking the module's peak current."
+# source: ESP8266 Wi-Fi Module (#32420) v1.0 05/12/2016, Specifications (Wi-Fi transmit peaks up to 360 mA), p.3; Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, Key Specifications and Features (VIO power supplies, 3.3 V up to 300 mA per 8 I/O pins), p.2
+  - "Powering a WX Wi-Fi module (#32420) from a board's VIO pin without counting its current -- its transmit peaks reach 360 mA, and a VIO supply on the P2 Eval Board gives 300 mA to its 8-pin group."
 
 related:
   - hardware/addon-wx-wifi.yaml
@@ -122,4 +122,4 @@ related:
   - language/spin2/patterns/implementation/spin2_buffer_management.yaml
   - architecture/decomposition/rate-adaptation.yaml
 
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, Timing Methods (GETMS: milliseconds since booting), Math Methods (GETRND is seeded on boot with thermal noise), Memory Methods (LONGMOVE); ESP8266 Wi-Fi Module (#32420) v1.0 05/12/2016, Specifications (current peaks on transmit), p.3"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Timing Methods (GETMS: milliseconds since booting), Math Methods (GETRND is seeded on boot with thermal noise), Memory Methods (LONGMOVE); ESP8266 Wi-Fi Module (#32420) v1.0 05/12/2016, Specifications (current peaks on transmit), p.3; Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, Key Specifications and Features (VIO power supplies, per 8 I/O pins), p.2"

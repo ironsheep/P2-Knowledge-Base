@@ -49,15 +49,18 @@ code_examples:
         ' Configure bidirectional counter
         pinstart(step_pin, P_REG_UP_DOWN | P_PLUS1_B, 0, 0)
 
+        wrpin(0, P_HIGH_15K)                     ' P0: weak high, for a button to ground
+        pinhigh(0)
+
         repeat
           position := rdpin(step_pin)            ' Read current position (signed count)
 
           if position <> last_pos
-            debug("Position: ", sdec(position))
+            debug("Position: ", sdec_(position))
             last_pos := position
 
-          ' Zero the position while a button on P0 is high
-          if ina.[0]
+          ' Zero the position while a button from P0 to ground is pressed
+          if ina.[0] == 0
             pinfloat(step_pin)                   ' DIR low zeroes the count
             pinlow(step_pin)                     ' DIR high restarts it
 
@@ -66,7 +69,7 @@ code_examples:
         org
         dirl    #step_pin                        ' Reset smart pin
         wrpin   ##P_REG_UP_DOWN | P_PLUS1_B, #step_pin
-        rdlong  clkf, #$44                       ' clkfreq lives at hub long $44
+        rdlong  clkf, #$44                       ' hub $44 holds clkfreq only under Spin2 code; a PASM-only program uses ##clkfreq_
         qdiv    clkf, #10
         getqx   window                           ' 100ms periods
         wxpin   window, #step_pin
@@ -107,3 +110,4 @@ sources:
   - "operation, timing, registers, flags, notes: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%01101: accumulate A-input positive edges with the B input supplying increment (B=1) or decrement (B=0); reset adder value 0/1/-1)"
   - "configuration_constants.common_modifiers (P_FILT1_AB): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (%FFF = 101 uses the global filt1 settings)"
   - "code_examples (clkfreq as a hub long): Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup (the clkfreq hub variable at LONG[$44], read from PASM as RDLONG x,#@clkfreq)"
+  - "code_examples (button from P0 to ground, weak high on P0): Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Symbols for Smart Pin Configuration (P_HIGH_15K); debug() underscore formatter: the same document, DEBUG output commands"

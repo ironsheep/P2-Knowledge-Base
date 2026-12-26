@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: code_content.code
-    fp: "4a583adb463b2a99"
+    fp: "da4cb596401d3ab9"
     compile: program
   - at: code_content.code_comments[0].comment
     fp: "5d90f88ec521f3a7"

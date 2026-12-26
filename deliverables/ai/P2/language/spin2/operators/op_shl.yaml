@@ -4,13 +4,14 @@ category: Shift/Rotate
 description: |
   Shift left: `x << y` shifts x left by y bits, inserting 0's. Priority 3, so it binds
   tighter than `+` and `-` (priority 8): `value << 2 + 1` means `(value << 2) + 1`.
+  Only the low 5 bits of y are used (the count is taken modulo 32).
 priority: 3
 term_form: "x << y"
 assign_form: "var <<= y   (PUB/PRI only, priority 17)"
 block_usage: "Term in all blocks; assignment form in PUB/PRI only"
 examples:
   - "shifted := $03 << 4   ' $30"
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators; shift count: Parallax Spin2 Interpreter v55 (2026.05.07), sha_mod (SHL); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, instruction table, SHL (S[4:0]), p.38"
 aliases:
   - "<<"
   - "shift left"

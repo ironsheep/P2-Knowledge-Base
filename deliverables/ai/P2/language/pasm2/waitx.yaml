@@ -18,7 +18,7 @@ description: >-
 flags_affected:
   C: Set to 0 only when WC or WCZ is specified
   Z: Set to 0 only when WZ or WCZ is specified
-documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release (2022/11/01), Propeller 2 Assembly Language (PASM2) in Brief, p.159; Parallax PASM2 Manual p.30 (description: flag column applies only when its effect is given); P2 Instructions v35 - Rev B/C Silicon, Sheet1; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (the cog must not be stalled in any WAITx instruction for a pending interrupt to branch)"
+documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release (2022/11/01), Propeller 2 Assembly Language (PASM2) in Brief, p.159; Parallax PASM2 Manual p.30 (description: flag column applies only when its effect is given); P2 Instructions v35 - Rev B/C Silicon, Sheet1; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (the cog must not be stalled in any WAITx instruction for a pending interrupt to branch); Debounce Delay example (P_HIGH_15K): Parallax Propeller 2 Spin2 Language Documentation v55, built-in smart pin symbols"
 documentation_level: comprehensive
 examples:
 - name: Inline PASM2 Timing
@@ -58,16 +58,27 @@ examples:
             waitx   low_time         ' Wait 2 + low_time clocks
             jmp     #pwm_loop        ' Repeat
 - name: Debounce Delay
-  description: Sample a pin, wait with WAITX, and sample it again; return if the pin reads low at either sample
+  description: Give a button a pull-up, then sample it twice, 10 ms apart; check_button returns C = 1 only if the pin read high at both samples
   code: |
-    ' Sample button_pin, wait, sample it again
+    CON
+      _clkfreq    = 200_000_000
+      button_pin  = 16
+      DEBOUNCE_MS = 10
+
+    DAT
+            org
+            wrpin   ##P_HIGH_15K, #button_pin   ' 15k pull-up; button to ground
+            drvh    #button_pin
+            waitx   ##_clkfreq / 1000           ' let the pull-up raise the pin
+            call    #check_button
+            jmp     #$
+
     check_button
-            testp   button_pin  wc   ' C = state of button_pin
-            if_nc   ret              ' Return if the pin is low
-            waitx   ##20_000         ' Wait 2 + 20_000 clocks
-            testp   button_pin  wc   ' C = state of button_pin
-            if_nc   ret              ' Return if the pin is low
-            ret                      ' The pin was high at both samples
+            testp   #button_pin  wc             ' C = state of button_pin
+            if_nc   ret                         ' low: pressed
+            waitx   ##_clkfreq / 1000 * DEBOUNCE_MS
+            testp   #button_pin  wc
+            ret                                 ' C = 1: high at both samples
 related_instructions:
 - WAITCT1
 - WAITCT2

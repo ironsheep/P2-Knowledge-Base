@@ -47,9 +47,8 @@ the_compilers_limits:
     and a code: (m153) too many records, (m150) one record too large, (m151) all
     records together too large.
   stay_well_inside: |
-    Treat the listing's maximums as ceilings, not targets. A program that compiles
-    right at a maximum has no room left for the next statement. Keep a margin, and
-    use the techniques below before you need them.
+    A program that compiles right at a maximum has no room left: the next record or
+    byte fails the build. The techniques below free records and DEBUG data.
   which_you_reach_first: |
     It depends on the SHAPE of the debug output, not on project size: many short
     statements use up records first; a few long formatted lines use up DEBUG data
@@ -69,7 +68,7 @@ reducing_bytes_and_records:
     one and not the other; a few help both. Applying one that does not help your
     case changes nothing while looking like work.
   over_on_bytes:
-    fix: "Move prose into DAT and emit it with zstr_() -- the text leaves DEBUG data; the command's few bytes stay."
+    fix: "Move prose into DAT and emit it with zstr_() -- the text no longer counts as DEBUG data; the command's few bytes stay."
     also_helps: "Coalescing adjacent strings so one zstr_() replaces several saves the per-command bytes; it does not change the record count."
     does_not_help: "DEBUG_COGS and debug(IF(...)) -- both are runtime; IF adds bytes."
   over_on_records:
@@ -107,9 +106,8 @@ what_a_debug_build_takes_from_your_program:
     Not merely occupied — RECONFIGURED. A smart pin placed on the debug TX pin (P62
     by default) is destroyed by the next debug() call. A counter on that pin can count
     correctly and still read as dead, because the print that reports it is what
-    destroyed it: read such a pin BEFORE the program's first debug(), or do not put it
-    on the debug TX pin.
-  cog_start_traffic: "A debug-enabled cog emits frames on the debug TX pin (P62 by default) as it starts, which corrupts serial output from a program sharing that pin. A demo or shell that owns the serial line should not be built with -d."
+    destroyed it.
+  cog_start_traffic: "A debug-enabled cog emits frames on the debug TX pin (P62 by default) as it starts, which corrupts serial output from a program sharing that pin."
   a_debug_interrupt_per_enabled_cog: "Every enabled cog takes the highest-priority interrupt at every COGINIT, with the register save and restore that implies — see DEBUG_COGS in language/spin2/constants/special-configuration-symbols.yaml. The default is all eight cogs."
   hubset_enables_locked: "The debugger applies the per-cog enables with HUBSET, whose L bit locks them until reset."
   interrupt_retrigger_can_stop_for_good: >-
@@ -125,8 +123,8 @@ what_a_debug_build_takes_from_your_program:
     timing degradation. CT-based interrupts are not prone to it.
   source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (IF() inside DEBUG() statements; value-only '_' forms; Things to know about the DEBUG system, hub RAM use); DEBUG and interrupts (interrupt_retrigger_can_stop_for_good); DEBUG dynamic clock frequency adaptation and version history v36 (pins_62_63, clock_source); Symbols you can define to modify DEBUG behavior (DEBUG_MASK; DEBUG_COGS enables debug interrupts per cog; DEBUG_PIN_TX and DEBUG_PIN_RX defaults 62 and 63); over_on_bytes: CP-022; protected_region_use: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), DEBUG INTERRUPT (upper-hub buffer; per-cog save/restore map); measuring_with_debug_on: EF-057, EF-187, EF-188; p62_is_reconfigured_by_every_debug_call: Parallax Spin2 debugger v51 (the debug ISR resets and reconfigures the tx pin); hubset_enables_locked: the same debugger (_hubset_ = $2003_00FF). The compiler limits and listing behaviour (the_compilers_limits, reducing_bytes_and_records, mechanisms_overview, mechanism_details.debug_mask.per_object) are PNut-TS behaviour (-d -l listing lines and compile errors m150/m151/m153)."
   clock_source: "RCFAST and RCSLOW become illegal; DEBUG needs a crystal-derived or external clock of at least 10 MHz. A run-time clock change must go through CLKSET or update P63."
-  arguments_not_evaluated: "Without -d a debug() statement is ignored, its expressions included: put no side effect (x++, a method call that does work) inside debug()."
-  measuring_with_debug_on: "If you are measuring anything timing-sensitive, restrict DEBUG_COGS to the reporting cog and report from a cog that is not measuring. A measurement by a debug-enabled cog can be corrupted, and a BRK or debug() inside a streamer read window holds the read past the end of the burst."
+  arguments_not_evaluated: "Without -d a debug() statement is ignored, its expressions included: an x++ or a method call written inside debug() does not happen in that build."
+  measuring_with_debug_on: "If you are measuring anything timing-sensitive, restrict DEBUG_COGS to the reporting cog and report from a cog that is not measuring. A measurement by a debug-enabled cog can be corrupted, and a BRK or debug() inside a streamer read window can hold the read past the end of the burst."
 
 lock_15_per_statement:
   description: |
@@ -321,28 +319,25 @@ decision_guide:
   description: "Choose your debug strategy by where the -d listing says you stand"
   scenarios:
     - condition: "The listing shows you well inside both maximums"
-      recommendation: "Use regular debug() everywhere."
+      recommendation: "Plain debug() statements compile; no reduction is needed."
     - condition: "Your record or DEBUG data count is climbing toward a maximum"
       recommendation: |
-        Use regular debug() but watch the listing. Write new subsystems with
-        debug[N]() so you can mask them later, move prose into DAT with zstr_(),
-        and prefer the value-only forms so repeated statements share a record.
+        debug[N]() statements can be masked later; prose moved into DAT and emitted
+        with zstr_() no longer counts as DEBUG data; the value-only forms let repeated statements
+        share a record.
     - condition: "You are near or over a maximum"
       recommendation: |
-        USE DEBUG_MASK + debug[N](). Assign channels to subsystems. Enable
-        only the channels you're actively debugging.
+        DEBUG_MASK with debug[N]() compiles only the channels whose bits are set.
     - condition: "Shipping a release build"
       recommendation: |
-        Either omit the -d flag, or set DEBUG_DISABLE = 1 (which disables the
-        DEBUG statements in that file/object).
+        Without -d no DEBUG statement is compiled; DEBUG_DISABLE = 1 removes only
+        the DEBUG statements of the file/object that defines it.
     - condition: "Writing a reusable object/library"
       recommendation: |
-        Use DEBUG_DISABLE in the object so its debug statements are not compiled.
-        Or use debug[N]() with documented channel assignments.
+        DEBUG_DISABLE in the object keeps its statements out; debug[N]() with
+        documented channels lets a parent set the object's mask.
     - condition: "Multi-cog project with too much debug output at runtime"
-      recommendation: |
-        Use debug(IF(...), ...) / IFNOT for conditional runtime filtering. (These don't
-        reduce what is compiled, only runtime output.)
+      recommendation: "debug(IF(...)) and IFNOT filter output at run time; they do not reduce what is compiled."
 
 recommended_setups:
   small_project:
@@ -354,7 +349,7 @@ recommended_setups:
       PUB main()
         debug("System starting")
         debug("Sensor: ", SDEC_(readSensor()))
-        ' Just use regular debug() everywhere. Simple and effective.
+        ' Regular debug() everywhere.
 
   medium_project:
     size: "Several subsystems, counts climbing"
@@ -375,7 +370,7 @@ recommended_setups:
         debug[CH_MAIN]("System starting")                  ' Compiled
         debug[CH_SENSOR]("Temp: ", SDEC_(readTemp()))       ' Compiled
         debug[CH_MOTOR]("PWM: ", UDEC_(dutyCycle))          ' Skipped
-        debug("CRITICAL: watchdog timeout!")                 ' Always compiled (no channel)
+        debug("CRITICAL: watchdog timeout!")                 ' No channel: not gated by DEBUG_MASK
 
   large_project:
     size: "Many subsystems, near a maximum"
@@ -437,19 +432,18 @@ common_mistakes:
       labelled UDEC stores the expression's name. Deduplication only works when the
       entire record is byte-for-byte identical.
     solution: "Use the value-only forms (UDEC_, zstr_) where repeated statements should share a record"
-  - mistake: "Treating the listing's maximum as a target"
+  - mistake: "Building right at the listing's maximum"
     explanation: |
       A build that compiles right at a maximum has no room for the next statement,
       and the limits are the compiler's own -- a newer compiler may draw them
       differently.
-    solution: "Keep a margin; apply the reducing_bytes_and_records techniques early"
+    solution: "Apply the reducing_bytes_and_records techniques"
 
 notes:
   - "Which limit you reach first depends on the shape of the output: many short statements use up records first; a few long formatted lines use up DEBUG data first. Read both lines from the -d listing."
   - "Only COMPILE-TIME mechanisms reduce what is compiled"
   - "Runtime mechanisms (DEBUG_COGS, IF()/IFNOT() inside debug()) still compile their records"
-  - "Regular debug() without channel number always compiles — use sparingly for critical messages"
-  - "Plan channel assignments early in large projects"
+  - "Regular debug() without channel number is not gated by DEBUG_MASK; a non-zero DEBUG_DISABLE still removes it"
   - "The compiler deduplicates byte-for-byte identical debug records automatically"
 
 related:

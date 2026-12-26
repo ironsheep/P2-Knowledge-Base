@@ -29,7 +29,8 @@ examples:
     description: "Read pins 8 to 15 without acknowledging"
 notes:
   - "Does not acknowledge the smart pin"
-  - "Bit 31 is not always a flag: in quadrature (%01011), inc/dec counting (%01101, %01110), synchronous receive (%11101), asynchronous receive (%11111) and long repository the result uses all 32 bits, so do not mask bit 31: RQPIN() returns the whole value"
+  - "Bit 31 is not always a flag: in quadrature (%01011), inc/dec counting (%01101, %01110), synchronous receive (%11101, with X[5] = 0), asynchronous receive (%11111) and long repository the result uses all 32 bits, so do not mask bit 31: RQPIN() returns the whole value"
+  - "In the ADC sample/filter mode (%11000) the flag reads 0; a raw-capture word can have bit 31 set, so read raw snapshots with inline PASM2 RQPIN"
   - "RDPIN reads and acknowledges"
   - "RQPIN does not use the cog-to-smart-pin bus for acknowledgement, so any number of cogs can read a smart pin at the same time with RQPIN"
   - "Read an ADC sample/filter (%11000, %11001) or asynchronous-receive (%11111) smart pin only after its IN has risen since the pin was enabled: IN rises when a sample period completes or a word is received, and the result then holds it. A read before that is not a result: it may be a reset value or a value left by earlier use of the pin, so do not test the value to find out whether a result has arrived"
@@ -37,15 +38,16 @@ notes:
 source: "Parallax Propeller 2 Spin2 Language Documentation v55, Pin Methods (RQPIN(Pin) : Zval, read Pin smart pin without acknowledge, Zval[31] = C flag from RQPIN, other bits are RQPIN data); the notes line on the acknowledgement bus and concurrent readers: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS"
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, or time a sequence with GETCT() before and after. The instructions of an ORG..END in-line PASM block run from cog registers at their PASM2 clock counts.
   underlying_pasm: "RQPIN"
   underlying_pasm_timing: "2 clocks (fixed)"
 
 sources:
-  - "pin field: EF-352; C is Z[31] in the listed modes: EF-426, EF-431; result kept: EF-399"
+  - "pin field: EF-352; C is Z[31] in the listed modes: EF-426, EF-431; ADC mode C: EF-381, EF-407; result kept: EF-399"
   - "ADC and receive read order: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES"
   - "Parallax Spin2 interpreter v55 (rqpin x,x wc then bitc x,#31)"
   - "execution_model: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), hub RAM slice access; P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 interpreter v55 (bytecode stream)"
+  - "in-line PASM: Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG..END code is copied into cog registers and run there); clock counts: P2 Instructions v35 - Rev B/C Silicon"
 
 related:
   - language/spin2/methods/rdpin.yaml

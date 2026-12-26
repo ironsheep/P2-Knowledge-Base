@@ -6,12 +6,12 @@ blocks:
     fp: "1865df1935a82b9b"
     compile: program
   - at: "questions[\"how do I read a button\"].example"
-    fp: "f0336d30da7f749b"
+    fp: "cbb1983325e6df5e"
     compile: program
   - at: "questions[\"how do I set up the clock\"].example"
-    fp: "c65c84165448c4be"
+    fp: "158f9dc4181eafcc"
     compile: fragment
     wrap: spin2-top
   - at: "questions[\"how do I start another COG\"].example"
-    fp: "1335914e5826d42e"
+    fp: "3f3dd2f180ee847c"
     compile: program

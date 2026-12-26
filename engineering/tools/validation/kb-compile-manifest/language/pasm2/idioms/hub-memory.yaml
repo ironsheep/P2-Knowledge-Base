@@ -72,7 +72,7 @@ blocks:
     compile: not-code
     reason: "`pattern:` TEMPLATE with `{placeholder}` fields (e.g. `{interface_base}`, `{count - 1}`); the braces are fill-in marks, not source; the page's concrete forms are its `examples:` entries"
   - at: idioms[7].description
-    fp: "2090b08e92d1c597"
+    fp: "7e86ad2ece748452"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: idioms[7].examples[0]

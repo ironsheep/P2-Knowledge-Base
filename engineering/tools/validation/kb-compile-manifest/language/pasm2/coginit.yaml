@@ -29,7 +29,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [addr, ptra_val]
   - at: examples[6].code
-    fp: "ccff34ccd7f44022"
+    fp: "5fd3712f5e4c57b0"
     compile: fragment
     wrap: pasm2-dat
     assumes: [addr]

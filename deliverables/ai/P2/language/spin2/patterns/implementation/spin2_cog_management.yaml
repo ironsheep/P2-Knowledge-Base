@@ -3,7 +3,7 @@ category: "multi_cog_programming"
 description: "Patterns for managing COG lifecycle and inter-COG coordination"
 
 coginit_modes:
-  description: "COGINIT CogNum symbols for PASM code"
+  description: "COGINIT CogNum symbols for PASM code. A pair start gives both cogs the same code, PTRA and PTRB; each reads COGID to tell whether it is the even or the odd one"
   modes:
     - mode: "COGEXEC"
       value: "%000000"
@@ -97,6 +97,7 @@ patterns:
   - pattern: "command_status_block"
     description: "Ongoing inter-COG communication with command/status protocol"
     code: |
+      ' do_start, do_read: your methods
       CON
         ' Command block offsets
         CMD_COMMAND  = 0
@@ -148,11 +149,13 @@ patterns:
         ok := cmd_block[CMD_STATUS] == STAT_DONE
         result := cmd_block[CMD_RESULT]
 
-      PRI worker_main(block_ptr)
+      PRI worker_main(block_ptr) | cmd
         long[block_ptr][CMD_STATUS] := STAT_IDLE    ' running: commands may come
         REPEAT
-          WAITATN()
-          CASE long[block_ptr][CMD_COMMAND]
+          WAITATN()  ' Wait for signal
+
+          cmd := long[block_ptr][CMD_COMMAND]
+          CASE cmd
             CMD_START:
               do_start(long[block_ptr][CMD_PARAM1])
               long[block_ptr][CMD_STATUS] := STAT_DONE
@@ -165,6 +168,7 @@ patterns:
   - pattern: "producer_consumer"
     description: "Producer and consumer cogs sharing a circular buffer through head and tail indexes, with no lock"
     code: |
+      ' generate_item, process_item: your methods
       CON
         BUFFER_SIZE = 256
         BUFFER_MASK = BUFFER_SIZE - 1
@@ -220,58 +224,69 @@ patterns:
     description: "Shared data with lock synchronization"
     code: |
       VAR
-        long data_lock
-        long shared_data[100]
+        long data_lock_plus_1         ' lock number + 1; 0 = no lock
+        long shared_data[100]         ' call with index 0..99: nothing checks it
 
-      PUB init() : ok                 ' call once
-        data_lock := LOCKNEW()
-        ok := data_lock >= 0      ' false ($8000_000F): no lock free; do not call the others,
-                                  ' because the failed value selects lock 15 in LOCKTRY
+      PUB init() : ok | id
+        stop()                        ' a second init() would otherwise leak the first lock
+        id := LOCKNEW()
+        if id >= 0
+          data_lock_plus_1 := id + 1
+          ok := true                  ' false: no lock free; do not call the others
+
+      PUB stop()                      ' after the cogs that use the lock have finished
+        if data_lock_plus_1
+          LOCKRET(data_lock_plus_1 - 1)
+          data_lock_plus_1 := 0
 
       PUB read_data(index) : value
-        REPEAT UNTIL LOCKTRY(data_lock)
+        REPEAT UNTIL LOCKTRY(data_lock_plus_1 - 1)
         value := shared_data[index]
-        LOCKREL(data_lock)
+        LOCKREL(data_lock_plus_1 - 1)
 
       PUB write_data(index, value)
-        REPEAT UNTIL LOCKTRY(data_lock)
+        REPEAT UNTIL LOCKTRY(data_lock_plus_1 - 1)
         shared_data[index] := value
-        LOCKREL(data_lock)
+        LOCKREL(data_lock_plus_1 - 1)
 
       PUB atomic_increment(index) : old_value
-        REPEAT UNTIL LOCKTRY(data_lock)
+        REPEAT UNTIL LOCKTRY(data_lock_plus_1 - 1)
         old_value := shared_data[index]
         shared_data[index] := old_value + 1
-        LOCKREL(data_lock)
+        LOCKREL(data_lock_plus_1 - 1)
 
 anti_patterns:
   - anti_pattern: "insufficient_stack"
     severity: "memory_corruption"
     description: "There is no stack overflow check: a stack that outgrows its buffer overwrites the hub data above it."
     wrong: |
+      ' complex_method: your method
       VAR
-        long tiny_stack[10]   ' size not derived from the method
+        long tiny_stack[10]   ' 10 longs: an overrun writes past them
 
       PUB start()
         COGSPIN(NEWCOG, complex_method(), @tiny_stack)
     correct: |
+      ' complex_method: your method
       VAR
-        long sized_stack[200]   ' size chosen for this method
+        long sized_stack[200]   ' 200 longs, an example: the need depends on complex_method
 
       PUB start()
         COGSPIN(NEWCOG, complex_method(), @sized_stack)
-    sizing_guidance: "Size the stack from the deepest call chain, add margin, and measure its high-water mark (application-notes/p2an006-sizing-cog-task-stacks.yaml)"
+    sizing_guidance: "The stack has to hold the deepest call chain: each active method's parameters, results and local variables are in it. application-notes/p2an006-sizing-cog-task-stacks.yaml shows how to measure how much a stack uses."
 
   - anti_pattern: "lost_cog_id"
     severity: "resource_leak"
     description: "Discarding COG ID prevents stopping the COG later"
     wrong: |
+      ' worker: your method
       PUB start()
         COGSPIN(NEWCOG, worker(), @stack)  ' COG ID discarded!
 
       PUB stop()
         ' Can't stop - don't know which COG!
     correct: |
+      ' worker: your method; stack: your VAR long array
       VAR
         long worker_cog_plus_1      ' 0 = no cog started
 
@@ -303,23 +318,31 @@ anti_patterns:
     correct: |
       VAR
         long counter
-        long counter_lock
+        long counter_lock_plus_1    ' lock number + 1; 0 = no lock
 
-      PUB init() : ok                 ' call once
-        counter_lock := LOCKNEW()
-        ok := counter_lock >= 0   ' false ($8000_000F): no lock free; start no worker
+      PUB init() : ok | id
+        stop()
+        id := LOCKNEW()
+        if id >= 0
+          counter_lock_plus_1 := id + 1
+          ok := true                ' false: no lock free; start no worker
+
+      PUB stop()                    ' after the workers have stopped
+        if counter_lock_plus_1
+          LOCKRET(counter_lock_plus_1 - 1)
+          counter_lock_plus_1 := 0
 
       PRI worker1()
         REPEAT
-          REPEAT UNTIL LOCKTRY(counter_lock)
+          REPEAT UNTIL LOCKTRY(counter_lock_plus_1 - 1)
           counter++
-          LOCKREL(counter_lock)
+          LOCKREL(counter_lock_plus_1 - 1)
 
       PRI worker2()                 ' every writer takes the same lock
         REPEAT
-          REPEAT UNTIL LOCKTRY(counter_lock)
+          REPEAT UNTIL LOCKTRY(counter_lock_plus_1 - 1)
           counter++
-          LOCKREL(counter_lock)
+          LOCKREL(counter_lock_plus_1 - 1)
 
   - anti_pattern: "lock_leak"
     severity: "resource_exhaustion"
@@ -346,16 +369,18 @@ anti_patterns:
           LOCKRET(lock_plus_1 - 1)
           lock_plus_1 := 0
 
-  - anti_pattern: "polling_vs_waiting"
-    severity: "style"
-    description: "In Spin2 both keep the cog executing: WAITATN() is a POLLATN loop in the interpreter, not the stalling WAITATN instruction. WAITATN() is the simpler form when the cog has nothing else to do; POLLATN() lets it work between checks. For a stalled wait use the WAITATN instruction in inline PASM."
-    wrong: |
+alternatives:
+  - name: "polling_vs_waiting"
+    description: "In Spin2 both keep the cog executing: WAITATN() is a POLLATN loop in the interpreter, not the stalling WAITATN instruction. WAITATN() returns once an ATN strobe has arrived; POLLATN() returns at once, true or false, so other work can be done between checks. For a stalled wait use the WAITATN instruction in inline PASM."
+    first_form: |
+      ' process_command: your method
       PRI worker()
         REPEAT
           if POLLATN()
             process_command()
-          ' nothing else to do here: WAITATN() says the same thing more simply
-    correct: |
+          ' with nothing else in this loop, WAITATN() does the same
+    second_form: |
+      ' process_command: your method
       PRI worker()
         REPEAT
           WAITATN()           ' Returns once this cog has received an ATN strobe
@@ -363,7 +388,7 @@ anti_patterns:
 
 resources:
   cogs: "1+ (max 8 total)"
-  stack: "one hub buffer per COGSPIN cog, sized from the deepest call chain plus margin; measure its high-water mark (application-notes/p2an006-sizing-cog-task-stacks.yaml)"
+  stack: "one hub buffer per COGSPIN cog; it holds each active method's parameters, results and local variables (application-notes/p2an006-sizing-cog-task-stacks.yaml shows how to measure how much is used)"
   locks: "16 hardware locks, numbered 0 to 15, shared across all cogs; a -d build uses lock 15, leaving 15"
 
 sources:
@@ -371,6 +396,7 @@ sources:
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), LOCKS (a pool of 16 semaphore bits; exclusive access of a shared resource; all locks already allocated)"
   - "Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Methods (LOCKNEW() : LockNum, 0..15 if successful or < 0 if no LOCK available); VAR (variables are initialized to zero at run time), the ground for keeping a lock as its number + 1"
   - "P2 hardware verification, EF-120 (COGSPIN(NEWCOG, ...) as an expression returned $8000_000F with all 8 cogs running, so the start patterns test the result with >= 0)"
+  - "coginit_modes, the pair start: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), sharing lookup RAM between adjacent cogs (COGINIT finds an even/odd pair and starts both with the same parameters; the program tells even from odd)"
 
 combines_with:
   - language/spin2/methods/cogspin.yaml

@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: silicon_errata.setq_ptrx_block_size_delta_cancelled.description
-    fp: "eaf120843ef3f8dd"
+    fp: "a0dc8c45d1e150af"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: silicon_errata.intervening_altx_immediate_s_consumes_augs.description

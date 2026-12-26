@@ -4,20 +4,30 @@ when_use:
   - "Hub memory access"
   - "Inter-COG synchronization"
 implementation: |
-  ' Hub synchronization pattern
-  hub_write
-          wrlong  value, hub_ptr          ' Write to hub (waits for this cog's hub slot by itself)
-          add     hub_ptr, #4             ' Advance pointer
+  ' Writer and reader cogs. PTRA holds the hub address of two longs:
+  ' data at PTRA[0], flag at PTRA[1]. The flag starts at 0.
+  DAT
+          org
+  ' Writer cog
+  writer  rdlong  wflag, ptra[1]     wz   ' wait until the last value was taken
+    if_nz jmp     #writer
+          wrlong  wvalue, ptra            ' the data long first
+          wrlong  #1, ptra[1]             ' then the flag long
+  .stay   jmp     #.stay
 
-  hub_read
-          rdlong  value, hub_ptr  wz      ' Read from hub, Z = 1 if the long is zero
-    if_nz jmp     #process_data           ' Process if data present
+  wvalue  long    123                     ' the value to send
+  wflag   res     1
 
-  value   long    0
-  hub_ptr long    $4000                   ' Hub address
+          org
+  ' Reader cog
+  reader  rdlong  rflag, ptra[1]     wz
+    if_z  jmp     #reader                 ' wait for the flag
+          rdlong  rvalue, ptra            ' then read the data
+          wrlong  #0, ptra[1]             ' mark it taken
+  .stay   jmp     #.stay
+
+  rflag   res     1
+  rvalue  res     1
 resources:
   hub_memory: "Variable"
   timing: "Hub window dependent"
-# combines_with: Future patterns to be added
-#   - pasm2_cog_communication
-#   - pasm2_interrupt_handling

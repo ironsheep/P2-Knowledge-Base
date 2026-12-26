@@ -49,6 +49,8 @@ examples:
   description: Detect a rising edge (0 -> 1 transition) on an input pin
   code: |
     ' last_state bit 0 holds the pin state from the previous pass
+            testp   #input_pin      wz      ' sample once before the loop, so a pin
+            muxz    last_state, #1          ' already high is not reported as an edge
     loop
             testp   #input_pin      wz      ' Z = current pin state (one sample)
             testbn  last_state, #0  wc      ' C = pin was low on the previous pass
@@ -83,6 +85,9 @@ notes:
 - TESTP returns the pin state registered two clocks before the instruction starts.
 - On a pin in a smart-pin mode the IN bit that TESTP returns serves as a flag. See architecture/smart_pins.yaml
 - XORC/XORZ combine the pin with the existing flag (C or Z, matching the suffix)
+- "After WRPIN, AKPIN, RDPIN, WYPIN or WXPIN to a smart pin whose IN is high, put one 2-clock instruction before the first TESTP of that pin: a TESTP started 2 clocks after can still read IN high."
+sources:
+  - "notes (one 2-clock instruction before the first TESTP after an acknowledge): EF-342; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS"
 encoding_notes:
 - "TESTP uses the S-field codes 001000000 (WC or WZ), 001000010 (ANDC or ANDZ), 001000100 (ORC or ORZ) and 001000110 (XORC or XORZ), the same codes as DIRL, DIRC, DIRZ and DIRRND. They are separate instructions that take different effects: TESTP requires one of the eight effects, and the DIRx instructions take no effect or WCZ."
 last_updated: '2025-09-19T16:04:17.623961'

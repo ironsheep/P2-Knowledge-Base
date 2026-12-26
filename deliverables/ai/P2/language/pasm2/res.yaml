@@ -19,6 +19,7 @@ notes:
 - RES only reserves space in cog RAM
 - No hub memory is allocated
 - RES generates no data
+- "The program's image gives RES registers no values: write each one before reading it"
 - RES must be in cog mode, not hub mode
 - "Put RES lines after all code and data of the program: an instruction or a LONG placed after a RES gets a cog address higher than the register it is loaded into"
 related:

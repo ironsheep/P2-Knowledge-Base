@@ -15,7 +15,7 @@ registers:
     - name: PC
     - description: Program counter (20-bit)
     - access: Changed by jumps, calls and returns; a call saves the return address (CALL, CALLPA and CALLPB on the hardware stack, CALLD in its D register, CALLA in the hub long at PTRA++, CALLB in the hub long at PTRB++)
-    - range: "$00000-$FFFFF: cog register RAM $00000-$001FF, lookup RAM $00200-$003FF, hub RAM from $00400. On the 512 KB silicon hub RAM is $00000..$7FFFF, with the top 16 KB also addressable at $FC000..$FFFFF"
+    - range: "$00000-$FFFFF: cog register RAM $00000-$001FF, lookup RAM $00200-$003FF, hub RAM from $00400. On the 512 KB silicon hub RAM is $00000..$7FFFF, with the top 16 KB also addressable at $FC000..$FFFFF (write-protected with HUBSET, as DEBUG does, it is visible only there, and $7C000..$7FFFF reads 0)"
     - notes: Cogs use 20-bit addresses for program counters, an execution space of up to 1MB
     
   stack_pointers:
@@ -53,7 +53,7 @@ registers:
       - "WAITxxx: a CT target that ends the wait early"
       - "XINIT/XZERO/XCONT: a new NCO frequency"
       - "CRCNIB: Q[31:28] are the four bits it iterates over"
-    - span_override: "A SETQ immediately before a span instruction (an ALTx, or the AUGS or AUGD that ## adds, may come between) replaces its span field with the low five bits of the value; with any other instruction between, even a cancelled or skipped one, the instruction uses its own field, and a SETQ before RDLONG/WRLONG/WMLONG no longer makes a block transfer, although Q keeps the value. BITL, BITH, BITC, BITNC, BITZ, BITNZ, BITRND and BITNOT work on a span of bits, S[9:5] more than the first bit, and SETQ overrides S[9:5]. DIRx, OUTx, FLTx and DRVx work on a span of pins, D[10:6] more than the first pin, and SETQ overrides D[10:6]. WRPIN, WXPIN, WYPIN and AKPIN work on a span of pins, S[10:6] more than the first pin, and SETQ overrides S[10:6]."
+    - span_override: "A SETQ immediately before a span instruction (an ALTx, or the AUGS or AUGD that ## adds, may come between) replaces its span field with the low five bits of the value; with any other instruction between, even one cancelled by its condition or by SKIP, the instruction uses its own field, and a SETQ before RDLONG no longer makes a block read, although Q keeps the value unless that instruction is one that changes Q (see persistence below) (keep SETQ directly before WRLONG and WMLONG too). BITL, BITH, BITC, BITNC, BITZ, BITNZ, BITRND and BITNOT work on a span of bits, S[9:5] more than the first bit, and SETQ overrides S[9:5]. DIRx, OUTx, FLTx and DRVx work on a span of pins, D[10:6] more than the first pin, and SETQ overrides D[10:6]. WRPIN, WXPIN, WYPIN and AKPIN work on a span of pins, S[10:6] more than the first pin, and SETQ overrides S[10:6]."
     - persistence:
       - "The value written by SETQ/SETQ2 persists until one of these events occurs:"
       - "XORO32 executes: Q is set to the XORO32 result"
@@ -62,7 +62,7 @@ registers:
       - "CRCNIB executes: Q is shifted left by four bits"
       - "COGINIT, QDIV, QFRAC or QROTATE executes without a preceding SETQ: Q is set to zero"
     - across_bytecodes: "A _RET_ SETQ2 at the end of an XBYTE routine leaves Q for the next bytecode's routine: a MUXQ as that routine's first instruction reads the SETQ2 value, in cog execution."
-    - interruption: "SETQ and SETQ2 shield the next instruction from interruption, so an interrupt service routine cannot alter Q before the intended instruction uses it. CRCNIB both takes Q as input and outputs Q, so a SETQ followed by CRCNIB instructions must not be disrupted: put the sequence in a REP block, which is shielded from interrupts, including non-stallable debug interrupts. STALLI/ALLOWI also works, but ALLOWI re-enables interrupts the caller had stalled."
+    - interruption: "SETQ and SETQ2 shield the next instruction from interruption, so an interrupt service routine cannot alter Q before the intended instruction uses it. CRCNIB both takes Q as input and outputs Q, so a SETQ followed by CRCNIB instructions must not be disrupted: protect it with STALLI/ALLOWI (ALLOWI allows any stalled and future interrupt branches) or put it in a REP block, which is shielded from interrupts, including non-stallable debug interrupts."
     - read_back: "Q can be read with a MUXQ into a zeroed register: MOV qval,#0 then MUXQ qval,##$FFFFFFFF. Each 1 bit in Q sets the same bit in qval."
 
   random_generator:
@@ -77,6 +77,7 @@ registers:
     - access: Via GETCT, ADDCT1/2/3, WAITCT1/2/3
     - resolution: System clock cycles
     - width: 64-bit free-running; GETCT returns lower 32 bits by default, upper 32 bits with WC
+    - erratum: "The upper long reads stale in a cog group that had no running cog at a wrap of the lower long (language/pasm2/getct.yaml silicon_errata; architecture/silicon_errata.yaml E3)"
 
   flags:
     - name: C and Z
@@ -137,10 +138,14 @@ related:
   - language/pasm2/setq2.yaml
   - language/pasm2/muxq.yaml
   - language/pasm2/concepts/setq_block_ops.yaml
+  - language/pasm2/getct.yaml
+  - architecture/silicon_errata.yaml
 
 sources:
   - "Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Hub Execution, p.21 (PC range $00400 to $7FFFF); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Hub Execution, p.15 (PC range $00400 to $7FFFF)"
   - "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, CALLA and CALLB rows, p.40"
+  - "PC range with the top 16 KB write-protected: Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Protected RAM, p.25 (the $7C000..$7FFFF image becomes all zeros); Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (the debugger write-protects the top 16 KB)"
+  - "ct_registers erratum: P2 hardware verification, EF-068, EF-079, EF-080"
   - "random_generator: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), OVERVIEW (Xoroshiro128**, true-random seeded at start-up, updates every clock); HUBSET, Seeding the Xoroshiro128** PRNG"
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, Effects (WC/WZ/WCZ; flags remain as-is when the effect is omitted; C and Z flag definitions), pp.29, 80"
   - "span_override (SETQ separated from its instruction): EF-138, EF-139, EF-212, EF-269; hub memory map: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB RAM"

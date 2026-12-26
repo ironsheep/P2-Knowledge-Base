@@ -12,3 +12,8 @@ blocks:
     compile: fragment
     wrap: spin2-top
     assumes: [child.method(0)]
+  - at: examples[2]
+    fp: "8a2d4e77dd2a7ceb"
+    compile: fragment
+    wrap: spin2-method
+    assumes: [x]

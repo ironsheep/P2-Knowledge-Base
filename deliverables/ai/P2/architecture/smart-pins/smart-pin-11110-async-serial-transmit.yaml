@@ -31,7 +31,7 @@ registers:
   x_register:
     bits_31_16: "System clock periods per bit period (integer part). A 16-bit field: clkfreq / baud must not exceed $FFFF (at 200 MHz: 3_052 baud and up)."
     bits_15_10: "Fractional clocks in a bit period, when X[31:26] is zero"
-    bits_9_5: "X[9:5] has no role; the bit-period form ((clocks * $1_0000) & $FFFFFC00) plus bits-1 leaves it 0."
+    bits_9_5: "Leave X[9:5] at 0; the bit-period form ((clocks * $1_0000) & $FFFFFC00) plus bits-1 does so."
     bits_4_0: "Word-size field, encoded as N-1 (write 0..31 to select 1..32 data bits; e.g. write 7 for an 8-bit word)"
   y_register:
     bits_31_0: "Data to transmit (LSB transmitted first)"
@@ -42,10 +42,11 @@ flags:
   in_flag: "Raised when a written word moves from the buffer to the shifter, meaning a new word can be loaded; it does not mean the transmission is complete"
   in_drop_latency: "After WRPIN/WXPIN/WYPIN/RDPIN/AKPIN, it takes two clocks for IN to drop before it can be polled again"
   in_before_first_write: "Write the first word without waiting for IN; after it, wait for IN (word moved to the shifter) or poll busy with RDPIN WC before the next WYPIN."
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (IN acknowledge and the two-clock drop) and SMART PIN MODES, %11110 = asynchronous serial transmit; EF-016 (first word written after enabling, wired loopback); busy_flag: EF-392, EF-419"
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (IN acknowledge and the two-clock drop) and SMART PIN MODES, %11110 = asynchronous serial transmit; EF-016 (first word written after enabling, wired loopback); busy_flag: EF-392, EF-419; pinstart_yval: Parallax Spin2 interpreter v55 (pinstart_ writes WYPIN before DIRH), EF-261"
   busy_flag: "RDPIN/RQPIN with WC returns the busy flag into C; C = 0 means the transmission has completed. Put WAITX #1 between the WYPIN and the first RDPIN WC: a poll issued 2 or 4 clocks after the start of the first word's WYPIN since DIRH reads busy clear. Once RDPIN WC reads busy clear the stop bit is out: the pin can be released or reused at once (DRVH, DIRL, WRPIN #0)."
   out_override: "OUT signal overridden for serial transmission"
   reset_state: "During reset (DIR=0) the output is held high."
+  pinstart_yval: "A PINSTART Yval is lost (PINSTART writes Y before it raises DIR): issue WYPIN after PINSTART."
 
 code_examples:
   - title: "Basic 8-bit UART Transmit"
@@ -226,4 +227,4 @@ notes:
   - "Supports 1 to 32 data bits per frame"
   - "Word-size field X[4:0] is encoded as N-1: write 7 for an 8-bit word, 6 for 7-bit, 8 for 9-bit"
   - "X[15:10] establishes the number of fractional clocks in a bit period when X[31:26] is zero"
-  - "The mode has no parity: the frame is a start bit, the data bits LSB first, a stop bit. For a parity bit, send one more data bit (a 9-bit word for 8 data bits plus parity) with the parity computed in code, and check it in code on receive."
+  - "The frame is a start bit, the data bits LSB first and a stop bit: the mode adds no parity bit. A parity bit is one of the 1 to 32 data bits (X[4:0]), computed and checked by code."

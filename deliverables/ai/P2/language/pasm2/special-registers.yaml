@@ -12,7 +12,7 @@ description: |
 
 category: Special Registers
 documentation_level: complete
-documentation_source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Special-purpose Registers, p.14, Cog RAM, p.13, Direction and State, p.21, and I/O Pin Timing, p.22; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COG RAM, SMART PINS, I/O PIN TIMING and INTERRUPTS; COGINIT PTRB: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STARTING AND STOPPING COGS; P2 hardware verification, EF-114 (one board, P0 with no smart pin mode, cog 0 and one worker cog: cog 0 DIR 1 OUT 0 with the worker DIR 0 OUT 1 reads 0, and cog 0 DIR 0 OUT 1 with the worker DIR 1 OUT 0 reads 0)"
+documentation_source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Special-purpose Registers, p.14, Cog RAM, p.13, Direction and State, p.21, and I/O Pin Timing, p.22; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COG RAM, SMART PINS, I/O PIN TIMING and INTERRUPTS; COGINIT PTRB: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STARTING AND STOPPING COGS; P2 hardware verification, EF-114 (one board, P0 with no smart pin mode, cog 0 and one worker cog: cog 0 DIR 1 OUT 0 with the worker DIR 0 OUT 1 reads 0, and cog 0 DIR 0 OUT 1 with the worker DIR 1 OUT 0 reads 0); COGINIT PTRA: the same document, STARTING AND STOPPING COGS; PA, PB, PTRA and PTRB in use while Spin2 runs: Parallax Spin2 Interpreter v55; %M: the same document, PIN CONFIGURATION MODES; %AAAA and %FFF: the same document, SMART PINS; INA and INB during a debug ISR, and P62 as serial transmit: the same document, DEBUG INTERRUPT"
 
 dual_purpose_registers:
   description: |
@@ -102,6 +102,9 @@ dual_purpose_registers:
       - CALLPA parameter passing
       - LOC address storage
       Can be used as general RAM when these functions are not needed.
+      In a cog that runs Spin2, an interrupt routine runs while the interpreter
+      may be using this register: a routine that changes it must save it and
+      restore it before RETIx.
     examples:
     - code: |
         CALLD   PA, #subroutine   ' Store return info in PA, call subroutine
@@ -109,6 +112,7 @@ dual_purpose_registers:
         LOC     PA, #label        ' Store address of label in PA
       description: PA register uses
     related:
+    - language/spin2/registers/pa.yaml
     - language/spin2/registers/pb.yaml
     - language/pasm2/calld.yaml
     - language/pasm2/callpa.yaml
@@ -125,6 +129,9 @@ dual_purpose_registers:
       - CALLPB parameter passing
       - LOC address storage
       Can be used as general RAM when these functions are not needed.
+      In a cog that runs Spin2, an interrupt routine runs while the interpreter
+      may be using this register: a routine that changes it must save it and
+      restore it before RETIx.
     examples:
     - code: |
         CALLD   PB, #subroutine   ' Store return info in PB, call subroutine
@@ -132,6 +139,7 @@ dual_purpose_registers:
         LOC     PB, #label        ' Store address of label in PB
       description: PB register uses
     related:
+    - language/spin2/registers/pb.yaml
     - language/spin2/registers/pa.yaml
     - language/pasm2/calld.yaml
     - language/pasm2/callpb.yaml
@@ -152,6 +160,11 @@ fixed_special_registers:
       Pointer A to hub RAM.
       Used in PTRx expressions by hub read and write instructions, which can
       pre- or post-increment and decrement the pointer.
+      COGINIT writes the value of a preceding SETQ into the new cog's PTRA; with
+      no SETQ, PTRA is 0.
+      In a cog that runs Spin2, an interrupt routine runs while the interpreter
+      may be using this register: a routine that changes it must save it and
+      restore it before RETIx.
     examples:
     - code: |
         rdlong  data, ptra++      ' Read long from Hub at PTRA, post-increment
@@ -159,6 +172,7 @@ fixed_special_registers:
         mov     ptra, ##hub_addr  ' Set PTRA to Hub address
       description: PTRA pointer operations
     related:
+    - language/spin2/registers/ptra.yaml
     - language/spin2/registers/ptrb.yaml
     - language/pasm2/rdlong.yaml
     - language/pasm2/wrlong.yaml
@@ -174,6 +188,9 @@ fixed_special_registers:
       Used in PTRx expressions by hub read and write instructions, which can
       pre- or post-increment and decrement the pointer.
       COGINIT writes its S/# value (the code address) into the target cog's PTRB.
+      In a cog that runs Spin2, an interrupt routine runs while the interpreter
+      may be using this register: a routine that changes it must save it and
+      restore it before RETIx.
     examples:
     - code: |
         rdlong  data, ptrb++      ' Read long from Hub at PTRB, post-increment
@@ -181,6 +198,7 @@ fixed_special_registers:
         mov     ptrb, ##hub_addr  ' Set PTRB to Hub address
       description: PTRB pointer operations
     related:
+    - language/spin2/registers/ptrb.yaml
     - language/spin2/registers/ptra.yaml
     - language/pasm2/rdlong.yaml
     - language/pasm2/wrlong.yaml
@@ -193,12 +211,12 @@ fixed_special_registers:
     access: read_write
     usage: |
       Output enable bits for pins 0-31.
-      1 = output, 0 = input
+      1 = this cog drives the pin, 0 = this cog does not (another cog still can)
     examples:
     - code: |
         mov     DIRA, ##$00FF_0000  ' Set pins 16-23 as outputs
         or      DIRA, #1            ' Set pin 0 as output
-        andn    DIRA, ##$0000_00FF  ' Set pins 0-7 as inputs
+        andn    DIRA, ##$0000_00FF  ' This cog stops driving pins 0-7
       description: Setting pin directions
     related:
     - language/spin2/registers/dirb.yaml
@@ -215,11 +233,11 @@ fixed_special_registers:
     access: read_write
     usage: |
       Output enable bits for pins 32-63.
-      1 = output, 0 = input
+      1 = this cog drives the pin, 0 = this cog does not (another cog still can)
     examples:
     - code: |
-        mov     DIRB, #0            ' Set all pins 32-63 as inputs
-        or      DIRB, ##$8000_0000  ' Set pin 63 as output
+        mov     DIRB, #0            ' This cog stops driving P32-P63 (P62 too)
+        or      DIRB, #1            ' Drive P32 (check that the board leaves it free)
       description: Setting pin directions for upper pins
     related:
     - language/spin2/registers/dira.yaml
@@ -274,8 +292,10 @@ fixed_special_registers:
     alternate_function: Debug interrupt call address
     usage: |
       Input state bits for pins 0-31. An IN bit returns the pin's read state,
-      or, in smart pin modes, a flag from the smart pin circuit.
-      Also serves as debug interrupt call address.
+      or, in smart pin modes, a flag from the smart pin circuit. The pin's input
+      selector, filter and pin mode (%AAAA, %FFF, %M) can change what it carries.
+      During a debug ISR this address also serves as the debug interrupt call
+      address.
     examples:
     - code: |
         mov     state, INA          ' Read all pins 0-31
@@ -295,8 +315,10 @@ fixed_special_registers:
     alternate_function: Debug interrupt return address
     usage: |
       Input state bits for pins 32-63. An IN bit returns the pin's read state,
-      or, in smart pin modes, a flag from the smart pin circuit.
-      Also serves as debug interrupt return address.
+      or, in smart pin modes, a flag from the smart pin circuit. The pin's input
+      selector, filter and pin mode (%AAAA, %FFF, %M) can change what it carries.
+      During a debug ISR this address also serves as the debug interrupt return
+      address.
     examples:
     - code: |
         mov     state, INB          ' Read all pins 32-63

@@ -72,10 +72,10 @@ idioms:
       - "SETQ count = N-1 (zero-based) — count of 0 transfers 1 long"
       - "Destination cog registers must be contiguous"
       - "In inline PASM or CALLed code in a Spin2 cog, SETQ2 may load LUT $000..$00F only: the Spin2 interpreter occupies LUT $010..$1FF"
-      - "Put SETQ directly before the transfer: with another instruction between, even a cancelled or skipped one, one long moves (an ALTx, or the AUGS or AUGD that ## adds, keeps the block)"
-      - "With a PTRx expression, an ALTx, AUGS or AUGD between SETQ and the transfer leaves PTRx stepping by the plain expression, not by the block. This includes a ## on the transfer itself (a ##value fill, or PTRx++[##n]): use plain PTRA/PTRB there and add the block size to the pointer afterwards"
+      - "Put SETQ directly before the transfer: with another instruction between, even one cancelled by its condition or by SKIP, RDLONG reads one long and a block write cannot be counted on (an ALTx, or the AUGS or AUGD that ## adds, keeps the block)"
+      - "With a PTRx expression, an ALTx, AUGS or AUGD between SETQ and the transfer leaves PTRx stepping by the plain expression, not by the block. This includes a ## on the transfer itself (a ##value fill, or PTRx++[##n]): with plain PTRA/PTRB on that transfer instead, an ADD of the block size to the pointer afterwards leaves it past the block"
       - "After a no-wait RDFAST, start a block read 16 or more clocks later (the SETQ counts toward the 16), or use the waiting RDFAST"
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST BLOCK MOVES, KNOWN SILICON BUGS; Parallax Propeller 2 Spin2 Language Documentation v55, in-line PASM (LUT areas); EF-067, EF-133, EF-135, EF-139, EF-212, EF-210"
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST BLOCK MOVES, KNOWN SILICON BUGS; Parallax Propeller 2 Spin2 Language Documentation v55, in-line PASM (LUT areas); EF-067, EF-108, EF-133, EF-135, EF-139, EF-212, EF-210"
     related_instructions:
       - language/pasm2/setq.yaml
       - language/pasm2/setq2.yaml
@@ -88,10 +88,8 @@ idioms:
       wrlong {first_cog_reg}, {hub_ptr}
     description: |
       Block-transfer a run of contiguous cog registers to hub with one WRLONG.
-      SETQ2 transfers from LUT RAM instead. A block that reaches cog registers
-      $1F8..$1FD writes the values of PTRA, PTRB, DIRA, DIRB, OUTA and OUTB.
-      What it writes for $1FE and $1FF is not the content of INA: save INA or
-      INB with their own MOV or WRLONG.
+      SETQ2 transfers from LUT RAM instead. Do not use a block to save cog
+      registers $1F8..$1FF; copy those with their own MOV or WRLONG.
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST BLOCK MOVES; EF-202, EF-203"
     examples:
       - |

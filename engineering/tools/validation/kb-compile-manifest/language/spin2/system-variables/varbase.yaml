@@ -8,7 +8,7 @@ blocks:
     wrap: spin2-method
     assumes: [var_start]
   - at: examples[1]
-    fp: "c76ed37c7e5ce0d0"
+    fp: "43770d8e450613c7"
     compile: fragment
     wrap: spin2-method
     assumes: [object_base]

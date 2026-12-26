@@ -42,26 +42,45 @@ code_examples:
       
       PUB main() | pulse_width, pulse_us
         pinstart(pulse_pin, P_HIGH_TICKS, 0, 0)
-        
+
+        ' Repeating signal: discard the first report; with the input already high at DIRH it may cover
+        ' only part of a pulse. Waiting for a single pulse, keep it
+        repeat until pinr(pulse_pin)             ' never ends if nothing arrives on the pin
+        pulse_width := rdpin(pulse_pin)          ' Acknowledge; the value is not used
+
         repeat
           ' Wait for high-to-low transition
-          repeat until pinr(pulse_pin)           ' Wait for IN flag
-          
+          repeat until pinr(pulse_pin)           ' Wait for IN flag: never ends if nothing arrives on the pin
+
           pulse_width := rdpin(pulse_pin) & $7FFFFFFF
           pulse_us := pulse_width / (_clkfreq / 1_000_000)
-          
-          debug("Pulse width: ", udec(pulse_us), " us")
-      
+
+          debug("Pulse width: ", udec_(pulse_us), " us")
+
+      ' Wait with a time limit: if wait_in(pulse_pin, 1000) replaces a bare wait
+      PUB wait_in(pin, wait_ms) : ready | t
+        ' ready = FALSE if IN has not risen within wait_ms
+        t := getms()
+        repeat until pinread(pin)
+          if getms() - t >= wait_ms
+            return FALSE
+        ready := TRUE
+
       DAT
       ' PASM2 burst pulse measurement
         org
         dirl    #pulse_pin                       ' Reset smart pin
         wrpin   ##P_HIGH_TICKS, #pulse_pin
         dirh    #pulse_pin                       ' Enable timing
-        
-        mov     pulse_count, #10                 ' Measure 10 pulses
+
+      .first
+        testp   #pulse_pin wc                    ' never ends if nothing arrives on the pin
+        if_nc   jmp #.first
+        akpin   #pulse_pin                       ' discard the first report: it may be partial
+
+        mov     pulse_count, #10                 ' Measure 10 pulses (also 2 clocks for IN to drop)
       .loop
-        testp   #pulse_pin wc                    ' Wait for transition
+        testp   #pulse_pin wc                    ' Wait for transition: never ends if nothing arrives on the pin
         if_nc   jmp #.loop
         rdpin   width_reg, #pulse_pin            ' Read high duration
 
@@ -107,3 +126,4 @@ notes:
 sources:
   - "operation, timing, registers, flags, notes: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%10001 time A-input high states: on each high-to-low transition the high duration is placed in Z and IN is raised; Z limited to $80000000; during reset IN is low and Z is set to $00000001)"
   - "notes (Spin2 RDPIN() bit 31): Parallax Propeller 2 Spin2 Language Documentation v55, smart pin methods (RDPIN (Pin) : Zval, Zval[31] = C flag from RDPIN, other bits are RDPIN data)"
+  - "code_examples (discard the first report: it may cover only part of a pulse when the input is high at DIRH): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES, %10001 (the high duration is placed in Z at each high-to-low change); (a wait on IN with no time limit; wait_in): the same section (IN is raised upon each high-to-low transition); GETMS and debug() underscore formatter: Parallax Propeller 2 Spin2 Language Documentation v55"

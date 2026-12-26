@@ -78,6 +78,7 @@ related:
 - language/pasm2/concepts/special_registers.yaml
 - language/pasm2/setq.yaml
 - language/pasm2/qdiv.yaml
+- language/pasm2/concepts/cordic_solver.yaml
 operand_details:
   D: Upper 32 bits of 64-bit numerator
   SETQ: Lower 32 bits of 64-bit numerator (optional, defaults to 0)
@@ -86,7 +87,9 @@ result_details:
   GETQX: 32-bit quotient
   GETQY: 32-bit remainder
 timing_notes: The cog first waits for its hub slot to hand the command to the CORDIC solver; the result is available 55 clocks after that, and GETQX/GETQY wait for it if it has not arrived. Each cog can issue
-  one CORDIC instruction per hub window (every 8 clocks).
+  one CORDIC instruction per hub window (every 8 clocks). With interrupts enabled while CORDIC commands overlap,
+  an interrupt service routine can steal enough clocks that one or more results are overwritten before they are
+  read; language/pasm2/concepts/cordic_solver.yaml (interrupt_protection) shows how to shield such a sequence.
 result_collection: GETQX and GETQY each return only the latest result to arrive. With several CORDIC commands in flight, read a command's results before the next command's results arrive, or they are lost.
 usage_notes: >-
   QFRAC uses the {D, SETQ} bit arrangement (D upper 32 bits, Q lower 32 bits). Write
@@ -94,9 +97,9 @@ usage_notes: >-
   adds may stand between; the Q value passes through it). Without SETQ, the lower 32 bits
   are 0, and QFRAC sets Q to zero (see language/pasm2/concepts/special_registers.yaml
   q_register).
-divide_by_zero: "With S = 0, GETQX returns NOT D (the upper 32 bits of the numerator) and GETQY the SETQ value (or 0); the divide takes the normal time and the next CORDIC operation is unaffected: with no SETQ, QFRAC #1,#0 gives $FFFF_FFFE, D = $8000_0000 gives $7FFF_FFFF, D = $FFFF_FFFF gives 0, each with remainder 0. No flag reports it: test S for zero first."
+divide_by_zero: "With S = 0, GETQX returns NOT D (the upper 32 bits of the numerator) and GETQY the SETQ value (or 0); the divide takes the normal time and the next CORDIC operation is unaffected: with no SETQ, QFRAC #1,#0 gives $FFFF_FFFE, D = $8000_0000 gives $7FFF_FFFF, D = $FFFF_FFFF gives 0, each with remainder 0. No flag reports it; a test of S before the QFRAC detects it."
 quotient_over_32_bits: "When D is S or more (unsigned), the true quotient needs more than 32 bits, and GETQX/GETQY cannot be relied on to hold its low 32 bits, or to saturate at $FFFF_FFFF. Test D < S before the QFRAC."
-documentation_source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet Release November 1, 2022 (2022/11/01), CORDIC Solver, p.20, and CORDIC Solver Instructions, p.44; P2 Instructions v35 - Rev B/C Silicon, Sheet1; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC Solver (DIVIDE) and SETQ CONSIDERATIONS (COGINIT/QDIV/QFRAC/QROTATE without a preceding SETQ set Q to zero); one held result per channel: EF-178; AUGS/AUGD pass the Q value: Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, AUGD and AUGS, pp.50-51; divide by zero: EF-089; quotient over 32 bits: EF-184 (QFRAC matches QDIV over range), EF-183"
+documentation_source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet Release November 1, 2022 (2022/11/01), CORDIC Solver, p.20, and CORDIC Solver Instructions, p.44; P2 Instructions v35 - Rev B/C Silicon, Sheet1; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC Solver (DIVIDE) and SETQ CONSIDERATIONS (COGINIT/QDIV/QFRAC/QROTATE without a preceding SETQ set Q to zero); one held result per channel: EF-178; AUGS/AUGD pass the Q value: Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, AUGD and AUGS, pp.50-51; divide by zero: EF-089; quotient over 32 bits: EF-184 (QFRAC matches QDIV over range), EF-183; interrupts during overlapped commands: EF-178, OVERLAPPING CORDIC COMMANDS"
 documentation_level: comprehensive
 last_updated: '2025-09-19T16:04:17.150939'
 category: CORDIC Solver

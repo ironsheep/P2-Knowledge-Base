@@ -11,7 +11,6 @@ aliases:
 hardware_type: "carrier_board"
 part_number: "64019"
 manufacturer: "Parallax Inc."
-status: "active_production"
 source_reference:
   revision_scope_reviewed:
     source: "P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, Revision History, p.10"
@@ -33,7 +32,7 @@ pin_access:
   pin_organization: "Logical grouping by availability"
 
 connectivity:
-  source: "P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, overview and accessible pins, and Features, p.1; Key Specifications, p.2; 2. Power Jack, p.4; 5. Protoboard Matrix and 6. I/O Pin Accessory Headers (with 5V output), p.5; 7. I/O Pin Breakout Edge Headers (without 5V output) and VIO 3.3V Power and Ground (GND) access, p.6; pins with a P2-EC32MB: P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10"
+  source: "P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, overview and accessible pins, and Features, p.1; Key Specifications, p.2; 2. Power Jack, p.4; 5. Protoboard Matrix and 6. I/O Pin Accessory Headers (with 5V output), p.5; 7. I/O Pin Breakout Edge Headers (without 5V output) and VIO 3.3V Power and Ground (GND) access, p.6; pins with a P2-EC32MB: P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10; five_volt_note: P2 Edge Breakout Board (#64029) v1.0 03/01/2023, 6. I/O Pin Accessory Headers (with 5V output) (I/O pins are not 5 V tolerant), pp.5-6"
   accessible_pins:
     count: 40
     range: "P0-P31 and P56-P63 are available at pin headers"
@@ -50,8 +49,9 @@ connectivity:
       WX ESP8266 SIP module (#32420S)
     base_pin_values: "0, 8, 16, 24 and 56 for an 8-pin accessory; 0 and 16 for a 16-pin accessory"
     five_volt: "The P24-P31 and P56-P63 headers have no 5 V pin: fit an accessory that needs 5 V at P0-P7, P8-P15 or P16-P23. The 5 V pins there come straight from the DC jack."
-    vxx: "Vxx (3.3 V) is an output: never apply a voltage to it, and never join two of them."
+    vxx: "Vxx (3.3 V) is an output: never apply a voltage to it. Each group's Vxx comes from its own LDO regulator on the Edge module: never join two of them."
     prop_plug_header: "a dedicated Parallax Prop Plug (#32201) header for system programming and debugging"
+  five_volt_note: "I/O pins are 3.3 V logic and not 5 V tolerant, including on headers that carry a 5 V pin (architecture/io_pin_timing.yaml)."
   prototyping: "two 0.1 inch pitch 4x5 matrix prototyping sections, one either side of the edge connector"
   power_input: "center-positive 2.1 mm barrel jack for an external 5 VDC supply, absolute maximum 5.5 VDC, whichever Edge module is fitted"
   reset: "on-board reset button"
@@ -144,6 +144,7 @@ source: "P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, p.1"
 related:
   - "hardware/edge-standard-module.yaml"
   - "hardware/edge-32mb-module.yaml"
+  - "architecture/io_pin_timing.yaml"
 
 availability:
   vendor: "Parallax Inc."
@@ -151,7 +152,6 @@ availability:
   part_lookup: "Search for 64019"
   distributor_network: "Yes"
 
-production_readiness: "prototype_platform"
 size_class: "compact"
 
 # Cross-references

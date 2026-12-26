@@ -1,7 +1,7 @@
 concept: worked_derivation_robot_dog
 title: "Worked Derivation (EXAMPLE) — A Quadruped Robot, End to End"
 category: decomposition_reasoning
-source: "P2 facts: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), OVERVIEW (8 cogs, 64 smart I/O pins) and SMART PINS (mode table: pulse/cycle output, NCO frequency, PWM, time A-highs); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, HUB (a single atomic operation per Hub Access Window), p.24; CP-019 (a child object's VAR is per instance and its DAT is shared); P2 hardware verification, EF-037 (a one-long record published in one store: no torn snapshots) and EF-038 (the seq/ack handshake keeps a second post from tearing the copy); Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Methods (COGCHK returns -1 if the cog is running, 0 if not). EXAMPLE text carries the layer's design guidance."
+source: "P2 facts: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), OVERVIEW (8 cogs, 64 smart I/O pins) and SMART PINS (mode table: pulse/cycle output, NCO frequency, PWM, time A-highs; PWM sawtooth takes a new high time at each frame start); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, HUB (a single atomic operation per Hub Access Window), p.24; CP-019 (a child object's VAR is per instance and its DAT is shared); P2 hardware verification, EF-038 (the seq/ack handshake keeps a second post from tearing the copy) and EF-417 (one board: hub long accesses that crossed a long boundary were seen split in two parts, aligned ones were not). EXAMPLE text carries the layer's design guidance."
 
 summary: |
   One narrated decomposition, from a hardware list to an object-and-cog set, with every
@@ -37,7 +37,6 @@ the_machine:
     - I2C bus 2: a voice-recognition module that clock-stretches and is polled slowly.
     - Three discrete signals: an addressable LED chain (timing-exact serial), a buzzer,
       and an ultrasonic range sensor (a one-shot ping/echo).
-    - A servo-power switch with an enable input, pulled to off by a resistor.
     Nothing about the object set is given; it is derived below.
 
 derivation_steps:
@@ -46,18 +45,18 @@ derivation_steps:
     - step: 1
       name: "Enumerate the wires"
       force: "Force 1 (resource ownership)"
-      reasoning: "List the serialized resources: I2C bus 1, I2C bus 2, the three discrete signals, and the servo-power enable. These are the things that can be in exactly one state at a time."
-      output: "Two buses + three discrete signals + one power enable = the resource inventory."
+      reasoning: "List the serialized resources: I2C bus 1, I2C bus 2, and the three discrete pins. These are the things that can be in exactly one state at a time."
+      output: "Two buses + three discrete signals = the resource inventory."
     - step: 2
       name: "Triage against the smart pins"
       force: "the physical axis (smart-pin absorption)"
-      reasoning: "The buzzer (an NCO or PWM mode) and the ultrasonic ping/echo (a pulse output, and a mode that times the high period of the echo) map to smart-pin modes, so no cog has to time them. The LED chain does not: no smart-pin mode produces its one-wire bit format, so it keeps a driver in a cog. The two I2C buses are multi-byte stateful protocols that survive triage and need software owners."
-      output: "Buzzer and ultrasonic move to smart pins; the LED chain and two buses remain for cog ownership."
+      reasoning: "The LED chain (precise serial framing), the buzzer (tone/PWM), and the ultrasonic ping/echo (pulse timing) each map to an autonomous smart-pin mode — the pin can own the protocol so no cog bit-bangs it. The two I2C buses are multi-byte stateful protocols that survive triage and need software owners."
+      output: "Three discrete signals become smart-pin-owned; two buses remain for cog ownership."
     - step: 3
       name: "Assign owners"
       force: "Force 1 (resource ownership)"
-      reasoning: "Bus 1 has three sharers behind one timing budget -> one owning cog plus a DAT-state SINGLETON transport (one bus configuration, three register-level chip drivers calling it). Bus 2 has a single device, polled slowly -> a different owning cog, the discrete-IO cog, with a VAR-state INSTANCE transport (nothing to share). That cog also owns the LED chain, the buzzer and the ultrasonic pins, none of which is on the motion deadline. The orchestrator alone drives the servo-power enable, so it can cut the power when the motion cog hangs. Same protocol (I2C), two state models, because the SHARING TOPOLOGY decided the shape. NOTE: the DAT singleton for bus 1 works here BECAUSE bus 1 is the only bus of its kind in the program; for N identical shared buses one DAT is one shared region, and the transport must be re-encoded — see p2kbArchSharedBusReplication."
-      output: "Cog map: orchestrator (with the servo-power enable); bus-1 body-control cog (DAT singleton transport); discrete-IO cog (bus 2 with a VAR instance transport, plus the discrete signals)."
+      reasoning: "Bus 1 has three sharers behind one timing budget -> one owning cog plus a DAT-state SINGLETON transport (one bus configuration, three register-level chip drivers calling it). Bus 2 has a single device -> a different owning cog with a VAR-state INSTANCE transport (nothing to share). The discrete smart pins are owned by whichever cog already owns their timing domain. Same protocol (I2C), two state models, because the SHARING TOPOLOGY decided the shape. NOTE: the DAT-singleton choice for bus 1 is valid here precisely BECAUSE bus 1 is unique in the program; for N identical shared buses the singleton encoding does not generalize (DAT is keyed per compiled image) and the transport must be re-encoded — see p2kbArchSharedBusReplication."
+      output: "Cog map: bus-1 owner (DAT singleton), bus-2 owner (VAR instance), discrete pins folded onto existing owners."
     - step: 4
       name: "List the cadences"
       force: "Force 3 (rate adaptation)"
@@ -66,27 +65,27 @@ derivation_steps:
     - step: 5
       name: "Resolve same-bus rate conflicts"
       force: "the Force 1 x Force 3 tension"
-      reasoning: "Bus 1 alone serves three cadences. Splitting it across cogs would not help: they would still have to take turns on the wire. Resolution: cooperative tasks WITHIN the bus-1 owning cog — a dispatch task, a motion task, and a sense task — each running at its own cadence and yielding at bus-transaction boundaries."
+      reasoning: "Bus 1 alone serves three cadences, but Force 1 forbids splitting it across cogs. Resolution: cooperative tasks WITHIN the bus-1 owning cog — a dispatch task, a motion task, and a sense task — each running at its own cadence and yielding at bus-transaction boundaries."
       output: "Three cooperative tasks inside the bus-1 cog, sharing the bus coherently."
     - step: 6
       name: "Draw the seams"
       force: "Force 2 (data-flow contract), per plane"
-      reasoning: "Orchestrator -> motion seam (CONTROL plane): a latest-wins command mailbox with a seq/ack handshake — args written first, seq bumped LAST, and no new post until the last one is acked. The orchestrator never waits in a closed loop for ack: if ack is behind seq it keeps the command (a newer one replaces it), carries on with its loop, liveness check included, and tries again next pass. Motion -> anyone (DATA/telemetry): lock-free published telemetry (attitude, battery, mode, leg angles, a heartbeat count) in aligned single longs, one writer, many lock-free readers. Inbound device events (EVENT plane): a range reading is a value, then a freshness counter bumped after it; the consumer reads the count first, then the value. Two longs are enough here, because using one reading twice does no harm. A recognized word must be acted on once, so its code and a count share one aligned long, stored once, and the slow poll acts when that long changes. Once the machine is running, no cog waits on another."
-      output: "Command mailbox, telemetry block, range value with its counter, and one-long word events — each on the right plane."
+      reasoning: "Orchestrator -> motion seam (CONTROL plane): a latest-wins command mailbox with a seq/ack handshake — args written first, seq bumped LAST. Motion -> anyone (DATA/telemetry): lock-free published telemetry (attitude, battery, mode, leg angles) in atomic, long-aligned single longs, one writer, many lock-free readers. Inbound device events (EVENT plane): value + monotonically-bumped freshness counter, edge-detected by the slow poll. No blocking anywhere."
+      output: "Command mailbox, telemetry block, and event freshness counters — each on the right plane."
     - step: 7
       name: "Layer each branch"
       force: "Force 4 (altitude layering)"
-      reasoning: "The servo branch splits by unit conversion / axis of change into four tiers: PWM-chip register driver (changes if the chip changes) -> servo pulse-width/channel semantics (changes if servo wiring changes) -> leg inverse-kinematics, foot-XYZ to joint-degrees (changes if leg geometry changes) -> gait/pose policy (changes if behavior changes). A line-count rule does not lead here; the unit-conversion rule does."
+      reasoning: "The servo branch splits by unit conversion / axis of change into four tiers: PWM-chip register driver (changes if the chip changes) -> servo pulse-width/channel semantics (changes if servo wiring changes) -> leg inverse-kinematics, foot-XYZ to joint-degrees (changes if leg geometry changes) -> gait/pose policy (changes if behavior changes). A line-count rule would never produce this; the unit-conversion rule produces it automatically."
       output: "A four-tier stack on the motion branch, each tier changing for exactly one reason."
     - step: 8
       name: "Place the cross-cutting objects"
       force: "cross-cutting C1-C5"
-      reasoning: "C1 safety: a critical-battery hard-halt latch above policy, in the cog that owns the servos, that suppresses ALL motion regardless of intent; per-cog stack sentinels (each stack filled with a known pattern before launch, and a marker long just past its end checked while the cog runs); and liveness checks both ways. The motion task adds 1 to a heartbeat long each frame; if it has not changed for several frame times, the orchestrator turns servo power off with a pin only it drives. COGCHK is not enough, because a hung cog is still running. The orchestrator publishes a heartbeat too, and the motion task goes to a safe stand if that one stops. C2 translation: a voice-vocabulary -> internal-command map at the edge, separate from both the recognizer driver and the policy. C3 config: a per-unit calibration/trim store the drivers read but never hard-code. C4 testability: a bring-up test per layer (bus scan -> chip -> servo-center -> leg IK -> gait). C5 lifecycle: the top-level orchestrator as sequencer: it fills each stack, starts the cogs, and waits for each one's ready flag with a time limit. The motion cog, which owns bus 1, wakes the PWM chip and sets safe servo positions before it raises its flag. Only then does the orchestrator turn servo power on and begin the liveness check. If a cog does not start or its flag does not come, servo power stays off. Once the check has turned power off, it stays off until a restart."
+      reasoning: "C1 safety: a critical-battery hard-halt latch above policy that suppresses ALL motion regardless of intent, plus per-cog stack sentinels. C2 translation: a voice-vocabulary -> internal-command map at the edge, separate from both the recognizer driver and the policy. C3 config: a per-unit calibration/trim store the drivers read but never hard-code. C4 testability: a bring-up test per layer (bus scan -> chip -> servo-center -> leg IK -> gait). C5 lifecycle: the top-level orchestrator as sequencer, owning cog launch order, pre-seeded stacks, and waking the PWM chip from sleep before any servo write."
       output: "Five cross-cutting objects placed relative to the tree."
     - step: 9
       name: "Reconcile against budget and deadline"
       force: "the force tensions + the resource budget"
-      reasoning: "Check the allocation: three cogs of 8, each with its reason: the orchestrator for supervision/sequencing (it must keep running when the motion cog hangs), bus-1 body-control for determinism (the ~50 Hz motion deadline), discrete-IO for blocking I/O (the voice module stretches its clock); 8 or 9 pins of 64 (two for each I2C bus, one each for the LED chain, the buzzer and the servo-power enable, one or two for the ultrasonic sensor), with smart pins running the buzzer and the ultrasonic sensor; locks — none needed because telemetry is single-writer single longs and the command mailbox has a handshake; hub access light in each cog (mailbox longs, no bulk streaming); the ~50 Hz motion deadline is the hardest and the motion task is structured so it never blocks on the orchestrator. The design fits; nothing forces a re-cut."
+      reasoning: "Check the allocation: cogs (orchestrator, bus-1 body-control, discrete-IO) within 8; smart pins for the three discrete signals within 64; locks — none needed because telemetry is single-writer atomic publish; hub bandwidth modest (mailbox words, not bulk streaming); the ~50 Hz motion deadline is the hardest and the motion task is structured so it never blocks on the orchestrator. The design fits; nothing forces a re-cut."
       output: "The final object-and-cog set, validated against the lattice and the hardest deadline."
 
 what_to_notice:
@@ -98,10 +97,10 @@ what_to_notice:
     frame-advancing slew) correspond to no chip and no feature — they fell out of rate
     MISMATCHES; (3) the cross-cutting objects had nowhere to live until the structural
     tree was drawn, then each took a definite place. Judge the result with the evaluation
-    vocabulary: coupling is low (telemetry crosses as single longs with no shared
-    invariant, and no locks), and the main dynamic connascence that crosses a cog boundary
-    (execution order on the command mailbox) is confined to two steps: seq bumped last,
-    ack written after the copy.
+    vocabulary: coupling is low (telemetry crosses as atomic longs, no shared invariant,
+    no locks), and the one dynamic connascence that crosses a cog boundary
+    (execution-order on the command mailbox) is tamed to static by the publish-last
+    discipline.
 
 related:
   - architecture/p2-architecture-mental-model.yaml

@@ -36,7 +36,7 @@ usage_notes: >-
 
   The augment applies to the next instruction that has an immediate Src; AUGS does not
   have to immediately precede it, and instructions with no immediate Src between them
-  leave it pending.
+  leave it pending, and so does an instruction cancelled by a false condition or by SKIP.
 
   A second AUGS executed before the first is used replaces it. AUGS and AUGD are
   independent: each waits for its own immediate.
@@ -62,10 +62,10 @@ silicon_errata:
       AUGS between SETQ/SETQ2 and RDLONG/WRLONG/WMLONG with a PTRx expression (including
       the AUGS that a ## operand adds) cancels the special-case block-size PTRx delta.
       The expected number of longs transfers, but PTRx moves only by the plain
-      expression's amount (+4 for ptra++, +24 for ptra++[##24]), and a [##n] index is
+      expression's amount (+24 for ptra++[##24]), and a [##n] index is
       not replaced by the block size.
-    workaround: "Do not place AUGS (or ALTx/AUGD) between SETQ/SETQ2 and the RDLONG/WRLONG/WMLONG-PTRx instruction; keep SETQ adjacent to the block transfer. A ## operand on the transfer itself counts too, so then use plain PTRA/PTRB and add the block size to the pointer afterwards."
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), KNOWN SILICON BUGS ('Intervening ALTx/AUGS/AUGD instructions between SETQ/SETQ2 and RDLONG/WRLONG/WMLONG-PTRx instructions will cancel the special-case block-size PTRx deltas'); EF-133, EF-135"
+    workaround: "Do not place AUGS (or ALTx/AUGD) between SETQ/SETQ2 and the RDLONG/WRLONG/WMLONG-PTRx instruction; keep SETQ adjacent to the block transfer. A ## operand on the transfer itself counts too; with plain PTRA/PTRB on that transfer and an ADD of the block size to the pointer afterwards, the pointer ends past the block."
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), KNOWN SILICON BUGS ('Intervening ALTx/AUGS/AUGD instructions between SETQ/SETQ2 and RDLONG/WRLONG/WMLONG-PTRx instructions will cancel the special-case block-size PTRx deltas'); EF-135"
   intervening_altx_immediate_s_consumes_augs:
     description: |
       An ALTx instruction with an immediate #S operand, placed between AUGS and the AUGS'
@@ -87,7 +87,7 @@ documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 
 sources:
   - "P2 Instructions v35 - Rev B/C Silicon, row 408 (AUGS #n: EEEE 11110nn nnn nnnnnnnnn nnnnnnnnn; queue #n as the upper 23 bits for the next #S occurrence; next instruction shielded from interrupt; 2 clocks)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), instruction encoding listing (EEEE 11110NN NNN NNNNNNNNN NNNNNNNNN AUGS #N)"
-  - "EF-033 (AUGS survives intervening instructions); EF-091 (SKIP and SKIPF); EF-173 (a second AUGS replaces the first; AUGS and AUGD independent)"
+  - "EF-033 (AUGS survives intervening instructions); EF-091 (SKIP and SKIPF); EF-123 (an instruction cancelled by a false condition or by SKIP); EF-173 (a second AUGS replaces the first; AUGS and AUGD independent)"
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, AUGS, p.51 (the encoding table writes the 23 bits as SS SSS SSSSSSSSS SSSSSSSSS; description, notes, tip, both examples)"
 documentation_level: comprehensive
 last_updated: '2025-11-26'

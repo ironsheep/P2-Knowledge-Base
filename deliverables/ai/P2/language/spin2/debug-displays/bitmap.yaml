@@ -9,7 +9,7 @@ description: |
   NO sprites (sprites belong to the PLOT window).
 documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, BITMAP Display"
 documentation_level: comprehensive
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, Graphical DEBUG Displays, BITMAP Display and Packed-Data Modes; PNut DebugDisplayUnit BITMAP_Configure, BITMAP_Update, SetSize, SetTrace, StepTrace, SendMousePos and KeySave; EF-042; EF-043; EF-046; EF-047; EF-049; EF-051; EF-052"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Graphical DEBUG Displays, BITMAP Display and Packed-Data Modes; PNut DebugDisplayUnit BITMAP_Configure, BITMAP_Update, SetSize, SetTrace, StepTrace, SendMousePos and KeySave; EF-042; EF-043; EF-046; EF-047; EF-049; EF-050; EF-051; EF-052; background: the same document, BITMAP Display, CLEAR (zero-value pixels)"
 
 aliases:
   - bitmap
@@ -21,6 +21,7 @@ aliases:
 syntax:
   create: "DEBUG(`BITMAP MyWin <config directives>)"
   update: "DEBUG(`MyWin <pixel longs / directives>)   ' reference the window by name"
+  several_windows: "DEBUG(`WinA WinB `(value))   ' one message can feed several windows the same data"
 
 configuration_directives:
   note: "Accepted at window creation."
@@ -29,7 +30,7 @@ configuration_directives:
   POS: "POS left top -- optional window screen offset. Without POS the host places the window: PNut opens every such window at its display origin, so successive windows overlap; pnut-term-ts tiles such windows so they do not overlap."
   SIZE: "SIZE w h -- pixels, each 1..2048 (default 256x256)"
   DOTSIZE: "DOTSIZE x {y} -- pixel magnification, each 1..256 (default 1x1; y copies x). Client size = w*x by h*y."
-  SPARSE: "SPARSE color -- draw each magnified pixel as a round dot on a solid background of <color> (default off). It needs DOTSIZE of at least 4 on both axes; with a smaller DOTSIZE it is silently ignored. Give a named color, or place SPARSE before the color-mode keyword for an RGB24 value: a number is read through the color mode set so far."
+  SPARSE: "SPARSE color -- draw each magnified pixel as a round dot on a solid background of <color> (default off). It needs DOTSIZE of at least 4 on both axes; with a smaller DOTSIZE it is silently ignored. Give a named color, or place SPARSE before the color-mode keyword for an RGB24 value: a number is read through the color mode set so far. SPARSE draws every pixel as two filled shapes instead of one pixel write, so keep the bitmap (SIZE) small."
   color_mode: "Color mode keyword -- LUT1 LUT2 LUT4 LUT8 RGB8 RGB16 RGB24 (default RGB24), LUMA8 LUMA8W LUMA8X {color}, HSV8 HSV8W HSV8X HSV16 HSV16W HSV16X, or RGBI8 RGBI8W RGBI8X. LUMA8 runs from black to color, W from white to color, X from black through color to white; color is ORANGE (default) BLUE GREEN CYAN RED MAGENTA YELLOW or GRAY, so grayscale is LUMA8 GRAY. Pixel layouts: HSV8, HSV8W, HSV8X %HHHHSSSS; HSV16, HSV16W, HSV16X %HHHHHHHH_SSSSSSSS; RGBI8, RGBI8W, RGBI8X %RGBIIIII; RGB8 %RRRGGGBB; RGB16 %RRRRRGGG_GGGBBBBB; RGB24 $RRGGBB."
   LUTCOLORS: "LUTCOLORS c0..cN -- up to 256 RGB24 palette entries (LUT modes only). Load the palette before feeding LUT-mode pixels; do not rely on a default palette."
   TRACE: "TRACE n -- order in which pixels fill the bitmap, 0..15 (default 0). Rows from the top: 0 = left to right, 1 = right to left. Rows from the bottom: 2 = left to right, 3 = right to left. Columns from the left: 4 = top to bottom, 5 = bottom to top. Columns from the right: 6 = top to bottom, 7 = bottom to top. After the last line, 0..7 start again at the first. Add 8 to scroll: every line is drawn at the starting edge, and after each line the picture moves one pixel away from it (8, 9 down; 10, 11 up; 12, 13 right; 14, 15 left)."
@@ -44,12 +45,12 @@ display_directives:
   color_mode: "A color-mode keyword may be sent mid-stream to change translation."
   LUTCOLORS: "Runtime palette replacement (LUT modes)."
   TRACE: "TRACE n -- change the fill order and scroll (0..15, as listed under configuration_directives); resets the pixel position and sets RATE back to one scan line."
-  RATE: "RATE n -- change the pixels per refresh; give a positive count (for the whole bitmap, width*height). RATE -1 or RATE 0 sent here stops automatic refresh in PNut: pixels keep arriving but the display does not change until UPDATE, CLEAR or TRACE."
-  SET: "SET x y -- set the pixel position; x 0..w-1, y 0..h-1 (keep both in range); cancels scroll. y counts down from the top."
+  RATE: "RATE n -- change the pixels per refresh; give a positive count (for the whole bitmap, width*height). RATE -1 or RATE 0 sent here stops automatic refresh in PNut: pixels keep arriving but the display does not change until UPDATE or CLEAR. A later TRACE, CLEAR or positive RATE does not reset the refresh count, so automatic refresh may stay stopped; send UPDATE to show the bitmap."
+  SET: "SET x y -- set the pixel position; x 0..w-1, y 0..h-1 (keep both in range); cancels scroll. y counts down from the top. An out-of-range SET is not clamped to the edge: the pixel fed after it does not appear."
   SCROLL: "SCROLL x y -- shift the bitmap; x -w..w (+x = right), y -h..h (+y = down); vacated area filled with background."
-  CLEAR: "CLEAR -- fill with background, reset the trace position and set RATE back to one scan line; send RATE again after CLEAR if you changed it"
+  CLEAR: "CLEAR -- fill with background, show it (unless in UPDATE mode), reset the trace position and set RATE back to one scan line; send RATE again after CLEAR if you changed it. The background is white in the W color modes, palette entry 0 in the LUT modes, otherwise black."
   UPDATE: "UPDATE -- show the current bitmap (needed in UPDATE mode)"
-  SAVE: "SAVE 'filename' -- write the bitmap to <filename>.bmp at 1x scale, without the DOTSIZE magnification (a SPARSE bitmap is saved magnified). The filename is required: a bare SAVE writes nothing, and a keyword in its place is discarded. It writes the frame currently shown, so in UPDATE mode send UPDATE first. SAVE WINDOW 'filename' and SAVE l t w h 'filename' copy a rectangle of the screen instead, including anything that covers it; l t w h are screen coordinates, not POS coordinates. Prefer SAVE 'filename'."
+  SAVE: "SAVE 'filename' -- write the bitmap to <filename>.bmp at 1x scale, without the DOTSIZE magnification (a SPARSE bitmap is saved magnified). The filename is required: a bare SAVE writes nothing, and a keyword in its place is discarded. It writes the frame currently shown, so in UPDATE mode send UPDATE first. SAVE WINDOW 'filename' and SAVE l t w h 'filename' copy a rectangle of the screen instead, including anything that covers it; l t w h are screen coordinates, not POS coordinates."
   CLOSE: "CLOSE -- close (free) this named window; reclaims one of the 32 display slots. CLOSE takes no arguments, is accepted only as a command to an existing window, accepts more than one window name in a message, and runs after the rest of the message: `Win SAVE 'shot' CLOSE saves and then closes. Ending the whole DEBUG session is DEBUG(DEBUG_END_SESSION); see language/spin2/constants/debug-end-session.yaml"
   PC_KEY: "`PC_KEY(@key) -- carries its own backtick inside the display message; transmit the latched keypress LONG to the P2. Must be the last command in the DEBUG() (see language/spin2/debug-commands/pc_key.yaml)"
   PC_MOUSE: "`PC_MOUSE(@buf7) -- carries its own backtick inside the display message; writes SEVEN longs at buf7 (x, y, wheel delta, left, middle and right button, pixel colour). Must be the last command in the DEBUG() (see language/spin2/debug-commands/pc_mouse.yaml)"

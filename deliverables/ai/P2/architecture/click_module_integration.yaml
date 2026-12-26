@@ -18,6 +18,7 @@ aliases:
 sources:
   - "P2 mikroBUS Adapter Part Number 64008, Revision A, schematic (Parallax Inc., 2020-08-10, Open Source Hardware CC BY-SA 4.0): the twelve CLICK_OFST_* pin offsets; the Spin2 patterns come from the P2-Click-eInk driver, by code analysis, and its CLICK_OFST_* values agree with the schematic"
   - "P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10, and P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, Features, p.1: base pins that do not work on those hosts; P56-P59: P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Edge Connector Pin Assignments, p.10, and Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, I/O Pin Assignments, p.15"
+  - "host 5 V switching: P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, 10. ACC ON/OFF Header; Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 3. ACC HDR Male Header, p.5"
 
 overview: |
   Click modules from MikroElektronika provide standardized hardware interfaces
@@ -47,8 +48,9 @@ click_standard:
       TX  - UART Transmit (see uart_direction_caveat)
       SCL - I2C Clock
       SDA - I2C Data
-      5V0 - Power (if needed)
+      5V0 - Power (only when the host supplies 5 V: hardware/addon-click-adapter.yaml)
       GND - Ground
+  source: "P2 mikroBUS Adapter Part Number 64008, Revision A, schematic (J102 pin 2 and J103 pin 2); host 5 V switching: Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 3. ACC HDR Male Header, p.5"
 
 p2_adapter_mapping:
   description: "P2 Eval Click Adapter pin mapping pattern"
@@ -91,7 +93,10 @@ implementation_patterns:
       CON
         ' P2 Eval Click Adapter positions
         #0[16], PINS_P0_P15, PINS_P16_P31, PINS_P32_P47, PINS_P48_P63
-      
+
+      VAR
+        LONG csPin, sckPin, mosiPin, misoPin
+
       PUB start(eClickBasePin) : ok | basePin
         case eClickBasePin
           PINS_P0_P15:   basePin := 0
@@ -112,6 +117,9 @@ implementation_patterns:
   spi_click_pattern:
     description: "Standard SPI Click module initialization"
     code: |
+      CON
+        SPI_CLK_KHZ = 1_000     ' module dependent: take it from the module's datasheet
+
       OBJ
         spi : "jm_ez_spi"
 
@@ -132,6 +140,10 @@ implementation_patterns:
   i2c_click_pattern:
     description: "Standard I2C Click module initialization"
     code: |
+      CON
+        I2C_KHZ    = 100          ' module dependent: take it from the module's datasheet
+        I2C_PULLUP = 2            ' the object's PU_3K3; module dependent (PU_NONE, PU_1K5, PU_3K3, PU_15K = 0..3)
+
       OBJ
         i2c : "isp_i2c_singleton"
 
@@ -172,8 +184,8 @@ configuration_api_patterns:
     code: |
       CON
         ' Different display types
-        #$40, DS_TYPE_A, DS_TYPE_B, DS_TYPE_C
-        
+        #$40, DS_TYPE_A, DS_TYPE_B
+
         ' Display-specific parameters
         TYPE_A_WIDTH = 128
         TYPE_A_HEIGHT = 64
@@ -184,7 +196,7 @@ configuration_api_patterns:
         LONG displayWidth
         LONG displayHeight
         
-      PUB selectDisplay(displayType)
+      PUB selectDisplay(displayType) : ok
         case displayType
           DS_TYPE_A:
             displayWidth := TYPE_A_WIDTH
@@ -192,30 +204,27 @@ configuration_api_patterns:
           DS_TYPE_B:
             displayWidth := TYPE_B_WIDTH
             displayHeight := TYPE_B_HEIGHT
+          other:
+            return false
+        ok := true
 
 common_click_modules:
+  note: "Which interface a Click module uses is in the module's datasheet."
   examples:
     - eINK Click: SPI-based e-paper display
-    - OLED Click: I2C/SPI display
-    - WiFi Click: UART-based WiFi module
-    - RTC Click: I2C real-time clock
-    - ADC Click: SPI analog-to-digital converter
-    
+
   integration_tips:
-    - Check module datasheet for timing requirements
-    - Some modules need specific reset sequences
-    - Power sequencing may be important
-    - Interrupt pins may need pull-ups
+    - "Read the module's datasheet for reset, power-up and interrupt-pin needs"
 
 debugging:
   pin_verification: |
     PUB verifyPins(basePin)
       debug("Click module pin assignments:")
-      debug("  CS:   P", udec(basePin + CLICK_OFST_CS))
-      debug("  SCK:  P", udec(basePin + CLICK_OFST_SCK))
-      debug("  MOSI: P", udec(basePin + CLICK_OFST_MOSI))
-      debug("  MISO: P", udec(basePin + CLICK_OFST_MISO))
-      debug("  RST:  P", udec(basePin + CLICK_OFST_RST))
+      debug("  CS:   P", udec_(basePin + CLICK_OFST_CS))
+      debug("  SCK:  P", udec_(basePin + CLICK_OFST_SCK))
+      debug("  MOSI: P", udec_(basePin + CLICK_OFST_MOSI))
+      debug("  MISO: P", udec_(basePin + CLICK_OFST_MISO))
+      debug("  RST:  P", udec_(basePin + CLICK_OFST_RST))
   
   connection_test: |
     PUB testConnection(basePin) : ok
@@ -225,6 +234,11 @@ debugging:
         debug("Click module detected")
       else
         debug("No Click module found")
+
+    PRI readDeviceID(basePin) : ok
+      ' Module specific: write this from the module's datasheet. As it stands
+      ' it reports that no module answered.
+      return false
 
 uart_direction_caveat:
   source: "P2 mikroBUS Adapter Part Number 64008, Revision A, schematic (the UART nets: TX to IO+2, RX to IO+3; the sheet does not say whose transmit they are)"

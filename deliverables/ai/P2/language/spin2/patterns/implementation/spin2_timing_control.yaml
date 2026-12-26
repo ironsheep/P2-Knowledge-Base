@@ -2,7 +2,7 @@ pattern_id: "timing_control"
 description: |
   Pattern for precise timing operations. See the comprehensive concept file
   language/spin2/concepts/timing_operations.yaml for detailed patterns including:
-  - Jitter-free periodic execution
+  - Periodic execution to fixed WAITCT targets
   - Timeout with polling
   - Debouncing
   - Pulse width measurement
@@ -13,25 +13,27 @@ description: |
 when_use:
   - "Precise timing requirements"
   - "Real-time operations"
-  - "Jitter-free periodic tasks"
+  - "Periodic tasks on fixed counter targets"
   - "Timeout handling"
 
 quick_reference:
   periodic_execution: |
-    ' Jitter-free periodic pattern
+    ' Periodic pattern: each target is the last target plus the period
     next_time := getct()
     REPEAT
       next_time += clkfreq / 100    ' 10ms interval
       do_work()
-      waitct(next_time)             ' Wait until exact time
+      if getct() - next_time >= 0   ' overran: start the schedule afresh
+        next_time := getct()
+      waitct(next_time)             ' Wait until the counter reaches the target
 
   timeout_polling: |
     ' Wait with timeout
-    deadline := getms() + timeout_ms
+    start_ms := getms()
     REPEAT
       IF condition_met()
         RETURN TRUE
-      IF getms() >= deadline
+      IF getms() - start_ms >= timeout_ms
         RETURN FALSE
       waitms(1)
 
@@ -43,13 +45,12 @@ quick_reference:
 
 resources:
   cogs: 0
-  timing_precision: "sub-microsecond with GETCT/WAITCT"
+  timing_precision: "WAITCT polls the counter and releases some clocks after its target (in-line PASM2: language/spin2/constructs/inline_pasm.yaml)"
 
 anti_patterns:
-  - "Using WAITMS in loops (causes drift) - use WAITCT instead"
-  - "Busy-waiting instead of WAITMS/WAITUS"
+  - "Using WAITMS after the work in a periodic loop: the period becomes the wait plus the work time. periodic_execution above waits to a counter target with WAITCT."
+  - "In a tasking cog WAITMS, WAITUS and WAITCT do not switch tasks; polling GETMS() with TASKNEXT() in the loop lets the other tasks run"
   - "Comparing counter values instead of subtracting (fails on rollover)"
-  - "Integer division truncation for small microsecond values"
 
 combines_with:
   - "state_machine"
@@ -60,3 +61,5 @@ related:
   - language/spin2/methods/getct.yaml
   - language/spin2/methods/waitct.yaml
   - language/spin2/methods/waitms.yaml
+  - language/spin2/constructs/inline_pasm.yaml
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Methods (GETCT, WAITCT, GETMS, TASKNEXT); Parallax Spin2 Interpreter v55 (2026.05.07), waitus_ (the WAITMS routine: waits on the counter without switching tasks) and pwct (WAITCT polls GETCT in a loop, so its release is not fixed to the clock)"

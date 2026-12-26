@@ -7,9 +7,11 @@ version_directive: "{Spin2_v47}"
 
 description: |
   The TASKHLT register holds the halt status bits for all 32 tasks in the current 
-  cog. Each bit corresponds to a task ID (0-31), where a set bit indicates that 
-  task is currently halted. Note that the bits are stored in reverse order - bit 0 
-  corresponds to task 31, and bit 31 corresponds to task 0.
+  cog. Each bit corresponds to a task ID (0-31), where a set bit is that task's
+  halt flag. TASKSTOP does not clear the flag (TASKSPIN on that task does), so a
+  stopped task can still show 1: use TASKCHK() to tell free, running and halted
+  apart. Note that the bits are stored in reverse order - bit 0 corresponds to
+  task 31, and bit 31 corresponds to task 0.
   REQUIRES: {Spin2_v47} or later version directive at start of source file.
 
 address: "$1CC (460) - an interpreter register inside the interpreter-occupied $120-$1D7 area"
@@ -43,7 +45,7 @@ examples:
       PUB check_task_halted(task_id) : halted
         ' Note: bits are reversed - task 0 is bit 31, task 31 is bit 0
         halted := (TASKHLT >> (31 - task_id)) & 1
-    description: "Check if a specific task is halted"
+    description: "Read one task's halt flag (a stopped task can still show 1; TASKCHK() tells free, running and halted apart)"
     
   - code: |
       {Spin2_v47}                              ' REQUIRED directive
@@ -52,29 +54,32 @@ examples:
         repeat i from 0 to 31
           if (TASKHLT >> (31 - i)) & 1
             count++
-    description: "Count number of halted tasks"
+    description: "Count the set halt flags, including flags left on stopped tasks"
     
   - code: |
       {Spin2_v47}                              ' REQUIRED directive
       PUB any_tasks_halted() : result
         result := TASKHLT <> 0
-    description: "Quick check if any tasks are halted"
+    description: "Quick check for any set halt flag, including flags left on stopped tasks"
     
   - code: |
       {Spin2_v47}                              ' REQUIRED directive
-      PUB monitor_tasks() | status
+      PUB monitor_tasks() | status, t
         repeat
           status := TASKHLT
           if status
-            debug("Halted tasks: ", ubin(status))
-          waitms(100)
-    description: "Monitor task halt status"
+            debug("Halt flags: ", ubin_(status))
+          t := getms()
+          repeat                               ' WAITMS does not yield: poll and yield
+            TASKNEXT()
+          until getms() - t >= 100
+    description: "Monitor the halt flags"
 
 notes:
   - "REQUIRES {Spin2_v47} or later at start of source file"
   - "Bits are stored in REVERSE order (bit 0 = task 31, bit 31 = task 0)"
-  - "A set bit (1) indicates the task is halted"
-  - "A clear bit (0) indicates the task is running or stopped"
+  - "A set bit (1) is the task's halt flag; it stays set if a halted task is stopped with TASKSTOP"
+  - "A clear bit (0) means the halt flag is not set; the task may be running or free"
   - "Task 0 is the cog's top-level task; task IDs are cog-local"
   - "Use TASKCHK() for simpler status checking of individual tasks"
   - "Direct TASKHLT access useful for bulk task monitoring"
@@ -93,3 +98,4 @@ see_also:
   - "Task status monitoring"
 
 oneliner: "Register containing halt status bits for all 32 tasks (requires Spin2_v47)"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, version history v47 (TASKNEXT switches tasks and every task must execute it; TASKHLT) and the DEBUG output commands (names ending in _ give value-only output); Parallax Spin2 Interpreter v55 (2026.05.07), waitus_ (WAITMS ends in a WAITCT, with no task switch), taskstop_ and task_return_ (clear the enable bit only) and the TASKSPIN path (clears the halt bit)"

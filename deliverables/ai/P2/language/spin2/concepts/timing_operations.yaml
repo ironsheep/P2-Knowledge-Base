@@ -22,6 +22,9 @@ sources:
   - "timing_functions: Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Methods (GETCT, POLLCT returns -1 if past or 0 if not past, WAITCT, WAITUS and WAITMS use CLKFREQ and the duration must not exceed $8000_0000 clocks, GETSEC and GETMS since booting from the 64-bit system counter and CLKFREQ, rolling over every 136 years and 49.7 days); the 10.7 s figure is $8000_0000 / 200 MHz, computed"
   - "description (GETCT WC returns the upper 32; quoted 'System counter extended to 64 bits. GETCT WC retrieves upper 32-bits.'): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), Design Status"
   - "description (rated clock sources): Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics, p.48"
+  - "WAITMS multitasking: Parallax Propeller 2 Spin2 Language Documentation v55, Cooperative Multitasking (tasks switch at TASKNEXT)"
+  - "Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG..END code is loaded into cog registers and runs from them)"
+  - "WAITCT: Parallax Spin2 Interpreter v55 (2026.05.07), pwct (polls the counter)"
 
 system_counter:
   description: |
@@ -81,15 +84,22 @@ timing_functions:
 
   - function: "WAITMS(ms)"
     parameters: "milliseconds"
-    description: "Block for specified milliseconds; uses CLKFREQ, and the duration must not exceed $8000_0000 clocks (about 10.7 s at 200 MHz): past that it does not wait the time asked (WAITMS(15_000) at 200 MHz returns at once). It does not yield to other tasks"
-    source: "Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Methods (WAITMS uses CLKFREQ; duration must not exceed $8000_0000 clocks); the 10.7 s figure is $8000_0000 / 200 MHz, computed on a clock frequency within the rated sources of Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics, p.48; past the bound: EF-414; no task yield: Parallax Spin2 Interpreter v55 (2026.05.07), waitms_ and pwct"
-    use_for: "Simple delays when cycle precision not needed"
+    description: "Block for specified milliseconds; uses CLKFREQ, and the duration must not exceed $8000_0000 clocks (about 10.7 s at 200 MHz): past that it does not wait the time asked (WAITMS(15_000) at 200 MHz returns at once). For a longer delay, loop over shorter calls. It does not yield to other tasks"
+    source: "Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Methods (WAITMS uses CLKFREQ; duration must not exceed $8000_0000 clocks); the 10.7 s figure is $8000_0000 / 200 MHz, computed on a clock frequency within the rated sources of Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics, p.48; past the bound: EF-414; no task yield: Parallax Spin2 Interpreter v55 (2026.05.07), waitus_ (shared by WAITUS and WAITMS) and pwct"
+    use_for: "Delays given in milliseconds"
+    multitasking: |
+      ' WAITMS does not yield to other tasks. In a cog running tasks ({Spin2_v47}), poll:
+      PUB wait_in_task() | t
+        t := getms()
+        repeat
+          TASKNEXT()
+        until getms() - t >= 100
 
   - function: "WAITUS(us)"
     parameters: "microseconds"
     description: "Block for specified microseconds; uses CLKFREQ, and the duration must not exceed $8000_0000 clocks (about 10.7 s at 200 MHz)"
     source: "Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Methods (WAITUS uses CLKFREQ; duration must not exceed $8000_0000 clocks); the 10.7 s figure is $8000_0000 / 200 MHz, computed on a clock frequency within the rated sources of Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics, p.48"
-    use_for: "Short delays, microsecond precision"
+    use_for: "Delays given in microseconds"
 
   - function: "GETMS()"
     returns: "milliseconds since booting"
@@ -102,7 +112,7 @@ timing_functions:
     use_for: "Uptime, coarse timestamps"
 
 method_selection:
-  computation_note: "The safe span of a GETCT difference is 2^31 / CLKFREQ seconds: the system counter is 32 bits wide."
+  computation_note: "The safe span of a GETCT difference is 2^31 / CLKFREQ seconds: GETCT returns the low 32 bits of the counter."
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), Design Status, for the counter; Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics, p.48, for the rated frequencies"
   description: |
     GETCT, GETMS, and GETSEC return time at three different scales. The choice
@@ -115,8 +125,9 @@ method_selection:
       counter_wrap: "~21.5 s at 200 MHz (varies with CLKFREQ — see rollover_table)"
       safe_timeout_window: "~2^31 / CLKFREQ seconds (~10.7 s at 200 MHz, ~8.6 s at 250 MHz, ~6.7 s at 320 MHz)"
       use_when: |
-        Cycle-accurate measurement, sub-millisecond precision, short timeouts
-        well below the safe window. Pair with WAITCT for cycle-accurate delays.
+        Measurement in system clocks, sub-millisecond intervals, short timeouts
+        well below the safe window. Pair with WAITCT for delays to an absolute
+        target; WAITCT returns a few clocks after it.
       avoid_when: |
         Timeouts that may exceed the safe window. Both the (CLKFREQ/divisor)*value
         deadline calculation and the wrap-aware comparison fail past 2^31 cycles.
@@ -139,11 +150,6 @@ method_selection:
         millisecond precision is wasted.
       avoid_when: |
         Sub-second timing is required.
-  rules_of_thumb:
-    - "Short, precise timing (well under 10 s at 200 MHz): GETCT"
-    - "Protocol-level timeouts (100 ms to many seconds): GETMS"
-    - "Coarse, long-duration intervals (≥ 1 minute): GETSEC"
-    - "When in doubt, GETMS — the 49.7-day headroom is rarely a constraint"
   worked_case: |
     A 24-second timeout shows the gap. At 200 MHz the (CLKFREQ/1000)*24_000
     product overflows signed 32-bit, and the wrap-aware compare cannot span
@@ -151,8 +157,8 @@ method_selection:
     well inside its range. See anti_patterns.getct_long_timeout below.
 
 time_conversions:
-  computation_note: "The ~10_737 ms bound at 200 MHz is 2^31 / (CLKFREQ/1000), computed from the 32-bit counter and CLKFREQ."
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), Design Status (the counter width)"
+  computation_note: "The ~10_737 ms bound at 200 MHz is 2^31 / (CLKFREQ/1000), computed from GETCT's 32-bit value and CLKFREQ."
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), Design Status (the counter)"
   formulas:
     - from: "milliseconds"
       to: "cycles"
@@ -199,8 +205,10 @@ minimum_resolution:
   description: |
     One clock cycle is the counter's resolution at a given frequency. The practical
     resolution of a Spin2 timing loop is coarser, because each Spin2 operation takes
-    interpreter time, which is not a fixed figure: use WAITCT targets or inline
-    PASM where timing matters.
+    interpreter time, which is not a fixed figure. While the work of one loop pass
+    takes less than the step, WAITCT targets a fixed step apart set the period
+    independently of that time. The instructions of an
+    ORG..END in-line PASM block run from cog registers at their PASM2 clock counts.
   computation_note: "one_cycle is 1 / CLKFREQ."
   source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics (Oscillator Frequency table), p.48"
   table:
@@ -218,7 +226,7 @@ patterns:
     computation_note: "The interval bound below is 2^31 / (CLKFREQ/1000)."
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), Design Status, for the counter width"
     description: "Periodic task execution with WAITCT targets a fixed period apart, so the work's time does not add to the period"
-    key_insight: "Add period to target, don't wait after work"
+    key_insight: "While the work fits in the period, each target is the previous target plus the period, not a time measured from the end of the work; after an overrun the code takes a new start from the counter"
     constraints: |
       interval_ms must satisfy (clkfreq/1000) * interval_ms < 2^31. At 200 MHz
       that caps interval_ms at ~10_737 (~10.7 s). For longer periods, drive the
@@ -231,7 +239,9 @@ patterns:
         REPEAT
           next_tick += period
           do_periodic_work()
-          waitct(next_tick)    ' Maintains precise spacing
+          if getct() - next_tick >= 0   ' overran: start the schedule afresh
+            next_tick := getct()
+          waitct(next_tick)    ' lateness does not add up: targets are a period apart
 
   - pattern: "timeout_polling"
     description: "Wait for condition with timeout. The timeout compares elapsed time (now minus start), which stays correct when GETMS rolls over; a deadline compared with >= does not"
@@ -263,6 +273,8 @@ patterns:
     description: "Measure pulse width with counter"
     code: |
       PUB measure_pulse_width(pin) : width_us | start, stop
+        ' This polls the pin from Spin2 bytecode; smart-pin measurement modes
+        ' count in clocks (architecture/smart_pins.yaml)
         ' Wait for rising edge (no timeout: waits for ever on a quiet pin)
         REPEAT WHILE pinread(pin) == 1
         REPEAT WHILE pinread(pin) == 0
@@ -280,6 +292,9 @@ patterns:
       VAR
         LONG last_action_time
 
+      PUB init_rate_limit(min_interval_ms)   ' call once, so the first action is not refused
+        last_action_time := getms() - min_interval_ms
+
       PUB rate_limited_action(min_interval_ms) : allowed
         IF getms() - last_action_time +>= min_interval_ms   ' unsigned: long idle gaps still pass
           last_action_time := getms()
@@ -288,7 +303,7 @@ patterns:
           allowed := FALSE
 
   - pattern: "soft_pwm"
-    description: "Software PWM with precise timing"
+    description: "Software PWM scheduled on WAITCT targets"
     code: |
       PUB soft_pwm(pin, duty_percent, freq_hz) | period, on_time, next_cycle
         period := clkfreq / freq_hz                     ' freq_hz > 0
@@ -300,6 +315,8 @@ patterns:
           waitct(next_cycle + on_time)
           pinlow(pin)
           next_cycle += period
+          if getct() - next_cycle >= 0   ' overran: start the schedule afresh
+            next_cycle := getct()
           waitct(next_cycle)
 
   - pattern: "multi_timer"
@@ -353,18 +370,6 @@ patterns:
         debug("Operation took ", UDEC_(elapsed_us), " us")
 
 anti_patterns:
-  - anti_pattern: "busy_waiting"
-    severity: "performance"
-    description: "A loop that only polls GETMS until a delay passes keeps the cog executing interpreter code for the whole delay; WAITMS(ms) states the same delay in one call. A WAITMS duration must not exceed $8000_0000 clocks (about 10.7 s at 200 MHz); a longer delay is a loop of shorter WAITMS calls"
-    wrong: |
-      PUB bad_wait(ms) | start_ms
-        start_ms := getms()
-        REPEAT WHILE getms() - start_ms < ms
-          ' Doing nothing but polling
-    correct: |
-      PUB good_wait(ms)
-        waitms(ms)                   ' duration must not exceed $8000_0000 clocks
-
   - anti_pattern: "ignoring_rollover"
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), Design Status, for the counter width; Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics, p.48, for the rated frequencies; every quantity in this block is arithmetic on the 32-bit GETCT value and CLKFREQ"
     severity: "logic_error"
@@ -430,29 +435,31 @@ anti_patterns:
         REPEAT
           deadline += clkfreq / 10   ' 100ms interval
           do_work()
+          if getct() - deadline >= 0   ' overran: start the schedule afresh
+            deadline := getct()
           waitct(deadline)           ' Wait until the next period
 
   - anti_pattern: "integer_truncation"
     severity: "precision_loss"
-    description: "Division order loses precision for small values"
+    description: "clkfreq / 1_000_000 drops the part of clkfreq below 1 MHz before the multiply; MULDIV64(clkfreq, us, 1_000_000) divides once"
     wrong: |
       PUB bad_us_to_clocks(us) : cycles
-        cycles := clkfreq / 1_000_000 * us  ' May truncate significantly
+        cycles := clkfreq / 1_000_000 * us  ' drops clkfreq's part below 1 MHz, then multiplies
     correct: |
       PUB better_us_to_clocks(us) : cycles
         cycles := MULDIV64(clkfreq, us, 1_000_000)  ' 64-bit product, divided once
 
       ' Or use the built-in method
-      PUB best_us_delay(us)
+      PUB us_delay(us)
         waitus(us)                   ' uses CLKFREQ; duration must not exceed $8000_0000 clocks
 
   - anti_pattern: "blocking_critical_code"
     severity: "design"
-    description: "Long blocking delays in time-critical code"
+    description: "The first form does not return for 100 ms, and WAITMS does not yield to other tasks; the second returns at once and is polled"
     wrong: |
       PUB bad_sensor_read() : reading
         request_reading()
-        waitms(100)                  ' Blocks everything for 100ms
+        waitms(100)                  ' this cog waits here for 100 ms
         RETURN get_reading()
     correct: |
       VAR
@@ -481,8 +488,8 @@ notes:
   - "WAITMS/WAITUS use CLKFREQ; a duration must not exceed $8000_0000 clocks"
   - "The low 32 bits of the system counter (GETCT) read the same in every cog; the upper 32 bits can read short in one four-cog group (system_counter)"
   - "Spin2 interpreter adds overhead to all operations"
-  - "Use WAITCT for cycle-accurate timing"
-  - "Use GETMS/GETSEC for timestamps and timeouts measured as elapsed time"
+  - "WAITCT polls the counter and returns a few clocks after its target; with targets a fixed step apart, that lateness does not add up from period to period (in-line PASM2: language/spin2/constructs/inline_pasm.yaml)"
+  - "GETMS and GETSEC count from boot on the 64-bit counter and serve timestamps and elapsed-time timeouts"
   - "Smart pin modes time pin events in hardware (architecture/smart_pins.yaml)"
 
 related:
@@ -497,6 +504,8 @@ related:
   - language/pasm2/waitx.yaml
   - language/spin2/system-variables/clkfreq.yaml
   - language/spin2/patterns/implementation/spin2_timing_control.yaml
+  - language/spin2/methods/tasknext.yaml
+  - architecture/smart_pins.yaml
 
 see_also:
   - "Clock configuration"

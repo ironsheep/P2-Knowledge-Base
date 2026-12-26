@@ -19,6 +19,7 @@ sources:
   - "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, FEATURES (counter width and behaviour), p.2; PASM2 instruction table (GETCT row), p.45."
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), Design Status."
   - "execution_model: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), hub RAM slice access; P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 interpreter v55 (bytecode stream); WAITCT polling: interpreter pwct"
+  - "in-line PASM: Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG..END code is copied into cog registers and run there); clock counts: P2 Instructions v35 - Rev B/C Silicon"
 
 syntax: "GETCT() : Count"
 
@@ -34,7 +35,7 @@ returns:
 
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, or time a sequence with GETCT() before and after. The instructions of an ORG..END in-line PASM block run from cog registers at their PASM2 clock counts.
   underlying_pasm: "GETCT"
   underlying_pasm_timing: "2 clocks (fixed)"
 
@@ -61,7 +62,7 @@ examples:
     description: "1-second delay"
 
   - code: |
-      ' Create 10Hz precise loop
+      ' 10 Hz loop
       next_time := GETCT()
       REPEAT
         next_time += CLKFREQ / 10
@@ -89,7 +90,7 @@ underlying_pasm:
 
 common_uses:
   - "Execution time measurement"
-  - "Creating precise delays with WAITCT"
+  - "Creating delays with WAITCT"
   - "Timeout implementation"
   - "Performance profiling"
   - "Timestamp generation"
@@ -124,7 +125,7 @@ pitfalls:
       32-bit counter, so a deadline further out than its signed half cannot be
       expressed or checked. GETMS and GETSEC use the 64-bit counter and CLKFREQ
       instead: GETMS rolls over every 49.7 days and GETSEC every 136 years.
-    rule: "Use GETMS for protocol timeouts that may run to seconds (SPI/SD read response, busy-wait, multi-second retries); keep GETCT for cycle-accurate measurement and short waits."
+    rule: "GETMS serves protocol timeouts that may run to seconds (SPI/SD read response, busy-wait, multi-second retries); GETCT serves measurement in system clocks and waits inside its window."
     per_frequency_ceilings: "The safe-window figures per clock frequency are tabulated once, in language/spin2/concepts/timing_operations.yaml method_selection; this entry points there rather than carrying a second copy."
     see_also:
       - language/spin2/methods/getms.yaml
@@ -138,7 +139,7 @@ wraparound_handling: |
 
 precision_considerations:
   - "The PASM2 GETCT instruction takes 2 clocks; a GETCT() call takes longer (see timing)"
-  - "WAITCT() returns a few clocks after its target; use inline PASM2 for clock-exact work"
+  - "WAITCT() returns a few clocks after its target"
 
 see_also:
   - "language/spin2/methods/waitct.yaml"

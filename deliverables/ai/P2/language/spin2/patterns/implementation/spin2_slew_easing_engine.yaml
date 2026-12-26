@@ -7,15 +7,14 @@ description: |
   stream rather than a snap. The ramp below is linear; an ease-in/ease-out curve replaces
   stepPose() and adds its own state, such as the present speed.
 
-  This is the "signal shaping" half of rate adaptation (Force 3b). The ramp is a
-  responsibility distinct from BOTH the commander (which knows WHAT) and the device
-  driver (which knows HOW to talk to the chip); decomposing it out of both keeps each
-  clean. The frame loop adds one frame period to a wrap-safe getct() deadline, so the time
+  In the KB's decomposition method this is the "signal shaping" half of rate adaptation
+  (Force 3b). Here the ramp is its own method, stepPose(): moveTo() only sets the target and
+  writeActuator() only writes. The frame loop adds one frame period to a wrap-safe getct() deadline, so the time
   a frame takes to compute does not accumulate as drift.
 
 when_use:
   - "A high-level discrete command must become a continuous actuator trajectory"
-  - "Servos / motors that would draw current spikes or mechanical shock if stepped"
+  - "Servos or motors that must reach a new target in bounded steps, not in one jump"
   - "Any discrete-intent -> continuous-output path at a fixed frame rate"
 
 implementation: |
@@ -28,11 +27,20 @@ implementation: |
     long  frameTicks                       ' getct() ticks per frame = clkfreq / FRAME_HZ
     long  nextFrameCt                      ' getct() deadline for the next frame
     long  curPose, tgtPose                 ' current and commanded target (per joint in practice)
+    long  cog_plus_1                       ' frame-loop cog id + 1, 0 = not running
 
   PUB start(initialPose) : cog
-    ' call once; initialPose is where the actuator is now (the first ramp starts from it)
+    ' initialPose is where the actuator is now (the first ramp starts from it)
+    stop()                                 ' never two cogs on one stack
     curPose := tgtPose := initialPose
-    cog := cogspin(NEWCOG, runFrames(), @frameStack)     ' $8000_000F when no cog is free: test < 0, not == -1
+    cog := cogspin(NEWCOG, runFrames(), @frameStack)     ' $8000_000F when no cog is free: test < 0
+    if cog >= 0
+      cog_plus_1 := cog + 1
+
+  PUB stop()
+    if cog_plus_1
+      COGSTOP(cog_plus_1 - 1)
+      cog_plus_1 := 0
 
   ' --- commander side: set the target once (the "step") ---
   PUB moveTo(target)
@@ -59,12 +67,12 @@ implementation: |
     curPose += (tgtPose - curPose) #> -MAX_STEP <# MAX_STEP
 
   PRI writeActuator(pose)
-    ' put the device driver call here. It runs in this cog: a driver that drives pins itself
-    ' must also be started from this cog
+    ' put the device driver call here. It runs in this cog, and DIR and OUT are per cog (OR'd at
+    ' the pins): DIR and OUT bits a driver sets in another cog are that cog's, not this one's
+    ' (a smart pin's WRPIN and WXPIN settings are the pin's)
 
 anti_patterns:
-  - "Writing a discrete command straight to the actuator (no ramp) -- causes current spikes and mechanical shock."
-  - "Putting the easing math inside the device driver -- fuses two axes of change; the driver should change only when the chip changes."
+  - "Writing a discrete command straight to the actuator (no ramp) -- it gets the whole change in one frame, not in steps of at most MAX_STEP."
   - "Using a free-running counter without a wrap-safe deadline compare -- getct() wraps; `(getct() - deadline) >= 0` is the correct test."
 
 resources:
@@ -82,7 +90,7 @@ related:
   - architecture/decomposition/altitude-layering.yaml
   - language/spin2/patterns/implementation/spin2_timing_control.yaml
 
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, operator table (#> and <#), GETCT, COGSPIN; COGSPIN result with no cog free: EF-120"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, operator table (#> and <#), GETCT, COGSPIN, COGSTOP; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (each smart pin ORs the cogs' buses as DIR and OUT bits are OR'd before the pins); COGSPIN result with no cog free: EF-120"
 
 see_also:
   - "Force 3b -- slew/shaping as an object-worthy responsibility: p2kbArchRateAdaptation"

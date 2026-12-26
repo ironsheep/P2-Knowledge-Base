@@ -13,8 +13,9 @@ description: |
   Set SE3 event configuration to D[8:0]. Configures selectable event 3 to trigger
   on the specified pin, LUT, or lock condition. Also clears the SE3 event flag.
   SE3 is set whenever the configured event occurs. The matched polling, waiting
-  and branching instructions clear it, as does SETSE3. A COGINIT of a cog that has
-  already run keeps the flag; SETSE3 clears it.
+  and branching instructions clear it, unless the event sensor is setting it again;
+  SETSE3 also clears it.
+  A COGINIT of a cog that has already run keeps the flag; SETSE3 clears it.
   For a LUT write event, do not count on a POLLSE3 in the very next instruction after
   this cog's own WRLUT to see it; test again later.
 d_encoding_summary: |
@@ -39,6 +40,8 @@ related:
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.156; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (Selectable Events), p.48"
 sources:
   - "EF-149 (COGINIT of a cog that has run keeps the flag)"
+  - "EF-289 (the later flag after a WRLUT, run on SE1)"
+  - "description (cleared unless the sensor sets it again): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS"
 documentation_level: comprehensive
 syntax_variants:
 - SETSE3 {#}D

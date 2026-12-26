@@ -45,10 +45,12 @@ notes:
   - "Results are not scaled by a CORDIC gain; do not divide by 1.646 (that gain belongs to the streamer's modulator)"
 sources:
   - "no gain: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SUMMARY (32-bit, pipelined CORDIC solver with scale-factor correction) and streamer modulator CORDIC (scaled by 1.646)"
+  - "32-bit signed X and Y: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC Solver ((X,Y) ROTATION)"
   - "accuracy and X = $8000_0000: EF-418"
   - "timing: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), THE COG -to- HUB RAM INTERFACE (a hub access waits up to #cogs-1 clocks); P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 Interpreter v55 (2026.05.07), rotxy_"
+  - "in-line PASM: Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG..END code is copied into cog registers and run there); clock counts: P2 Instructions v35 - Rev B/C Silicon"
 timing:
-  description: "Uses the CORDIC solver. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work."
+  description: "Uses the CORDIC solver. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, or time a sequence with GETCT() before and after. The instructions of an ORG..END in-line PASM block run from cog registers at their PASM2 clock counts."
   see: "language/spin2/concepts/cordic_solver.yaml for the underlying CORDIC engine."
 related:
   - language/spin2/methods/polxy.yaml

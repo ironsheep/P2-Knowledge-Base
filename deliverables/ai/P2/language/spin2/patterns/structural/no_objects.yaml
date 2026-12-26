@@ -8,11 +8,12 @@ selection_criteria:
     - "Mathematical functions"
     - "Self-contained algorithms"
     - "Low-level hardware access"
+    - "Direct memory operations"
     - "No external dependencies needed"
   
   avoid_when:
-    - "Need serial communication (use single_object)"
-    - "Need multiple services (use few_objects)"
+    - "A child object is needed, for example a serial driver: use language/spin2/patterns/structural/single_object.yaml"
+    - "Two child objects are needed: use language/spin2/patterns/structural/few_objects.yaml"
 
 structural_signature:
   required_sections:
@@ -61,11 +62,10 @@ composition_rules:
   
   benefits:
     - "No dependency management"
-    - "Easy to test"
-    - "Highly reusable"
-    - "Minimal resource usage"
 
 related:
   - language/spin2/concepts/object_archetypes.yaml
+  - language/spin2/patterns/structural/single_object.yaml
+  - language/spin2/patterns/structural/few_objects.yaml
 
 source: "Parallax Propeller 2 Spin2 Language Documentation v55, Spin2 block types (CON, OBJ, VAR, PUB|PRI, DAT), PUB|PRI methods"

@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: spi_patterns.spi_clock_generation.setup
-    fp: "7085ea090c556b13"
+    fp: "5966b090523bd351"
     compile: fragment
     wrap: pasm2-dat
     assumes: [spi_ck=con]
@@ -11,7 +11,7 @@ blocks:
     fp: "0a42b2bd129391ce"
     compile: program
   - at: pwm_patterns.motor_pwm_with_deadtime.setup
-    fp: "2eeae363e07b8a01"
+    fp: "012f334d371dac96"
     compile: program
   - at: pwm_patterns.dac_dithered_output.setup
     fp: "4fe1832cfef155bf"
@@ -20,16 +20,16 @@ blocks:
     fp: "ee5f39c185f854cc"
     compile: program
   - at: timing_patterns.pulse_width_measurement.setup
-    fp: "4f37dae7d98182c1"
+    fp: "5f9557da468e3640"
     compile: program
   - at: timing_patterns.frequency_measurement.setup
     fp: "bea5781fae09e491"
     compile: program
   - at: repository_patterns.shared_data_repository.setup
-    fp: "3a527b9f248ee273"
+    fp: "22d7dfad2f25f302"
     compile: program
   - at: synchronization.streamer_smartpin_sync.critical_pattern
-    fp: "d868eba2968e746f"
+    fp: "ceaab0870bbd84b5"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [spi_ck=con, rmode, tranp]
+    assumes: [spi_ck=con, spi_di=con]

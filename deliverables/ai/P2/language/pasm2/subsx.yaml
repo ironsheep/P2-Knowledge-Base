@@ -20,8 +20,7 @@ result: >-
 parameters:
 - Dest is a register containing the value to subtract Src plus C from, and is where
   the result is written.
-- Src is a register, 9-bit literal, or 32-bit augmented literal whose value plus C
-  is subtracted from Dest.
+- "Src is a register, 9-bit literal, or 32-bit augmented literal whose value plus C is subtracted from Dest. A #literal is 0..511; use ##Value for a negative value."
 - WC, WZ, or WCZ are optional effects to update flags.
 flags_affected:
   C: Set to the true sign of D - (S + C) (1 if negative)
@@ -37,7 +36,7 @@ encoding:  # [bits|write|c|z|clocks] See language/pasm2/concepts/instruction_enc
   c: true sign of D - (S + C)
   z: Z AND (Result == 0)
   clocks: '2'
-documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, SUBSX, pp.131-132"
+documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, SUBSX, pp.131-132; literal range 0..511: pnut-ts 1.55.13 refuses #-1 here (constant must be from 0 to 511)"
 sources:
   - "C flag sign: P2 Instructions v35 - Rev B/C Silicon, row 17 (SUBSX D,{#}S: subtract (S + C) from D, signed and extended, D = D - (S + C), C = correct sign of (D - (S + C)), Z = Z AND (result == 0); 2 clocks; write D) and row 180 (TJV: C = correct sign from the last addition/subtraction)"
   - "C flag sign: Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, SUBSX encoding table (sign of D-(S+C)), p.131; PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.150"

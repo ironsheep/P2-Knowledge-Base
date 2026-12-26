@@ -9,7 +9,7 @@ priority: 2
 term_form: "ENCOD x"
 assign_form: "ENCOD= var   (PUB/PRI only, priority 1)"
 block_usage: "Term in all blocks; assignment form in PUB/PRI only"
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators; ENCOD of 0: Parallax Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, ENCOD, p.79; Parallax Spin2 Interpreter v55 (2026.05.07), op_encod; DECOD (ENCOD x) values: PNut-TS 1.55.13 compile"
 aliases:
   - "ENCOD"
   - "encode"
@@ -40,12 +40,13 @@ common_patterns:
   - pattern: "find_priority_bit"
     description: "Find highest priority in bitmask"
     code: |
-      highest := ENCOD pending_flags
-      handle_priority(highest)
+      if pending_flags                 ' ENCOD 0 returns 0, the same as for bit 0
+        highest := ENCOD pending_flags
+        handle_priority(highest)       ' your method
 
 notes:
-  - "Returns 0 for input 0 - cannot distinguish from input 1"
-  - "DECOD reverses it for a single set bit: DECOD (ENCOD x) is the highest set bit of x, alone"
+  - "ENCOD returns 0 for input 0 and for input 1"
+  - "DECOD (ENCOD x) is the highest set bit of x, alone, only for x <> 0"
   - "ENCOD x is the base-2 logarithm, rounded down, of a positive x"
 
 related:

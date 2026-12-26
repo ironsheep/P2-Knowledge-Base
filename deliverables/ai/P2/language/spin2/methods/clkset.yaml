@@ -20,16 +20,16 @@ examples:
       CLKSET(clkmode_, clkfreq_)
     description: "Set the compiled PLL/crystal mode (clkmode_ and clkfreq_ come from the CON clock symbols, e.g. _xtlfreq and _clkfreq)"
   - code: |
-      ' Drop to RCFAST for low power
+      ' Switch to RCFAST
       CLKSET(0, 20_000_000)  ' mode %00_00 = RCFAST
     description: "Switch to internal RC oscillator"
   - code: |
       ' Dynamic frequency scaling between RCFAST and the compiled mode
-      if battery_low
-        CLKSET(0, 20_000_000)  ' Drop to RCFAST
+      if use_rcfast
+        CLKSET(0, 20_000_000)  ' Switch to RCFAST
       else
         CLKSET(clkmode_, clkfreq_)  ' Back to the compiled clock mode
-    description: "Adjust clock for power management"
+    description: "Switch between two clock modes at run time"
 notes:
   - "Performs safe clock transition"
   - "Updates the clkmode and clkfreq variables"
@@ -38,11 +38,14 @@ notes:
   - "Frequency is stored in clkfreq as given; CLKSET does not compute it from Mode, so pass the frequency Mode produces"
   - "Affects all timing-dependent operations; GETMS and GETSEC divide the counter by the current clkfreq"
   - "The compiler defines clkmode_ and clkfreq_ from the CON clock symbols; there are no other predefined clkmode_ constants"
+oscillator_boards:
+  note: "Where a 20 MHz oscillator drives XI (P2 Edge module Rev C and later, P2-EC32MB), declare _xinfreq = 20_000_000 with _clkfreq, not _xtlfreq"
+  source: "P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Revision History (clock source change at Rev C), p.13; P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, 4. TXCO Oscillator, p.4; Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup, p.57"
 rcfast_rate:
   note: "RCFAST runs at 20 MHz or more (20 MHz min, 24 MHz typical, 30 MHz max), so after CLKSET(0, 20_000_000) waits and serial baud rates computed from clkfreq can run fast"
   source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics (RCFAST), p.48"
 in_a_debug_build:
-  note: "CLKSET also keeps the debugger's stored clock frequency (P63, held in long-repository mode) current, so DEBUG output stays at the right baud rate after the change. DEBUG needs a clock of at least 10 MHz derived from a crystal or an external input, so the RCFAST and RCSLOW examples here cannot be used in a DEBUG build"
+  note: "CLKSET also keeps the debugger's stored clock frequency (P63, held in long-repository mode) current, so DEBUG output stays at the right baud rate after the change. DEBUG needs a clock of at least 10 MHz derived from a crystal or an external input, so the RCFAST examples here cannot be used in a DEBUG build"
   source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (to use the debugger, at least a 10 MHz clock derived from a crystal or external input; DEBUG dynamic clock frequency adaptation) and version history v36 (CLKSET supports the P63 clock-frequency repository)"
 timing:
   description: "Clock stabilization delay"

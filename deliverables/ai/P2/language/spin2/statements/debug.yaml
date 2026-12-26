@@ -4,8 +4,11 @@ description: |
   DEBUG() prints runtime values to the DEBUG output and creates and feeds
   graphical display windows (backtick form). Statements are compiled only when
   building with DEBUG (pnut-ts -d); otherwise they are ignored.
+clock_requirement:
+  rule: "A DEBUG build needs a clock of at least 10 MHz from a crystal or external input, not RCFAST or RCSLOW."
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG"
 category: Debugging
-documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG, Commands for use within DEBUG() statements, Graphical DEBUG Displays and TERM Display; CP-017 (BOOL needs {Spin2_v45}); PNut DebugDisplayUnit.pas, TERM_Update (TERM codes 11, 12 and 14-31 do nothing); Parallax Spin2/PASM Debugger v51 (one space between array elements)"
+documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG, Commands for use within DEBUG() statements, Graphical DEBUG Displays and TERM Display; CP-017 (BOOL needs {Spin2_v45}); PNut DebugDisplayUnit.pas, TERM_Update (TERM codes 11, 12 and 14-31 do nothing); Parallax Spin2/PASM Debugger v51 (one space between array elements; floating-point output: 7-digit mantissa and exponent)"
 documentation_level: comprehensive
 
 syntax:
@@ -18,7 +21,7 @@ window_name_rules:
     PNut-TS gives no warning for a window named after a directive or a Spin2
     reserved word: SCOPE windows named Trace and Field both compile.
   known_failure: "Under PNut, debug(`SCOPE Trace POS 0 0 SIZE 400 220 SAMPLES 256) opens no window, while the same create line named D opens one. The build gives no error."
-  guidance: "When generating code, give a window a plain short name such as Scan, Panel, Waves, Status, Probe or Mon. Do not name it after a display type, a directive of any window (another window's directives count too) or a color word: such a name can stop the window opening with no build error (a SCOPE named Trace does)."
+  guidance: "When generating code, do not count on a window opening if it is named after a display type, a directive or a color word. Another window type's directives count too: TRACE is a SPECTRO and BITMAP directive, and a SCOPE named Trace does not open under PNut. The build gives no error."
 
 display_types:
   - name: TERM
@@ -32,7 +35,7 @@ display_types:
     
   - name: SCOPE_XY
     description: "XY / Lissajous (phase) display -- the separate XY-mode oscilloscope window"
-    usage: "DEBUG(`SCOPE_XY MyXY 'XY'), then DEBUG(`MyXY `(x, y))"
+    usage: "DEBUG(`SCOPE_XY MyXY RANGE 1000 'XY'), then DEBUG(`MyXY `(x, y)). Set RANGE to the signal's peak: at the default $7FFF_FFFF ordinary samples all land on the center"
     
   - name: LOGIC
     description: "Logic analyzer display for digital signals"
@@ -59,17 +62,19 @@ display_types:
     description: "MIDI event display"
     usage: "DEBUG(`MIDI MyMidi), then DEBUG(`MyMidi $90 `(key, velocity))"
 
+several_windows: "One DEBUG message can feed several windows: DEBUG(`MyFFT MyScope `(k))"
+
 window_runtime_directives:
   note: "Directives streamed to a NAMED window after creation: DEBUG(`WindowName ...). See each debug-displays/*.yaml for the per-window set."
   CLEAR: "Clear the window contents"
   UPDATE: "Flush buffered output (windows in UPDATE mode)"
-  SAVE: "SAVE {WINDOW} 'filename' -- write the window bitmap to <filename>.bmp. The FILENAME IS REQUIRED and follows SAVE (or SAVE WINDOW) directly: a bare SAVE writes NOTHING, silently, and another keyword put between SAVE and the filename is consumed and discarded."
+  SAVE: "SAVE {WINDOW} 'filename' -- write the window bitmap to <filename>.bmp; SAVE l t w h 'filename' writes a rectangle of the screen. The FILENAME IS REQUIRED and follows SAVE, SAVE WINDOW or SAVE l t w h directly: a bare SAVE writes NOTHING, silently, and another keyword put between SAVE and the filename is consumed and discarded."
   CLOSE: "Close (free) the named window. Distinct from DEBUG(DEBUG_END_SESSION), which ends the whole DEBUG session; see language/spin2/constants/debug-end-session.yaml"
   source: "EF-049 (SAVE appends .bmp; a bare SAVE writes nothing); EF-051 (a keyword after SAVE is consumed)"
 
 formatting_functions:
   note: "Authoritative list + the underscore rule: language/spin2/debug-commands/debug-formatters-overview.yaml. There is NO plain DEC/HEX/BIN/STR/DLONG/DWORD/DBYTE -- only the U/S-prefixed numeric forms exist. Append _ for value-only output (no 'name = ' label); _BYTE/_WORD/_LONG set the size; the _BYTE_ARRAY/_WORD_ARRAY/_LONG_ARRAY/_REG_ARRAY forms take (pointer, count)."
-  output_form: "A labelled form prints the expression and its value, as in x = $ABC. Numbers print with _ between digit groups, and one space separates the elements of an array."
+  output_form: "A labelled form prints the expression and its value, as in x = $ABC. Integer values (decimal, hex, binary) print with _ between digit groups; the FDEC forms print a 7-digit mantissa and an exponent, as in 3.141590e+00, with no _. One space separates the elements of an array."
   conditionals:
     - "IF(condition) / IFNOT(condition) - continue with the rest of the statement only if the condition is not 0 / is 0. As the first command, they gate the whole message, CogN prefix and CR+LF included"
   boolean:
@@ -82,7 +87,7 @@ formatting_functions:
   string:
     - "ZSTR(address) - zero-terminated string"
     - "LSTR(address, size) - the first 'size' characters of a string"
-    - "ZSTR_ / LSTR_ (and every output command's underscore form) - the value alone, without the 'name = ' before it"
+    - "ZSTR_ / LSTR_ (and the underscore form of every output command except C_Z) - the value alone, without the 'name = ' before it"
   special:
     - "DLY(ms) in Spin2, DLY(#ms) in PASM - inter-update pacing delay. MUST be the LAST element in the DEBUG() statement. It RELEASES LOCK[15] while it waits, so other cogs can emit DEBUG output during the delay."
     - "PC_KEY / PC_MOUSE - read host keyboard / mouse. Each must be the LAST command in the DEBUG() statement (see language/spin2/debug-commands/pc_key.yaml, language/spin2/debug-commands/pc_mouse.yaml)"
@@ -99,11 +104,12 @@ control_characters:    # codes fed to a TERM window
 
 string_quoting:
   rule: |
-    The two DEBUG forms use OPPOSITE string-quote rules — a common silent-failure trap.
-    Always apply the contrast, not just one side.
+    The two DEBUG forms use OPPOSITE string-quote rules; in a display command the wrong
+    one fails silently.
   non_backtick: |
     Plain (data/formatter) debug, e.g. debug("temp=", udec(x)): strings use DOUBLE
-    quotes "...". A single quote ' starts a Spin2 comment here — it does NOT delimit a string.
+    quotes "...". A single quote ' does NOT delimit a string here: outside double quotes it
+    starts a Spin2 comment, and inside them it is an ordinary character, as in debug("it's on").
   backtick_display: |
     Backtick (display) commands, e.g. debug(`BITMAP w TITLE 'My Window' SAVE 'shot'):
     display-command text arguments (window TITLE, SAVE/layer filenames, etc.) use SINGLE
@@ -119,7 +125,7 @@ string_quoting:
     Display strings have no escape mechanism: the first ' closes the string, so a literal
     apostrophe cannot be embedded in a TITLE/SAVE/etc.
   save_extension: "SAVE auto-appends .bmp — give the base name only (SAVE 'shot' produces shot.bmp)."
-  source: "EF-001 (backtick display TEXT must be single-quoted); PNut behaviour: backtick text is emitted raw, and the host display parser (p2com.asm, check_dd_str) recognizes only the apostrophe as a string delimiter, so no apostrophe can be embedded; EF-049 (.bmp appended on SAVE)"
+  source: "EF-001 (backtick display TEXT must be single-quoted); Parallax Propeller 2 Spin2 Language Documentation v55, Graphical DEBUG Displays (strings are expressed within single-quotes); EF-049 (.bmp appended on SAVE)"
 
 window_placement:
   pos_optional: |
@@ -210,11 +216,12 @@ features:
   - "Up to 32 graphical displays can be running simultaneously"
 
 usage_notes:
-  - "Each DEBUG statement executes a BRK that calls the debugger at run time; without DEBUG the statement is ignored, its expressions included, so put no side effect (i++, a method call that does work) inside DEBUG()"
+  - "Each DEBUG statement executes a BRK that calls the debugger at run time; without DEBUG the statement is ignored, its expressions included: an i++ or a method call written inside DEBUG() does not happen in that build"
   - "Backtick introduces a DISPLAY command, e.g. DEBUG(`SCOPE ...); plain DEBUG(\"text\", udec_(value)) needs no backtick and prints to the DEBUG output. A bare item in it is sent as a character"
   - "Plain DEBUG() messages begin with \"CogN  \" and end with CR+LF; a trailing 13 adds a blank line. The backtick display form has no CogN prefix, and a false leading IF() prints nothing"
   - "Assigning a non-0 value to DEBUG_DISABLE disables all DEBUG statements in the file/object"
   - "Debug output streams at up to about 10,000 messages a second: end a statement with DLY(ms) to slow a loop"
+  - "Inside a backtick message, values are written with the shorthands `(v) `$(v) `%(v) `?(v) `.(v) `#(v): signed decimal, hex, binary, boolean, floating-point and character (language/spin2/special-symbols/`.yaml)"
 
 related:
   - language/spin2/debug-commands/debug.yaml
@@ -227,6 +234,7 @@ related:
   - language/spin2/debug-displays/bitmap.yaml
   - language/spin2/debug-displays/logic.yaml
   - language/spin2/debug-displays/midi.yaml
+  - "p2kbSpin2Sym`"
 
 see_also:
   - "Debug Display Types"

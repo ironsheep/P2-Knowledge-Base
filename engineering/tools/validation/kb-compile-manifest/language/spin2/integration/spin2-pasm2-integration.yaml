@@ -9,19 +9,19 @@ blocks:
     fp: "b9b0e89a734ee724"
     compile: program
   - at: spin2_pasm2_integration.integration_patterns[2].syntax_examples[0].spin2_code
-    fp: "49d60536eeda0d1a"
+    fp: "827b05be02d693cc"
     compile: program
   - at: spin2_pasm2_integration.integration_patterns[3].syntax_examples[0].spin2_code
     fp: "70390ecb6d3efc61"
     compile: program
   - at: spin2_pasm2_integration.integration_patterns[4].syntax_examples[0].spin2_code
-    fp: "424d594ed72fd857"
+    fp: "5b9e200498264d95"
     compile: program
   - at: spin2_pasm2_integration.integration_patterns[5].syntax_examples[0].spin2_code
     fp: "41417b7e7ae01a4e"
     compile: program
   - at: spin2_pasm2_integration.integration_patterns[6].syntax_examples[0].spin2_code
-    fp: "85a675d92e79ec8c"
+    fp: "2894c01b8cdb8c3e"
     compile: program
   - at: spin2_pasm2_integration.integration_patterns[7].syntax_examples[0].spin2_code
     fp: "a21175b92d3e504b"
@@ -33,10 +33,10 @@ blocks:
     fp: "0893b8e02bdc696b"
     compile: program
   - at: spin2_pasm2_integration.integration_patterns[10].syntax_examples[0].spin2_code
-    fp: "f8773c21e6215634"
+    fp: "35f88f66f59d6d8a"
     compile: program
   - at: spin2_pasm2_integration.integration_patterns[11].syntax_examples[0].spin2_code
-    fp: "0d79a4bec08a9629"
+    fp: "e3b00708b1383436"
     compile: program
   - at: spin2_pasm2_integration.integration_patterns[12].syntax_examples[0].spin2_code
     fp: "ed4f4b60e9365f6d"

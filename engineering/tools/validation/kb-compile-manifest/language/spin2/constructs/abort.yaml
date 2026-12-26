@@ -16,7 +16,7 @@ blocks:
     wrap: spin2-top
     assumes: [close_file()->1/0, release_resource()->1/0, stop_motor()->1/0]
   - at: trap_operator.expression_context.example
-    fp: "ed2fb820596e9007"
+    fp: "b151c9175281a6c2"
     compile: program
   - at: trap_operator.trapping_object_methods.example
     fp: "74ad5c8cece3b5f0"
@@ -29,7 +29,7 @@ blocks:
     wrap: spin2-top
     assumes: [some_method()->0/0]
   - at: propagation_behavior.example
-    fp: "cb0910f9e6ea3b79"
+    fp: "975727091910b86a"
     compile: program
   - at: propagation_behavior.nested_traps.example
     fp: "ec272352019c6601"
@@ -37,10 +37,10 @@ blocks:
     wrap: spin2-top
     assumes: [other_work()->1/0]
   - at: patterns.error_code_out_data_through_pointer.code
-    fp: "7fedbad889e2ea7e"
+    fp: "1564d175ae338fcf"
     compile: program
   - at: patterns.detect_any_abort_with_flag.code
-    fp: "45e00ad5ce40fdf9"
+    fp: "e517b7f02b01bcad"
     compile: program
   - at: patterns.cleanup_then_rethrow.code
     fp: "2e15bdbf5d39407e"
@@ -58,7 +58,7 @@ blocks:
     wrap: spin2-top
     assumes: [validate_range()->1/1, validate_checksum()->1/1]
   - at: patterns.supervise_a_cog.code
-    fp: "b6c4a053f3f054dd"
+    fp: "b5a81e6e84b66547"
     compile: program
   - at: anti_patterns.uncaught_abort.wrong
     fp: "1b301982c5aed7c4"
@@ -81,7 +81,7 @@ blocks:
     wrap: spin2-top
     assumes: [read_level()->1/1]
   - at: anti_patterns.ignoring_error_values.wrong
-    fp: "1160f8a1f370fb1b"
+    fp: "e21ef0a9b165da19"
     compile: fragment
     wrap: spin2-top
     assumes: [operation()->1/0, continue_anyway()->1/0]
@@ -91,7 +91,7 @@ blocks:
     wrap: spin2-top
     assumes: [operation()->1/0, handle_error()->1/1, continue_safely()->1/0]
   - at: anti_patterns.abort_for_normal_flow.wrong
-    fp: "abc95c5e590efffa"
+    fp: "6842349b647a8399"
     compile: fragment
     wrap: spin2-top
     assumes: [size, items]

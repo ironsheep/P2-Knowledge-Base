@@ -145,7 +145,8 @@ lut_setup:
   example: |
     ' Make sine and cosine tables in LUT bytes 3 and 2: a 512-sample table, matching the
     ' %000 loop size (S[11:9] = %000). A different loop size walks a different number of
-    ' entries. PASM2 in a cog; ampl = 127 for SINC1.
+    ' entries. For a PASM2 cog: in a cog running Spin2 only LUT $000..$00F is free, and a
+    ' WRLUT at $010 or above overwrites the Spin2 interpreter. ampl = 127 for SINC1.
             mov     z, #$1FF            ' 512 samples, counting down to 0
     sincos  shl     z, #32-9            ' get angle into top 9 bits of z
             qrotate #ampl, z            ' rotate (ampl, 0) by z
@@ -170,7 +171,7 @@ reading_results:
     1. The cosine accumulation → D register
     2. The sine accumulation → next instruction's S operand
   clearing_and_lag: "When GETXACC clears the accumulators, and the one-clock lag of each burst's last term, are in language/pasm2/getxacc.yaml (silicon_errata, reading_protocol)."
-  first_readings: "In an XCONT loop started on an idle streamer, the first two readings do not cover a whole command: discard them. In SINC2, take the difference of successive readings, which costs one more reading at the start."
+  first_readings: "In an XCONT loop started on an idle streamer, the first three readings do not cover a whole command: discard them. In SINC2, take the difference of successive readings, which costs one more reading at the start."
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER, DDS/Goertzel (the GETXACC paragraph and the Goertzel program); EF-070, EF-192, EF-197, EF-424"
 
   example: |
@@ -269,7 +270,9 @@ usage_pattern:
             wrlut   y, z
             djnf    z, #sincos
 
-    ' 2. Configure ADC pin: ADC mode, smart-pin mode %00000
+    ' 2. Configure ADC pin: ADC mode, smart-pin mode %00000. A gain mode passes only a
+    '    narrow window about mid-supply, so a logic-level or full-swing signal clips in
+    '    it; P_ADC_1X spans the full rail.
             wrpin   ##P_ADC_1X, #adc_pin
 
     ' 3. Set the streamer NCO frequency (2^31 scaling, see `frequency:` above)
@@ -280,7 +283,7 @@ usage_pattern:
 
     ' 4. Measure in a loop (SINC1). Each XCONT issues the next command; GETXACC
     '    reads X, and Y goes into the next instruction's S field. Discard the
-    '    first two readings after a start on an idle streamer.
+    '    first three readings after a start on an idle streamer.
     loop    xcont   dds_cmd, dds_s
             getxacc cos_acc
             mov     sin_acc, 0-0
@@ -326,7 +329,9 @@ usage_pattern:
       and setup, and the dds_d / dds_s mode and data longs); dac_output_pin_setup: STREAMER
       (DAC mode with the COGID embedded, DIR high), PIN CONFIGURATION MODES (%TT 01 = M[3..0]
       selects cog DAC channel), EF-063; %pppp and S[15:12]: STREAMER, DDS/Goertzel; clkfreq_,
-      clkfreq and the interpreter's LUT: Parallax Propeller 2 Spin2 Language Documentation v55."
+      clkfreq and the interpreter's LUT (usage_pattern and the lut_setup.example comment:
+      only LUT $000..$00F free in a Spin2 cog): Parallax Propeller 2 Spin2 Language
+      Documentation v55. Step 2 (gain modes pass a narrow window about mid-supply): EF-024."
 
 see_also:
   - architecture/streamer/modes-reference.yaml

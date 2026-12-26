@@ -19,7 +19,7 @@ blocks:
     fp: "f85463abe9d5bb76"
     compile: program
   - at: common_patterns.array_traversal
-    fp: "b59db2dededa32ec"
+    fp: "fb6da5e34f9b7c89"
     compile: fragment
     wrap: spin2-top
     assumes: [buffer]
@@ -35,16 +35,15 @@ blocks:
     wrap: spin2-top
     spin2_version: 45
   - at: common_patterns.linked_list
-    fp: "a2590239592a6fe9"
+    fp: "72021f040248e419"
     compile: fragment
     wrap: spin2-top
     spin2_version: 45
     assumes: [processNode()->0/1]
   - at: common_patterns.pointer_table_workaround
-    fp: "1efd78bb6884dfe5"
+    fp: "a78a4a29c9c281e2"
     compile: fragment
     wrap: spin2-top
-    assumes: [buffer0, buffer1]
   - at: gotchas.struct_pointer_obj_returns.example
     fp: "38e10874c3719708"
     compile: fragment
@@ -52,10 +51,9 @@ blocks:
     spin2_version: 45
     assumes: [sensor.getConfig(0)]
   - at: gotchas.pointer_arrays_not_supported.example
-    fp: "29f80059f719078f"
+    fp: "cdf4b91970bfff45"
     compile: fragment
     wrap: spin2-top
-    assumes: [buffer0]
   - at: gotchas.pointer_arrays_not_supported.wrong
     fp: "24fc6c8b42c57a49"
     compile: never

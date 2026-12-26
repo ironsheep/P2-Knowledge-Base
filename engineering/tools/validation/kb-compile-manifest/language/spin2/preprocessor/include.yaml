@@ -43,7 +43,7 @@ blocks:
     wrap: spin2-top
     assumes: [file:config.spin2]
   - at: common_patterns[2].code
-    fp: "95abc43f08c33827"
+    fp: "6c5b9554246b0647"
     compile: fragment
     wrap: spin2-top
     assumes: [file:math_utils.spin2]
@@ -62,7 +62,7 @@ blocks:
     wrap: spin2-top
     assumes: [file:methods.spin2]
   - at: anti_patterns[1].correct
-    fp: "52c6322d2a03a7be"
+    fp: "19ea656f5ed06562"
     compile: fragment
     wrap: spin2-top
     assumes: [file:methods.spin2]

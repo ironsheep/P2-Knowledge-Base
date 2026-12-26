@@ -7,7 +7,7 @@ encoding:
   z: Result == 0
   clocks: '9...16 *'
 timing:
-  cycles: "9...16 (cog or LUT exec) / 9...26 (hub exec), +1 if the word crosses a hub long"
+  cycles: "9...16 (cog or LUT exec, with the FIFO idle) / 9...26 (hub exec), +1 if the word crosses a hub long"
   type: variable
   source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF (clocks column), p.154"
 description: Read zero-extended word from hub address {#}S/PTRx into D. C = MSB of word. The word may be at any byte address.

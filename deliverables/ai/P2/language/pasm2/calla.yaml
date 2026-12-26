@@ -17,11 +17,11 @@ encoding:  # [bits|write|c|z|clocks] See language/pasm2/concepts/instruction_enc
 encoding_notes:
 - The current C, Z and effective next PC values are written to the Hub RAM long at PTRA, then PTRA is incremented (PTRA++), before PC is replaced with that of Addr or Dest
 timing:
-  cycles: '5...12 (cog/LUT) / 14...32 (hub-exec)'
+  cycles: '5...12 (cog/LUT, with the FIFO idle) / 14...32 (hub-exec)'
   type: variable
   notes: "Each count is 1 clock more if the stack long crosses a hub long boundary. A branch to a hub address that is not long-aligned can take one more clock: where timing matters, put ALIGNL before each hub branch target."
 notes:
-- "Set PTRA to free hub RAM first: each CALLA writes one long and adds 4 to PTRA, so this stack grows upward and is not limited to the 8 levels of the hardware stack."
+- "Each CALLA writes one long at PTRA and adds 4 to PTRA, so this stack grows upward through hub RAM from where PTRA points and is not limited to the 8 levels of the hardware stack."
 - "Return with RETA. C and Z are restored only by RETA with WC, WZ or WCZ."
 - "A taken CALLA inside a REP block cancels the REP."
 - "CALLA does not suspend a SKIP, SKIPF or EXECF pattern: the subroutine's instructions use up its bits and are skipped by them. Inside a skip sequence, call with CALL, CALLPA or CALLPB."

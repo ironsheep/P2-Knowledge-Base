@@ -30,3 +30,7 @@ blocks:
     compile: fragment
     wrap: spin2-method
     assumes: [value]
+  - at: parameters[0].description
+    fp: "f0cb59bc33c0e1e0"
+    compile: not-code
+    reason: "YAML parameter description prose (English sentences), not code"

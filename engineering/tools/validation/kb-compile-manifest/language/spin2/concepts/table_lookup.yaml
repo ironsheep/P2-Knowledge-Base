@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: range_support.code_example
-    fp: "332b301cb52b3eae"
+    fp: "f632e89e59185eff"
     compile: fragment
     wrap: spin2-top
     assumes: [CAT_DIGIT=con, CAT_UPPER=con, CAT_LOWER=con, CAT_OTHER=con]
@@ -11,7 +11,7 @@ blocks:
     fp: "1025344c53c1a40f"
     compile: program
   - at: common_patterns[1].code
-    fp: "da5348f9b2c65732"
+    fp: "f425336c3b1fb8f2"
     compile: fragment
     wrap: spin2-top
     assumes: [VALID1=con, VALID2=con, VALID3=con]
@@ -24,10 +24,10 @@ blocks:
     wrap: spin2-method
     assumes: [char, value]
   - at: common_patterns[4].code
-    fp: "bce8233920a497b0"
+    fp: "099c74f55e6ff548"
     compile: program
   - at: anti_patterns[0].wrong
-    fp: "0665e3cd84732213"
+    fp: "cab515ff5a96a57f"
     compile: fragment
     wrap: spin2-method
     assumes: [index, pin, PIN_A=con, PIN_B=con]
@@ -42,7 +42,7 @@ blocks:
     wrap: spin2-method
     assumes: [value, found]
   - at: anti_patterns[2].wrong
-    fp: "1e4ca0bbee5e94b0"
+    fp: "841a31c9e9ef6c5b"
     compile: fragment
     wrap: spin2-method
     assumes: [day_name, day_num, print_string()->1/1]
@@ -52,11 +52,11 @@ blocks:
     wrap: spin2-method
     assumes: [day_name, day_num, print_string()->1/1]
   - at: anti_patterns[3].wrong
-    fp: "b5296a8bd5edf242"
+    fp: "9aa94711fdcbc718"
     compile: not-code
     reason: "pseudo-code with an elision ('LOOKUP(index : 0, 1, 2, ..., 99)'); the '...' is not a value list"
   - at: anti_patterns[3].correct
-    fp: "39515a6f19d13b0c"
+    fp: "a283a8fec18295f8"
     compile: not-code
     reason: "excerpt with an elision ('values long 0, 1, 2, ...') -- the proposer's PASS is an accident: '...' is the Spin2 line-continuation token, and TABLE_SIZE is undefined"
   - at: index_relationship.diagram
@@ -78,7 +78,7 @@ blocks:
     compile: not-code
     reason: "instruction-syntax / placeholder notation (operand placeholders, ellipsis, `<...>`), not compilable code"
   - at: range_support.examples[1].expands_to
-    fp: "28805e765a7a4cac"
+    fp: "037dad09a46b425a"
     compile: not-code
     reason: "instruction-syntax / placeholder notation (operand placeholders, ellipsis, `<...>`), not compilable code"
   - at: range_support.examples[2].expands_to

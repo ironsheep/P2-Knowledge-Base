@@ -64,7 +64,7 @@ notes:
   - "No parentheses in syntax - BYTEFIT value, not BYTEFIT(value)"
   - "Compile-time validation only - zero runtime overhead"
   - "Allowed in DAT blocks and inline PASM sections"
-  - "Prefer BYTEFIT over BYTE when values come from calculations or constants"
+  - "BYTEFIT is like BYTE, but verifies that byte data are -$80 to $FF"
 
 documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55 (BYTEFIT: -$80 to $FF, DAT sections and inline PASM)"
 sources:

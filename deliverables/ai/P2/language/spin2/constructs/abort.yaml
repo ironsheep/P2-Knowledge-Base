@@ -36,9 +36,9 @@ description: |
   - \ (backslash trap) catches ABORT and allows execution to continue
   - A trapped call yields ONLY the abort value or 0 - never the method's results,
     so data leaves an abortable method by pointer or VAR
-  - Use non-zero abort codes: a trap cannot tell ABORT 0 from success
-  - An untrapped ABORT stops the task, or the cog if no other task runs in it;
-    other cogs keep running
+  - A trap cannot tell ABORT 0 from success
+  - An untrapped ABORT stops the task, and the cog too if it has no other task,
+    running or halted; other cogs keep running
 
 abort_syntax:
   without_value:
@@ -73,8 +73,7 @@ trap_operator:
     syntax: "\\method_call()"
     description: |
       Calls method and catches any ABORT. The abort value is discarded and execution
-      continues on the next line, so the caller cannot tell an abort from success -
-      use this only where the failure genuinely does not matter.
+      continues on the next line, so the caller cannot tell an abort from success.
     example: |
       PUB cleanup()
         \close_file()            ' Don't care if it fails
@@ -91,14 +90,14 @@ trap_operator:
       The method's own results NEVER come back through a trap, whatever its
       result count. For that reason a method with no results may be trapped as
       a value, and a trapped call cannot feed a multiple assignment.
-      Use non-zero abort codes: a trap cannot tell ABORT 0 from success.
+      A trap cannot tell ABORT 0 from success.
     example: |
       PUB main() | level, err
         err := \read_channel(3, @level)   ' data comes back through the pointer
         if err
-          debug("read failed: ", sdec(err))
+          debug("read failed: ", sdec_(err))
         else
-          debug("pin 3 reads ", sdec(level))
+          debug("pin 3 reads ", sdec_(level))
 
       PRI read_channel(channel, pLevel)
         if channel < 0 or channel > 7
@@ -130,15 +129,16 @@ propagation_behavior:
        in any of them, including the rest of an expression the call was in.
     3. At the first call made with \, execution resumes in that caller with its
        locals and partly evaluated expression intact.
-    4. If no call on the way up was trapped, the task stops - or the cog, if it
-       was the only task in it. Other cogs keep running. The abort value is lost.
+    4. If no call on the way up was trapped, the task stops, and the cog too if
+       it has no other task, running or halted. Other cogs keep running. The
+       abort value is lost.
     A top-level cog or task method cannot trap its own ABORT; wrap the work in a
     method and trap that call.
 
   example: |
     PUB main() | result
       result := \level_1()       ' Trap point here
-      debug("Result: ", sdec(result))
+      debug("Result: ", sdec_(result))
 
     PRI level_1() : val
       val := level_2()           ' No trap - abandoned if level_3 aborts
@@ -181,7 +181,7 @@ return_vs_abort:
     ABORT:
       purpose: "Error signaling"
       stack_behavior: "Unwinds to the nearest trapped call"
-      without_trap: "Stops the task, or the cog if no other task runs in it"
+      without_trap: "Stops the task, and the cog too if it has no other task, running or halted"
       return_value: "The abort value (or 0) - the method's results never pass a trap"
 
 patterns:
@@ -191,7 +191,7 @@ patterns:
       PUB main() | level, err
         err := \read_channel(3, @level)
         if err
-          debug("read failed: ", sdec(err))
+          debug("read failed: ", sdec_(err))
 
       PRI read_channel(channel, pLevel)
         if channel < 0 or channel > 7
@@ -206,7 +206,7 @@ patterns:
         done := false
         err := \calibrate()
         if not done
-          debug("calibration aborted, code ", sdec(err))
+          debug("calibration aborted, code ", sdec_(err))
 
       PRI calibrate()
         if pinread(12) == 0
@@ -255,7 +255,9 @@ patterns:
     code: |
       VAR long workerError, workerStack[64]
       PUB main()
-        cogspin(NEWCOG, worker(), @workerStack)
+        if cogspin(NEWCOG, worker(), @workerStack) < 0
+          return                       ' no free cog
+        repeat                         ' keep this cog running
       PRI worker()
         workerError := \worker_body()
         repeat
@@ -290,11 +292,11 @@ anti_patterns:
         err := \read_level(@level)
 
   ignoring_error_values:
-    description: "Discarding error information without checking"
+    description: "The trapped abort code is discarded, so the next call runs whether or not operation() aborted"
     wrong: |
       PUB bad_error_handling()
         \operation()                 ' Error code lost!
-        continue_anyway()            ' May be in bad state
+        continue_anyway()            ' runs even when operation() aborted
     correct: |
       PUB good_error_handling() | err
         err := \operation()
@@ -304,13 +306,13 @@ anti_patterns:
         continue_safely()
 
   abort_for_normal_flow:
-    description: "Using ABORT for non-error conditions"
+    description: "ABORT can be used for any purpose, but its value reaches the caller only through a \\ trap, and a trap reads 0 when the method returns normally: here the -1 is lost and 'not found' reads like index 0"
     wrong: |
       PUB find_item(target) : index | i
         ' size is a constant greater than 0 here (REPEAT 0 TO -1 would count down)
         repeat i from 0 to size-1
           if items[i] == target
-            abort i                  ' Misusing ABORT for "found"!
+            abort i                  ' the caller needs a trap to get i
         index := -1
     correct: |
       PUB find_item(target) : index | i
@@ -358,8 +360,7 @@ error_handling_strategy:
   must_not_fail: "Trap and provide default value"
   can_retry: "Trap in loop with attempts counter"
   needs_cleanup: "Trap, cleanup, re-abort if needed"
-  top_level: "Trap one level below the cog/task top method, record the code, decide whether to continue"
-  library_code: "Document ABORT conditions for callers"
+  top_level: "A \\ trap on a call in the cog's or task's top method catches an ABORT from the called method and from anything that method calls; an untrapped one stops the cog or task"
   returning_data: "Data leaves an abortable method by pointer or VAR - never as a result read through a trap"
 
 related:
@@ -368,3 +369,5 @@ related:
   - language/spin2/constructs/repeat.yaml
   - language/spin2/constructs/if_elseif_else.yaml
   - language/spin2/keywords/ABORT.yaml
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, ABORT (an ABORT returns all the way to the trap; an untrapped one stops the cog; it can be used for any purpose) and Version History v47 (TASKSTOP: the cog stops when no task remains); Parallax Spin2 Interpreter v55 (2026.05.07), aborth, launch_method and task_return_"

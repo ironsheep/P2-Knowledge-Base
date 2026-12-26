@@ -21,7 +21,7 @@ blocks:
     fp: "f19d8b898d169ffd"
     compile: program
   - at: common_patterns.attention_handler.code
-    fp: "3a8a002204b9fbf7"
+    fp: "ea120d39e73c30d4"
     compile: fragment
     wrap: pasm2-dat
   - at: common_patterns.critical_section.code

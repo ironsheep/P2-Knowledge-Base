@@ -5,16 +5,16 @@ aliases:
   - "Spin2 formatting standards"
 version: 1.0.0
 layer: "Layer 2 - Formatting"
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, Comments and Flow Control; OBEX 2842 (Full Duplex Serial, jm_fullduplexserial.spin2, Jon McPhalen); OBEX 2824 (NEC RX, jm_nec_rx_demo.spin2, Jon McPhalen)"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Comments and Flow Control; OBEX 2842 (Full Duplex Serial, jm_fullduplexserial.spin2, Jon McPhalen); OBEX 2824 (NEC RX, jm_nec_rx.spin2 and jm_nec_rx_demo.spin2, Jon McPhalen)"
 purpose: The source-file layout two community Spin2 objects share, and the language rules that bear on layout
-applies_to: Spin2 source files
+applies_to: Projects that choose the layout of OBEX 2842 and OBEX 2824; language_rules holds for every Spin2 source file
 
 summary: |
-  Spin2 itself fixes two things about layout: how comments are written and that indentation
-  decides which code belongs to a flow-control construct. Everything else on this page is
-  layout that OBEX 2842 and OBEX 2824 (community objects by Jon McPhalen, not Parallax
-  publications) both follow. Where the two objects do not show a rule, this page does not
-  state one. The naming and comment-wording conventions are in
+  Under language_rules this page states what the Spin2 documentation says about comments,
+  flow-control indentation and the reach of symbolic constants. observed_layout records the
+  layout of OBEX 2842 and OBEX 2824 (community objects by Jon McPhalen, not Parallax
+  publications) and notes where the two differ. Where the two objects do not show a rule,
+  this page does not state one. The naming and comment-wording conventions are in
   language/spin2/conventions/johnny-mac-documentation-style.yaml.
 
 language_rules:
@@ -32,22 +32,23 @@ language_rules:
 
 observed_layout:
   source: "OBEX 2842 (Full Duplex Serial) and OBEX 2824 (NEC RX), whole files"
-  line_length: "No line is longer than 100 characters in either object; the longest lines are exactly 100 (the header rule lines)."
-  indentation: "Two spaces per level, in block entries and in method bodies."
+  line_length: "No line is longer than 100 characters in either object; the longest lines are exactly 100 (the header rule lines, and in OBEX 2842 the rule line above the PASM2 variables)."
+  indentation: "Two spaces per level, in block entries and in method bodies; the PASM2 in the dat block of OBEX 2842 is laid out in columns instead."
   vertical_spacing:
     between_blocks_and_methods: "Two blank lines separate blocks and separate methods."
     after_block_keyword: "One blank line follows a block keyword line before its entries."
-    method_documentation: "A method signature is followed by one blank line, then the documentation lines, then one blank line, then the body. Not every method has documentation lines."
+    method_documentation: "In OBEX 2842 a documented method's signature is followed by one blank line, then the documentation lines, then one blank line, then the body. Not every method has documentation lines, and the demo jm_nec_rx_demo.spin2 of OBEX 2824 has none."
   block_labels: "A CON or DAT block carries a short lowercase label in braces after the keyword, for example con { timing }, con { app io pins }, dat { smart pin uart/buffer manager }. Some blocks have no label."
   block_order:
     obex_2842: "header, documentation comment, con blocks, obj, var, pub and pri methods, dat (PASM2), con { license }. A con { formatted strings commands } block sits between pub methods."
-    obex_2824: "header, con blocks, obj, dat, var, pub methods, con { license }."
-    difference: "The two objects order their blocks differently and OBEX 2842 places a CON block between methods, so the block order is a choice made per file."
-  entry_point: "OBEX 2824 begins with pub main(), which calls setup() first; the application loop follows."
-  trailing_comments: "A single apostrophe starting in column 65, lowercase, without a closing period."
+    obex_2824_demo: "jm_nec_rx_demo.spin2: header, con blocks, obj, dat, var, pub methods, con { license }."
+    obex_2824_receiver: "jm_nec_rx.spin2: header, con blocks, var, pub methods, dat (PASM2), con { license }."
+    difference: "The demo places dat before var and the methods; the two driver objects place dat after the methods. OBEX 2842 places a CON block between methods."
+  entry_point: "In the demo jm_nec_rx_demo.spin2 of OBEX 2824 the first method is pub main(), which calls setup() first; the application loop follows. In the receiver jm_nec_rx.spin2 the first method is pub null()."
+  trailing_comments: "A single apostrophe starting in column 65 (one comment in OBEX 2842 starts in column 64), mostly beginning in lowercase, without a closing period."
 
 layout_example:
-  source: "Layout shown by OBEX 2824 (NEC RX): labelled con blocks, a var block, main() calling setup(), documentation lines under the signature. The program itself is illustrative, not part of either object."
+  source: "Layout shown by OBEX 2824 (NEC RX): labelled con blocks, a var block, main() calling setup(). The documentation lines under setup() follow OBEX 2842. The program itself is illustrative, not part of either object."
   program: |
     con { timing }
 

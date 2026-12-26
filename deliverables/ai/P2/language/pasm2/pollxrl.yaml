@@ -6,8 +6,8 @@ description: >-
   POLLXRL copies the streamer-LUT-RAM-rollover event flag into C (WC), Z (WZ) or both
   (WCZ), then clears the flag (unless the event sensor is setting it again).
   The flag is set whenever location $1FF of the lookup RAM is read by the streamer.
-  It is cleared on cog start and by POLLXRL, WAITXRL, JXRL and JNXRL. XINIT, XZERO
-  and XCONT do not clear it: POLLXRL once to discard an old one.
+  It is cleared on cog start and by POLLXRL, WAITXRL, JXRL and JNXRL:
+  POLLXRL once to discard an old one before relying on it.
 result: Streamer-LUT-RAM-rollover event flag is optionally copied into C and/or Z,
   then it is cleared.
 flags_affected:

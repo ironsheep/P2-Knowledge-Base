@@ -20,13 +20,13 @@ timing:
 description: |-
   Read smart pin S[5:0] result "Z" into D (all 32 bits), acknowledge smart pin. With WC, C receives the pin's flag, which is either a mode-related flag or the MSB of Z; in a long repository it is bit 31 of the long. Spin2 RDPIN() returns that flag in bit 31 of its result.
 
-  With a pin span in S (pin ADDPINS n), RDPIN acknowledges every pin of the span and returns the first pin's result.
+  With pin ADDPINS 1, RDPIN acknowledges both pins and returns the first pin's result; to acknowledge a wider field, use AKPIN.
 
   Cogs that execute WRPIN, WXPIN, WYPIN, RDPIN or AKPIN on the same smart pin must do so at different times: each cog has its own bus to the pin for write data and acknowledgement, and the pin OR's the cogs' buses, so simultaneous use clobbers the bus data. RQPIN does not use that bus for acknowledgement, so any number of cogs can read a smart pin at the same time with RQPIN.
 sources:
   - "description (C is a mode-related flag or the MSB of Z; multi-cog bus rule): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS"
   - "description (C in long repository): EF-431; Spin2 bit 31: Parallax Propeller 2 Spin2 Language Documentation v55, Pin Methods"
-  - "description (a pin span acknowledges every pin, returns the first pin's result): EF-352"
+  - "description (a two-pin span acknowledges both pins and returns the first pin's result): EF-352"
   - "notes (IN raised and Z loaded for ADC and asynchronous receive; modes that load Z during reset): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES; a value left by earlier use of the pin: EF-399"
   - "notes (asynchronous transmit busy flag; WAITX #1 before the first poll): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES, %11110; EF-392"
   - "notes (asynchronous receive overwrite): EF-391"
@@ -47,4 +47,5 @@ category: Smart Pin
 oneliner: Read smart pin result and acknowledge pin
 related:
   - architecture/io_pin_timing.yaml
+  - architecture/smart_pins.yaml
   - language/pasm2/rqpin.yaml

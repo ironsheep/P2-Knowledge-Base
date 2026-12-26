@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: implementation
-    fp: "6f780ad30c428065"
+    fp: "2f8941cb65f33f3d"
     compile: fragment
     wrap: spin2-top
     assumes: [display.init(0), display.show_value(1), sensor.start(0), sensor.read_temp(0)]

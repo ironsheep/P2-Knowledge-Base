@@ -8,7 +8,7 @@ blocks:
     wrap: spin2-method
     assumes: [state, lock_id, owner]
   - at: examples[1].code
-    fp: "b5f6bf5fe51b0f91"
+    fp: "ef44193b61bc9c4e"
     compile: fragment
     wrap: spin2-method
     assumes: [state, lock_id]

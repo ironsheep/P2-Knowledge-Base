@@ -2,7 +2,6 @@ component: P2 Eval Goertzel/Touch Sensing Add-on Board
 part_number: "64006G"
 series: "P2 Eval Add-on Boards (#64006)"
 manufacturer: "Parallax Inc."
-status: "active_production"
 p2kb_key: "p2kbHwAddonGoertzelTouch"
 category: addon
 aliases:
@@ -14,7 +13,7 @@ aliases:
   - "#64006 add-on board"
 
 specifications:
-  source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, shared connector / compatibility / mounting facts, p.1, and P2 Eval Goertzel Add-on Board (#64006G) with its I/O pin table, p.8; PCB Dimensions, p.11"
+  source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, shared connector / compatibility / mounting facts, p.1, and P2 Eval Goertzel Add-on Board (#64006G) with its I/O pin table, p.8; PCB Dimensions, p.11; #64029 as a host: P2 Edge Breakout Board (#64029) v1.0 03/01/2023, Parallax Add-on Boards, p.3"
   io_pins_used: 8
   pin_addressing: "the 8 I/O pins (0-7) of one 2x6 header block, addressed as base_pin + offset"
   connector: "2x6 pass-through socket, compatible with any Propeller 2 development board carrying a 2x6 accessory header"
@@ -22,6 +21,7 @@ specifications:
     - "P2 Eval Board (#64000)"
     - "P2 Edge Module Breadboard (#64020) with a P2 Edge Module (#P2-EC)"
     - "P2 Edge Mini Breakout Board (#64019) with a P2 Edge Module (#P2-EC)"
+    - "P2 Edge Breakout Board (#64029) with a P2 Edge Module (#P2-EC)"
   mounting_hole: "3.2 mm (126 mil) hole with a 5 mm (200 mil) pad ring, connected to GND, suitable for M3 (UNC 4-40) hardware; fits a 9.5 mm standoff used as a leg"
   pcb_size: >-
     3.2 in x 1.2 in (81.3 mm x 30.5 mm).
@@ -35,18 +35,22 @@ description: >-
   position sensing. Pads 0-3 and 7 form a Goertzel sense set (compass-style
   positions E/W/N/S around a center common pad); pads 4-6 are switch-style
   on/off inputs. Designed to exploit the P2's hardware Goertzel correlation
-  capability for touch/proximity sensing.
+  capability for touch sensing.
 
 board_revision_note: >-
-  This file describes Rev B, with touch switch pads on offsets 4-6. The earlier
-  board (from the #64006-ES set) has probe posts and a green LED there instead:
-  look at the board before choosing pin directions for offsets 4-6.
+  This file describes Rev B, with touch switch pads on offsets 4-6. An earlier
+  version of the board has probe posts on offsets 4 and 5 and a green LED with a
+  1 kohm resistor on offset 6 instead, so what offsets 4-6 connect to depends on
+  which board you have. Tell them apart by looking: touch pads (Rev B) or probe
+  posts (earlier). The set number #64006-ES does not tell them apart: both
+  versions have been part of a set with that number.
+# source: P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Goertzel Add-on Board (#64006G), p.8, p.1 (Complete Accessory Set #64006-ES), and Revision History, p.12 (touch switch pads replaced probe posts); the probe posts on offsets 4 and 5 and the LED with a 1 kohm resistor on offset 6: P2-ES Accessory Set (#64006-ES) guide, v1.1, (g) Goertzel, p.9
 board_revisions:
   source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Goertzel Add-on Board (#64006G), p.8; Revision History, p.12; earlier_revision: P2-ES Accessory Set (#64006-ES) guide, v1.1, (g) Goertzel, I/O Pin table"
   rev_b:
     applies_to: "The board with touch switch pads: offsets 4, 5 and 6 are the switch-pad set; 0, 1, 2, 3 and 7 are the Goertzel set"
   earlier_revision:
-    applies_to: "The board from the #64006-ES accessory set, with oscilloscope probe posts for X, Y and GND"
+    applies_to: "The board with oscilloscope probe posts for X, Y and GND, and no touch switch pads"
     difference: "Offset 4 = scope probe post, signal X; offset 5 = scope probe post, signal Y; offset 6 = green LED with 1 kohm series resistor, assert high to light. Offsets 0-3 and 7 are the same as on Rev B."
 
 # --- Eval-header board model (uniform across all #64006 / eval-header occupants) ---
@@ -103,7 +107,6 @@ use_cases:
     - "Goertzel frequency-correlation experiments"
   secondary:
     - "Educational Goertzel-algorithm demonstrations"
-    - "Proximity detection"
 
 advantages:
   - "Exploits the P2's hardware Goertzel correlation (no CPU cycles for the correlation)"
@@ -128,8 +131,10 @@ resources:
 
 source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Goertzel Add-on Board (#64006G), p.8"
 
+see_also:
+  - architecture/streamer/dds-goertzel.yaml
+
 educational:
-  complexity_level: "advanced"
   concepts_taught:
     - "Goertzel algorithm for frequency detection"
     - "Non-contact / capacitive sensing"

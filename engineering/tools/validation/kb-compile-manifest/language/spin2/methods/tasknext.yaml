@@ -8,7 +8,7 @@ blocks:
     wrap: spin2-top
     assumes: [do_work_chunk()->1/0]
   - at: examples[1].code
-    fp: "50ca425d36b46d3a"
+    fp: "97ac149e864e43f2"
     compile: fragment
     wrap: spin2-top
     assumes: [data_ready, process_data()->1/0]

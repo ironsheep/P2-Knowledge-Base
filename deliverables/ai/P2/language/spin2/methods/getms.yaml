@@ -7,14 +7,14 @@ syntax: "ms := GETMS()"
 parameters: []
 returns:
   type: "long"
-  description: "Milliseconds since boot (32-bit value)"
+  description: "Milliseconds since boot (32-bit value). Read as signed it turns negative after 24.8 days, so compare elapsed time, never a deadline"
 examples:
   - code: |
       ' Measure elapsed time
       start_ms := GETMS()
       ' Do some work...
       elapsed := GETMS() - start_ms
-      debug("Elapsed: ", udec(elapsed), " ms")
+      debug("Elapsed: ", udec_(elapsed), " ms")
     description: "Measure operation duration"
   - code: |
       ' Simple timeout
@@ -26,10 +26,10 @@ examples:
   - code: |
       ' Display uptime
       ms := GETMS()
-      seconds := ms / 1000
+      seconds := ms +/ 1000          ' unsigned: ms is negative as signed after 24.8 days
       minutes := seconds / 60
       hours := minutes / 60
-      debug("Uptime: ", udec(hours), ":", udec(minutes//60), ":", udec(seconds//60))
+      debug("Uptime: ", udec_(hours), ":", udec_(minutes//60), ":", udec_(seconds//60))
     description: "Calculate and display system uptime"
   - code: |
       ' A 24-second busy-wait, here on an SD card write.
@@ -47,7 +47,7 @@ examples:
 notes:
   - "Uses the 64-bit system counter and CLKFREQ"
   - "32-bit value wraps after ~49.7 days"
-  - "The result is the 64-bit count divided by the current CLKFREQ, so changing the clock frequency at run time rescales the time already elapsed: do not time an interval across a clock change"
+  - "The result is the 64-bit count divided by the current CLKFREQ, so changing the clock frequency at run time rescales the time already elapsed, and an interval that spans the change comes out wrong"
   - "Less precise than GETCT for short intervals"
   - "Good for human-scale timing (UI, timeouts)"
 silicon_errata:
@@ -56,10 +56,10 @@ silicon_errata:
     source: "EF-068, EF-080, EF-082"
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, or time a sequence with GETCT() before and after. The instructions of an ORG..END in-line PASM block run from cog registers at their PASM2 clock counts.
 
 aliases:
-  - "GETMS reads short in cogs 4-7"
+  - "GETMS reads short after a late cog start"
 
 related:
   - language/spin2/methods/getsec.yaml
@@ -77,3 +77,4 @@ see_also:
 sources:
   - "description, returns and notes (64-bit system counter and CLKFREQ; rolls over every 49.7 days): Parallax Propeller 2 Spin2 Language Documentation v55, GETMS() : Milliseconds"
   - "current CLKFREQ as divisor: Parallax Spin2 interpreter v55 (getms_); execution_model: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), hub RAM slice access, and interpreter v55"
+  - "in-line PASM: Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG..END code is copied into cog registers and run there); clock counts: P2 Instructions v35 - Rev B/C Silicon"

@@ -28,7 +28,7 @@ flags_affected:
 syntax_variants:
 - TJNF D,{#}S
 timing:
-  cycles: '2 if not taken; if taken, 4 (cog/LUT) or 13...20 (hub-exec)'
+  cycles: '2 if not taken; if taken, 4 from cog or LUT code to a cog or LUT target, 13...20 to a hub target'
   type: variable
 encoding:  # [bits|write|c|z|clocks] See language/pasm2/concepts/instruction_encoding_key.yaml
 - bits: EEEE 1011101 01I DDDDDDDDD SSSSSSSSS
@@ -36,6 +36,8 @@ encoding:  # [bits|write|c|z|clocks] See language/pasm2/concepts/instruction_enc
   c: —
   z: —
   clocks: 2 or 4 / 2 or 13...20
+notes:
+- "A taken branch inside a REP block cancels the REP."
 encoding_notes:
 - PC is written only when Dest is NOT full.
 anti_patterns:
@@ -44,14 +46,15 @@ anti_patterns:
     In Cog execution it misses its label: the offset field is added to PC as a
     positive number, so execution goes to Hub RAM at PC plus the field. In Hub
     execution it lands on its label. In Cog and LUT code use a #Label within -256
-    to +255 instructions; for a farther target, replace TJNF D,#label by TJF D,#past
-    followed by JMP #target, with the label past after the JMP. An IF_ condition on
-    the TJNF goes on both lines.
+    to +255 instructions; for a farther target, TJF D,#past
+    followed by JMP #target, with the label past after the JMP, goes to target when
+    TJNF D,#target would. An IF_ condition on the TJNF goes on both lines.
   source: "EF-136 (cog execution); EF-137 (hub execution); CP-056 (AUGS plus the instruction, 18-bit field); 2 extra clocks for ##: PASM2 Manual, AUGS notes"
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, TJF / TJNF, p.136"
 sources:
+  - "notes (a branch cancels a REP): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION REPEATING; timing keyed by the target: P2 Instructions v35 - Rev B/C Silicon (4 in cog or LUT execution) and Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB EXECUTION (at least 13 clocks to a hub address)"
   - "timing: Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, p.31, instruction-table legend (in '# or #' the left figure is not branching, the right is branching); support: Silicon Documentation v35 branch clocks, EF-128, EF-151, EF-153"
-  - "P2 Instructions v35 - Rev B/C Silicon, row 177(TJNF D,{#}S: test D and jump to S if D is not full (D != $FFFF_FFFF); 2 or 4 cog/LUT, 2 or 13...20 hub; footnote: if #S and cogex PC += signed(S), if #S and hubex PC += signed(S*4), if S PC = register S)"
+  - "P2 Instructions v35 - Rev B/C Silicon, row 177 (TJNF D,{#}S: test D and jump to S if D is not full (D != $FFFF_FFFF); 2 or 4 cog/LUT, 2 or 13...20 hub; footnote: if #S and cogex PC += signed(S), if #S and hubex PC += signed(S*4), if S PC = register S)"
   - "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Branch Instructions, p.41 (TJNF D,{#}S, 2 or 4 / 2 or 13...20)"
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, TJF / TJNF, p.136 (Result line, Dest and Src parameters, encoding row 1011101 01I, write PC with the footnote that PC is written only when Dest is full (or not full in syntax 2), C and Z none, clocks 2 or 4 / 2 or 13-20, not full as <> -1; <> $FFFF_FFFF, absolute address in a register of 20 bits, #Label 9-bit signed offset -256 to +255 instructions, offsets relative to the instruction following the jump, in whole instructions as-is in cog/LUT mode and times 4 in hub mode, long-aligned hub code not required; the manual's text gives the ## offset as 20-bit)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), BRANCH ADDRESSING (the S-branch instructions use S[19:0] as an absolute address, or sign-extend the immediate 9-bit S field as a relative address in whole instructions, shifted left two bits in hub mode, range -256 to +255 instructions relative to the instruction following the branch) and instruction encoding listing (EEEE 1011101 01I DDDDDDDDD SSSSSSSSS TJNF D,S/#rel9)"

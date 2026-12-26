@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: core_block_types.CON.example
-    fp: "57ddefbfa99cc036"
+    fp: "54bbf4924b7355e6"
     compile: fragment
     wrap: spin2-top
   - at: core_block_types.OBJ.example
@@ -51,12 +51,12 @@ blocks:
     compile: not-code
     reason: "YAML `usage:` text, an English description (a heading phrase); prose, not code"
   - at: control_flow.loops.REPEAT_FOREVER.example
-    fp: "4d5cb57b083e8b34"
+    fp: "cc1dd7c127fea610"
     compile: fragment
     wrap: spin2-method
     assumes: [checkSensors()->0/0, updateDisplay()->0/0]
   - at: control_flow.loops.REPEAT_COUNT.example
-    fp: "c098d5c3cf8cd73b"
+    fp: "f8c27c039021455b"
     compile: fragment
     wrap: spin2-method
     assumes: [flash_led()->0/0]
@@ -76,7 +76,7 @@ blocks:
     wrap: spin2-method
     assumes: [ready]
   - at: control_flow.loops.loop_control.example
-    fp: "d4e8658299ac8304"
+    fp: "fa6711003464c721"
     compile: fragment
     wrap: spin2-method
     assumes: [error, done, process()->0/0]
@@ -110,12 +110,12 @@ blocks:
     wrap: spin2-method
     assumes: [ptr, buffer]
   - at: object_usage.calling_methods.example
-    fp: "5db5f0bb472a52c6"
+    fp: "e14443dc424a5402"
     compile: fragment
     wrap: spin2-top
     assumes: [serial.start(4), sensor.read(0)]
   - at: object_usage.object_arrays.example
-    fp: "8f106e1b7eb83255"
+    fp: "591c3a451b8d616f"
     compile: fragment
     wrap: spin2-top
     assumes: [led.start(4)]
@@ -132,7 +132,7 @@ blocks:
     fp: "c0dada528e04c882"
     compile: program
   - at: common_patterns.using_objects.pattern
-    fp: "cc6feb3a4c78dab1"
+    fp: "83ec81828f7ec999"
     compile: fragment
     wrap: spin2-top
     assumes: [serial.start(4), serial.str(1)]
@@ -170,7 +170,7 @@ blocks:
     compile: not-code
     reason: "a bare keyword or operator listed as an example item, not a statement"
   - at: debugging_support.basic_example
-    fp: "e9e398c0e336aff4"
+    fp: "e707b52b5399ae78"
     compile: fragment
     wrap: spin2-method
     assumes: [value]

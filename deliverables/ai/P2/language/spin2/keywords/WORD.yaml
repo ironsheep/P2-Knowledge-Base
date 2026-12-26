@@ -27,6 +27,7 @@ usage_contexts:
   - context: "DAT data"
     syntax: "label WORD data{[count]}{, data{[count]}...}"
     example: "myWords WORD 1000, 2000, 3000"
+    note: "DAT WORD data keeps the low 16 bits with no error; WORDFIT range-checks"
   - context: "Memory access"
     syntax: "WORD[address] or WORD[base][index]"
     example: "val := WORD[$2000]"
@@ -57,7 +58,8 @@ examples:
 
 notes:
   - "Size: 16 bits (2 bytes)"
-  - "Default type is LONG if no type specifier given"
+  - "A WORD reads as 0..65,535 (zero-extended); for a signed value use value SIGNX 15"
+  - "Default type is LONG if no type specifier given, except in DAT (language/spin2/concepts/type-propagation.yaml)"
   - "Aim a ^WORD pointer with brackets: [ptr] := @var. Without them, ptr := @var writes the word the pointer already points to"
   - "WORD struct members may carry named bitfields (bits 0..15), and a STRUCT may contain a single nameless WORD member. See language/spin2/concepts/struct-bitfields.yaml"
 
@@ -73,4 +75,4 @@ related:
   - language/spin2/concepts/struct-bitfields.yaml
 
 oneliner: "16-bit data type used for declarations, memory access, pointers, and data constructors"
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, VAR Blocks, PUB and PRI Blocks, Variables (size overrides), String Methods (WORD(...) returns an address), DAT Blocks (WORD data in DAT); STRUCT directive: CP-082; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), assembler directives (WORD data{[count]}{,data{[count]}...})"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, VAR Blocks, PUB and PRI Blocks, Variables (size overrides), String Methods (WORD(...) returns an address), DAT Blocks (WORD data in DAT); STRUCT directive: CP-082; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), assembler directives (WORD data{[count]}{,data{[count]}...}); P2 Instructions v35 - Rev B/C Silicon, RDWORD (zero-extended); compile check (DAT WORD truncation)"

@@ -40,6 +40,10 @@ examples:
       ' Pass a zero-terminated byte sequence to a method (print_str takes a string address)
       print_str(BYTE($48, $65, $6C, $6C, $6F, 0))  ' "Hello"
     description: "Inline byte data creation; BYTE(...) returns the address of the composed bytes"
+  - code: |
+      ' Size overrides inside BYTE(), and a string, compose one byte sequence
+      p := BYTE($80, WORD $1234, LONG -1, "OK", 0)
+    description: "Inline data accepts WORD and LONG size overrides and strings"
 notes:
   - "BYTE is 8 bits (0-255); use SIGNX to sign-extend a byte read"
   - "Hub memory is byte-addressable"
@@ -47,6 +51,8 @@ notes:
   - "Can use @ operator to get address of byte variable"
   - "VAR variables are packed in declaration order starting at a long-aligned address; ALIGNW / ALIGNL advance the variable pointer to a word / long boundary"
   - "Inline BYTE() values must be constants (PNut-TS rejects a variable)"
+sources:
+  - "inline size overrides: Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Methods (inline BYTE/WORD/LONG data); PNut-TS v1.55.13 compile"
 related:
   - language/spin2/methods/word.yaml
   - language/spin2/methods/long.yaml

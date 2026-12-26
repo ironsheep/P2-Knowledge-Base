@@ -237,13 +237,15 @@ special_registers:
   pb_register:
     address: "$1F7"
     contents: "FIFO pointer (GETPTR), written at each dispatch"
-    usage: "Holds the hub address of the byte after the bytecode (the next bytecode, or the first inline byte). It is written at dispatch, before the routine runs, so reading inline bytes with RFxxxx does not change it. A routine can add an offset to it and re-initialise the FIFO with RDFAST to branch. If the bytecode stream uses a wrapping RDFAST (non-zero block count), GETPTR keeps counting linearly past the wrap, so PB is not the wrapped address."
+    usage: "Holds the hub address of the byte after the bytecode (the next bytecode, or the first inline byte). It is written at dispatch, before the routine runs, so reading inline bytes with RFxxxx does not change it. A routine can add an offset to it and re-initialise the FIFO with RDFAST to branch. If the bytecode stream uses a wrapping RDFAST (non-zero block count), do not use PB as the read position after a block wrap: GETPTR can keep counting linearly past the end of the block instead of giving the wrapped address."
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), BYTECODE EXECUTION (XBYTE), Table 8 clocks 2 and 5 and the XBYTE demo (r4: rfvars pa, add pb,pa, rdfast #0,pb); EF-304 (GETPTR past a block wrap)"
 
 bytecode_routines:
   constraints:
     location: "Must be in COG or LUT RAM"
     exit: "A routine that ends with RET or _RET_ loops to clock 1 and fetches the next bytecode"
+    fifo: "XBYTE reads the bytecodes through the FIFO: a routine must not use the FIFO for other data, nor call or jump to hub code. To change the stream it restarts RDFAST #0 at the next bytecode address."
+    interrupts: "An interrupt does not branch while XBYTE is executing. In a cog that dispatches with XBYTE an interrupt routine must not use the FIFO, which carries the bytecodes, and must leave $1FF where the next RET or _RET_ finds it on top of the hardware stack."
     stack: "The $1FF placed by PUSH stays on the hardware stack; the return that triggers each bytecode does not pop it"
 
   optimization:
@@ -255,6 +257,7 @@ bytecode_routines:
 programming_examples:
   simple_interpreter:
     code: |
+      ' For a PASM2 cog (a cog running Spin2 has only LUT $000..$00F free).
       ' bytecode_table and bytecode_ptr are registers holding hub addresses
       ' Load the 256-long bytecode table into LUT $000..$0FF
       SETQ2   #256-1

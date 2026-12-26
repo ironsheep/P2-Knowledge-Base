@@ -90,12 +90,12 @@ blocks:
     wrap: spin2-method
     assumes: [handle_inputs()->1/0, update_state()->1/0, generate_outputs()->1/0]
   - at: pitfalls[2].wrong
-    fp: "b799e019900aade6"
+    fp: "99e65f4a42cbe4aa"
     compile: fragment
     wrap: spin2-method
     assumes: [i, process()->1/1]
   - at: pitfalls[2].correct
-    fp: "be2a43f1786038a9"
+    fp: "21adbc2c70d7fbdd"
     compile: fragment
     wrap: spin2-method
     assumes: [i, process()->1/1]

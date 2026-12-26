@@ -11,10 +11,11 @@ description: |
   holds the latest result to arrive, and a result not read in time is overwritten by the
   next. How many commands can be outstanding depends on reading each result before the
   next arrives: a back-to-back QMUL fill of register instructions only reads correct
-  through 7 commands (the earliest results are lost beyond that), and eight SETQ+QROTATE
-  commands return every result when the first is read straight after the eighth, followed
-  by one result read (GETQY, GETQX) and one further command (SETQ, QROTATE) every 8
-  clocks, in straight-line code with fixed registers, and eight trailing reads.
+  through 7 commands (the earliest results are lost beyond that). For a batch that is
+  filled and then read out, give at most 7, 8 clocks apart. A continuous stream can keep eight in flight:
+  give eight SETQ+QROTATE commands, read the first result straight after the eighth, then
+  repeat one result read (GETQY, GETQX) and one further command (SETQ, QROTATE) every 8
+  clocks, in straight-line code with fixed registers, and end with eight trailing reads.
 
 architecture:
   pipeline_stages: 54
@@ -29,7 +30,7 @@ architecture:
 
 critical_usage_pattern:
   fill_phase: "Give several commands to the CORDIC solver first; the first result is available 55 clocks after its command"
-  steady_state: "Read a result, then give another command, in at most 8 instruction clocks per pass, counting the command as 2 (GETQY, GETQX, SETQ, QROTATE is 8). A shorter pass also works: the command waits for its hub slot, so the pass still takes 8. At 10 or more instruction clocks the pass becomes 16, and results of commands given 8 clocks apart can be lost with no flag: seven 2-clock instructions do not fit. Count the loop instruction too: DJNZ takes 4 clocks when it jumps, REP takes none per pass."
+  steady_state: "Read a result, then give another command, in at most 8 instruction clocks per pass, counting the command as 2 (GETQY, GETQX, SETQ, QROTATE is 8). A shorter pass also works: the command waits for its hub slot, so the pass still takes 8. At 10 or more instruction clocks the pass becomes 16, and results of commands given 8 clocks apart can be lost with no flag: seven 2-clock instructions do not fit. Count the loop instruction too (cog or LUT code): DJNZ takes 4 clocks when it jumps, REP takes none per pass; in hub code a REP pass ends in a hidden jump, so do not overlap CORDIC commands in a hub-exec loop."
   drain_phase: "At the end, read the trailing results, one every 8 clocks"
   batches: "When reading a result and giving the next command takes more than 8 instruction clocks, work in batches, in cog or LUT code: give up to 7 commands 8 clocks apart with a REP loop (ALTS, MOV, QMUL, ADD), go straight on to read all their results with a second REP loop (ALTD, GETQX, ADD), then start the next batch. Do not close either loop with DJNZ: with it the read loop takes 10 clocks and the fill loop 16. Setting an index and starting the REP fit between the two loops; longer work there loses the first results. If interrupts are enabled, put STALLI before the first loop and ALLOWI after the second (see pipeline_behavior.result_overwrite.interrupts)."
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), OVERLAPPING CORDIC COMMANDS (the listing's clock counts: one GETQY, GETQX, SETQ, QROTATE pass every 8 clocks); EF-053; EF-178; EF-182 (six results queued, 8 clocks apart: a read loop of 8 clocks lost none, every loop of 10 to 30 clocks lost some); P2 Instructions v35 - Rev B/C Silicon (QMUL 2...9 clocks, DJNZ 2 or 4)"
@@ -38,7 +39,7 @@ critical_usage_pattern:
   hub_access_in_fill_and_drain_loops:
     rule: |
       Keep hub access out of both the fill loop and the drain loop. A hub operation
-      there costs time like a WAITX of the same mean duration and can lose results
+      there costs time and can lose results
       (RDLONG in the fill loop or WRLONG in the drain loop has lost results at a depth
       of only 2 or 3). With register-only fill and drain loops built with REP in
       cog or LUT code, at most 8 instruction clocks per pass, results are correct
@@ -84,6 +85,8 @@ operations:
       SETQ Y
       QROTATE X, angle
     operands: "X from D operand, Y from SETQ value (0 if SETQ omitted), angle from S operand"
+    input_range: "X and Y are 32-bit signed. Do not use X = $8000_0000 (-2^31): both results can come back 0."
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC Solver ((X,Y) ROTATION: 32-bit signed X and Y in and out); X = $8000_0000: EF-418"
     result: "Rotated X in X result (GETQX), rotated Y in Y result (GETQY)"
     angle_format: "32-bit binary angle (0=$00000000, 90°=$40000000)"
     
@@ -91,6 +94,8 @@ operations:
     instruction: "QVECTOR"
     operation: "Cartesian to polar conversion"
     setup: "QVECTOR X,Y"
+    input_range: "X and Y are 32-bit signed. Do not use X = $8000_0000 (-2^31): both results can come back 0."
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC Solver (vectoring: 32-bit signed X and Y to a 32-bit length and angle); X = $8000_0000: EF-418"
     result: |
       X result: Magnitude (length)
       Y result: Angle (theta)
@@ -116,14 +121,14 @@ result_retrieval:
     instruction: "GETQX"
     operation: "Retrieve X result from CORDIC"
     behavior: "Stalls if result not ready"
-    timing: "2 clocks if no CORDIC operation is in progress (the QMT, CORDIC-empty, event flag is then set). Otherwise it waits for the result: 2...58 clocks."
-    empty_read: "With no result pending or in progress, GETQX or GETQY takes two clocks, sets the QMT flag, and can return the last value read, even one left by a previous program in the same cog. Read GETQX and GETQY only for results this cog's own command produced; do not use what an empty read returns."
+    timing: "2 clocks when the result has already arrived, or when none is there and none is in progress (only then is the QMT, CORDIC-empty, event flag set). Otherwise it waits for the result: 2...58 clocks."
+    empty_read: "With no result pending or in progress, GETQX or GETQY takes two clocks, sets the QMT flag, and can return the last value read, even one left by a previous program in the same cog."
 
   getqy:
     instruction: "GETQY"
     operation: "Retrieve Y result from CORDIC"
     behavior: "Stalls if result not ready"
-    timing: "2 clocks if no CORDIC operation is in progress. Otherwise it waits for the result: 2...58 clocks."
+    timing: "2 clocks when the result has already arrived, or when none is there and none is in progress. Otherwise it waits for the result: 2...58 clocks."
     
   pollqmt:
     instruction: "POLLQMT"
@@ -145,7 +150,7 @@ pipeline_behavior:
   result_overwrite:
     source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, CORDIC Solver (each result must be retrieved on time or else it will be overwritten by the following result, if any), p.20; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), OVERLAPPING CORDIC COMMANDS (you must not have interrupts enabled during such a juggle, or enough clocks could be stolen by the interrupt service routine that one or more of your results could be overwritten before you can read them); EF-053 (results lost silently with hub access in a fill or drain loop, tested shape only); one held result per channel: EF-178"
     rule: "A result that is not retrieved on time is overwritten by the following result, if any."
-    interrupts: "Interrupts must not be enabled during an overlapped CORDIC sequence: the interrupt service routine can take enough clocks that one or more results are overwritten before they can be read. There is one held result per channel, so an interrupt service routine that itself uses the CORDIC destroys a pending result even without overlap: STALLI before the first command and ALLOWI after the last result is read. INT1-INT3 branches wait that long (the whole batch, in an overlapped sequence), ALLOWI also ends a STALLI the caller had in force, and the debug interrupt is not stalled. A REP block shields against all of them: language/pasm2/concepts/cordic_solver.yaml, interrupt_protection."
+    interrupts: "Interrupts must not be enabled during an overlapped CORDIC sequence: the interrupt service routine can take enough clocks that one or more results are overwritten before they can be read. There is one held result per channel, so an interrupt service routine that itself uses the CORDIC destroys a pending result even without overlap: STALLI before the first command and ALLOWI after the last result is read. INT1-INT3 branches wait that long (the whole batch, in an overlapped sequence), and the debug interrupt is not stalled. A REP block is shielded from all of them: language/pasm2/concepts/cordic_solver.yaml, interrupt_protection."
     hub_access_in_loops: "See critical_usage_pattern.hub_access_in_fill_and_drain_loops."
 
   event_generation:

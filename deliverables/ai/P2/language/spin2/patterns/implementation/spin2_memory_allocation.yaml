@@ -1,7 +1,6 @@
 pattern_id: "memory_allocation"
 when_use:
-  - "Dynamic data structures"
-  - "Hub RAM management"
+  - "Handing out blocks of hub RAM at run time from a fixed array (no free)"
 implementation: |
   CON
     HEAP_LONGS = 1024
@@ -11,7 +10,9 @@ implementation: |
     long heap[HEAP_LONGS]
     long heap_ptr                          ' next free offset, in bytes
 
-  PUB alloc(size) : ptr
+  PUB alloc(size) : ptr                    ' one cog; several cogs must hold a lock around it
+    if not (size +<= HEAP_BYTES)
+      return 0                             ' negative or larger than the heap
     size := (size + 3) & !3                ' round up to whole longs
     if heap_ptr + size > HEAP_BYTES
       return 0                             ' out of memory; heap_ptr unchanged
@@ -23,3 +24,4 @@ resources:
 combines_with:
   - "buffer_management"
   - "resource_pool"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators (+<=, signed and unsigned comparisons), VAR"

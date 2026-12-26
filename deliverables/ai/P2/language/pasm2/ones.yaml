@@ -1,6 +1,10 @@
 instruction: ONES
 syntax: ONES Dest, {#}Src {WC|WZ|WCZ}
 brief_description: Ones
+aliases:
+- popcount
+- population count
+- count set bits
 category: Math and Logic
 description: >-
   ONES tallies the number of high bits (1s) of Src, or Dest, and stores the count

@@ -2,7 +2,9 @@ keyword: "LOOKUPZ"
 type: keyword
 category: "Built-in Functions"
 description: |
-  Returns value from list at given zero-based index
+  Returns value from list at given zero-based index; an index outside the list
+  returns 0. The list may hold values and ranges.
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Index Value Methods"
 syntax: "LOOKUPZ(index : list)"
 examples:
   - "color := LOOKUPZ(index : RED, GREEN, BLUE)"

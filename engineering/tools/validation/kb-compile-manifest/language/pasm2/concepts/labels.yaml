@@ -3,15 +3,13 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: label_types.global_labels.example
-    fp: "665de95a94472247"
+    fp: "757d2d1d624d2bcd"
     compile: fragment
     wrap: spin2-top
-    assumes: [x]
   - at: label_types.local_labels.example
-    fp: "7a6bd9866df40e2a"
+    fp: "edec2e93aff224ba"
     compile: fragment
     wrap: spin2-top
-    assumes: [x, ptr, tx_pin, rx_pin]
   - at: reference_operators.operators.immediate_cog.example
     fp: "2c7e205fae503789"
     compile: fragment
@@ -37,7 +35,7 @@ blocks:
     compile: not-code
     reason: "two-part illustration (a DAT declaration and a Spin2 expression, joined by semicolons) shown as one line: neither a single compilable unit nor a PASM2 statement"
   - at: reference_operators.operators.current_origin.example
-    fp: "788a11b96656d210"
+    fp: "536c6318593a931d"
     compile: fragment
     wrap: pasm2-dat
     assumes: [lead:1]
@@ -51,12 +49,11 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
   - at: scope_boundaries.example
-    fp: "d469c420d23690f2"
+    fp: "a5ca9feb9cb7ff53"
     compile: fragment
     wrap: spin2-top
-    assumes: [x, y]
   - at: rep_instruction_usage.example
-    fp: "e6593db57fc5cebf"
+    fp: "982c72da25da7c1b"
     compile: fragment
     wrap: pasm2-dat
     assumes: [count, x, ptr, sum]

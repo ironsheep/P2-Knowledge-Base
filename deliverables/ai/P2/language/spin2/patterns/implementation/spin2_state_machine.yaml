@@ -3,9 +3,14 @@ when_use:
   - "Complex control flow"
   - "Protocol state tracking"
 implementation: |
+  CON
+    #0, IDLE, ACTIVE, DONE
+
   VAR
-    long state
-    
+    long state                  ' starts at 0 = IDLE
+
+  ' trigger, complete: your variables; cleanup(): your method
+
   PUB process() | next_state
     case state
       IDLE:    
@@ -23,3 +28,4 @@ resources:
 combines_with:
   - "event_dispatcher"
   - "timing_control"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, CON (enumeration), VAR, CASE"

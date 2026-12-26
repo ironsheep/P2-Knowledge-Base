@@ -11,10 +11,10 @@ blocks:
     wrap: spin2-method
     assumes: [index, BUFFER_SIZE=con, position, step_size, MAX_POSITION=con, distance, head, tail]
   - at: examples.queue_management.code
-    fp: "c5f552f3a621e148"
+    fp: "00436b095ad4b8ee"
     compile: fragment
     wrap: spin2-top
-    assumes: [NO_CHAR=con, rxTailIdx, rxHeadIdx, BUF_SIZE=con, pRxBuf]
+    assumes: [head, tail, buffer]
   - at: comparison_with_alternatives.and_mask_method.code
     fp: "c3b8b556b1d2d1ce"
     compile: fragment

@@ -31,7 +31,7 @@ detailed_specification:
     
   pasm2:
     rule: "Case-insensitive for all elements"
-    source: "Compiler behavior and P1 legacy"
+    source: "Parallax Propeller 2 Spin2 Language Documentation v55, Spin2 Overview - 'Source code is case-insensitive'"
     implications:
       - "MOV = mov = Mov"
       - "Label = label = LABEL"
@@ -53,13 +53,7 @@ identifier_examples:
       meaning: "All refer to one constant -- a different one from LED_PIN, because the underscore is part of the name"
 
 documentation_conventions: |
-  While the languages are case-insensitive, documentation uses case conventions for clarity:
-  - UPPERCASE: Instructions, registers, keywords in PASM2 docs
-  - PascalCase: Often used for method names in examples
-  - snake_case: Often used for variables in examples
-  - UPPER_SNAKE: Often used for constants in examples
-  
-  These are ONLY documentation conventions - the compiler ignores case.
+  Examples may write keywords in UPPERCASE and user-defined names in lowercase. The compiler ignores case.
 
 implications_for_code_generation:
   critical_rules:
@@ -72,7 +66,7 @@ implications_for_code_generation:
     example: |
       VAR
         LONG count    ' Declares 'count'
-        LONG COUNT    ' ERROR: Redefinition of 'count'
+        LONG COUNT    ' ERROR: Expected a unique variable name
     
     resolution: "Use distinct names: 'count' and 'total_count'"
 
@@ -87,20 +81,18 @@ comparison_with_other_languages:
     - "Pascal/Delphi - traditionally case-insensitive"
     - "SQL - typically case-insensitive for keywords"
 
-best_practices:
-  - practice: "consistent_case_style"
-    description: "Use consistent case throughout your code for readability"
-    rationale: "Even though compiler ignores case, humans don't"
+case_examples:
+  - practice: "one_variable_one_spelling"
     example: |
-      ' Good: Consistent style
+      VAR
+        LONG motor_speed
+
       PUB SetMotorSpeed(speed)
         motor_speed := speed
 
-  - practice: "inconsistent_case_style_to_avoid"
-    description: "Poor: the compiler accepts it, but the same name is spelled three ways"
-    rationale: "Readers see three different-looking names for one thing"
+  - practice: "any_case_is_the_same_name"
+    description: "The compiler accepts this: motor_speed and Motor_SPEED are the same variable"
     example: |
-      ' Poor: Inconsistent style
       VAR
         LONG motor_speed
 
@@ -108,7 +100,7 @@ best_practices:
         Motor_SPEED := speed_in
 
   - practice: "meaningful_distinctions"
-    description: "Use meaningful names, not case, to distinguish identifiers"
+    description: "Names that differ only in case are one name: the second declaration is refused"
     wrong: |
       VAR
         LONG value    ' Input value
@@ -140,9 +132,7 @@ common_pitfalls:
         ' a name that is not a register name
     source: "Parallax Propeller 2 Spin2 Language Documentation v55, Spin2 Overview ('Source code is case-insensitive'); the rejection of register names as parameter and variable names: CP-016"
 
-  - pitfall: "import_confusion"
-    description: "Expecting case-sensitive behavior from other language experience"
-    note: "Developers from C/Java/Python backgrounds often assume case sensitivity"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Spin2 Overview ('Source code is case-insensitive'; keywords written in UPPERCASE, user-defined names in lowercase); compile with PNut-TS v1.55.13 (LONG count and LONG COUNT: Expected a unique variable name)"
 
 related_documentation:
   - "p2kbSpin2MethodDefinition"

@@ -49,5 +49,6 @@ idioms:
 
 related:
   - language/spin2/idioms/timing-delays.yaml
+  - language/spin2/constructs/repeat.yaml
 
 source: "Parallax Propeller 2 Spin2 Language Documentation v55, REPEAT (all forms: count 0 is skipped, FROM/TO steps by +/-1, WHILE and UNTIL before or after the indented code)"

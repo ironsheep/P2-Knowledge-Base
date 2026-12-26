@@ -25,6 +25,11 @@ critical_requirements:
 
     With the pin driven (P_OE) and its own OUT pulsed, the pin's own read state clocks the
     receiver; to take the clock from another pin, name it with one of these selectors.
+    With that own-pin clock, route A from the data pin with an A input selector (for example
+    P_PLUS1_A): A otherwise also defaults to this pin, so data and clock would be one signal.
+
+    There is no chip-select or frame-sync input: the shifter counts clock edges from pin enable
+    and nothing realigns it on a select edge.
 
 # Operation
 operation: |
@@ -85,12 +90,23 @@ spin2_complete: |
     
   PUB receive_byte() : result
     ' Wait for and read one byte
-    REPEAT UNTIL PINREAD(RX_PIN)               ' Wait for IN
+    REPEAT UNTIL PINREAD(RX_PIN)               ' Wait for IN: never ends if no clock arrives on B
     org
       rdpin   result, #RX_PIN                  ' MSB-justified word (inline PASM2 RDPIN)
       shr     result, #24                      ' Right-justify
     end
-    
+
+  PUB receive_byte_timed(wait_ms) : result | t
+    ' result = -1 if no word arrives within wait_ms
+    t := getms()
+    repeat until pinread(RX_PIN)
+      if getms() - t >= wait_ms
+        return -1
+    org
+      rdpin   result, #RX_PIN
+      shr     result, #24
+    end
+
   PUB setup_fast_p2() | mode
     ' Optimized for P2-to-P2 transfer
     mode := P_SYNC_RX | P_PLUS1_B
@@ -101,9 +117,9 @@ spin2_complete: |
     
   PUB receive_msb_first() : result | data
     ' Handle MSB-first protocol
-    REPEAT UNTIL PINREAD(RX_PIN)
+    REPEAT UNTIL PINREAD(RX_PIN)               ' never ends if no clock arrives on B
     org
-      rdpin   data, #RX_PIN                  ' MSB-justified word (inline PASM2 RDPIN)
+      rdpin   data, #RX_PIN                 ' MSB-justified word (inline PASM2 RDPIN)
       rev     data                           ' Reverse the whole long
       zerox   data, #7                       ' Keep the 8-bit word
     end
@@ -134,7 +150,7 @@ pasm2_complete: |
   receive_byte
           MOV   pin, rx_pin
   .wait   TESTP pin WC                ' Test IN flag
-    IF_NC JMP   #.wait                ' Wait for data
+    IF_NC JMP   #.wait                ' Wait for data: never ends if no clock arrives on B
           RDPIN data, pin             ' Read received
           SHR   data, #24             ' Right-justify byte
           RET
@@ -143,7 +159,7 @@ pasm2_complete: |
   receive_msb
           MOV   pin, rx_pin
   .wait   TESTP pin WC                ' Test IN flag
-    IF_NC JMP   #.wait                ' Wait for data
+    IF_NC JMP   #.wait                ' Wait for data: never ends if no clock arrives on B
           RDPIN data, pin             ' Read the raw MSB-justified word
           REV   data                  ' Reverse the whole long
           ZEROX data, #7              ' Keep the 8-bit word
@@ -174,7 +190,8 @@ pasm2_complete: |
 # Inline PASM2 in Spin2
 spin2_inline: |
   PUB fast_rx(pin) : result
-    ' Configures the pin on every call: the sender must start clocking after the call begins
+    ' Configures the pin on every call: the sender must not start clocking until this call
+    ' has raised DIR (the DIRH below); earlier edges are lost
     ORG
       DIRL  pin                     ' Reset smart pin
       WRPIN ##P_SYNC_RX | P_PLUS1_B, pin ' Configure mode, clock on pin+1
@@ -182,7 +199,7 @@ spin2_inline: |
       DIRH  pin                     ' Enable
   .wait
       TESTP pin WC                  ' Test IN flag
-      IF_NC JMP #.wait              ' Wait for data
+      IF_NC JMP #.wait              ' Wait for data: never ends if no clock arrives on B
       RDPIN result, pin             ' Read data
       SHR   result, #24             ' Right-justify
     END
@@ -213,4 +230,6 @@ sources:
   - "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %11101 = synchronous serial receive (A sampled around the positive B edge, X[5] sample position, MSB-justified data, the justification shifts); Propeller 2 P2X8C4M64P Hardware Manual, Nov 1, 2022 Release, Synchronous Serial Receive (%11101), p.59"
   - "initialization: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (a smart pin is configured while DIR is low; a WRPIN while DIR is high gives unpredictable behavior in the newly selected mode)"
   - "clock_routing (own read state): EF-234; data_format (C is Z[31]): EF-426; reset_state: EF-243"
+  - "clock_routing (A selector default with an own-pin clock; no select or frame input): Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (%AAAA x000 = this pin, default) and SMART PIN MODES, %11101 (A input, B input, WXPIN fields only)"
+  - "examples (a wait on IN with no time limit never ends; receive_byte_timed): Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %11101 (bits are shifted in on B-input edges); GETMS: Parallax Propeller 2 Spin2 Language Documentation v55"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (RDPIN and AKPIN acknowledge the pin and lower IN; RQPIN does not); the B input selectors P_LOCAL_B, P_PLUS1_B and P_MINUS1_B: Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Symbols for Smart Pin Configuration"

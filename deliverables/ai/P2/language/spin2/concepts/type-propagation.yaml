@@ -55,7 +55,7 @@ rules:
   dat_block:
     name: "DAT Block — Line Base Type with Per-Value Overrides"
     behavior: "The type specifier sets the line's base type for all comma-separated values. An inline type override applies only to the single value it precedes — subsequent values revert to the line's base type"
-    default: "Required (must specify type)"
+    default: "A data value with no type is refused; a symbol on a line by itself takes the size of the previous declaration"
     example:
       code: |
         DAT
@@ -72,7 +72,7 @@ summary_table:
   - context: "DAT block (same line)"
     sticky: "YES — line base type persists"
     inline_override: "Per-value only, does NOT stick"
-    default: "Required"
+    default: "Required for data values; a symbol-only line takes the previous size"
   - context: "PUB/PRI parameters"
     sticky: "NO — each name is its own"
     inline_override: "^BYTE/^WORD/^LONG/^StructName (pointer) or StructName (structure), per name"
@@ -108,7 +108,7 @@ common_mistakes:
     correct: "PUB foo() | BYTE x, BYTE y  ' Explicitly type if not LONG"
 
 notes:
-  - "LONG is the default when no type is specified; a DAT line must name its type"
+  - "LONG is the default when no type is specified, except in DAT: a data value with no type is refused, and a symbol on a line by itself takes the size of the previous declaration"
 
 source: "Parallax Propeller 2 Spin2 Language Documentation v55, VAR Blocks, PUB and PRI Blocks, DAT Blocks, CON Blocks (Data structures), version history (v45, v46); refused forms: PNut-TS v1.55.13"
 

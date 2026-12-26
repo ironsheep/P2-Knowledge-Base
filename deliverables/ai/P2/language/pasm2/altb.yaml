@@ -19,7 +19,7 @@ usage_notes: |
   The change is made in the pipeline only; code is not altered and the values do not persist.
   Skip (SKIP/SKIPF) ALTB and its target together, never one alone, and give them the same IF_ condition.
   SETQ / SETQ2 does not affect ALTx instructions: the Q value passes through to the next instruction.
-  An ALTx between SETQ/SETQ2 and a block RDLONG/WRLONG/WMLONG with PTRx: every long moves, but PTRx steps only by the plain expression (+4 for ptra++), not past the block. Use ptra or ptra++ there and advance PTRx yourself: for a block of n longs add (n-1)*4 more after ptra++, or n*4 with plain ptra.
+  An ALTx between SETQ/SETQ2 and a block RDLONG/WRLONG/WMLONG with PTRx: every long moves, but PTRx steps only by the plain expression (+4 for ptra++), not past the block. With ptra++ there, an ADD of (n-1)*4 to the pointer after the transfer leaves it at the end of the n-long block; with plain ptra the ADD is n*4.
   An ALTx with an immediate #S (including the one-operand form, which assembles as #0) between an AUGS and the instruction the AUGS is for also uses the AUGS value, and the AUGS still applies to its target: give that ALTx a register S.
 timing:
   cycles: 2

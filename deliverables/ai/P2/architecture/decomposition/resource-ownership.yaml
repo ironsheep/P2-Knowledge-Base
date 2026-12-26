@@ -1,7 +1,7 @@
 concept: resource_ownership
 title: "Force 1 — Resource Ownership and Timing Domains"
 category: decomposition_reasoning
-source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (cog buses OR'd 'in the same way DIR and OUT bits are OR'd before going to the pins') and LOCKS; P2 hardware verification, EF-114 (one board, P0 with no smart pin mode, cog 0 and one worker cog: cog 0 DIR 1 OUT 0 with the worker DIR 0 OUT 1 reads 0, and cog 0 DIR 0 OUT 1 with the worker DIR 1 OUT 0 reads 0); P2 hardware verification, EF-105 (one board, plain pin at P_LOW_15K, cog 0 DIR 1 OUT 0 and a worker cog DIR 1 OUT 1 reads 1); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, HUB (atomic operation per Hub Access Window, writing a value to one Hub RAM location), p.24; Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, FEATURES (16 semaphore bits with atomic read-modify-write operations), p.2; CP-019 (a child object's VAR is per instance and its DAT is shared; the map shows one DAT entry for the one shared image). Authority-tier PRINCIPLE, HEURISTIC and EXAMPLE text carries the layer's design guidance, resting on the design ideas of the decomposition glossary (listed under related); it states no P2 fact beyond those cited here."
+source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (cog buses OR'd 'in the same way DIR and OUT bits are OR'd before going to the pins') and LOCKS; P2 hardware verification, EF-114 (one board, P0 with no smart pin mode, cog 0 and one worker cog: cog 0 DIR 1 OUT 0 with the worker DIR 0 OUT 1 reads 0, and cog 0 DIR 0 OUT 1 with the worker DIR 1 OUT 0 reads 0); P2 hardware verification, EF-105 (one board, plain pin at P_LOW_15K, cog 0 DIR 1 OUT 0 and a worker cog DIR 1 OUT 1 reads 1); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, HUB (atomic operation per Hub Access Window, writing a value to one Hub RAM location), p.24; Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, FEATURES (16 semaphore bits with atomic read-modify-write operations), p.2; CP-019 (a child object's VAR is per instance and its DAT is shared; the map shows one DAT entry for the one shared image). Authority-tier PRINCIPLE, HEURISTIC and EXAMPLE text carries the layer's design guidance, grounded in the reference canon of the decomposition glossary (listed under related); it states no P2 fact beyond those cited here."
 
 summary: |
   The primary decomposition force, and the only one that is a correctness rule rather
@@ -11,9 +11,10 @@ summary: |
   resource, and the object boundary traces the wire. This force makes the primary cut
   (usually a cog boundary) and decides singleton-vs-instance from sharing topology.
 
-  The rule rests on PHYSICS: a cog's OUT bit reaches a pin only through
-  that cog's own DIR bit, and there is no arbiter for a pin or bus shared by several
-  cogs, so single ownership is a correctness constraint.
+  This entry carries the five force-fields (what_it_is, why_on_p2, how_it_cuts, example,
+  failure_if_ignored). Its spine is PHYSICS: P2 pin outputs are OR'd (each cog's OUT
+  through its own DIR) with no hardware bus mutex, so singular ownership is
+  non-negotiable, not stylistic.
 
 # ----- the five required force-fields -----
 
@@ -29,35 +30,30 @@ what_it_is:
 
 why_on_p2:
   authority_tier: PHYSICS  # the spine is silicon; the conclusion drawn from it is PRINCIPLE (inline-tagged)
-  source: "P2 hardware verification, EF-114 and EF-105 (one board; EF-114: P0 with no smart pin mode, cog 0 DIR 1 OUT 0 with a worker cog DIR 0 OUT 1 reads 0, and cog 0 DIR 0 OUT 1 with the worker DIR 1 OUT 0 reads 0; EF-105: plain pin at P_LOW_15K, cog 0 DIR 1 OUT 0 and a worker cog DIR 1 OUT 1 reads 1)"
+  source: "P2 hardware verification, EF-114 and EF-105 (one board; EF-114: P0 with no smart pin mode, cog 0 DIR 1 OUT 0 with a worker cog DIR 0 OUT 1 reads 0, and cog 0 DIR 0 OUT 1 with the worker DIR 1 OUT 0 reads 0; EF-105: plain pin at P_LOW_15K, cog 0 DIR 1 OUT 0 and a worker cog DIR 1 OUT 1 reads 1); aligned long: Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, HUB (a single atomic operation per Hub Access Window, writing a value to one Hub RAM location), p.24, and Parallax Propeller 2 Documentation v35 (Rev B/C silicon), THE COG -to- HUB RAM INTERFACE (32-bit-wide single-port RAMs, each holding sets of 4 bytes), with EF-389 and EF-417 (one board: hub long accesses that crossed a long boundary were seen split in two parts, aligned ones were not); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, FEATURES (16 semaphore bits with atomic read-modify-write operations), p.2; Parallax Propeller 2 Documentation v35 (Rev B/C silicon), COG ATTENTION. The bus-ownership argument is the layer's design guidance."
   body: |
     This is not a style preference; it is a correctness constraint that comes straight
     out of the silicon.
 
-    [PHYSICS] There is no arbiter: each cog's OUT reaches the pin only through its own
-    DIR, and the cogs' DIR and OUT bits are OR'd before going to the pins. With two cogs
-    at DIR high and different OUT bits the combined OUT is 1, so the pin drives its
-    high-side setting.
+    [PHYSICS] P2 pin outputs are OR'd together — there is no hardware mutex on pin
+    access. On a pin with no smart pin mode, a cog's OUT bit joins that OR only while the
+    same cog's DIR bit is set. Two cogs driving the same pin both contribute to the OR'd
+    result; two cogs interleaving, uncoordinated, on the same SDA/SCL is not "a race you
+    might lose," it is guaranteed protocol corruption, because a bus transaction is a
+    multi-step sequence that assumes a single agent.
 
-    [PRINCIPLE] A bus transaction is a multi-step sequence that assumes a single agent,
-    so two cogs interleaving on the same SDA/SCL corrupt the protocol unless their
-    turns are coordinated.
-
-    [PHYSICS] A single atomic operation is performed in a cog's hub access window, such
-    as writing a value to one hub RAM location, and the P2 provides 16 locks and
-    cog-attention signalling to coordinate explicitly.
-
-    [PRINCIPLE] Those coordinate cooperating cogs; they do not arbitrate a multi-step
-    bus protocol.
+    [PHYSICS] A single-long hub read or write is atomic when the long is long-aligned,
+    and the P2 provides 16 locks and cog-attention signalling to coordinate explicitly —
+    but these protect a shared datum, they do not arbitrate a multi-step bus protocol.
 
     [PRINCIPLE] Therefore the cleanest coordination is structural: make the resource
-    un-shareable by giving it a single owning object in a single cog. The hardware
-    has no pin arbiter, which is why ownership must be explicit and singular in
+    un-shareable by giving it a single owning object in a single cog. The hardware's
+    lack of arbitration is precisely why ownership must be explicit and singular in
     software. An agent that knows this why will generalize it to any serialized
     resource; one that memorizes "use a lock" will eventually interleave a protocol.
   grounding:
     - "A cog's OUT gated by its own DIR, and the OR of all cogs' outputs — architecture/io_pin_timing.yaml (cog_out_gated_by_own_dir); architecture/smart_pins.yaml (pin_output_hierarchy); architecture/p2-architecture-mental-model.yaml (pin_io)"
-    - "Atomic hub access window operation — architecture/hub.yaml"
+    - "Aligned single-long hub R/W atomic — architecture/p2-architecture-mental-model.yaml (hub_ram); architecture/hub.yaml"
     - "16 locks + cog-attention coordination — architecture/locks.yaml (total_locks); architecture/cog_attention.yaml"
     - "8 independent cogs (one can own a resource with deterministic timing) — architecture/p2-architecture-mental-model.yaml (cog_independence); architecture/cog.yaml"
 
@@ -86,20 +82,17 @@ how_it_cuts:
       shared buses exist (e.g. two PCA9685 servo trees on two I2C buses), "one owner per
       bus" still holds, but the DAT-singleton encoding does not generalize — DAT is keyed
       per compiled image, so one driver file yields one shared region. Re-encode the
-      transport (see p2kbArchSharedBusReplication): A, indexed singleton — one image, state
-      arrays keyed by bus-id; C, re-entrant driver + externalized ^struct context — the
-      caller owns N state blocks; B, VAR-instance + method-pointer injection — one
-      instance per bus, its methods passed to the leaves as pointers; D, config-override
-      image fork — image-changing CON overrides (compiler-coupled). The rule is one owner per bus; the DAT singleton is
+      transport (see p2kbArchSharedBusReplication): (a) indexed broker — one image, state
+      arrays keyed by bus-id; (b) externalized ^struct context — re-entrant,
+      caller owns N state blocks; (c) compile-time image fork via image-changing CON
+      overrides (compiler-coupled). The rule is one owner per bus; the DAT singleton is
       just the cheapest encoding when bus-count = 1.
     many_cogs_one_bus: |
       The singleton above assumes the many callers live in one cog. When a single
       serialized bus must be reached from multiple cogs (e.g. a PSRAM framebuffer written
       by a renderer cog and read by a signal-generator cog), neither a DAT singleton nor a
-      VAR instance fits. The pins OR every cog's outputs and arbitrate nothing; the
-      hardware's coordination primitive is the lock (LOCKTRY/LOCKREL), which serializes
-      cooperating cogs. For a bus that needs a multi-step transaction, put it behind an
-      always-resident broker cog with a private per-cog mailbox slot (see
+      VAR instance fits. The pins OR every cog's outputs and arbitrate nothing, so the bus
+      goes behind an always-resident broker cog with a private per-cog mailbox slot (see
       p2kbArchSharedBusBroker). One owner still holds — the broker is the one owner.
 
 example:
@@ -118,10 +111,8 @@ example:
     - Bus 2 carries one device, a voice recognizer that clock-stretches and is polled
       slowly. -> a different cog owns bus 2, and a VAR instance transport lives inside
       that one driver. No singleton, because there is nothing to share.
-    - Three discrete signals (buzzer, ultrasonic, LED chain) are independent -> three
-      separate objects. The buzzer and the ultrasonic use smart pins; no smart-pin mode
-      produces the LED chain's one-wire bit format, so a cog drives it. The cog that owns
-      bus 2 owns all three, because none is on the motion deadline.
+    - Three discrete signals (buzzer, ultrasonic, LED chain) are independent -> separate
+      smart-pin objects, owned by whichever cog already owns that timing domain.
 
     The two transport objects are the same protocol implemented twice with different
     state models — and that is correct, because the sharing topology, not the protocol,
@@ -151,15 +142,15 @@ related:
   - architecture/decomposition/decomposition-glossary.yaml
 
 see_also:
-  - architecture/decomposition/decomposition-glossary.yaml    # shared vocabulary and tier legend
-  - architecture/decomposition/decomposition-method.yaml      # generative theory: forces as grammar
-  - architecture/decomposition/first-contact-procedure.yaml   # where this force runs (steps 1-3)
-  - architecture/decomposition/data-flow-contracts.yaml       # Force 2: the contract across cogs
-  - architecture/decomposition/rate-adaptation.yaml           # Force 3: one bus, many cadences
-  - architecture/decomposition/evaluation-vocabulary.yaml     # judging the cut (connascence)
-  - architecture/decomposition/resource-budget.yaml           # counting owned resources
-  - architecture/p2-architecture-mental-model.yaml            # P2 architecture orientation
-  - architecture/decomposition/shared-bus-replication.yaml    # N identical shared buses
-  - architecture/decomposition/shared-bus-broker.yaml         # one bus shared by many cogs
+  - "The shared vocabulary and tier legend: p2kbArchDecompositionGlossary"
+  - "The generative theory (forces as grammar): p2kbArchDecompositionMethod"
+  - "Where this force runs in the routine (steps 1-3): p2kbArchFirstContactProcedure"
+  - "Force 2 — the contract once work is scattered across cogs: p2kbArchDataFlowContracts"
+  - "Force 3 — one bus, many cadences resolves in-cog: p2kbArchRateAdaptation"
+  - "Judging the cut (connascence across a cog boundary): p2kbArchEvaluationVocabulary"
+  - "Counting owned resources against the budget: p2kbArchResourceBudget"
+  - "P2 architecture orientation: p2kbArchP2ArchitectureMentalModel"
+  - "N identical shared buses — when the DAT-singleton encoding stops generalizing: p2kbArchSharedBusReplication"
+  - "One bus shared by many COGS — the resident broker + per-cog mailbox resolution: p2kbArchSharedBusBroker"
 
 oneliner: "Force 1 (correctness rule): one owning cog per serialized hardware resource because a cog's OUT reaches a pin only through its own DIR and there is no hardware arbiter for a shared bus; sharing topology decides DAT-singleton vs VAR-instance transport."

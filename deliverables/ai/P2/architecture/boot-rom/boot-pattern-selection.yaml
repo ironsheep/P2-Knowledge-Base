@@ -88,7 +88,7 @@ boot_time_clock_state:
   loader_time_base: "The loader recalibrates its baud rate to the internal RC oscillator from every '>' character it receives."
   rcfast_range_to_calibrate_against: "20 MHz min / 24 MHz typ / 30 MHz max"
   rom_own_calibration: "The boot ROM counts its serial timeouts in clocks of the 30 MHz RCFAST maximum: the 100 ms timeout is 3,000,000 clocks, and the 60 s window is 600 of them. At the typical 24 MHz that is about 125 ms and 75 s."
-  implication: "Boot-time code (flash loaders, serial download stubs, SD loaders) starts under RCFAST. Timing-sensitive boot-time activity must be calibrated for the RCFAST range, not for the frequency the user application will later select."
+  implication: "Boot-time code (flash loaders, serial download stubs, SD loaders) starts under RCFAST, except code the serial loader starts after a Prop_Clk command, which starts at the clock that command set; until the code changes the clock itself, its clock-counted timing runs at the clock it started with, not at the frequency the application later selects."
   the_one_boot_time_clock_change: "The serial loader's Prop_Clk command changes the clock setting before any application runs. The ROM performs it in two steps: HUBSET to the requested setting with the source bits cleared (still RCFAST), a 5 ms wait, then HUBSET to the full setting."
   shutdown_clock: "On shutdown the ROM issues 'HUBSET #1' (the 20 kHz oscillator) and then stops its cog, which floats the pins."
   see_also:

@@ -21,8 +21,8 @@ description: >-
 
   A prior SETQ overrides Src[9:5], with the low five bits of its value, only when
   it immediately precedes BITRND (an ALTx, or the AUGS that ##Src adds, between
-  keeps the override). With any other instruction between them, even a cancelled or
-  skipped one, BITRND uses its own Src[9:5]. Write the SETQ directly before BITRND.
+  keeps the override). With any other instruction between them, even one cancelled by
+  its condition or by SKIP, BITRND uses its own Src[9:5]. Write the SETQ directly before BITRND.
   A bit index that ALTB uses and BITRND reuses as Src has its bits [9:5] read as a
   span, so write SETQ #0, ALTB, BITRND to change a single bit.
 

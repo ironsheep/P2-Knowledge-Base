@@ -17,12 +17,26 @@ background_state: >-
   set the pin to DAC mode with %TT = %01 and this cog's ID in M[3:0] (WRPIN), and set
   DIR high. The pin number fixes which of the four channels it gets: DAC0 can drive pins
   numbered %XXXX00, DAC1 %XXXX01, DAC2 %XXXX10 and DAC3 %XXXX11.
+examples:
+- code: |
+    DAT
+            org
+            cogid   x                   ' this cog's ID
+            shl     x, #8               ' into M[3:0]
+            or      x, ##P_DAC_990R_3V | P_CHANNEL
+            wrpin   x, #16              ' P16 is %XXXX00, so it gets DAC0
+            dirh    #16
+            setdacs ##$80               ' DAC0 = D[7:0] = half scale
+            jmp     #$
+
+    x       res     1
+  description: Put DAC channel 0 out as a voltage on P16
 streamer_override: architecture/streamer/dac-routing.yaml
 colorspace_override: architecture/streamer/colorspace-and-dvi.yaml
 flags_affected:
   C: No effect
   Z: No effect
-documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.152; background_state: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), DACs (the DAC-channel output sentence, the background-state sentence, the override sentence and the DAC-pin mapping), PIN CONFIGURATION MODES (%TT: M[3:0] selects cog DAC channel) and Streamer DAC output channels (pin in DAC mode with the COGID embedded, DIR high)"
+documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.152; background_state: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), DACs (the DAC-channel output sentence, the background-state sentence, the override sentence and the DAC-pin mapping), PIN CONFIGURATION MODES (%TT: M[3:0] selects cog DAC channel) and Streamer DAC output channels (pin in DAC mode with the COGID embedded, DIR high); example symbols P_DAC_990R_3V and P_CHANNEL: Parallax Propeller 2 Spin2 Language Documentation v55, built-in smart pin symbols"
 documentation_level: enhanced
 last_updated: '2025-09-19T16:04:16.935855'
 category: Smart Pin

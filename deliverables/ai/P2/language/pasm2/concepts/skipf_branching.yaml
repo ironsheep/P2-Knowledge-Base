@@ -76,11 +76,11 @@ interaction_rules:
     - "In a SKIPF or EXECF sequence in cog/LUT code, if the instruction after a CALL might be skipped, write the absolute form, CALL #\\address, or use a register. CALLPA and CALLPB have no absolute immediate form: give them a register. SKIP does not need this."
 
   with_other_branches:
-    - "SKIPF works through all immediate-relative branches, the default for immediate branches in cog/LUT memory"
-    - "In a SKIPF or EXECF sequence, after an absolute-address branch other than a CALL (JMP #\\label, JMP register, or a RET that is not the return from a CALL made in the sequence) the first instruction executed after the branch must not be skipped; if it might be, end the pattern before the branch"
+    - "In a SKIPF or EXECF sequence in cog/LUT code, an immediate relative branch (other than CALL, CALLPA or CALLPB) lands on the first instruction the pattern keeps at or beyond the branch address. Relative is the default for immediate branches in cog/LUT memory"
+    - "In a SKIPF or EXECF sequence, after an absolute-address branch other than a CALL (JMP #\\label, JMP register, or a RET that is not the return from a CALL made in the sequence) the pattern must not skip the first instruction at the target; if it might, end the pattern before the branch"
 
   with_rep:
-    - "SKIP is fully compatible with REP. Keep SKIPF out of REP blocks unless every SKIPF pattern results in the same instruction count, which REP must be initiated with"
+    - "SKIP is fully compatible with REP. In a REP block in cog/LUT code, use SKIPF only if every pattern executes the same number of instructions in the block, and give REP that count, not the length of the code (not an @label)"
     - "End a SKIPF or EXECF pattern (all remaining bits 0) before a REP executes."
 
   with_alt_instructions:

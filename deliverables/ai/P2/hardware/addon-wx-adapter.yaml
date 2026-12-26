@@ -2,7 +2,6 @@ component: P2 WX Adapter Add-on Board
 part_number: "64007"
 series: "P2 Accessory Add-on Boards"
 manufacturer: "Parallax Inc."
-status: "active_production"
 p2kb_key: "p2kbHwAddonWxAdapter"
 category: addon
 aliases:
@@ -50,8 +49,10 @@ pin_group:
   wireless_programming_placement:
     source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 11a. I/O Pin Breakout Edge Headers (without 5V output), pp.9-10 (the P56-P63 header has the RES pin; ideal for a WiFi module); USB RES / Boot Mode Selection switch bank (USB RES off for a WiFi module on the P62/P63 edge header), p.11; I/O Pin Assignments (P62/P63 PC-USB serial link), p.15; this board's pin map: signal_map offsets +6 and +7; Prop Plug: P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, 3. Prop Plug Programming Header (note), p.4, and Programming Header Pin Assignments, p.9"
     text: >-
-      For wireless programming use base_pin 56: only the P56-P63 header has the
-      active-low RES pin, which is tied to the P2 RESn circuit. On the P2 Eval
+      For wireless programming use base_pin 56: on Eval Board Rev C and the Edge
+      carriers only the P56-P63 header has the active-low RES pin, which is tied
+      to the P2 RESn circuit (Eval Board Rev B has a 5 V pin at that position,
+      not RES). On the P2 Eval
       Board, P62/P63 (this board's DI/DO, offsets +6/+7) are also the PC-USB serial
       link, so switch USB RES off at the Mode Selection Switch Bank when you program
       wirelessly. On an Edge carrier, unplug the Prop Plug first: it uses the same
@@ -113,15 +114,13 @@ use_cases:
   secondary:
     - "Untethered debug / data viewing over Wi-Fi"
 
-sole_p2_wx_adapter:
+p2_form_factor:
   source: "P2 WX Adapter Add-on Board (#64007) v1.0 11/12/2020, overview and Specifications, p.1; DIP-variant host: ESP8266 Wi-Fi Module (#32420) v1.0 05/12/2016, Features, p.1, and Functional Description (2), p.4"
   note: >-
-    The WX module ships in two form factors, but only the SIP one has a P2
-    accessory-header path. #64007 carries the 2x6 footprint and takes the SIP
-    module (#32420S); the DIP module (#32420D) is built for the Propeller
-    Activity Board / Activity Board WX socket, which are P1 boards. Do not look
-    for a DIP P2 adapter -- the second form factor exists for P1, not for a
-    second P2 board. See hardware/addon-wx-wifi.yaml form_factors.
+    The WX module ships in two form factors. #64007 carries the 2x6 footprint and
+    takes the SIP module (#32420S); the DIP module (#32420D) is designed for the
+    socket on the Propeller Activity Board (original #32910 and WX #32912). See
+    hardware/addon-wx-wifi.yaml form_factors.
 
 limitations:
   - "Passive adapter - requires the #32420S Wi-Fi module (not included)"

@@ -44,7 +44,7 @@ cog_execution:
     $1F8_$1FF: "8 special-purpose registers (PTRA, PTRB, DIRA, DIRB, OUTA, OUTB, INA, INB) -- not loaded by COGINIT"
   coginit_load_range: "COGINIT with D[5]=0 loads the target cog's registers $000..$1F7 from the hub; the special-purpose registers $1F8..$1FF are not loaded"
 
-  after_branch: "In cog execution a taken branch and a 2-clock instruction after it take 6 clocks together"
+  after_branch: "In cog execution a 4-clock taken branch (JMP, CALL, CALLD, RET, or a taken DJNZ/TJZ-family branch) to a cog or LUT target and a 2-clock instruction after it take 6 clocks together"
 
   limitations:
     - "Code and registers share the 512 longs"
@@ -54,11 +54,11 @@ hub_execution:
   location: "HUB RAM, with the PC at $00400 or above. A PC of $00000..$003FF selects cog or LUT RAM, so hub code placed below $00400 is not run from hub: in a PASM-only program place it with ORGH $400. Rolling the PC from $3FF to $400 does not start hub execution: enter it with a branch"
   size: "512KB of hub RAM on the P2X8C4M64P, $00000..$7FFFF"
   speed:
-    sequential: "In hub execution most instructions (ALU and NOP among them) take their cog-execution figure; hub reads and writes, hub branches and the stack instructions have their own (RDBYTE/RDWORD/RDLONG 9...26, WRBYTE/WRWORD/WRLONG 3...20, JMP/CALL/RET/CALLD to a hub address 13...20, CALLA/CALLB 14...32, RETA/RETB 20...40), and the FIFO instructions cannot be used."
+    sequential: "In hub execution most instructions (ALU, NOP, PUSH and POP among them) take their cog-execution figure; hub reads and writes (PUSHA/POPA among them) and hub branches (CALLA and RETA among them) have their own (RDBYTE/RDWORD/RDLONG 9...26, WRBYTE/WRWORD/WRLONG 3...20, JMP/CALL/RET/CALLD to a hub address 13...20, CALLA/CALLB 14...32, RETA/RETB 20...40), and the FIFO instructions cannot be used."
     branches: "The target decides the cost: a JMP, CALL, RET or CALLD to a hub address takes 13...20 clocks, from cog code or from hub code; JMP #\\ or CALLD from hub code to a cog address takes 4"
 
   timing_factors:
-    data_access: "RD/WR instructions wait for their hub slice: reads 9...16 clocks in cog execution and 9...26 in hub execution; writes 3...10 clocks in cog execution and 3...20 in hub execution (+1 clock for a word or long that crosses a hub long boundary)"
+    data_access: "RD/WR instructions wait for their hub slice: reads 9...16 clocks in cog execution with the FIFO idle and 9...26 in hub execution; writes 3...10 clocks in cog execution with the FIFO idle and 3...20 in hub execution (+1 clock for a word or long that crosses a hub long boundary)"
     alignment: "Where hub-execution timing matters, put ALIGNL ahead of each hub routine so that its branch targets are long-aligned; a branch to a hub address that is not long-aligned can take one more clock"
 
 hubexec_forbidden_instructions:
@@ -90,16 +90,9 @@ dynamic_overlay_system:
   concept: "Code segments are loaded into cog RAM on demand"
 
   debug_overlay_implementation:
-    description: "Spin2 debugger loads its breakpoint-handler overlay into the shared overlay area on demand"
-    architecture: |
-      ' Load breakpoint handler overlay and run it
-      .breakpoint  loc     pb, #\dbg_addr+(@bp_handler-@debugger)  ' load breakpoint handler overlay
-                   setq    #overlay_end-overlay_begin              ' longs minus 1: overlay_end is the overlay area's last register
-                   rdlong  overlay_begin, pb
-
-                   jmp     #bp_handler
+    description: "The Spin2 debugger loads its breakpoint-handler overlay into a shared cog-register overlay area on demand, with a SETQ block RDLONG, and then jumps to it"
     source: "Parallax Spin2/PASM Debugger v51 (2025.04.02), DEBUG interrupt entry or STALL return (debug_entry, .breakpoint)"
-    
+
 
 execution_control:
   switching_modes:
@@ -128,10 +121,10 @@ instruction_availability:
   performance_differences:
     - "ADD, SUB, AND, XOR, ROL, MOV: 2 clocks in cog execution and 2 clocks in hub execution"
     - "JMP, CALL, RET, CALLD: 4 clocks within cog and LUT RAM, 13...20 within hub RAM"
-    - "DJNZ, TJZ and the other conditional branches: 2 if not taken; if taken, 4 (cog/LUT) or 13...20 (hub-exec)"
+    - "DJNZ, TJZ and the other conditional branches: 2 if not taken; if taken, 4 from cog or LUT code to a cog or LUT target; 13...20 to a hub target"
     - "CALLA/CALLB: 5...12 clocks within cog and LUT RAM, 14...32 within hub RAM; RETA/RETB: 11...18 within cog and LUT RAM, 20...40 within hub RAM; +1 clock for each if the stack long crosses a hub long boundary"
-    - "The _RET_ prefix adds 2 clocks when it returns to cog or LUT RAM and 11...18 when it returns to hub RAM, also from a cog routine that hub code called."
-    - "RDLONG: 9...16 clocks (cog) vs 9...26 clocks (hub); WRLONG: 3...10 clocks (cog) vs 3...20 clocks (hub)"
+    - "The _RET_ prefix adds 2 clocks from cog or LUT code returning to cog or LUT RAM, and 11...18 when it returns to hub RAM, also from a cog routine that hub code called."
+    - "RDLONG: 9...16 clocks (cog, FIFO idle) vs 9...26 clocks (hub); WRLONG: 3...10 clocks (cog, FIFO idle) vs 3...20 clocks (hub)"
 
 performance_comparison:
   timing_critical:
@@ -156,9 +149,9 @@ performance_comparison:
   memory_intensive:
     cogexec: |
       ' Hub access with the hub instructions
-      RDLONG  value, ptr      ' 9...16 clocks
+      RDLONG  value, ptr      ' 9...16 clocks with the FIFO idle
       ADD     value, #1       ' 2 clocks
-      WRLONG  value, ptr      ' 3...10 clocks
+      WRLONG  value, ptr      ' 3...10 clocks with the FIFO idle
 
     hubexec: |
       ' The same instructions, with the longer hub-execution ranges
@@ -177,12 +170,17 @@ code_organization:
       ' HUB-based main program, at $400 or above: a bare ORGH here would continue below $400
               ORGH  $400
       main
-              CALL  #load_critical_code   ' copies critical_loop into cog RAM at $000 (see dynamic_load)
+              CALL  #load_critical_code   ' copies critical_loop into cog RAM at $000
               ' Main program logic in hub
-              ' ...
+              ' ... set PTRA, sum, peak and valley
               CALL  #critical_loop        ' hub to cog: the assembler makes this an absolute call
               ' ...
               JMP   #$                    ' stop here: the cog code's hub image follows
+
+      load_critical_code
+              SETQ  #(critical_end-critical_loop-1)     ' number of longs, minus 1
+              RDLONG $000, ##@critical_loop
+              RET
 
       ' COG-based critical routine
       ' On entry: PTRA = hub address of the first long; sum, peak and valley set to their start values
@@ -194,6 +192,12 @@ code_organization:
               FGE    peak, data          ' peak = the larger of peak and data (unsigned)
               FLE    valley, data        ' valley = the smaller of valley and data (unsigned)
               RET
+      critical_end
+
+      data    res 1
+      sum     res 1
+      peak    res 1
+      valley  res 1
 
 loading_strategies:
   initial_load:
@@ -213,7 +217,8 @@ loading_strategies:
   overlay_system:
     description: "Swap COG code sections dynamically"
     code: |
-      ' Each overlay is assembled under ORG $100, where it will run
+      ' Each overlay is assembled under ORG $100, where it will run, and ends in RET
+      ' This loader must lie outside $100..$17F
       ' Load overlay 1: 128 longs into $100..$17F
       SETQ  #127
       RDLONG $100, ##@overlay1
@@ -257,6 +262,10 @@ common_mistakes:
     wrong: "Budgeting 4 clocks for a JMP, CALL or RET between hub addresses"
     right: "A JMP, CALL or RET to a hub address takes 13...20 clocks."
 
+  - mistake: "Self-modifying code that runs from hub RAM"
+    wrong: "Rewriting an instruction just ahead with WRLONG and expecting the new one to run"
+    right: "Hub code that rewrites one of its own instructions just ahead by WRLONG can still run the old one: patch code that runs from cog or LUT RAM."
+
   - mistake: "Using RDFAST/WRFAST/RFBYTE/etc. in hubexec code"
     wrong: "Assuming the FIFO instructions just run slowly in hubexec"
     right: "They cannot be used there: the FIFO is fetching the code. Run them from cog or LUT RAM, starting with a RDFAST or WRFAST in the same routine"
@@ -277,6 +286,7 @@ related:
   - language/pasm2/concepts/branch_addressing.yaml
   - language/pasm2/concepts/rep_instruction.yaml
   - language/pasm2/concepts/instruction_skipping.yaml
+  - language/pasm2/idioms/self-modifying-code.yaml
   - language/pasm2/alignl.yaml
   - architecture/p2-architecture-mental-model.yaml
   - language/pasm2/concepts/streamer_smartpin_control.yaml
@@ -292,3 +302,4 @@ sources:
   - branch_clocks: "P2 Instructions v35 - Rev B/C Silicon, Sheet1: JMP, CALL, RET, CALLD (4; hub 13...20), DJNZ/TJZ family (2 or 4; hub 2 or 13...20), CALLA/CALLB (5...12; hub 14...32), RETA/RETB (11...18; hub 20...40), these four +1 if crossing a hub long, _RET_ (+2; hub +11...18). Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, p.31, instruction-table legend ('2 or 4': left not branching, right branching). P2 hardware verification: EF-128 (a taken branch plus the next 2-clock instruction: 6 clocks in cog execution), EF-152 (JMP #\\ from hub to a cog or LUT target 4, hub to hub 13..20), EF-153 (CALLD from hub to a cog target 4; interrupt branch 4 to a cog ISR, 13..20 to a hub ISR), EF-313 (a return into hub from a cog routine called from hub code: _RET_ adds 11..18; a separate RET took 18 and 20, inside 13..20), EF-198 (the extra clock for a target that is not long-aligned was not observed for JMP D, CALLA D and CALLB D)"
   - "Parallax Propeller 2 Spin2 Language Documentation v55, PASM-only programs and hub-exec code (ORGH: set hub-exec mode at current hub address; ORGH $400: fill hub memory with zeros to $400); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), the booter's COGINIT #0,#0 (relaunches cog 0 from $00000)"
   - "Parallax Spin2/PASM Debugger v51, Breakpoint Handler Overlay (SETQ + RDLONG loads the overlay code into cog registers)"
+  - "common_mistakes, self-modifying hub code: P2 hardware verification, EF-314 (one board, WRLONG patching a long ahead, at every hub phase)"

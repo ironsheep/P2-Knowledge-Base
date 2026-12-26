@@ -24,44 +24,30 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
     assumes: [timeout, lock_num]
-  - at: resource_protection_patterns.multi_resource.code
-    fp: "29d3562c1285f322"
-    compile: fragment
-    wrap: pasm2-dat
-    assumes: [lock_a, lock_b, lock_c]
   - at: resource_protection_patterns.scoped_lock.code
-    fp: "009aed8cb6b39e0b"
+    fp: "cbfe8ea8605524d1"
     compile: fragment
     wrap: spin2-top
-    assumes: [lock_num, flags, complex_work]
   - at: producer_consumer_patterns.ring_buffer.code
-    fp: "648cdb76f77fb1e4"
+    fp: "cb479502a224e72f"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [head, next_head, tail, data, addr]
   - at: producer_consumer_patterns.mailbox_system.code
-    fp: "ea7e4c12c0355c51"
+    fp: "b3a0ec26ee8374d9"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [mask, target_cog, flag, message, handle_message]
   - at: smart_pin_repository.pattern
     fp: "7caffef9307b06eb"
     compile: fragment
     wrap: pasm2-dat
     assumes: [REPO_PIN=con, data_value]
   - at: parallel_processing_patterns.work_distribution.code
-    fp: "e41ac10864a14f5f"
+    fp: "8033baa85eb2d9cb"
     compile: program
   - at: parallel_processing_patterns.barrier_synchronization.code
-    fp: "2653b76808827ada"
+    fp: "fedac101ac1417d2"
     compile: fragment
     wrap: spin2-top
-    assumes: [lock_num, count]
-  - at: synchronization_hazards.deadlock.example
-    fp: "f33d5d84ce7ebe49"
-    compile: fragment
-    wrap: pasm2-dat
-    assumes: [lock_1, lock_2]
   - at: resource_protection_patterns.allocate_lock.code
     fp: "c98fb59009ffcdb7"
     compile: fragment

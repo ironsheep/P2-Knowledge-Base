@@ -17,8 +17,7 @@ result: >-
 parameters:
 - Dest is a register containing the signed value to adjust by Src or -Src, and is
   where the result is written.
-- Src is a register, 9-bit literal, or 32-bit augmented literal whose value is
-  subtracted from Dest if Z=0 (!Z=1) and added into Dest if Z=1 (!Z=0).
+- "Src is a register, 9-bit literal, or 32-bit augmented literal whose value is subtracted from Dest if Z=0 (!Z=1) and added into Dest if Z=1 (!Z=0). A #literal is 0..511; use ##Value for a negative value."
 - WC, WZ, or WCZ are optional effects to update flags.
 flags_affected:
   C: With WC or WCZ, the correct sign of (D +/- S) - set if negative, cleared if positive; differs from D[31] when the sum overflows
@@ -32,7 +31,7 @@ encoding:  # [bits|write|c|z|clocks] See language/pasm2/concepts/instruction_enc
   c: correct sign of (D +/- S)
   z: Result == 0
   clocks: '2'
-documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, SUMZ / SUMNZ, p.133"
+documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, SUMZ / SUMNZ, p.133; literal range 0..511: pnut-ts 1.55.13 refuses #-1 here (constant must be from 0 to 511)"
 sources:
   - "P2 Instructions v35 - Rev B/C Silicon, row 33 (SUMNZ D,{#}S: sum +/-S into D by !Z, if Z = 0 then D = D - S, else D = D + S, C = correct sign of (D +/- S), Z = (result == 0); 2 clocks; write D)"
   - "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Math and Logic Instructions, p.38 (SUMNZ D,{#}S {WC/WZ/WCZ}, if Z = 0 then D = D - S, else D = D + S, C = correct sign of (D +/- S), 2 clocks)"

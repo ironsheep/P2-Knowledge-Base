@@ -3,7 +3,6 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: implementation
-    fp: "fb5b9209e221bcd1"
+    fp: "fff365726862f705"
     compile: fragment
     wrap: spin2-top
-    assumes: [STEP_PIN=con]

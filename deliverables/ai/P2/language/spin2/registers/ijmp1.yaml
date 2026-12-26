@@ -4,12 +4,12 @@ category: "Interrupt Vectors"
 description: |
   Interrupt 1 jump vector ($1F4): the address of the INT1 service routine. Set it before SETINT1
   enables the interrupt. In a cog that runs Spin2, keep the routine in cog registers $000..$11F
-  (loaded by REGLOAD, REGEXEC or an ORG inline block) and load nothing else over it while the
-  interrupt is enabled; an ORG block with no start address loads at $000. In a
+  (loaded by REGLOAD, REGEXEC or an ORG inline block); code loaded over its registers while the
+  interrupt is enabled replaces it. An ORG block with no start address loads at $000. In a
   cog that runs tasks, the task pointers occupy registers from $11F downward (within $100..$11F): keep
-  the routine out of them. RETI1 restores only C and Z:
-  the routine saves and restores PA, PB, PTRA and PTRB if it changes them, and does not use the FIFO
-  (RDFAST, WRFAST, RFxxxx, WFxxxx), which the interpreter reads its bytecodes through.
+  the routine out of them. RETI1 restores only C and Z. The interpreter uses PA, PB, PTRA and PTRB
+  and reads its bytecodes through the FIFO (RDFAST, WRFAST, RFxxxx, WFxxxx): a routine that leaves
+  those registers changed, or that uses the FIFO, changes what the interpreter is working with.
 examples:
   - "mov ijmp1, #isr         ' PASM2: isr is a label in cog registers"
 address: "500"

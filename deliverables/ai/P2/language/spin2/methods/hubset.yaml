@@ -35,15 +35,13 @@ notes:
   - "Low-level hub configuration"
   - "Directly executes HUBSET instruction"
   - "Affects global chip configuration"
-  - "Use CLKSET for safe clock changes: a clock-mode HUBSET that leaves the PLL incorrectly, or switches to a crystal or PLL before it has settled, can glitch or hang the chip"
+  - "Use CLKSET for safe clock changes: a clock-mode HUBSET that leaves the PLL incorrectly can glitch the clock and hang the chip until a reset, and the chip must stay on RCFAST or RCSLOW until a crystal or PLL has settled, before the switch to it"
   - "HUBSET does not update the clkmode or clkfreq variables, which WAITMS, WAITUS, GETMS and GETSEC use"
   - "D[31:28] = %0011, %0101, %0110 and %0111 are unassigned: do not write them"
-  - "Requires understanding of hub config bits"
   - "Can affect all cogs"
-  - "Use with caution"
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, or time a sequence with GETCT() before and after. The instructions of an ORG..END in-line PASM block run from cog registers at their PASM2 clock counts.
   underlying_pasm: "HUBSET"
   underlying_pasm_timing: "2...9 clocks in cog or LUT execution"
 
@@ -53,6 +51,7 @@ sources:
   - "Parallax Spin2 interpreter v55 (hubset_ runs hubset x only; clkset_)"
   - "P2 Instructions v35 - Rev B/C Silicon, HUBSET row (2...9)"
   - "execution_model: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), hub RAM slice access; P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 interpreter v55 (bytecode stream)"
+  - "in-line PASM: Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG..END code is copied into cog registers and run there); clock counts: P2 Instructions v35 - Rev B/C Silicon"
 
 related:
   - language/spin2/methods/clkset.yaml

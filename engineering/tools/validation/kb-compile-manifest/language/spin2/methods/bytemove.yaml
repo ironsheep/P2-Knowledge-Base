@@ -9,13 +9,13 @@ blocks:
     fp: "8971f2d8505c32f7"
     compile: program
   - at: examples[2].code
-    fp: "f5d1ed69ff44b294"
+    fp: "49338599e4533c1b"
     compile: program
   - at: examples[3].code
     fp: "348f5650974a46a8"
     compile: program
   - at: examples[4].code
-    fp: "9c3055e3bc73af74"
+    fp: "935a6386771f126f"
     compile: program
   - at: overlap_examples.safe_right_shift
     fp: "5deff45042b8638d"

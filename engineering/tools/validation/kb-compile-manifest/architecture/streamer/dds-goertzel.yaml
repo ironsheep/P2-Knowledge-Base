@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: lut_setup.example
-    fp: "40a19f2b1c30f26b"
+    fp: "adf0190fcf4fbd64"
     compile: fragment
     wrap: pasm2-dat
     assumes: [ampl=con, x, y, z]
@@ -28,7 +28,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [clkf, xfrq]
   - at: usage_pattern.code
-    fp: "6f874b789a747029"
+    fp: "0640983872153237"
     compile: program
   - at: frequency.formula
     fp: "805c4c5f2a8a1293"

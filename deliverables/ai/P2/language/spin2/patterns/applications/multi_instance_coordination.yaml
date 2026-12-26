@@ -10,7 +10,7 @@ selection_criteria:
     - "Equal boards share work, and no single board may be the one that stops it all"
     - "Any node can do any task, and doing a task twice does no harm"
   avoid_when:
-    - "One fixed master with worker nodes is acceptable: use language/spin2/patterns/applications/array_architecture.yaml, which is simpler"
+    - "One fixed master with worker nodes is acceptable: use language/spin2/patterns/applications/array_architecture.yaml"
     - "The instances are cogs in one P2: they share hub RAM, so use language/spin2/patterns/implementation/spin2_cog_management.yaml"
     - "A task must run exactly once: this pattern can run a task again after a lost message"
 
@@ -134,13 +134,13 @@ implementation_template: |
 
 design_rules:
   - "Give each node its own number. Two nodes with the same number each ignore the other and can both lead."
-  - "If the network splits, each part elects its own leader and both hand out the same tasks. Make tasks safe to repeat, or make the output check who may act."
-  - "A finished task stays finished: the heartbeats bring its bit back if one node clears it. For a second list of tasks, have the leader raise a list number that goes with every message. A node that changes to a higher list number clears done, sets my_task to -1 and fills owner with -1. Every node ignores messages with a lower list number, apart from noting that the sender is alive."
-  - "GETMS counts from each board's own start. Send durations or task numbers between boards, not GETMS values. For outputs that must change at the same moment on several boards, wire a shared trigger signal."
+  - "If the network splits, each part elects its own leader and both hand out the same tasks."
+  - "A finished task stays finished: a node that clears its done bit gets it back from the next heartbeat that carries it, so clearing done does not start the list again."
+  - "GETMS counts from each board's own start, so a GETMS value from one board is not a time on another."
 
 anti_patterns:
   - "Choosing the leader once, at start-up -- when that node stops, no node hands out tasks again."
-  - "Waiting for a reply inside the main loop -- while a node waits it sends no heartbeat, and the others count it as lost."
+  - "Waiting for a reply inside the main loop -- while a node waits it sends no heartbeat, and a wait that lasts past PEER_TIMEOUT_MS makes the others count it as lost."
   - "REPEAT i FROM 0 TO node_count - 1 when node_count can be 0 -- the loop counts down through 0 and -1. Loop over all node numbers and test a flag, as here, or guard with IF node_count > 0."
 
 related:

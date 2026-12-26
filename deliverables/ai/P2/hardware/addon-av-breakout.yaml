@@ -2,7 +2,6 @@ component: P2 Eval A/V Breakout Add-on Board
 part_number: "64006H"
 series: "P2 Eval Add-on Boards (#64006)"
 manufacturer: "Parallax Inc."
-status: "active_production"
 p2kb_key: "p2kbHwAddonAvBreakout"
 category: addon
 aliases:
@@ -143,7 +142,7 @@ video_capabilities:
 use_cases:
   primary:
     - "VGA video output for displays and monitors"
-    - "Audio playback through headphones or external speakers"
+    - "Audio playback through the headphone jack"
     - "Microphone input for voice recording"
     - "Component/composite video output via RCA jacks"
   secondary:
@@ -161,16 +160,9 @@ advantages:
 limitations:
   - "Large form factor - takes significant space"
   - "Some features share pins (RCA audio/video switching)"
-  - "Requires careful power management for audio quality"
+# source: P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval A/V Breakout Add-on Board (#64006H) (the tip to use the 3.3 V LDO power selection when working with audio), p.9
+  - "Use the P2-EVAL 3.3V LDO power selection when working with audio"
   - "VGA and RCA video share offsets 0-3"
-
-programming_considerations:
-  video_generation:
-    vga_timing: "Standard VGA timing requirements"
-    sync_signals: "Precise HSync and VSync timing"
-  audio_generation:
-    amplifier_drive: "Appropriate signal levels for 80 mW output"
-    stereo_separation: "Independent left/right channel control"
 
 compatibility:
   stacking:
@@ -195,7 +187,6 @@ resources:
 source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval A/V Breakout Add-on Board (#64006H), p.9"
 
 educational:
-  complexity_level: "advanced"
   concepts_taught:
     - "VGA video signal generation"
     - "DAC-based audio output"

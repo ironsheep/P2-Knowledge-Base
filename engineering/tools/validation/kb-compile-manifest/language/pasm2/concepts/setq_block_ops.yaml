@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: overview
-    fp: "05f728aec4e6da54"
+    fp: "d96832e21ef0ff43"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: silicon_errata.intervening_altx_augs_augd_cancels_ptrx_block_delta.description

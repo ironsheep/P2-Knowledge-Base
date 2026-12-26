@@ -5,7 +5,7 @@
 fundamental: "Variable Scoping and Best Practices"
 category: "language_basics"
 type: "scoping_rules"
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, VAR Blocks, PUB and PRI Blocks, DAT Blocks, In-line PASM Code; compile errors m221, m230 and m241: PNut-TS v1.55.13; DAT sharing per object image: CP-019, CP-024"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, VAR Blocks, PUB and PRI Blocks, DAT Blocks, In-line PASM Code; compile errors m220, m221, m230, m231, m241 and m242 (parameter, result and local against a VAR, DAT, CON, method or OBJ name): PNut-TS v1.55.13; DAT sharing per object image: CP-019, CP-024"
 applies_to: ["spin2"]
 
 metadata:
@@ -14,16 +14,16 @@ metadata:
   critical_for_ai: true
   prevents_bugs: ["duplicate names rejected by the compiler", "unintended variable access", "scope confusion"]
   common_mistakes:
-    - "Using the same name for a parameter, result or local and for a VAR/DAT/CON symbol (a compile error, not shadowing)"
+    - "Using the same name for a parameter, result or local and for a VAR, DAT or CON symbol, a method or an OBJ instance (a compile error, not shadowing)"
     - "Expecting local variable changes to affect VAR variables"
     - "Expecting a result name to hide a VAR/DAT name (the compiler rejects the duplicate)"
 
 names_are_unique:
-  rule: "Spin2 has no shadowing. A parameter, result or local variable may not share a name with a VAR, DAT or CON symbol of the same object, nor with another parameter, result or local of its own method; names are not case-sensitive. The compiler rejects the duplicate."
+  rule: "Spin2 has no shadowing. A parameter, result or local variable may not take the name of a VAR, DAT or CON symbol, a method or an OBJ instance of the object, nor of another parameter, result or local of its own method; names are not case-sensitive. The compiler rejects the duplicate."
   compiler_errors:
-    parameter_vs_other_symbol: "Expected a unique parameter name (m221)"
-    result_vs_other_symbol: "Expected a unique result name (m230)"
-    local_vs_other_symbol: "Expected a unique variable name, STRUCT name, BYTE, WORD, LONG, \"^\", ALIGNW, or ALIGNL (m241)"
+    parameter_vs_other_symbol: "Expected a unique parameter name (m220 or m221)"
+    result_vs_other_symbol: "Expected a unique result name (m230 or m231)"
+    local_vs_other_symbol: "Expected a unique variable name, STRUCT name, BYTE, WORD, LONG, \"^\", ALIGNW, or ALIGNL (m241 or m242)"
   consequence: "No scope hides another, so no precedence order exists; give every symbol of an object a distinct name."
 
 detailed_scoping_rules:
@@ -46,7 +46,7 @@ detailed_scoping_rules:
     visibility: "All methods in all instances of one object image"
 
 duplicate_names:
-  definition: "A parameter, result or local variable given the same name as a VAR, DAT or CON symbol of the same object"
+  definition: "A parameter, result or local variable given the name of a VAR, DAT or CON symbol, a method or an OBJ instance of the object"
   behavior: "The compiler rejects it; the program does not build"
 
   example:
@@ -66,27 +66,8 @@ critical_best_practice:
   rationale: "A duplicate name is a compile error"
 
   implementation:
-    - "Give each parameter, result and local a name that no VAR, DAT or CON symbol of the object uses"
+    - "Give each parameter, result and local a name that no VAR, DAT or CON symbol, method or OBJ instance of the object uses"
     - "Never reuse VAR/DAT names as parameters, returns, or locals"
-    - "Consider prefixes or suffixes to distinguish scope"
-
-naming_strategies:
-  prevent_conflicts:
-    var_variables:
-      convention: "Use descriptive object-state names"
-      examples: ["motor_speed", "sensor_value", "buffer_index"]
-      
-    parameters:
-      convention: "Prefix with 'p' or use descriptive parameter names"
-      examples: ["pSpeed", "new_value", "input_data"]
-      
-    return_values:
-      convention: "Use 'result' or descriptive return names"
-      examples: ["result", "success", "calculated_value"]
-      
-    local_variables:
-      convention: "Use 'temp' prefix or descriptive temporary names"
-      examples: ["temp", "temp_sum", "loop_counter"]
 
 common_duplicate_name_scenarios:
   - scenario: "return_duplicates_var"
@@ -147,23 +128,18 @@ register_mapping_note:
 
 debugging_duplicate_names:
   symptoms:
-    - "The compiler stops with Expected a unique parameter name (m221), Expected a unique result name (m230) or Expected a unique variable name (m241)"
+    - "The compiler stops with Expected a unique parameter name, Expected a unique result name or Expected a unique variable name"
 
   diagnosis:
-    - "Look for a parameter, result or local whose name is also a VAR, DAT or CON symbol of the object (names are not case-sensitive)"
+    - "Look for a parameter, result or local whose name is also a VAR, DAT or CON symbol, a method or an OBJ instance of the object (names are not case-sensitive)"
     - "Rename one of them; use distinct names to eliminate ambiguity"
 
 ai_code_generation_rules:
   mandatory:
-    - "NEVER give a parameter, result or local the name of a VAR, DAT or CON symbol of the same object (different methods may reuse local names)"
+    - "NEVER give a parameter, result or local the name of a VAR, DAT or CON symbol, a method or an OBJ instance of the object (different methods may reuse local names)"
     - "ALWAYS use distinct names for parameters vs VAR/DAT"
     - "ALWAYS use distinct names for return variables vs VAR/DAT"
     - "ALWAYS use distinct names for local variables vs VAR/DAT"
-    
-  recommended:
-    - "Use naming conventions to indicate scope"
-    - "Prefer 'result' for single return values"
-    - "Use descriptive names that include scope hints"
 
 related_documentation:
   - "p2kbLanguageCaseSensitivity"

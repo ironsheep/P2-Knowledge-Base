@@ -6,7 +6,8 @@ description: |
   bit. Each cog has its own DIRB and the cogs' bits are OR'd at the pins. On a pin running a smart pin
   mode, the DIR bit instead holds the smart pin in reset (0) or enables it (1). P58-P63 serve the boot memory
   and host serial link (DEBUG uses P62 and P63), and on a P2-EC32MB module P40-P57 connect to the
-  PSRAM: change only the bits of your own pins, never write DIRB as a whole.
+  PSRAM: a write of the whole of DIRB sets this cog's direction bit for all of P32-P63, these pins
+  included.
 examples:
   - "DIRB.[7..0] := %1111_1111  ' Set pins 32-39 as outputs, leave pins 40-63 unchanged"
 address: "507"

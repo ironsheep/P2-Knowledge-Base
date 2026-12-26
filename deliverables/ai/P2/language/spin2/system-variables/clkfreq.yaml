@@ -5,6 +5,9 @@ category: Clock Configuration
 
 description: |
   Current system clock frequency in Hz, held at fixed HUB address $00044.
+  clkfreq and clkmode are at fixed hub addresses usable from PASM only under a
+  Spin2 program (RDLONG x, #@clkfreq); a PASM-only program uses the constants
+  clkfreq_ and clkmode_.
 
   It starts at the compiled frequency (clkfreq_, from _clkfreq and related CON
   constants) and is used by timing functions (WAITMS, WAITUS) to calculate delays.
@@ -20,12 +23,14 @@ initialization:
     The startup code stores the compiled clkfreq_ value. With no clock symbol, a
     build without DEBUG runs on RCFAST (clkmode_ $0, clkfreq_ 20_000_000) and a
     DEBUG build selects the 20 MHz crystal.
+    A board with an oscillator rather than a crystal declares _xinfreq; see the
+    module's hardware file.
   defaults:
     _rcfast: "20_000_000 (the oscillator itself runs 20 to 30 MHz)"
     _rcslow: "20_000 (the oscillator itself runs 12 to 30 kHz)"
     crystal_only: "Crystal frequency (from _xtlfreq)"
     pll_mode: "Calculated PLL output frequency"
-  source: "Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup (clkfreq_, clock-symbol defaults); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics, p.48"
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup (clkfreq_, clock-symbol defaults); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics, p.48; P2 Edge module documentation (oscillator clock source)"
 
 usage_patterns:
   read_frequency:
@@ -67,7 +72,7 @@ examples:
 
 notes:
   - "Holds the frequency set at start, by CLKSET or by a direct write"
-  - "Hub address $00044 is fixed - can be accessed from PASM via RDLONG"
+  - "Hub address $00044 is fixed; PASM reads it (RDLONG x, #@clkfreq) only under a Spin2 program, and a PASM-only program uses the constants clkfreq_ and clkmode_"
   - "Built-in WAITMS/WAITUS automatically use CLKFREQ"
   - "Must be updated manually if clock changed via raw HUBSET"
 

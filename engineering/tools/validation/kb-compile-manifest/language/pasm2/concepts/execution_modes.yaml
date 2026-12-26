@@ -30,7 +30,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [x=con, first_reg, hub_addr]
   - at: code_organization.loading_code.to_lut
-    fp: "de0c2248d8b599e1"
+    fp: "c348a5053da66695"
     compile: fragment
     wrap: pasm2-dat
     assumes: [hub_addr]

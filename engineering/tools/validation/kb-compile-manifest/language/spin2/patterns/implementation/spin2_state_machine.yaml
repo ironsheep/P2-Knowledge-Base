@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: implementation
-    fp: "a93af2889973fab1"
+    fp: "369cb0b45a0d2dc0"
     compile: fragment
     wrap: spin2-top
-    assumes: [IDLE=con, trigger, ACTIVE=con, complete, DONE=con, cleanup()->1/0]
+    assumes: [trigger, complete, cleanup()->1/0]

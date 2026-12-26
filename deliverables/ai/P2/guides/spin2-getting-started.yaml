@@ -81,6 +81,7 @@ core_block_types:
     example: |
       CON
         _clkfreq = 200_000_000    ' optional: crystal+PLL, assumes a 20 MHz crystal
+                                  ' an oscillator board declares _xinfreq (see the module's hardware file)
 
       CON { pin assignments }
         LED_PIN = 56              ' set for your board: on a P2-EC32MB, P40-P57 are the PSRAM
@@ -123,7 +124,7 @@ core_block_types:
       - Lookup tables
       - String constants
       - PASM2 code for COGINIT (inline PASM2 goes inside a method, see inline_pasm2)
-      - Data shared by the object's instances, which each have their own VAR (an override that changes the compiled bytes gives that instance its own DAT)
+      - Data shared between cogs, and by the object's instances, which each have their own VAR (an override that changes the compiled bytes gives that instance its own DAT)
     example: |
       DAT
         message   BYTE "Hello", 0
@@ -243,6 +244,7 @@ control_flow:
       syntax: "REPEAT"
       usage: "Main application loop"
       example: |
+        ' your own methods
         REPEAT
           checkSensors()
           updateDisplay()
@@ -250,6 +252,7 @@ control_flow:
     REPEAT_COUNT:
       syntax: "REPEAT count"
       example: |
+        ' your own methods
         REPEAT 10
           flash_led()
 
@@ -281,6 +284,7 @@ control_flow:
       NEXT: "Skip to next iteration"
       QUIT: "Exit loop immediately"
       example: |
+        ' your own methods
         REPEAT
           IF (error)
             NEXT
@@ -338,6 +342,10 @@ object_usage:
     syntax: "objectName.methodName(params)"
     note: "The object must be declared in an OBJ block, and the call must match the object's own method signature (jm_fullduplexserial.start takes rxpin, txpin, mode, baud). If your copy is refused at a local variable named field, rename that variable: FIELD is a Spin2 keyword."
     example: |
+      ' jm_fullduplexserial is an OBEX object you add; my_sensor and its read() are your own
+      CON
+        _clkfreq = 200_000_000    ' crystal+PLL, assumes a 20 MHz crystal; an oscillator board declares _xinfreq (see the module's hardware file)
+
       OBJ
         serial : "jm_fullduplexserial"
         sensor : "my_sensor"
@@ -351,6 +359,7 @@ object_usage:
     syntax: "objectName[index].methodName(params)"
     note: "jm_pwm.start takes pin, dc (duty cycle 0 to 255), hz and mode (0 sawtooth, 1 triangle)."
     example: |
+      ' jm_pwm is an OBEX object you add
       OBJ
         led[2] : "jm_pwm"
 
@@ -408,7 +417,7 @@ common_patterns:
     description: "Object initialization and method calls"
     pattern: |
       CON
-        _clkfreq = 200_000_000
+        _clkfreq = 200_000_000    ' crystal+PLL, assumes a 20 MHz crystal; an oscillator board declares _xinfreq (see the module's hardware file)
         RX_PIN = 63
         TX_PIN = 62
 
@@ -455,7 +464,7 @@ language_version_directives:
     
   syntax: "{Spin2_vNN}"
   placement: "Before any code in the source file. Comments and blank lines may come before it; a block keyword such as CON, or a #define, may not: the directive is then ignored."
-  source: "Parallax Propeller 2 Spin2 Language Documentation v55, New Keywords Introduced by New Versions, Document Status (v43, v45) and the keyword-gating text (a {Spin2_v##} comment before any code; v41 is the default) and version history v45 (structure operators replace the v44 methods); CP-011 ({Spin2_v44} is refused); CP-082 (the directive each name needs); CP-083 (where the directive may stand)"
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, New Keywords Introduced by New Versions, Document Status (v43, v45, v54) and the keyword-gating text (a {Spin2_v##} comment before any code; v41 is the default) and version history v45 (structure operators replace the v44 methods); CP-011 ({Spin2_v44} is refused); CP-082 (the directive each name needs); CP-083 (where the directive may stand)"
 
   version_requirements:
     Spin2_v43:
@@ -529,11 +538,17 @@ language_version_directives:
       features:
         - "ENDIANL(), ENDIANW() - reverse the byte order of a long or word"
         - "DEBUG_END_SESSION - constant for DEBUG(DEBUG_END_SESSION)"
+        - "NEXT and QUIT take an optional loop level 1..15 (PNut-TS compiles it with no directive)"
 
     Spin2_v53:
       directive: "{Spin2_v53}"
       features:
         - "OFFSETOF() - byte offset of a member within a structure"
+
+    Spin2_v54:
+      directive: "{Spin2_v54}"
+      features:
+        - "Named bitfields in BYTE, WORD and LONG structure members (language/spin2/concepts/struct-bitfields.yaml)"
 
   base_language_features:
     description: "These features do NOT require a version directive"
@@ -554,12 +569,12 @@ critical_gotchas:
   - "Parameters default to LONG but can be ^BYTE/^WORD/^LONG/^StructName pointers"
   - "Return values default to LONG but can be ^BYTE/^WORD/^LONG/^StructName pointers"
   - "Locals can be BYTE, WORD, LONG or a structure, with arrays and ALIGNW/ALIGNL"
-  - "Arrays are zero-indexed: buffer[0] to buffer[255]"
+  - "Arrays are zero-indexed: an array of N elements is buffer[0] to buffer[N-1]"
   - "TRUE is -1 (all bits set), FALSE is 0"
   - "Use == for comparison, := for assignment"
   - "Pin numbers are 0-63 on P2"
   - "First PUB method is the entry point"
-  - "When the first PUB method returns, its cog stops and releases every pin it set up, smart pins included. If those pins must stay active, end the method with REPEAT."
+  - "When the first PUB method of the top-level file returns and its cog has no other task, running or halted, the cog stops and releases its pins, and a smart pin it alone was running goes into reset (with P_OE its output stays enabled): to keep them running, end that method in a loop (REPEAT)."
   - "Object filenames may leave off the .spin2 extension"
   - "Return values and locals auto-initialize to zero"
 
@@ -572,14 +587,14 @@ string_handling:
         message   BYTE "Hello, World!", 0
         
   string_methods:
-    note: "Use string library objects for manipulation"
+    note: "STRSIZE, STRCOMP and STRCOPY are built in; number-to-string conversion is by an object"
     common_objects:
       - '"jm_nstr" - number to string conversion'
 
 debugging_support:
   overview: "DEBUG statements output runtime data to terminal during development"
   basic_example: |
-    DEBUG("Value: ", UDEC(value))
+    DEBUG("Value: ", UDEC_(value))
   see_also:
     statement:
       key: p2kbSpin2Debug
@@ -602,8 +617,13 @@ next_steps:
     - "Inline PASM2 - performance optimization"
 
 sources:
-  - "critical_gotchas (first PUB method returns), object_usage and common_patterns (the closing REPEAT): Parallax Propeller 2 Spin2 Language Documentation v55, REPEAT (put at the end of a program so the cog does not stop and cease driving its I/O pins); EF-105 (a stopped cog's OUT and DIR no longer reach a pin)"
+  - "critical_gotchas (first PUB method returns), object_usage and common_patterns (the closing REPEAT): Parallax Propeller 2 Spin2 Language Documentation v55, REPEAT (put at the end of a program so the cog does not stop and cease driving its I/O pins), PUB and PRI Blocks (the first PUB), version history v47 (top-level returns execute TASKSTOP(-1); the cog stops when no task remains); EF-105 (a stopped cog's OUT and DIR no longer reach a pin)"
   - "object_usage.calling_methods note (a local variable named field is refused): CP-010"
+  - "clock comments: Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup (_xinfreq selects XI input); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics, p.48; the oscillator on the P2 Edge modules is in their module documentation"
+  - "NEXT/QUIT levels: Parallax Propeller 2 Spin2 Language Documentation v55, version history v52; CP-069 (level 1 to 15); PNut-TS 1.55.13 compile"
+  - "array index range: Parallax Propeller 2 Spin2 Language Documentation v55, object arrays (v[0] through v[15] of 16)"
+  - "debugging_support (names ending in _ output only the value): Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG"
+  - "string_handling.string_methods: Parallax Propeller 2 Spin2 Language Documentation v55, String Methods (STRSIZE, STRCOMP, STRCOPY)"
 
 see_also:
   - language/spin2/spin2-language-complete-map.yaml

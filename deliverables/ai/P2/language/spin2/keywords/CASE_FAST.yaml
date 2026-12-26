@@ -1,8 +1,10 @@
 keyword: "CASE_FAST"
 type: keyword
 category: "Control Flow"
-description: |
-  Optimized case statement for sequential values
+description: "CASE that branches through an indexed jump table, saving time at a possible cost of larger compiled code. The match values and ranges must be unique constants spanning no more than 255."
+related:
+  - language/spin2/constructs/case.yaml
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, CASE / CASE_FAST"
 syntax: |
   CASE_FAST expression
     value: statements

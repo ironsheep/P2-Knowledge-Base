@@ -56,8 +56,13 @@ architecture:
         RAM, and data reaches the partner when the sender writes its own LUT while the
         partner has SETLUTS #1 set. To give a partner data, write it from the cog that
         holds it.
+        With SETLUTS #1 the partner's LUT writes land at the same addresses here,
+        so in a cog running Spin2 use it only if the partner's WRLUT and SETQ2
+        writes stay in LUT $000..$00F. A starting Spin2 partner also writes its
+        start-up image there (special_features, LUT_sharing).
       source: >-
         Parallax Propeller 2 Documentation v35 (Rev B/C silicon), LOOKUP RAM, RAM SHARING BETWEEN PAIRED COGS.
+        Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (the interpreter occupies LUT $010..$1FF).
 
     - mode: "streamer"
       description: "In DDS/LUT modes the streamer uses the LUT's 2nd port"
@@ -77,7 +82,8 @@ architecture:
         be WRITTEN by the other cog, via that cog's own local lookup-RAM writes. SETLUTS
         enables receiving those writes. Adjacent-cog writes land on the LUT's 2nd port,
         which the streamer also uses in DDS/LUT modes; an external write wins a same-clock
-        collision, and the two are not intended to be used together.
+        collision, and the two are not intended to be used together. A received write
+        lands at the address the sender wrote (access_modes, shared).
       pairs: [[0,1], [2,3], [4,5], [6,7]]
       source: >-
         Parallax Propeller 2 Documentation v35 (Rev B/C silicon), LOOKUP RAM, RAM SHARING BETWEEN PAIRED COGS.
@@ -85,8 +91,8 @@ architecture:
         The behaviour block: EF-096, EF-176 (enable/disable boundary), EF-177 (block-load sizes).
       behaviour: >-
         Block loads count as writes: a SETQ2 + RDLONG block load into the sending cog's LUT
-        arrives whole in the enabled partner (block sizes from 1 to 512 longs). A partner's
-        WRLUT arrives if it starts 2 or more clocks after the receiver's SETLUTS #1 starts,
+        arrives whole in the enabled partner (block sizes from 1 to 512 longs). From an even
+        cog to its odd partner, a WRLUT arrives if it starts 2 or more clocks after the receiver's SETLUTS #1 starts,
         and also if it starts fewer than 2 clocks after SETLUTS #0 starts (+-1 clock). A Spin2 cog's start-up
         image reaches a partner that enabled receiving BEFORE the Spin2 sender was launched (the
         partner's LUT then equals the sender's); enabling after the launch
@@ -110,8 +116,8 @@ architecture:
     - feature: "pair_start"
       description: >-
         COGINIT with %x_1_xxx1 as its D operand finds a free even/odd cog pair and starts both
-        with the same parameters; the program must then tell the even cog from the odd one,
-        and possibly restart one or both.
+        with the same parameters; each cog then reads COGID: the even ID is the lower of
+        the pair, the odd ID the upper. The program may then restart one or both.
       source: >-
         Parallax Propeller 2 Documentation v35 (Rev B/C silicon), COGS and LOOKUP RAM.
 
@@ -185,13 +191,18 @@ instructions:
     operation: |
       SETLUTS #0   ' disallow writes from the other cog of this pair (default)
       SETLUTS #1   ' allow writes from the other cog of this pair
+      ' The writes land at the same addresses here: in a cog running Spin2 they
+      ' must stay in LUT $000..$00F.
     timing: "2 clocks"
     usage_example: |
       SETLUTS #1              ' Accept lookup-RAM writes from our paired cog
 
   # Note: LUT-to-DAC streaming is done via Streamer configuration (XINIT/XCONT),
   # not a dedicated instruction, so it has no entry in this list. The streamer's
-  # LUT modes and a worked example live in architecture/streamer/dds-goertzel.yaml.
+  # LUT modes (Immediate -> LUT, RDFAST -> LUT) are in
+  # architecture/streamer/modes-reference.yaml; DDS playback from LUT is described
+  # in architecture/streamer/dds-goertzel.yaml, whose worked program is a Goertzel
+  # detector (it drives no DAC).
 
 
 memory_map:
@@ -204,10 +215,16 @@ programming_patterns:
   - pattern: "lookup_table"
     description: "Load a table from hub into the LUT, then read it with RDLUT"
     code: |
+      ' For a PASM2 cog (a cog running Spin2 has only LUT $000..$00F free).
+      ' Start it with PTRA = hub address of the 128-long table.
+      DAT
+              ORG
+              MOV     sine_table_ptr, PTRA
       ' Load 128 longs from hub into LUT[0..127]
               SETQ2   #128-1            ' number of longs, minus 1
               RDLONG  0, sine_table_ptr ' D = LUT address of the first long
 
+              MOV     angle, #0
               CALL    #get_sine         ' Use the table
       .done   JMP     #.done
 
@@ -216,13 +233,18 @@ programming_patterns:
               AND     angle, #$7F       ' 0-127 index
               RDLUT   sine_val, angle   ' 3 clocks
               RET
+
+      sine_table_ptr  res 1
+      angle           res 1
+      sine_val        res 1
   
   - pattern: "shared_data_exchange"
     description: >-
       Push data from one cog into its paired cog's LUT. Sharing is a WRITE path: the
       receiving cog enables it, and the sending cog's ordinary WRLUTs land in both LUTs.
-      The receiver then reads its own LUT normally with RDLUT.
-    start: "Cog 0 runs cog0_code (sender) and cog 1 runs cog1_code (receiver), each started with COGINIT, in either order. The receiver repeats its attention until the message arrives, because an attention sent before a cog is running is lost."
+      The receiver then reads its own LUT normally with RDLUT. Writes land at the same
+      addresses in the receiver's LUT (access_modes, shared).
+    start: "Cog 0 runs cog0_code (sender) and cog 1 runs cog1_code (receiver), each started with COGINIT. A launcher running in cog 0 starts cog 1 first and cog 0 last, because COGINIT of cog 0 replaces the launcher. The receiver repeats its attention until the message arrives, because an attention sent before a cog is running is lost."
     code: |
       ' COG 1 (odd) -- receiver
               ORG
@@ -277,7 +299,7 @@ performance_characteristics:
   
   comparison_to_hub:
     lut_read: "3 clocks fixed (RDLUT)"
-    hub_read: "9...16 clocks in cogexec, 9...26 in hubexec (RDLONG), varying with hub alignment"
+    hub_read: "9...16 clocks in cogexec (with the FIFO idle), 9...26 in hubexec (RDLONG), varying with hub alignment"
     source: >-
       Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF (RDLUT, 3 clocks), p.45.
       Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF (RDLONG, `9...16 / 9...26`), p.42.

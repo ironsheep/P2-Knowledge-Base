@@ -27,12 +27,12 @@ registers:
       %01 = SINC2 filtering (software post-processing required)
       %10 = SINC3 filtering (software post-processing required)
       %11 = Bitstream capturing (raw bits, LSB=oldest)
-    bits_3_0: "Sample period = POWER(2, X[3:0])"
+    bits_3_0: "Sample period = POWER(2, X[3:0]) B-input clocks"
   y_register:
-    bits_13_0: "For modes other than SINC2 sampling (X[5:4] > %00), WYPIN after WXPIN overrides the initial period established by X[3:0] with the arbitrary value in Y[13:0] (SINC3 filtering with a period of 320: WXPIN, then WYPIN #320). Not used with SINC2 sampling (%00). In bitstream capture keep Y at 512 or less."
+    bits_13_0: "For modes other than SINC2 sampling (X[5:4] > %00), WYPIN after WXPIN overrides the initial period established by X[3:0] with the arbitrary value in Y[13:0] (SINC3 filtering with a period of 320: WXPIN, then WYPIN #320). Not used with SINC2 sampling (%00). In bitstream capture keep Y at 512 or less. PINSTART writes Y, so with X[5:4] > %00 pass Yval = the period in B-input clocks (32 for 32 new bits per sample in bitstream capture)."
   z_register:
     function: "The completed measurement, placed in Z at the end of each sample period and read with RDPIN/RQPIN (ADC measurement value or accumulator result)"
-    before_first_result: "Read Z only after IN has risen since the pin was enabled (TESTP, a pin event or WAITSEn): IN rises when a sample period completes, and Z then holds that measurement. A read before that is not a result: Z may hold a reset value or a value left by earlier use of the pin, so do not test the value to find out whether a result has arrived. The filtering modes' first reports after a start are not settled: in SINC2 filtering (%01) the filter is accurate from the third sample, in SINC3 filtering (%10) from the fifth; discard the reports before it."
+    before_first_result: "Read Z only after IN has risen since the pin was enabled (TESTP, a pin event or WAITSEn): IN rises when a sample period completes, and Z then holds that measurement. A read before that is not a result: Z may hold a reset value or a value left by earlier use of the pin, so do not test the value to find out whether a result has arrived. The first reports after a start are not settled: in SINC2 sampling (%00) discard the first two; in SINC2 filtering (%01) the filter is accurate from the third sample, in SINC3 filtering (%10) from the fifth; discard the reports before it."
     reset_state: "While DIR is low IN is low and Z holds no new result: read Z only after IN rises again. With TT = %01 (P_OE) the pad reads low whatever OUT is; with TT = %00 it is not driven. After every start, discard the reports before the filter is accurate (see before_first_result)."
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %11000 and %11001 (A input sampled on each B-input rise; WXPIN mode and period; WYPIN after WXPIN; the measurement placed in Z with IN raised); Propeller 2 P2X8C4M64P Hardware Manual, Nov 1, 2022 Release, ADC Sample/Filter/Capture, Externally Clocked (%11001), p.52"
 
@@ -54,13 +54,26 @@ code_examples:
         ' Configure for external ADC with SINC2 sampling
         ' Use P_PLUS1_B to use next pin as B-input (clock)
         pinstart(adc_data_pin, P_ADC_EXT | P_PLUS1_B, %00_0111, 0)
-        
+
+        repeat 2                                 ' discard the first two reports
+          repeat until pinread(adc_data_pin)     ' never ends if no clock arrives on the B input
+          sample := read_sample()
+
         repeat
           ' Wait for sample ready
-          repeat until pinread(adc_data_pin)
-          
+          repeat until pinread(adc_data_pin)     ' never ends if no clock arrives on the B input
+
           sample := read_sample()                ' Read completed sample
-          debug("External ADC: ", udec(sample))
+          debug("External ADC: ", udec_(sample))
+
+      ' Wait with a time limit: if wait_in(adc_data_pin, 1000) replaces a bare wait
+      PUB wait_in(pin, wait_ms) : ready | t
+        ' ready = FALSE if IN has not risen within wait_ms
+        t := getms()
+        repeat until pinread(pin)
+          if getms() - t >= wait_ms
+            return FALSE
+        ready := TRUE
 
       PRI read_sample() : value
         ' PASM2 RDPIN keeps all 32 bits of Z (the Spin2 RDPIN() method returns the C flag in bit 31)
@@ -75,9 +88,16 @@ code_examples:
         wrpin   adc_mode, #adc_data_pin          ' Configure mode
         wxpin   #%00_1001, #adc_data_pin         ' SINC2 sampling, 10-bit
         dirh    #adc_data_pin                    ' Enable smart pin
+        mov     result, #2                       ' discard the first two reports
+      .settle
+        testp   #adc_data_pin wc                 ' never ends if no clock arrives on the B input
+        if_nc   jmp #.settle
+        akpin   #adc_data_pin
+        nop                                      ' 2 clocks for IN to drop
+        djnz    result, #.settle
       .loop
         testp   #adc_data_pin wc                 ' Check IN flag
-        if_nc   jmp #.loop                       ' Wait for sample
+        if_nc   jmp #.loop                       ' Wait for sample: never ends if no clock arrives on the B input
         rdpin   result, #adc_data_pin            ' Read sample
         ' Process result...
         jmp     #.loop
@@ -106,7 +126,7 @@ code_examples:
         ' fifth sample: run the first four through both differences, unused
         mov     count, #4
       .settle
-        testp   #adc_data_pin wc
+        testp   #adc_data_pin wc                 ' never ends if no clock arrives on the B input
         if_nc   jmp #.settle
         rdpin   x, #adc_data_pin
         sub     x, diff1
@@ -116,7 +136,7 @@ code_examples:
         djnz    count, #.settle
 
       .loop
-        testp   #adc_data_pin wc                 ' Wait for sample ready
+        testp   #adc_data_pin wc                 ' Wait for sample ready: never ends if no clock arrives on the B input
         if_nc   jmp #.loop
         rdpin   x, #adc_data_pin                 ' Get SINC3 accumulator
         
@@ -139,7 +159,7 @@ code_examples:
       count   res     1
 
   - title: "Bitstream Capture Mode"
-    description: "Snapshots of the bitstream. They are contiguous only if one pass of the Spin2 loop takes less than 32 periods of the external clock"
+    description: "Capture 32 new bits per sample: PINSTART writes Y, which replaces the X[3:0] period, so Yval is 32. Snapshots are contiguous only if one pass of the Spin2 loop takes less than 32 periods of the external clock"
     code: |
       CON
         _clkfreq = 200_000_000
@@ -147,10 +167,10 @@ code_examples:
       
       PUB main() | bitstream
         ' Capture 32 new bits per sample
-        pinstart(adc_data_pin, P_ADC_EXT | P_PLUS1_B, %11_0101, 0)
-        
+        pinstart(adc_data_pin, P_ADC_EXT | P_PLUS1_B, %11_0101, 32)
+
         repeat
-          repeat until pinread(adc_data_pin)
+          repeat until pinread(adc_data_pin)     ' never ends if no clock arrives on the B input
           bitstream := read_snapshot()           ' 32 bits, LSB=oldest
 
       PRI read_snapshot() : value
@@ -175,7 +195,7 @@ configuration_constants:
     - "%10 - SINC3 filtering (software post-processing required)"
     - "%11 - Bitstream capturing (contiguous snapshots of the bitstream)"
   
-  sample_period_table: "Sample period, sample resolution and post-diff ENOB (effective number of bits, the sample resolution) for each X[3:0] and mode, with the overflow boundaries (SINC2 sampling overflows from %1110, SINC3 filtering from %1010, bitstream capturing from %0110, and %0000 is impractical for sampling and filtering): the table on architecture/smart-pins/smart-pin-11000-adc-internal-clock.yaml, which applies to both ADC modes"
+  sample_period_table: "Sample period, sample resolution and post-diff sample resolution for each X[3:0] and mode, with the overflow boundaries (SINC2 sampling overflows from %1110, SINC3 filtering from %1010, bitstream capturing from %0110, and %0000 is impractical for sampling and filtering): the table on architecture/smart-pins/smart-pin-11000-adc-internal-clock.yaml, which applies to both ADC modes"
 
 notes:
   - "A input carries data, B input is the sample clock (use P_PLUS1_B or another B selector)"
@@ -189,8 +209,10 @@ notes:
 sources:
   - "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %11000 and %11001, Table 34; Propeller 2 P2X8C4M64P Hardware Manual, Nov 1, 2022 Release, ADC Sample/Filter/Capture, Externally Clocked (%11001), p.52"
   - "notes (Y written while DIR is low): EF-097"
-  - "z_register.before_first_result and reset_state: EF-241, EF-358, EF-399, EF-403, EF-405, EF-410"
+  - "z_register.before_first_result and reset_state: EF-241, EF-358, EF-399, EF-403, EF-405, EF-410 (the first report after a new DIRH is unsettled, SINC2 sampling included)"
   - "y_register (bitstream capture: Y of 512 or less): EF-355 (internally-clocked raw mode: period is Y mod 512)"
+  - "y_register and code_examples (PINSTART writes Y; Yval = 32): Parallax Spin2 interpreter v55 (pinstart_ writes WYPIN before DIRH); EF-406"
+  - "code_examples (a wait on IN with no time limit; wait_in): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%11001: the A input is sampled on each B-input rise; IN is raised as a sample period completes); GETMS and debug() underscore formatter: Parallax Propeller 2 Spin2 Language Documentation v55"
 
 power_domain:
   fact: "VIO_{x}_{y} and GIO_{x}_{y} are the power and ground for smart pins x through y; smart pins are powered in groups of 4. Each smart pin has its own ADC with VIO/GIO calibration (P_ADC_VIO, P_ADC_GIO) and is externally powered in blocks of 4 for a clean analog Vdd reference. Calibrate each pin with its own GIO and VIO readings."

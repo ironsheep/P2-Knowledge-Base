@@ -7,7 +7,7 @@ description: |
   drawn as an analog-style waveform.
 documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, LOGIC Display"
 documentation_level: comprehensive
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, Graphical DEBUG Displays, LOGIC Display and Packed-Data Modes; PNut DebugDisplayUnit LOGIC_Configure, LOGIC_Update, LOGIC_Draw, SetPack, NewPack and UnPack; EF-027; EF-043"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Graphical DEBUG Displays, LOGIC Display and Packed-Data Modes; PNut DebugDisplayUnit LOGIC_Configure, LOGIC_Update, LOGIC_Draw, SetPack, NewPack and UnPack; EF-027; EF-043; EF-049; EF-051"
 
 aliases:
   - logic analyzer
@@ -29,6 +29,7 @@ where_the_data_comes_from:
 syntax:
   create: "DEBUG(`LOGIC MyLog <config directives> <channel-def strings>)"
   update: "DEBUG(`MyLog <sample longs / directives>)   ' reference the window by name"
+  several_windows: "DEBUG(`WinA WinB `(value))   ' one message can feed several windows the same data"
 
 configuration_directives:
   note: "Accepted at window creation."
@@ -37,7 +38,7 @@ configuration_directives:
   POS: "POS left top -- optional window screen offset. Without POS the host places the window: PNut opens every such window at its display origin, so successive windows overlap; pnut-term-ts tiles such windows so they do not overlap."
   SAMPLES: "SAMPLES n -- number of samples across the window, 4..2047 (default 32). SAMPLES takes a single integer."
   SPACING: "SPACING n -- horizontal pixel spacing between successive samples (the X-axis time base), 1..32 (default 8). The plot area width is SAMPLES * SPACING pixels. Around it the window adds a left margin of (longest channel label length + 2) character widths and a margin of one character height at the top, right and bottom. The per-channel vertical pitch is fixed at the font cell height."
-  RATE: "RATE n -- draw-rate divisor (draw every Nth qualifying sample), 1..2048 (default 1)."
+  RATE: "RATE n -- number of samples (or triggers, when enabled) before each display update, 1..2048 (default 1)."
   DOTSIZE: "DOTSIZE n -- sample dot diameter, a single scalar 0..32 (default 0 = no dots)."
   LINESIZE: "LINESIZE n -- waveform line thickness, 1..32 (default 3)."
   TEXTSIZE: "TEXTSIZE n -- label font point size, 6..200 (default 10)."
@@ -52,7 +53,7 @@ display_directives:
   TRIGGER: "TRIGGER mask match {offset} -- an edge-armed mask/match trigger. The compare is ((sample XOR match) AND mask) == 0: bits outside the mask are don't-cares, and the match value is compared only on the masked bits. The AND form '(sample AND mask) == match' gives the same result only when match has no bits outside mask. The mask and match apply to the raw 32-bit sample word, one bit per input line, before the bits are grouped into channels. A mask of 0 disables the trigger. The window arms on a non-matching sample, then fires on the next sample that matches, a transition into the match state. offset 0..SAMPLES-1 (default SAMPLES/2) positions the trigger within the window: offset 0 is the right edge (the newest sample) and larger offsets move the trigger point left. Re-issuing TRIGGER resets the armed state. With a trigger enabled nothing is drawn until SAMPLES samples have arrived and the trigger fires; a signal that never goes from non-matching to matching shows nothing."
   HOLDOFF: "HOLDOFF n -- minimum samples between triggers, 2..2048 (initial value = SAMPLES, set at configure). Supplying a count sets the holdoff and resets the holdoff counter to 0; a bare HOLDOFF with no count leaves both the holdoff and its counter unchanged."
   CLEAR: "CLEAR -- clear the display and reset the sample population and rate counters"
-  SAVE: "SAVE {WINDOW} 'filename' -- write a .bmp of the display area, or of the entire window if WINDOW is given, to <filename>.bmp. filename is required; WINDOW is optional. (A 'l t w h' region variant selects a sub-rectangle.)"
+  SAVE: "SAVE {WINDOW} 'filename' -- write a .bmp of the display area, or of the entire window if WINDOW is given, to <filename>.bmp. The filename is required: a bare SAVE writes nothing, and a keyword in its place is discarded. WINDOW is optional. (An 'l t w h' variant copies a rectangle of the screen; l t w h are screen coordinates, not window or POS coordinates.)"
   CLOSE: "CLOSE -- close (free) this named window; reclaims one of the 32 display slots. CLOSE takes no arguments, is accepted only as a command to an existing window, accepts more than one window name in a message, and runs after the rest of the message: `Win SAVE 'shot' CLOSE saves and then closes. Ending the whole DEBUG session is DEBUG(DEBUG_END_SESSION); see language/spin2/constants/debug-end-session.yaml"
   PC_KEY: "`PC_KEY(@key) -- carries its own backtick inside the display message; transmit the latched keypress LONG to the P2. Must be the last command in the DEBUG() (see language/spin2/debug-commands/pc_key.yaml)"
   PC_MOUSE: "`PC_MOUSE(@buf7) -- carries its own backtick inside the display message; writes SEVEN longs at buf7 (x, y, wheel delta, left, middle and right button, pixel colour). Must be the last command in the DEBUG() (see language/spin2/debug-commands/pc_mouse.yaml)"

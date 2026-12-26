@@ -346,7 +346,10 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
   - at: debugging_support.basic_example
-    fp: "3d8aec9fdbad9447"
+    fp: "921bf00cfa99d213"
     compile: fragment
     wrap: pasm2-dat
     assumes: [count]
+  - at: launching_a_cog.example
+    fp: "47217d979972fb31"
+    compile: program

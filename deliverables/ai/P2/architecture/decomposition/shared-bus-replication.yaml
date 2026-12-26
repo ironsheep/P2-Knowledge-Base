@@ -7,15 +7,13 @@ summary: |
   Force 1 says ONE OWNER per serialized resource; when a bus is unique in the program the
   cheapest encoding of that ownership is a DAT-state SINGLETON. The moment a machine needs
   TWO OR MORE identical, complex shared buses (e.g. two PCA9685 servo trees on two I2C
-  buses), the DAT-singleton encoding stops generalizing: PNut-TS gives declarations that
-  compile to identical bytes one image and one DAT, so the driver has one shared region
-  however many buses you intend.
+  buses), the DAT-singleton encoding stops generalizing: DAT is keyed per compiled image,
+  so one driver file yields one shared region no matter how many buses you intend.
 
-  Force 1's correctness rule is "one owner per bus." It does NOT say the transport must be
-  a DAT singleton — that is merely the cheapest ENCODING when the bus count is one. Keep
-  the rule and change the encoding. One owner means one owning COG per bus: every method
-  that touches a bus runs in the cog that owns it. To reach one bus from several cogs, see
-  p2kbArchSharedBusBroker. This entry catalogues the four re-encodings and when to reach for each.
+  The durable lesson: Force 1's correctness rule is "one owner per bus." It does NOT say
+  the transport must be a file-scoped DAT singleton — that is merely the cheapest ENCODING
+  when the bus count is one. Keep the rule; change the encoding, and the wall dissolves.
+  This entry catalogues the four re-encodings and when to reach for each.
 
   ILLUSTRATIVE, not normative — the bus counts and chips are an example; the decision axes
   (where per-bus identity lives, how much the call surface changes) are the content.
@@ -26,35 +24,35 @@ illustrative_not_normative: true
 the_wall:
   authority_tier: PRINCIPLE
   body: |
-    "Singleton" in Spin2 is not a language feature — it is the DAT-sharing trick: DAT is
-    shared by every instance built from the same compiled image, so the many driver
+    "Singleton" on the P2 is not a language feature — it is the DAT-sharing trick: DAT is
+    shared across every instantiation of the same compiled image, so the many driver
     instances scattered down a tree collapse onto one bus for free. A second, independent,
-    shared bus of the same shape needs a second DAT region. Copying the driver under a new
-    file name does not give one: PNut-TS merges files that compile to the same bytes.
-    Copies that do differ must be made for EVERY DAT-bearing tier, and then maintained in
-    parallel. That is the wall. (Mechanism: p2kbSpin2ObjectImageDedup.)
+    shared bus of the same shape needs a second DAT region — and the naive lever (a second
+    source file) forces re-cloning EVERY DAT-bearing tier under new names. That duplication
+    is the wall. A renamed copy alone does not even give a second region: PNut-TS merges
+    files that compile to the same bytes, so the copies must differ.
+    (Mechanism: p2kbSpin2ObjectImageDedup.)
 
 the_reframe:
   authority_tier: PRINCIPLE
   body: |
     One OWNER per bus is the correctness rule (each bus's state has a single writer). The
-    DAT singleton is one encoding of that rule, and it fits only at bus-count = 1.
+    file-scoped DAT singleton is one encoding of that rule, optimal only at bus-count = 1.
     For bus-count > 1, re-encode the transport so each bus has its own state while one owner
     still writes it.
 
 solution_families:
   authority_tier: HEURISTIC
-  ordered_by: "order to consider them: A first, D last"
+  ordered_by: "ascending method-surface cost"
   families:
     - id: A
-      name: "Indexed singleton"
+      name: "Indexed singleton (bus broker)"
       recommended_default: true
       how: |
         Keep ONE image and ONE DAT, but make the state arrays indexed by busId
-        (pin_scl[NBUS], pin_sda[NBUS], ...). Every op takes a busId; each surface
-        object stores its busId in VAR at init() and passes it down. Force 1 holds as long
-        as only the cog that owns a bus calls in with that busId. (No cog is added here;
-        the broker COG in p2kbArchSharedBusBroker is a different pattern.)
+        (pin_scl[NBUS], slaveAddress[NBUS], ...). Every op reads/takes a busId; each surface
+        object stores its busId once at init() and threads it down. Still exactly one writer
+        per bus slot, so Force 1 holds.
       snippet: |
         CON
           NBUS = 2
@@ -63,6 +61,7 @@ solution_families:
                       ALIGNL
         pin_scl       LONG    0[NBUS]
         pin_sda       LONG    0[NBUS]
+        slaveAddress  LONG    0[NBUS]
 
         PUB start(busId, pinSCL, pinSDA) : ok     ' busId is 0..NBUS-1
           if busId < 0 or busId >= NBUS
@@ -71,26 +70,24 @@ solution_families:
           pin_sda[busId] := pinSDA
           return true
       surface_cost: "One busId parameter, bound once at init and stored in the caller's VAR."
-      risk: "Low — does not depend on how the compiler shares images, provided every declaration of the driver has the same effective overrides. A busId outside 0..NBUS-1 reaches past the arrays, so start() refuses it; the other methods must be called only with a busId that start() accepted."
-      best_when: "Default choice; the direct generalization of the singleton for bus-count > 1."
+      risk: "Low — deterministic, immune to the image-dedup subtlety. RAM is xN state in one DAT."
+      best_when: "Default choice; the honest generalization of the singleton for bus-count > 1."
     - id: C
       name: "Re-entrant driver + externalized ^struct context"
       how: |
-        Transport becomes stateless; ALL bus+device state lives in a caller-owned
-        STRUCT busCtx(...), and every method takes a ^busCtx parameter that the caller fills
-        with the context's address (@bus[i]). N buses = N context structs in the owner's
-        VAR; the file compiles once. One pointer covers the whole surface.
-      surface_cost: "Every method gains a ^busCtx parameter — largest change, but uniform."
-      risk: "Low behaviorally; does not depend on image sharing. Every state access goes through the pointer. Biggest rewrite."
-      best_when: "A re-entrant driver, or a code base standardizing on STRUCT state. Requires {Spin2_v45} or later for typed pointers."
+        Transport becomes (near-)stateless; ALL bus+device state lives in a caller-owned
+        STRUCT busCtx(...) passed as ^busCtx to every method. N buses = N context structs in
+        the owner's VAR; the file compiles once. One pointer covers the whole surface.
+      surface_cost: "Every method gains a ^ctx param — largest change, but uniform."
+      risk: "Low behaviorally; most portable (no dedup dependency, no method-pointer indirection). Biggest rewrite."
+      best_when: "Textbook re-entrant driver / standardizing on STRUCT state. Requires {Spin2_v45}+ typed pointers."
     - id: B
       name: "VAR-instance + method-pointer injection"
       how: |
         Make the transport VAR-state; instantiate once per bus as an array at the owner
         (pca[NBUS] : "drv_var"); inject @pca[i].primitive method pointers into the leaves at
-        init(). A method pointer carries the instance's VAR base, so each leaf calls its own
-        bus.
-      surface_cost: "Leaf init() gains an injected pointer. The compiler cannot check a call through it: the arguments must match the method, and a call that returns values states how many, as in ptr(a, b):1."
+        init(). A method pointer encodes the VAR base, so each leaf calls its own bus.
+      surface_cost: "Leaf init() gains an injected pointer; no compile-time arg checking."
       risk: "Medium — clean for a NARROW primitive seam; clunky for a wide (~12-method) surface. Pair with re-cutting the seam thinner."
       best_when: "The bus/device coupling reduces to a small primitive surface. (Mechanism: p2kbSpin2MethodPointers.)"
     - id: D
@@ -101,24 +98,23 @@ solution_families:
         independent compiled images -> independent DAT singletons per tier.
       surface_cost: "Zero at the method level — the fork is entirely in CON/DAT/OBJ."
       risk: |
-        Compiler-coupled (PNut-TS) and fragile: the seed lines are load-bearing; a refactor
-        that leaves the compiled bytes identical puts both buses on one DAT with NO error.
-        Check the image count in the .map file (compile with -m) after changes and after a
-        compiler update. (Mechanism + guardrails: p2kbSpin2ObjectImageDedup.)
-      best_when: "Call surfaces must stay untouched and you accept a compiler-coupled invariant. Costs a full copy of each tier's code and DAT per bus."
+        Compiler-coupled and fragile: the seed lines are load-bearing; a refactor that turns
+        an override into a no-op silently re-collapses the buses with NO error. Re-verify on
+        any pnut-ts version bump. (Mechanism + guardrails: p2kbSpin2ObjectImageDedup.)
+      best_when: "Existing call surfaces untouched and you accept a documented, compiler-coupled invariant. RAM is xN image."
 
 decision_guide:
   authority_tier: HEURISTIC
   table: |
     Need                                                              -> Family
-    Default; smallest change, one busId per call                      -> A (indexed singleton)
-    Full re-entrant driver, uniform signature change OK               -> C (^busCtx struct)
+    Default; safest; keep call surfaces, accept one busId             -> A (broker)
+    Full portable re-entrant driver, uniform signature change OK      -> C (^ctx struct)
     Narrow injectable seam, logic above is pure                       -> B (method-ptr injection)
     Zero method-surface change, accept a compiler-coupled invariant   -> D (override fork)
   guidance: |
-    All four can satisfy Force 1's rule (one owner per bus). Only D depends on the
-    compiler building separate images; B gives up argument checking. LEAD WITH A; reach
-    for D only when the zero-surface property is worth the fragility.
+    All four satisfy Force 1's actual rule (one owner per bus). A and C are dedup-immune;
+    B and D have specific failure modes to guard. LEAD WITH A; reach for D only when the
+    zero-surface property is worth the fragility.
 
 related:
   - architecture/decomposition/resource-ownership.yaml
@@ -130,10 +126,9 @@ related:
 
 see_also:
   - "Force 1 — the one-owner-per-bus rule this generalizes: p2kbArchResourceOwnership"
-  - "How PNut-TS shares or forks a DAT region (the singleton and Family D rest on it): p2kbSpin2ObjectImageDedup"
-  - "One bus reached from many cogs (a broker cog): p2kbArchSharedBusBroker"
+  - "The compiler image-dedup mechanism families A/D rely on: p2kbSpin2ObjectImageDedup"
   - "Method-pointer injection (Family B): p2kbSpin2MethodPointers"
   - "Typed ^struct pointers (Family C, requires Spin2_v45): p2kbSpin2OpTypedPointers"
   - "The worked derivation whose bus-1 singleton is the bus-count=1 case: p2kbArchWorkedDerivationRobotDog"
 
-oneliner: "Force 1's rule is one OWNER per bus; the DAT singleton is just its cheapest encoding at bus-count=1. For N identical shared buses, re-encode: A indexed singleton (default), C externalized ^busCtx context, B method-pointer injection, or D compile-time image fork."
+oneliner: "Force 1's rule is one OWNER per bus; the DAT singleton is just its cheapest encoding at bus-count=1. For N identical shared buses, re-encode: A indexed broker (default), C externalized ^struct context, B method-pointer injection, or D compile-time image fork."

@@ -38,7 +38,7 @@ description: 'Get cog status / debug-break information into D according to the f
   D[25] = 1 if the top of the stack = $001FF, so XBYTE will execute on the next
   _RET_ or RET, D[24:16] = 9-bit XBYTE mode (set by ''_RET_ SETQ/SETQ2'' when the
   top of the stack = $001FF), D[15:00] = 16 event-trap flags: D[15] GETQX/GETQY
-  executed without a prior CORDIC command, D[14] attention requested by cog(s),
+  executed with no CORDIC result available or in progress, D[14] attention requested by cog(s),
   D[13] streamer read location $1FF of lookup RAM, D[12] streamer NCO rolled over,
   D[11] streamer finished and now idle, D[10] streamer ready to accept a new
   command, D[09] hub RAM FIFO interface loaded block count and start address,
@@ -63,7 +63,7 @@ flags_affected:
     With WZ: Z = 1 when NO SKIP/SKIPF/EXECF/XBYTE pattern is queued (D = 0), and
     Z = 0 when a pattern IS queued (D <> 0). With WCZ: Z = 1 if the cog started in
     hubexec, 0 if it started in cogexec.
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), instruction encoding listing (EEEE 1101011 CZ0 DDDDDDDDD 000110101 GETBRK D WC/WZ/WCZ and EEEE 1101011 00L DDDDDDDDD 000110101 COGBRK D/#, used by encoding_notes); GETBRK D WCZ (C, Z), GETBRK D WC (C), GETBRK D WZ: Z = 1 if no SKIP/SKIPF/EXECF/XBYTE pattern queued (D = 0) or 0 if pattern queued (D <> 0). No form without an effect: P2 Instructions v35 - Rev B/C Silicon, rows 329 (GETBRK D WC/WZ/WCZ, EEEE 1101011 CZ0 DDDDDDDDD 000110101) and 330 (COGBRK {#}D, EEEE 1101011 00L DDDDDDDDD 000110101): with C = Z = 0 and L = 0 the two encodings are the same word; CP-041 (pnut-ts refuses getbrk x with no effect, Expected WC, WZ, or WCZ; the WC, WZ and WCZ forms are accepted); CT1/CT2/CT3 trap-flag positions D[01]..D[03]: P2 hardware verification, EF-280"
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), instruction encoding listing (EEEE 1101011 CZ0 DDDDDDDDD 000110101 GETBRK D WC/WZ/WCZ and EEEE 1101011 00L DDDDDDDDD 000110101 COGBRK D/#, used by encoding_notes); GETBRK D WCZ (C, Z), GETBRK D WC (C), GETBRK D WZ: Z = 1 if no SKIP/SKIPF/EXECF/XBYTE pattern queued (D = 0) or 0 if pattern queued (D <> 0). No form without an effect: P2 Instructions v35 - Rev B/C Silicon, rows 329 (GETBRK D WC/WZ/WCZ, EEEE 1101011 CZ0 DDDDDDDDD 000110101) and 330 (COGBRK {#}D, EEEE 1101011 00L DDDDDDDDD 000110101): with C = Z = 0 and L = 0 the two encodings are the same word; CP-041 (pnut-ts refuses getbrk x with no effect, Expected WC, WZ, or WCZ; the WC, WZ and WCZ forms are accepted); CT1/CT2/CT3 trap-flag positions D[01]..D[03]: P2 hardware verification, EF-280; D[15] condition: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), OVERLAPPING CORDIC COMMANDS, and P2 hardware verification, EF-179"
 documentation_level: comprehensive
 examples:
 - name: Read Cog Internal Status
@@ -74,14 +74,28 @@ examples:
     \   status, ##(1<<21)   wz\nif_nz   jmp     #streamer_busy\n"
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), GETBRK D WCZ"
 - name: Get Debug Break Code
-  description: In a debug ISR, recover the 8-bit break code from D[31:24] (WCZ)
-  code: "' In a debug ISR, WCZ returns the last BRK code in D[31:24]\n        getbrk\
-    \  brkinfo         wcz      ' D[31:24]=break code, C/D[23]=COGINIT (re)start\n \
-    \       shr     brkinfo, #24             ' isolate the 8-bit break code\n      \
-    \  \n        ' Dispatch based on the break code\n        cmp     brkinfo, #1   \
-    \  wz\nif_z    jmp     #handle_trace\n        cmp     brkinfo, #2     wz\nif_z \
-    \   jmp     #handle_watch\n"
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), GETBRK D WCZ (debug ISR)"
+  description: In your own debug ISR, in a build without -d (in a -d build the BRK code selects a DEBUG() record), recover the 8-bit break code from D[31:24] (WCZ)
+  code: |
+    ' In a debug ISR, WCZ returns the last BRK code in D[31:24]
+    ' These longs run as the ISR image the ROM loads into $000..$00F
+            getbrk  brkinfo         wcz      ' D[31:24]=break code, C/D[23]=COGINIT (re)start
+            shr     brkinfo, #24             ' isolate the 8-bit break code
+            brk     #%0000_0001_0000         ' arm the BRK trigger again (%E): without this no later BRK interrupts
+    if_c    jmp     #$1FD                    ' entered by a COGINIT (re)start, not a break
+
+            ' Dispatch based on the break code
+            cmp     brkinfo, #1     wz
+    if_z    jmp     #handle_trace
+            cmp     brkinfo, #2     wz
+    if_z    jmp     #handle_watch
+            jmp     #$1FD                    ' other codes: exit the debug ISR
+
+    handle_trace
+            jmp     #$1FD                    ' your handler, then the ROM exit
+    handle_watch
+            jmp     #$1FD                    ' your handler, then the ROM exit
+    brkinfo res     1
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), GETBRK D WCZ (debug ISR), DEBUG INTERRUPT (JMP #$1FD executes the debug-ISR exit routine; during a debug ISR BRK sets the next break conditions, %E = break on BRK, and one must be executed before the ISR exits); Parallax Spin2 Documentation v55 (DEBUG() resolves to BRK #1..255)"
 - name: Detect a Queued Skip Pattern
   description: WZ reports whether a SKIP/SKIPF/EXECF/XBYTE pattern is queued, and returns it
   code: |
@@ -99,7 +113,9 @@ examples:
 related_instructions:
 - BRK: Trigger breakpoint with code (also configures breakpoint conditions when in Debug ISR)
 - COGBRK: Trigger breakpoint in another COG
-- NIXINT1/2/3: Cancel a triggered interrupt that is waiting to branch
+- NIXINT1: Cancel a waiting INT1 branch
+- NIXINT2: Cancel a waiting INT2 branch
+- NIXINT3: Cancel a waiting INT3 branch
 notes:
 - Different flag combinations return different data
 - Within a debug ISR, WCZ returns the break code of the last BRK executed during normal execution

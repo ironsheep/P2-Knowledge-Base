@@ -20,6 +20,7 @@ aliases:
 syntax:
   create: "DEBUG(`MIDI MyMidi <config directives>)"
   update: "DEBUG(`MyMidi <MIDI status byte> `(data...))   ' reference the window by name"
+  several_windows: "DEBUG(`WinA WinB `(value))   ' one message can feed several windows the same data"
 
 configuration_directives:
   note: "Accepted at window creation."

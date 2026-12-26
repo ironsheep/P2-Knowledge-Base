@@ -14,6 +14,9 @@ description: >-
   interrupt with priority over INT1, INT2 and INT3, is not stalled. During normal
   program execution, GETBRK with WCZ returns C = 1 and D[1] = 1 if the cog is in
   STALLI mode, or 0 if in ALLOWI mode.
+  ALLOWI allows any stalled and future interrupt branches to occur. A critical
+  section can also be placed within a REP block, which is automatically shielded
+  from interrupts, including debug interrupts.
 result: Interrupt branches are stalled until ALLOWI executes.
 flags_affected:
   C: No effect
@@ -29,6 +32,7 @@ encoding:  # [bits|write|c|z|clocks] See language/pasm2/concepts/instruction_enc
   clocks: '2'
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, STALLI, p.129"
 sources:
+  - "description (ALLOWI allows any stalled and future interrupt branches; a REP block is shielded from interrupts, including non-stallable debug interrupts): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS and SETQ CONSIDERATIONS"
   - "P2 hardware verification, EF-112 (TRGINT1 under STALLI: one board, cog execution, no branch in the 16 NOP longs sampled after the trigger, the branch after ALLOWI; INT2 and INT3 not run)"
   - "P2 Instructions v35 - Rev B/C Silicon, rows 304-306 (TRGINT1, TRGINT2, TRGINT3: regardless of STALLI mode)"
   - "P2 Instructions v35 - Rev B/C Silicon, row 303 (STALLI: stall interrupts; 2 clocks; no write)"

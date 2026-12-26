@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: initialization.description
-    fp: "db310f680c17410d"
+    fp: "705e0aca7c8fee8a"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: usage_patterns.read_frequency.code
@@ -38,7 +38,3 @@ blocks:
     fp: "edc0ee41ac3bfc84"
     compile: fragment
     wrap: spin2-method
-  - at: description
-    fp: "63a4379e34e3f95b"
-    compile: not-code
-    reason: "YAML description prose (English sentences), not code"

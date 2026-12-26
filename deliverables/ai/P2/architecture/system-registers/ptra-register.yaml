@@ -44,7 +44,7 @@ instruction_compatibility:
   ptr_expressions: "PTRA[index], PTRA++, PTRA--, ++PTRA, --PTRA"
   index_scaling: "In a hub access a short index (no ##) and the ++/-- step are scaled by the access size: 1 for a byte, 2 for a word, 4 for a long. An index written with ## is a 20-bit byte offset, not scaled."
   lut_scaling: "In RDLUT and WRLUT the index and step count lookup RAM longs (PTRA++ adds 1), and the low 9 bits of the address select the long."
-  block_transfers: "With a SETQ or SETQ2 block RDLONG, WRLONG or WMLONG, PTRA++ advances by (x+1)*4 bytes, where x is the SETQ value. An AUGS, AUGD or ALTx between the SETQ and the transfer (a ## operand adds one) makes PTRA++ step 4 instead: language/pasm2/concepts/setq_block_ops.yaml."
+  block_transfers: "Put SETQ/SETQ2 directly before the transfer. An ALTx, or the AUGS or AUGD that ## adds, between them keeps the block but breaks the PTRx step; with any other instruction between, RDLONG reads one long and a block write cannot be counted on. With a SETQ or SETQ2 block RDLONG, WRLONG or WMLONG, PTRA++ advances by (x+1)*4 bytes, where x is the SETQ value, and by 4 when the step is broken: language/pasm2/concepts/setq_block_ops.yaml."
   stack_use: "PTRA is also the hub stack pointer of CALLA/RETA and PUSHA/POPA; PTRB is that of CALLB/RETB and PUSHB/POPB."
   addressing_modes: "Direct register access via $1F8"
 
@@ -71,8 +71,8 @@ examples:
   parameter_passing:
     code: |
       ' In launching cog:
-      SETQ    ##param_block         ' This goes to new cog's PTRA
-      COGINIT #%0_1_0000, ##entry_point   ' load and start a free cog; entry_point goes to its PTRB
+      SETQ    ##@param_block        ' This goes to new cog's PTRA
+      COGINIT #%0_1_0000, ##@entry_point  ' load and start a free cog; entry_point goes to its PTRB
       
       ' In new cog:
       RDLONG  param1, PTRA++        ' Read first parameter
@@ -84,12 +84,6 @@ debug_considerations:
   debug_isr_mode: "Cog addresses $1F8..$1FF also hold an execute-only ROM with the debug-ISR entry and exit routines; instructions that read or write register $1F8 still access PTRA"
   debug_entry: "Debug ISR entry routine located at $1F8; the ROM routines save and restore cog registers $000..$00F, not PTRA"
 
-optimization_tips:
-  register_reuse: "Can be used as general 32-bit register when not needed for pointers"
-  loop_optimization: "Auto-increment eliminates manual pointer arithmetic"
-  parameter_efficiency: "COGINIT initialization provides efficient parameter passing"
-  addressing_flexibility: "Both direct ($1F8) and symbolic (PTRA) access supported"
-
 related_registers:
   ptrb: "$1F9 - Pointer B with identical functionality"
   hub_access: "Works with all hub memory access instructions"
@@ -100,11 +94,12 @@ limitations:
   no_automatic_bounds: "No built-in bounds checking"
 
 see_also:
-  - "PTRB Register ($1F9)"
-  - "Hub memory access instructions (RDxxxx/WRxxxx)"
-  - "COGINIT parameter passing"
-  - "PTR expression syntax"
+  - "language/spin2/registers/ptrb.yaml"
+  - "language/pasm2/rdlong.yaml"
+  - "language/pasm2/wrlong.yaml"
+  - "language/pasm2/coginit.yaml"
+  - "language/pasm2/concepts/addressing_modes.yaml"
 
-source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), COGS, COG RAM (Special-Purpose Registers), STARTING AND STOPPING COGS (PTRA, PTRB), RANDOM ACCESS INTERFACE (PTRx expressions), DEBUG INTERRUPT, FAST BLOCK MOVES, KNOWN SILICON BUGS; Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, the CALLA/CALLB, RETA/RETB, PUSHA/PUSHB and POPA/POPB rows, pp.40-42; EF-126, EF-127; lut_scaling: EF-118, EF-174"
+source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), COGS, COG RAM (Special-Purpose Registers), STARTING AND STOPPING COGS (PTRA, PTRB), RANDOM ACCESS INTERFACE (PTRx expressions), DEBUG INTERRUPT, FAST BLOCK MOVES, KNOWN SILICON BUGS; Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, the CALLA/CALLB, RETA/RETB, PUSHA/PUSHB and POPA/POPB rows, pp.40-42; EF-126, EF-127; lut_scaling: EF-118, EF-174; block_transfers: EF-131, EF-135, EF-139"
 
 hub_symbols: "Fragments here that use a hub symbol as an immediate assume a PASM-only file, where hub addresses are absolute. In a Spin2 object, DAT hub addresses are relative to the object: see language/spin2/integration/spin2-pasm2-integration.yaml hub_address_resolution."

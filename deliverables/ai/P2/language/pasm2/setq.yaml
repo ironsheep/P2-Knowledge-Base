@@ -16,7 +16,7 @@ description: >-
 
   Put SETQ directly before a block transfer, or before a span instruction whose field it
   overrides (BITx S[9:5]; DIRx/OUTx/FLTx/DRVx D[10:6]; WRPIN/WXPIN/WYPIN/AKPIN S[10:6]). With any other
-  instruction between, even a cancelled or skipped one, RDLONG reads one long and the
+  instruction between, even one cancelled by its condition or by SKIP, RDLONG reads one long and the
   span uses its own field, while Q itself still holds the value. An ALTx, or the AUGS or
   AUGD that ## adds, between keeps the block or the override.
 flags_affected:
@@ -24,7 +24,7 @@ flags_affected:
   Z: No effect
 silicon_errata:
   block_transfer_ptrx_delta:
-    description: "An ALTx, AUGS or AUGD between SETQ/SETQ2 and a block RDLONG/WRLONG/WMLONG that uses a PTRx expression cancels the block-size handling of that expression: every long still transfers, but PTRx moves only by the plain expression's amount (+4 for ptra++, +12 for ptra++[3]), not n*4; after an ALTD a ++PTRx or --PTRx form starts one long from PTRx. Keep SETQ adjacent to the transfer; a ## operand on the transfer itself counts too, so then use plain PTRA/PTRB and add the block size to the pointer afterwards. Full detail: language/pasm2/concepts/setq_block_ops.yaml."
+    description: "An ALTx, AUGS or AUGD between SETQ/SETQ2 and a block RDLONG/WRLONG/WMLONG that uses a PTRx expression cancels the block-size handling of that expression: every long still transfers, but PTRx moves only by the plain expression's amount (+4 for ptra++, +12 for ptra++[3]), not n*4; after an ALTD a ++PTRx or --PTRx form starts one long from PTRx. Keep SETQ adjacent to the transfer; a ## operand on the transfer itself counts too; with plain PTRA/PTRB on that transfer and an ADD of the block size to the pointer afterwards, the pointer ends past the block. Full detail: language/pasm2/concepts/setq_block_ops.yaml."
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), KNOWN SILICON BUGS; EF-067, EF-133, EF-135"
   block_read_after_no_wait_rdfast:
     description: "A SETQ block RDLONG started fewer than 16 clocks after a no-wait RDFAST can read a wrong block, overwrite cog registers outside its destination, or never finish. Start it 16 or more clocks after the no-wait RDFAST (the SETQ counts toward the 16; e.g. 6 two-clock instructions, then the SETQ), or use the waiting RDFAST. Full account: language/pasm2/rdfast.yaml silicon_errata."

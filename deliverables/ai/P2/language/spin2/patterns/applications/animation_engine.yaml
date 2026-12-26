@@ -3,7 +3,7 @@ category: "domain_patterns"
 description: |
   Moves a small set of objects and redraws the whole picture at a fixed frame rate. Each pass
   updates every object, draws the hidden buffer, waits for the frame time, then swaps buffers,
-  so the viewer never sees a half-drawn frame.
+  so no buffer is drawn into while the display reads it.
 
 selection_criteria:
   use_when:
@@ -11,7 +11,7 @@ selection_criteria:
     - "The picture must not flicker or show partly drawn frames"
   avoid_when:
     - "The picture changes only now and then: redraw on change, as in language/spin2/patterns/applications/multi_display_system.yaml"
-    - "Two frame buffers do not fit in hub RAM: draw a smaller area, use fewer bits a pixel, or draw line by line"
+    - "Two whole frame buffers do not fit in hub RAM: this template keeps two, so it needs a smaller area or fewer bits a pixel"
 
 memory_budget:
   rule: "Two frame buffers, the code, variables and stacks share 512 KB of hub RAM."
@@ -101,10 +101,12 @@ implementation_template: |
 
 anti_patterns:
   - "REPEAT id FROM 0 TO count - 1 when count can be 0 -- the loop counts down through 0 and -1 and touches memory outside the array. Loop over all slots and test an active flag, as here, or guard with IF count > 0."
-  - "Drawing into the buffer the driver is still showing -- show_buffer() must not return, or must report busy, until the old buffer is released."
+  - "Drawing into the buffer the driver is still showing -- this loop draws into the old buffer as soon as show_buffer() returns, so show_buffer() must not return until the driver has stopped reading it."
   - "Drawing outside the frame -- BYTEFILL writes wherever the address points, so clip or limit the position first."
-  - "Adding to a count when an object starts and never freeing the slot when it ends -- after MAX_OBJECTS starts nothing can be added."
-  - "A frame period of 1000 / FRAME_RATE milliseconds -- the division drops the fraction, so the frames run too fast; count clocks with GETCT and WAITCT."
+  - "A slot stays taken until remove_object() clears its active flag: after MAX_OBJECTS calls of add_object() with no remove_object(), add_object() returns -1."
+# computation_note: 1000 / 30 is 33 by integer division, and a 33 ms period is 30.3 frames a second; 30 is the template's FRAME_RATE.
+# source: Parallax Propeller 2 Spin2 Language Documentation v55, Operators (divide), Timing Methods (WAITCT)
+  - "A frame period of 1000 / FRAME_RATE milliseconds -- with FRAME_RATE = 30 the integer division gives 33 ms, not 33.3, so a 33 ms schedule runs at 30.3 frames a second. This template counts clocks: next_frame += clkfreq / FRAME_RATE, then WAITCT."
 
 related:
   - language/spin2/patterns/applications/display_driver.yaml
