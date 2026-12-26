@@ -57,6 +57,10 @@ technical correctness):
   disagrees with the body and `:188` carries the retired "Designer-authoritative" label. For the next
   documentation pass (documentation work suspended 2026-10-15).
 
+- [ ] **RE-AUDIT AGAINST HEAD — KB v1.27.0 (pushed 2026-12-25).** 832 KB files changed, this guide's
+  declared sources among them: nine files in `architecture/streamer/`. Flagged by `release-yamls` §8;
+  sites not yet located. The v1.26.0 flag below still applies.
+
 - [ ] **RE-AUDIT AGAINST HEAD — KB v1.26.0 (pushed 2026-11-10).** The contract-gaps release changed
   what this guide teaches on: NCO video-rate values and the HDMI 720p row, pin-base alignment (body and
   the constants appendix), the `pin<<17` split and `X_ALT_ON` in 8-bit modes, the `%a` order wording,
