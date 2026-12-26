@@ -117,6 +117,10 @@ Mnemonics in narrative prose render two ways: ~44 in Part I are backtick-wrapped
 
 ### Open, carried to the next Assembly release (named expiry)
 
+- [ ] **RE-AUDIT AGAINST HEAD — KB v1.27.0 (pushed 2026-12-25).** 832 KB files changed, about two in
+  five of them in `language/pasm2/`, this manual's main source; `architecture/` changed too. Flagged by
+  `release-yamls` §8; sites not yet located. The v1.26.0 flag below still applies.
+
 - [ ] **RE-AUDIT AGAINST HEAD — KB v1.26.0 (pushed 2026-11-10).** The contract-gaps release changed
   ~130 claims this master carries: BRK and GETBRK bit layouts, RCR's C, TRGINT under STALLI, Q read by
   MUXQ, ADDCT/ADDPIX/ADDSX, CALLA/CALLB pointer step, COGATN/COGID/COGSTOP fields, AUGS bits and bug
