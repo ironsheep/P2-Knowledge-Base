@@ -1,7 +1,7 @@
 {
   "meta": {
-    "release_date": "2026-12-25",
-    "last_updated": "2026-12-25T19:09:53.015717",
+    "release_date": "2026-12-26",
+    "last_updated": "2026-12-26T15:00:05.841949",
     "completeness": 0.95,
     "sources": {
       "pasm2": "deliverables/ai/P2/language/pasm2/",
@@ -11,7 +11,7 @@
   "instructions": {
     "total_count": 359,
     "source": "deliverables/ai/P2/language/pasm2/",
-    "extraction_date": "2026-12-25T19:09:53.015717",
+    "extraction_date": "2026-12-26T15:00:05.841949",
     "categories": {
       "Math and Logic": {
         "count": 109,
@@ -5972,6 +5972,7 @@
               "language/pasm2/setse4.yaml",
               "language/pasm2/waitse1.yaml",
               "language/pasm2/pollse1.yaml",
+              "language/pasm2/locknew.yaml",
               "architecture/event_system.yaml"
             ],
             "documentation_source": "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.156; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (Selectable Events), p.48",
@@ -6816,7 +6817,8 @@
             "related": [
               "language/pasm2/setse1.yaml",
               "language/pasm2/waitse3.yaml",
-              "language/pasm2/pollse3.yaml"
+              "language/pasm2/pollse3.yaml",
+              "language/pasm2/locknew.yaml"
             ],
             "documentation_source": "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.156; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (Selectable Events), p.48",
             "documentation_level": "comprehensive"
@@ -9199,7 +9201,7 @@
                 "clocks": "2 + D"
               }
             ],
-            "description": "Wait 2+D clock cycles if no WC/WZ/WCZ is specified. If WC/WZ/WCZ is specified, wait 2+(D AND RND) clock cycles, a random number of clocks from 2 to at most 2+D (D masks the random value, so a D such as #255 allows every count in the range); the flag or flags the effect names are then 0 (WC: C, WZ: Z, WCZ: both). While the cog is stalled in a WAITx instruction, a pending interrupt does not branch.",
+            "description": "Wait 2+D clock cycles if no WC/WZ/WCZ is specified. If WC/WZ/WCZ is specified, wait 2+(D AND RND) clock cycles, a random number of clocks from 2 to at most 2+D (D masks the random value, so a D such as #255 allows every count in the range); the flag or flags the effect names are then 0 (WC: C, WZ: Z, WCZ: both). While the cog is stalled in a WAITx instruction, a pending interrupt does not branch. An interrupt already pending when WAITX starts branches as the wait ends; one whose CT1 event arrives as the wait starts, or during it, branches after the instruction that follows WAITX has run. Do not make that instruction depend on the ISR having run or not.",
             "result": "",
             "timing": {
               "cycles": "2 + D",
@@ -9212,7 +9214,7 @@
             "parameters": [],
             "syntax_variants": [],
             "related": [],
-            "documentation_source": "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release (2022/11/01), Propeller 2 Assembly Language (PASM2) in Brief, p.159; Parallax PASM2 Manual p.30 (description: flag column applies only when its effect is given); P2 Instructions v35 - Rev B/C Silicon, Sheet1; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (the cog must not be stalled in any WAITx instruction for a pending interrupt to branch); Debounce Delay example (P_HIGH_15K): Parallax Propeller 2 Spin2 Language Documentation v55, built-in smart pin symbols",
+            "documentation_source": "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release (2022/11/01), Propeller 2 Assembly Language (PASM2) in Brief, p.159; Parallax PASM2 Manual p.30 (description: flag column applies only when its effect is given); P2 Instructions v35 - Rev B/C Silicon, Sheet1; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (the cog must not be stalled in any WAITx instruction for a pending interrupt to branch); interrupts across WAITX: EF-158, EF-437; Debounce Delay example (P_HIGH_15K): Parallax Propeller 2 Spin2 Language Documentation v55, built-in smart pin symbols",
             "documentation_level": "comprehensive"
           },
           "AUGD": {
@@ -9512,7 +9514,7 @@
                 "clocks": "2"
               }
             ],
-            "description": "STALLI stalls INT1, INT2 and INT3 interrupt branches indefinitely until ALLOWI executes. STALLI is the complement of the ALLOWI instruction; critical blocks of code can be protected from interruption by beginning with STALLI and ending with ALLOWI. ALLOWI is the default mode on cog start. An interrupt branch cannot happen while STALLI is executing or active: an event that arrives then stays pending and branches after ALLOWI. A TRGINT1 executed under STALLI is held in the same way. Do not rely on STALLI either way for TRGINT2 and TRGINT3: execute ALLOWI before relying on the ISR having run, and do not rely on STALLI to stop it. The debug interrupt, a hidden interrupt with priority over INT1, INT2 and INT3, is not stalled. During normal program execution, GETBRK with WCZ returns C = 1 and D[1] = 1 if the cog is in STALLI mode, or 0 if in ALLOWI mode. ALLOWI allows any stalled and future interrupt branches to occur. A critical section can also be placed within a REP block, which is automatically shielded from interrupts, including debug interrupts.",
+            "description": "STALLI stalls INT1, INT2 and INT3 interrupt branches indefinitely until ALLOWI executes. STALLI is the complement of the ALLOWI instruction; critical blocks of code can be protected from interruption by beginning with STALLI and ending with ALLOWI. ALLOWI is the default mode on cog start. An interrupt branch cannot happen while STALLI is executing or active: an event that arrives then stays pending and branches after ALLOWI. A TRGINT1, TRGINT2 or TRGINT3 executed under STALLI is held in the same way. The debug interrupt, a hidden interrupt with priority over INT1, INT2 and INT3, is not stalled. During normal program execution, GETBRK with WCZ returns C = 1 and D[1] = 1 if the cog is in STALLI mode, or 0 if in ALLOWI mode. ALLOWI allows any stalled and future interrupt branches to occur. A critical section can also be placed within a REP block, which is automatically shielded from interrupts, including debug interrupts.",
             "result": "Interrupt branches are stalled until ALLOWI executes.",
             "timing": {
               "cycles": 2,
@@ -9596,7 +9598,7 @@
               "architecture/interrupts.yaml",
               "language/spin2/registers/ijmp3.yaml"
             ],
-            "documentation_source": "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.157; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS; EF-195, EF-196 (what sets the XMT event); notes (interrupt routine in a Spin2 cog): Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE and CALLING PASM FROM SPIN2 (interrupt code in $000..$11F); Parallax Spin2 Interpreter v55 (bytecodes read through the FIFO with RDFAST; PA, PB, PTRA and PTRB in use)",
+            "documentation_source": "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.157; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS; EF-195, EF-196 (what sets the XMT event); EF-383, EF-436 (a CT flag stays raised while CT is past its target); notes (interrupt routine in a Spin2 cog): Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE and CALLING PASM FROM SPIN2 (interrupt code in $000..$11F); Parallax Spin2 Interpreter v55 (bytecodes read through the FIFO with RDFAST; PA, PB, PTRA and PTRB in use)",
             "documentation_level": "enhanced"
           },
           "NIXINT1": {
@@ -9629,6 +9631,8 @@
             ],
             "related": [
               "architecture/interrupts.yaml",
+              "language/pasm2/setint1.yaml",
+              "language/pasm2/trgint1.yaml",
               "language/pasm2/stalli.yaml",
               "language/pasm2/nixint2.yaml",
               "language/pasm2/nixint3.yaml"
@@ -9666,7 +9670,7 @@
               "architecture/interrupts.yaml",
               "language/spin2/registers/ijmp2.yaml"
             ],
-            "documentation_source": "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.157; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS; EF-195, EF-196 (what sets the XMT event); notes (interrupt routine in a Spin2 cog): Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE and CALLING PASM FROM SPIN2 (interrupt code in $000..$11F); Parallax Spin2 Interpreter v55 (bytecodes read through the FIFO with RDFAST; PA, PB, PTRA and PTRB in use)",
+            "documentation_source": "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.157; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS; EF-195, EF-196 (what sets the XMT event); EF-383, EF-436 (a CT flag stays raised while CT is past its target); notes (interrupt routine in a Spin2 cog): Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE and CALLING PASM FROM SPIN2 (interrupt code in $000..$11F); Parallax Spin2 Interpreter v55 (bytecodes read through the FIFO with RDFAST; PA, PB, PTRA and PTRB in use)",
             "documentation_level": "enhanced"
           },
           "BRK": {
@@ -9724,7 +9728,7 @@
                 "clocks": "2"
               }
             ],
-            "description": "ALLOWI allows any stalled and future interrupt branches to occur; this is the default mode on cog start. ALLOWI is the complement of the STALLI instruction; critical blocks of code can be protected from interruption by beginning with STALLI and ending with ALLOWI. A REP block is automatically shielded from interrupts. Do not rely on STALLI to hold TRGINT2 or TRGINT3.",
+            "description": "ALLOWI allows any stalled and future interrupt branches to occur; this is the default mode on cog start. ALLOWI is the complement of the STALLI instruction; critical blocks of code can be protected from interruption by beginning with STALLI and ending with ALLOWI. A REP block is automatically shielded from interrupts. Do not put a NIXINT1, NIXINT2 or NIXINT3 directly after ALLOWI: it does not stop a held interrupt there; put it before ALLOWI. For a CT interrupt, turn the source off first: SETINTx #0, one other instruction, then NIXINTx.",
             "result": "Any stalled and future interrupt branches are allowed.",
             "timing": {
               "cycles": 2,
@@ -9738,6 +9742,7 @@
             "syntax_variants": [],
             "related": [
               "language/pasm2/stalli.yaml",
+              "language/pasm2/nixint1.yaml",
               "architecture/interrupts.yaml"
             ],
             "documentation_source": "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, ALLOWI, p.38",
@@ -9773,6 +9778,8 @@
             ],
             "related": [
               "architecture/interrupts.yaml",
+              "language/pasm2/setint3.yaml",
+              "language/pasm2/trgint3.yaml",
               "language/pasm2/stalli.yaml",
               "language/pasm2/nixint1.yaml",
               "language/pasm2/nixint2.yaml"
@@ -9810,7 +9817,7 @@
               "architecture/interrupts.yaml",
               "language/spin2/registers/ijmp1.yaml"
             ],
-            "documentation_source": "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.157; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS; EF-195, EF-196 (what sets the XMT event); notes (interrupt routine in a Spin2 cog): Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE and CALLING PASM FROM SPIN2 (interrupt code in $000..$11F); Parallax Spin2 Interpreter v55 (bytecodes read through the FIFO with RDFAST; PA, PB, PTRA and PTRB in use)",
+            "documentation_source": "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.157; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS; EF-195, EF-196 (what sets the XMT event); EF-383, EF-436 (a CT1 target already passed at RETI1); notes (interrupt routine in a Spin2 cog): Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE and CALLING PASM FROM SPIN2 (interrupt code in $000..$11F); Parallax Spin2 Interpreter v55 (bytecodes read through the FIFO with RDFAST; PA, PB, PTRA and PTRB in use)",
             "documentation_level": "enhanced"
           },
           "NIXINT2": {
@@ -9843,6 +9850,8 @@
             ],
             "related": [
               "architecture/interrupts.yaml",
+              "language/pasm2/setint2.yaml",
+              "language/pasm2/trgint2.yaml",
               "language/pasm2/stalli.yaml",
               "language/pasm2/nixint1.yaml",
               "language/pasm2/nixint3.yaml"
@@ -9854,7 +9863,7 @@
             "mnemonic": "TRGINT2",
             "syntax": "TRGINT2",
             "brief_description": "",
-            "oneliner": "Trigger INT2",
+            "oneliner": "Trigger INT2; with STALLI active the branch waits for ALLOWI",
             "encoding": [
               {
                 "bits": "EEEE 1101011 000 000100011 000100100",
@@ -9864,7 +9873,7 @@
                 "clocks": "2"
               }
             ],
-            "description": "Trigger INT2 from software. The INT2 ISR runs at the address in IJMP2. Do not rely on STALLI either way: execute ALLOWI before relying on the ISR having run, and do not rely on STALLI to stop it.",
+            "description": "Trigger INT2 from software. The INT2 ISR runs at the address in IJMP2. With STALLI active, TRGINT2 does not branch until ALLOWI.",
             "result": "",
             "timing": {
               "cycles": 2,
@@ -9890,7 +9899,7 @@
             "mnemonic": "TRGINT3",
             "syntax": "TRGINT3",
             "brief_description": "",
-            "oneliner": "Trigger INT3",
+            "oneliner": "Trigger INT3; with STALLI active the branch waits for ALLOWI",
             "encoding": [
               {
                 "bits": "EEEE 1101011 000 000100100 000100100",
@@ -9900,7 +9909,7 @@
                 "clocks": "2"
               }
             ],
-            "description": "Trigger INT3 from software. The INT3 ISR runs at the address in IJMP3. Do not rely on STALLI either way: execute ALLOWI before relying on the ISR having run, and do not rely on STALLI to stop it.",
+            "description": "Trigger INT3 from software. The INT3 ISR runs at the address in IJMP3. With STALLI active, TRGINT3 does not branch until ALLOWI.",
             "result": "",
             "timing": {
               "cycles": 2,
@@ -10247,6 +10256,7 @@
               "language/pasm2/djnf.yaml",
               "language/pasm2/idioms/loop-control.yaml",
               "language/pasm2/concepts/rep_instruction.yaml",
+              "language/pasm2/nixint1.yaml",
               "code-examples/flash-loader-case-study.yaml"
             ],
             "documentation_source": "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.153",
@@ -13444,7 +13454,7 @@
             "parameters": [],
             "syntax_variants": [],
             "related": [],
-            "documentation_source": "Parallax Propeller 2 (P2X8C4M64P) Datasheet Release November 1, 2022 (2022/11/01), CORDIC Solver, p.20, and CORDIC Solver Instructions, p.45; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC SOLVER ((X,Y) VECTORING) and OVERLAPPING CORDIC COMMANDS (interrupts during overlapped commands); P2 Instructions v35 - Rev B/C Silicon, Sheet1; angle unit, direction and the (300, 400) example values: EF-185; one held result per channel: EF-178; X = $8000_0000 and result accuracy: EF-418",
+            "documentation_source": "Parallax Propeller 2 (P2X8C4M64P) Datasheet Release November 1, 2022 (2022/11/01), CORDIC Solver, p.20, and CORDIC Solver Instructions, p.45; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC SOLVER ((X,Y) VECTORING) and OVERLAPPING CORDIC COMMANDS (interrupts during overlapped commands); P2 Instructions v35 - Rev B/C Silicon, Sheet1; angle unit, direction and the (300, 400) example values: EF-185; one held result per channel: EF-178; $8000_0000 for X or Y: EF-418, EF-451; unsigned length: EF-450; result accuracy: EF-418",
             "documentation_level": "comprehensive"
           },
           "QFRAC": {
@@ -13677,7 +13687,7 @@
               "language/pasm2/setq.yaml",
               "language/pasm2/concepts/cordic_solver.yaml"
             ],
-            "documentation_source": "Parallax Propeller 2 (P2X8C4M64P) Datasheet Release November 1, 2022 (2022/11/01), CORDIC Solver, p.20, and CORDIC Solver Instructions, p.45; Parallax Propeller 2 Documentation v35 (Rev B/C silicon), CORDIC Solver (angle units, (X,Y) rotation); SETQ CONSIDERATIONS (COGINIT/QDIV/QFRAC/QROTATE without a preceding SETQ set Q to zero); P2 Instructions v35 - Rev B/C Silicon, Sheet1; counter-clockwise direction: EF-185; one held result per channel: EF-178; AUGS/AUGD pass the Q value: Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, AUGD and AUGS, pp.50-51; X = $8000_0000 and result accuracy: EF-418; interrupts during overlapped commands: EF-178, OVERLAPPING CORDIC COMMANDS",
+            "documentation_source": "Parallax Propeller 2 (P2X8C4M64P) Datasheet Release November 1, 2022 (2022/11/01), CORDIC Solver, p.20, and CORDIC Solver Instructions, p.45; Parallax Propeller 2 Documentation v35 (Rev B/C silicon), CORDIC Solver (angle units, (X,Y) rotation); SETQ CONSIDERATIONS (COGINIT/QDIV/QFRAC/QROTATE without a preceding SETQ set Q to zero); P2 Instructions v35 - Rev B/C Silicon, Sheet1; counter-clockwise direction: EF-185; one held result per channel: EF-178; AUGS/AUGD pass the Q value: Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, AUGD and AUGS, pp.50-51; $8000_0000 for X or Y: EF-418, EF-451; results that do not fit: EF-450; result accuracy: EF-418; interrupts during overlapped commands: EF-178, OVERLAPPING CORDIC COMMANDS",
             "documentation_level": "comprehensive"
           },
           "QMUL": {
@@ -14028,7 +14038,7 @@
   "spin2": {
     "version": "1.51.5",
     "source": "deliverables/ai/P2/language/spin2/",
-    "extraction_date": "2026-12-25T19:09:53.015717",
+    "extraction_date": "2026-12-26T15:00:05.841949",
     "categories": {
       "keywords": {
         "count": 37,
@@ -14373,9 +14383,9 @@
             "keyword": "CON",
             "type": "keyword",
             "category": "Block Structure",
-            "description": "Starts a CON block, which declares symbolic constants and data structures for use\nthroughout the object. A STRUCT declaration needs {Spin2_v45} or later.\nA CON block also declares enumerations (#0, A, B; # starts an enumeration),\ncomma-separated lists, float constants, and constants that use a child\nobject's constant (obj.CONST).\n",
+            "description": "Starts a CON block, which declares symbolic constants and data structures for use\nthroughout the object. A STRUCT declaration needs {Spin2_v45} or later.\nA CON block also declares enumerations (#0, A, B; # starts an enumeration),\ncomma-separated lists, float constants, and constants that use a child\nobject's constant (obj.CONST).\nAn integer constant holds 32 bits, and /, // and < read it as signed: with a\nvalue above $7FFF_FFFF use +/, +// and +<. 4294967295 / 32 is 0, and\n4294967295 +/ 32 is $07FF_FFFF.\n",
             "syntax": "CON\n  identifier = expression\n",
-            "source": "Parallax Propeller 2 Spin2 Language Documentation v55, CON Blocks (direct and enumerated assignments) and OBJ Blocks (child-object constants); Spin2 Version Selection (STRUCT, v45)",
+            "source": "Parallax Propeller 2 Spin2 Language Documentation v55, CON Blocks (direct and enumerated assignments) and OBJ Blocks (child-object constants); Spin2 Version Selection (STRUCT, v45); operator table (signed and unsigned divide, remainder, compare); CP-087 (integer literals above $7FFF_FFFF)",
             "related": [
               "language/spin2/constructs/blocks.yaml",
               "language/spin2/keywords/STRUCT.yaml"
@@ -17512,7 +17522,7 @@
               "For an MSB-first CRC that starts from all ones, pass the bit-reversed polynomial and reverse the result across the CRC width: CRC-16/CCITT-FALSE is GETCRC(@data, $8408, n) REV 15"
             ],
             "sources": [
-              "bit order: Parallax Spin2 Interpreter v55 (2026.05.07), getcrc_ / getcrc_buff (byte shifted to Q[31:24], two CRCNIBs); EF-119 (CRCNIB takes Q[31] first); P2 Instructions v35 - Rev B/C Silicon, CRCBIT (right shift, XOR polynomial); start value and Count 0: getcrc_",
+              "bit order: Parallax Spin2 Interpreter v55 (2026.05.07), getcrc_ / getcrc_buff (byte shifted to Q[31:24], two CRCNIBs); EF-119 (CRCNIB takes Q[31] first); P2 Instructions v35 - Rev B/C Silicon, CRCBIT (right shift, XOR polynomial); start value and Count 0: getcrc_; CRC-32, CRC-16/MODBUS and CRC-16/CCITT-FALSE forms, and Count 0: EF-447",
               "timing: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), THE COG -to- HUB RAM INTERFACE (a hub access waits up to #cogs-1 clocks); P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 Interpreter v55 (2026.05.07), hub bytecodes",
               "in-line PASM: Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG..END code is copied into cog registers and run there); clock counts: P2 Instructions v35 - Rev B/C Silicon"
             ],
@@ -17999,10 +18009,10 @@
               "Every float comparison is false when either operand is NaN, including <>.",
               "Float arithmetic (+. -. *. /.) with a NaN operand produces NaN",
               "Dividing by zero, or the square root or logarithm of an invalid value, gives $FFFF_FFFF",
-              "NAN() is FALSE for infinity, so do not use it as the only overflow test: range-check the operands"
+              "NAN() is not an overflow test: at run time, a +. -. *. or /. result too large for a float is infinity ($7F80_0000 or $FF80_0000, NAN() FALSE) when it rounds to exactly 2^128, and a NaN otherwise; it is never held at the largest float. Range-check the operands"
             ],
             "sources": [
-              "result and method: Parallax Propeller 2 Spin2 Language Documentation v55, Math Methods (NAN); NaN tests and results: Parallax Spin2 Interpreter v55 (2026.05.07), nan_, frel_, fdiv_, flog_, fsqrt_, packf, unpackf",
+              "result and method: Parallax Propeller 2 Spin2 Language Documentation v55, Math Methods (NAN); NaN tests and results: Parallax Spin2 Interpreter v55 (2026.05.07), nan_, frel_, fdiv_, flog_, fsqrt_, packf, unpackf; overflow and divide by zero: EF-446",
               "timing: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), THE COG -to- HUB RAM INTERFACE (a hub access waits up to #cogs-1 clocks); P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 Interpreter v55 (2026.05.07), hub bytecodes",
               "in-line PASM: Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG..END code is copied into cog registers and run there); clock counts: P2 Instructions v35 - Rev B/C Silicon"
             ],
@@ -19949,13 +19959,14 @@
               "Uses P2's hardware CORDIC engine",
               "Angle units: $0000_0000 = 0\u00b0, $4000_0000 = 90\u00b0, $8000_0000 = 180\u00b0, $C000_0000 = 270\u00b0",
               "Results are 32-bit, but the last bit or so is not exact: compare within a tolerance, never for equality (see architecture/cordic.yaml)",
-              "Do not use X = $8000_0000 (-2^31): both results can come back 0",
+              "Do not use $8000_0000 (-2^31) for X or Y: it is taken as 0",
+              "A rotated coordinate that does not fit a signed long wraps and its sign flips: keep the length of (X, Y) a little below 2^31",
               "Results are not scaled by a CORDIC gain; do not divide by 1.646 (that gain belongs to the streamer's modulator)"
             ],
             "sources": [
               "no gain: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SUMMARY (32-bit, pipelined CORDIC solver with scale-factor correction) and streamer modulator CORDIC (scaled by 1.646)",
               "32-bit signed X and Y: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC Solver ((X,Y) ROTATION)",
-              "accuracy and X = $8000_0000: EF-418",
+              "accuracy: EF-418; $8000_0000 for X or Y: EF-418, EF-451; results that do not fit: EF-450 (all QROTATE, which ROTXY issues: Parallax Spin2 Interpreter v55 (2026.05.07), rotxy_)",
               "timing: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), THE COG -to- HUB RAM INTERFACE (a hub access waits up to #cogs-1 clocks); P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 Interpreter v55 (2026.05.07), rotxy_",
               "in-line PASM: Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG..END code is copied into cog registers and run there); clock counts: P2 Instructions v35 - Rev B/C Silicon"
             ],
@@ -21567,13 +21578,14 @@
               "Angle units: $0000_0000 = 0\u00b0, $4000_0000 = 90\u00b0, $8000_0000 = 180\u00b0, $C000_0000 = 270\u00b0",
               "Theta covers the full turn; read as a signed long it runs from -180\u00b0 to +180\u00b0 (angles from 180\u00b0 up are negative)",
               "Results are 32-bit, but the last bit or so is not exact: compare within a tolerance, never for equality (see architecture/cordic.yaml)",
-              "Do not use X = $8000_0000 (-2^31): both results can come back 0",
+              "Do not use $8000_0000 (-2^31) for X or Y: it is taken as 0",
+              "Rho is unsigned: with large X and Y it passes $7FFF_FFFF, which reads as negative in signed arithmetic, so compare it with +> and +<",
               "Results are not scaled by a CORDIC gain; do not divide by 1.646 (that gain belongs to the streamer's modulator)"
             ],
             "sources": [
               "angle unit: EF-185; no gain: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SUMMARY (scale-factor correction) and streamer modulator CORDIC (scaled by 1.646)",
               "32-bit signed X and Y: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC Solver (32-bit signed (X,Y) to 32-bit (length,angle))",
-              "accuracy and X = $8000_0000: EF-418",
+              "accuracy: EF-418; $8000_0000 for X or Y: EF-418, EF-451; unsigned length: EF-450",
               "timing: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), THE COG -to- HUB RAM INTERFACE (a hub access waits up to #cogs-1 clocks); P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 Interpreter v55 (2026.05.07), polxy_",
               "in-line PASM: Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG..END code is copied into cog registers and run there); clock counts: P2 Instructions v35 - Rev B/C Silicon"
             ],
@@ -22098,7 +22110,7 @@
               "dac_modes": "Output level (the 16-bit dither modes P_DAC_DITHER_RND and P_DAC_DITHER_PWM):\nY[15:0] = 16-bit DAC value; values larger than $FF00 are invalid and are clipped down to $FF00\n",
               "adc_modes": "ADC %11000/%11001 with X[5:4] > %00: WYPIN after WXPIN replaces the sample period:\nfiltering modes: Y[13:0]\nraw bitstream of %11000: Y mod 512 (0 and 512 both give 512)\nraw bitstream of %11001: keep Y at 512 or less\n",
               "counting_and_timing_modes": "%01110, %01111: Y[0] = 0 count A, 1 increment on A and decrement on B\n%10010: Y[2] = 0 time X events, 1 timeout on X clocks; Y[1:0] = high/rise/edge\n%10011..%10111: Y[1:0] = A-input and B-input rise/edge sensitivity\n",
-              "usb_mode": "USB (%11011), written on the lower (even) pin: line state (0 idle, 1 SE0, 2 K,\n3 J, 4 EOP), $80 = start of packet, then the packet bytes\nBefore each packet byte wait for IN of the upper (odd) pin, which shows room for another\nbyte, and AKPIN that pin to lower it\n(architecture/smart-pins/smart-pin-11011-usb-host-device.yaml)\n"
+              "usb_mode": "USB (%11011), written to both pins of the pair (the lower, even pin takes the value; the\nwrite acknowledges the upper pin and lowers its IN): line state (0 idle, 1 SE0, 2 K,\n3 J, 4 EOP), $80 = start of packet, then the packet bytes\nBefore each packet byte wait for IN of the upper (odd) pin, which shows room for another\nbyte. A write to the lower pin alone leaves that IN high\n(architecture/smart-pins/smart-pin-11011-usb-host-device.yaml)\n"
             },
             "examples": [
               {
@@ -22180,7 +22192,7 @@
               "architecture/smart_pins.yaml"
             ],
             "sources": [
-              "y_register_usage_by_mode (adc_modes, counting_and_timing_modes, usb_mode): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES; raw bitstream period: EF-355, EF-406",
+              "y_register_usage_by_mode (adc_modes, counting_and_timing_modes, usb_mode): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES; raw bitstream period: EF-355, EF-406; usb_mode (write both pins): EF-452",
               "DAC example (configure in reset, then enable): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%00010)",
               "timing_notes and warnings (word replaced in buffer; init order per mode): EF-354, EF-261, EF-011, EF-090, EF-222; PINSTART order: Parallax Propeller 2 Spin2 Language Documentation v55, Pin Methods; smart_pin_data_flow.status: Silicon Documentation, SMART PIN MODES",
               "mode_specific_y_values (P_ASYNC_RX): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%11111)",
@@ -23685,8 +23697,8 @@
               "bits": "7:6",
               "purpose": "Pin DIR/OUT control",
               "constants_reference": "architecture/smart_pins.yaml (configuration_format.fields.tt.constants) -- P_TT_00, P_TT_01, P_TT_10 and P_TT_11 with their values, binaries and the P_OE / P_CHANNEL / P_BITDAC aliases. The per-constant definitions are in language/spin2/symbols/spin2-builtin-symbols-complete.yaml. Defined once, in those two places, and pointed at from here.",
-              "context_dependent": "%TT DOES NOT HAVE ONE MEANING. There are four meaning-sets, selected by\nwhether the smart pin is on (%SSSSS) and whether DAC_MODE (M[12:10] = %101) is active.\nThe per-constant effects at the pointer above are the SMART-PIN-ON, non-DAC_MODE meanings only.\nThe four contexts:\n  1. smart pin OFF, non-DAC_MODE  - DIR enables output; %0x = OUT drives, %1x = OTHER drives\n  2. smart pin OFF, DAC_MODE      - %00 OUT enables ADC + M[7:0] sets the DAC level;\n                                    %01 OUT enables ADC + M[3:0] selects a COG DAC CHANNEL;\n                                    %10 OUT drives BIT_DAC; %11 OTHER drives BIT_DAC\n  3. smart pin ON, non-DAC modes  - x0/x1 = output disabled/enabled regardless of DIR;\n                                    0x/1x = SMART/OUT or SMART/OTHER drives\n  4. smart pin ON, DAC modes (%00001..%00011) - enable bit as above;\n                                    0x = OUT enables ADC, 1x = OTHER enables ADC\n                                    -- but with TT = %00, OUT high does not start the\n                                    ADC: set TT bit 0 (P_TT_01); see silicon_errata\n                                    below\nFull table: architecture/smart_pins.yaml (configuration_format.fields.tt.behavior_by_context).\n",
-              "source": "context_dependent: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (the %TT DIR/OUT control rules)",
+              "context_dependent": "%TT DOES NOT HAVE ONE MEANING. There are four meaning-sets, selected by\nwhether the smart pin is on (%SSSSS) and whether DAC_MODE (M[12:10] = %101) is active.\nThe per-constant effects at the pointer above are the SMART-PIN-ON, non-DAC_MODE meanings only.\nThe four contexts:\n  1. smart pin OFF, non-DAC_MODE  - DIR enables output; %0x = OUT drives, %1x = OTHER drives\n  2. smart pin OFF, DAC_MODE      - %00 OUT enables ADC + M[7:0] sets the DAC level;\n                                    %01 OUT enables ADC + M[3:0] selects a COG DAC CHANNEL;\n                                    %10 OUT drives BIT_DAC; %11 OTHER drives BIT_DAC\n  3. smart pin ON, non-DAC modes  - x0/x1 = output disabled/enabled regardless of DIR;\n                                    0x/1x = SMART/OUT or SMART/OTHER drives\n  4. smart pin ON, DAC modes (%00001..%00011) - enable bit as above;\n                                    %01 = OUT enables ADC, %11 = OTHER enables ADC;\n                                    with TT = %00 or %10 the ADC does not run: use\n                                    TT = %01 (P_TT_01); see silicon_errata below\nFull table: architecture/smart_pins.yaml (configuration_format.fields.tt.behavior_by_context).\n",
+              "source": "context_dependent: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (the %TT DIR/OUT control rules); the ADC in the DAC modes at each TT: EF-071, EF-219, EF-220, EF-448",
               "when_smart_pin_on": "x0=output disabled, x1=output enabled (regardless of DIR)",
               "source_selection": "0x=SMART/OUT drives, 1x=SMART/OTHER drives",
               "p_oe_required_for": "SMART-PIN output modes only (NCO, PWM, Pulse, Transition, Serial TX, the smart-pin DAC modes %00001-%00011, USB). NOT the non-smart-pin (cog) DAC: with the smart pin off in DAC_MODE, the same bit is named P_CHANNEL and it SWITCHES THE DAC'S SOURCE from the pin's own level field to a cog DAC channel. Adding P_OE/P_CHANNEL to a level-driven DAC kills its output.",
@@ -23754,10 +23766,10 @@
             ],
             "silicon_errata": {
               "dac_smart_pin_mode_out_needs_tt_bit_0": {
-                "condition": "A pin in a DAC smart-pin mode (%SSSSS = %00001 to %00011) configured with TT = %00, whose ADC the program switches on with OUT.",
-                "effect": "Raising OUT does not start the ADC; the pin reads exactly as with OUT low.",
-                "workaround": "Set TT bit 0 in the WRPIN word ($40, P_TT_01). The DAC then drives the pin while the ADC runs.",
-                "source": "EF-071, EF-219, EF-220; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS, %TT table (x1 = output enabled, so the DAC drives the pin; 0x = OUT enables ADC, the published rule the bench contradicts at TT = %00)"
+                "condition": "A pin in a DAC smart-pin mode (%SSSSS = %00001 to %00011) configured with TT = %00, whose ADC the program switches on with OUT, or with TT = %10.",
+                "effect": "TT = %00: raising OUT does not start the ADC; the pin reads exactly as with OUT low. TT = %10: the ADC does not run.",
+                "workaround": "Use TT = %01 in the WRPIN word ($40, P_TT_01). OUT high then runs the ADC, and the DAC drives the pin.",
+                "source": "EF-071, EF-219, EF-220, EF-448; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS, %TT table (x1 = output enabled, so the DAC drives the pin; 0x = OUT enables ADC, the published rule the bench contradicts at TT = %00; 1x = OTHER enables ADC: contradicted at TT = %10)"
               }
             },
             "related": [

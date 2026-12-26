@@ -1,11 +1,11 @@
 {
   "system": {
     "version": "3.6.0",
-    "generated": "2026-12-25T19:09:52.895263",
+    "generated": "2026-12-26T15:00:05.739996",
     "total_entries": 1142,
-    "total_categories": 60,
-    "total_aliases": 3984,
-    "multi_target_aliases": 208,
+    "total_categories": 61,
+    "total_aliases": 3987,
+    "multi_target_aliases": 211,
     "source": "deliverables/ai/P2/"
   },
   "delivery_filter": {
@@ -712,6 +712,50 @@
       "p2kbHwP2HardwareFeatureComparisonP2HardwareFeatureComparison",
       "p2kbHwP2HardwareSelectionGuideP2HardwareSelectionGuide",
       "p2kbHwP2PackageMechanicalP2PackageMechanical"
+    ],
+    "quick_bytes": [
+      "p2kbCommunity1WireDriverWithDs18b20TemperatureSensorDemo",
+      "p2kbCommunity320x240LcdDriverForIli9341ControllerAndXpt2046TouchScreen",
+      "p2kbCommunity32ChannelAdcObject",
+      "p2kbCommunityArloConversionToP2WithTheUniversalMotorController",
+      "p2kbCommunityBreakoutBoardOptionsForP2",
+      "p2kbCommunityBrushlessDcMotorControlDemo",
+      "p2kbCommunityColorfulTerminalOutputWithAnsiEscapeSequences",
+      "p2kbCommunityDht11Dht22Cm2302Object",
+      "p2kbCommunityDigitalSampleAdcToDacAnalogFrequencyToDac",
+      "p2kbCommunityDs3231RealTimeClockI2cDemo",
+      "p2kbCommunityDviVgaTextDriverDemo",
+      "p2kbCommunityEInkDisplayDemo",
+      "p2kbCommunityFiveButtonsOnOnePin",
+      "p2kbCommunityFloatingPointMath",
+      "p2kbCommunityGoertzelOperationWithUltrasonicTransducers",
+      "p2kbCommunityI2cDeviceBusScanner",
+      "p2kbCommunityIOTestUtilityWithLedMatrix",
+      "p2kbCommunityLedsBeyondTheBasics",
+      "p2kbCommunityMax7219LedDisplaySpiDemo",
+      "p2kbCommunityMultipleSerialPort16Object",
+      "p2kbCommunityMultipleServoControlUpTo64Object",
+      "p2kbCommunityNmeaGpsStringParsing",
+      "p2kbCommunityP2Edge16MbFlashReaderAndExplorerUtility",
+      "p2kbCommunityP2RtcAddOnBoardDemo",
+      "p2kbCommunityP2RtcAddOnWithGpsModule",
+      "p2kbCommunityP2SimpleVideoDriverUsingImagesIntroToUsingVideo2Of3",
+      "p2kbCommunityPcf8574I2cLcdDemo",
+      "p2kbCommunityPingUltrasonicDistanceSensorWithGraphicalDebugDemo",
+      "p2kbCommunityRotaryEncoder",
+      "p2kbCommunitySendEmailFromThePropeller2UsingTheIotGatewayOnRaspberryPi",
+      "p2kbCommunitySimpleAnalogInput",
+      "p2kbCommunitySimpleSoundEngineDemo",
+      "p2kbCommunitySmartPinsTsl235r",
+      "p2kbCommunitySolarPanelMonitoringDemoIntroToUsingVideo3Of3",
+      "p2kbCommunityStartingYourP2ProjectWithASpin2Template",
+      "p2kbCommunityTetris",
+      "p2kbCommunityVideoHardwareCharacterMap",
+      "p2kbCommunityVisualStudio",
+      "p2kbCommunityWebPageControlOfWs2811LedsUsingTheIotGatewayOnRaspberryPi",
+      "p2kbCommunityWirelessProgramming",
+      "p2kbCommunityWs2811Ws2812Ws2812bWs2813Sk6812xNeopixelObject",
+      "p2kbCommunityXbeeRfTransparentAndApiModeDemo"
     ]
   },
   "aliases": {
@@ -11519,11 +11563,143 @@
     "queue": [
       "p2kbAppNoteP2an007DataStructuresNewFacilities"
     ],
+    "quick bytes": [
+      "p2kbCommunity1WireDriverWithDs18b20TemperatureSensorDemo",
+      "p2kbCommunity32ChannelAdcObject",
+      "p2kbCommunity320x240LcdDriverForIli9341ControllerAndXpt2046TouchScreen",
+      "p2kbCommunityArloConversionToP2WithTheUniversalMotorController",
+      "p2kbCommunityBreakoutBoardOptionsForP2",
+      "p2kbCommunityBrushlessDcMotorControlDemo",
+      "p2kbCommunityColorfulTerminalOutputWithAnsiEscapeSequences",
+      "p2kbCommunityDht11Dht22Cm2302Object",
+      "p2kbCommunityDigitalSampleAdcToDacAnalogFrequencyToDac",
+      "p2kbCommunityDs3231RealTimeClockI2cDemo",
+      "p2kbCommunityDviVgaTextDriverDemo",
+      "p2kbCommunityEInkDisplayDemo",
+      "p2kbCommunityFiveButtonsOnOnePin",
+      "p2kbCommunityFloatingPointMath",
+      "p2kbCommunityGoertzelOperationWithUltrasonicTransducers",
+      "p2kbCommunityIOTestUtilityWithLedMatrix",
+      "p2kbCommunityI2cDeviceBusScanner",
+      "p2kbCommunityLedsBeyondTheBasics",
+      "p2kbCommunityMax7219LedDisplaySpiDemo",
+      "p2kbCommunityMultipleSerialPort16Object",
+      "p2kbCommunityMultipleServoControlUpTo64Object",
+      "p2kbCommunityNmeaGpsStringParsing",
+      "p2kbCommunityP2Edge16MbFlashReaderAndExplorerUtility",
+      "p2kbCommunityP2RtcAddOnBoardDemo",
+      "p2kbCommunityP2RtcAddOnWithGpsModule",
+      "p2kbCommunityP2SimpleVideoDriverUsingImagesIntroToUsingVideo2Of3",
+      "p2kbCommunityPcf8574I2cLcdDemo",
+      "p2kbCommunityPingUltrasonicDistanceSensorWithGraphicalDebugDemo",
+      "p2kbCommunityRotaryEncoder",
+      "p2kbCommunitySendEmailFromThePropeller2UsingTheIotGatewayOnRaspberryPi",
+      "p2kbCommunitySimpleAnalogInput",
+      "p2kbCommunitySimpleSoundEngineDemo",
+      "p2kbCommunitySmartPinsTsl235r",
+      "p2kbCommunitySolarPanelMonitoringDemoIntroToUsingVideo3Of3",
+      "p2kbCommunityStartingYourP2ProjectWithASpin2Template",
+      "p2kbCommunityTetris",
+      "p2kbCommunityVideoHardwareCharacterMap",
+      "p2kbCommunityVisualStudio",
+      "p2kbCommunityWebPageControlOfWs2811LedsUsingTheIotGatewayOnRaspberryPi",
+      "p2kbCommunityWirelessProgramming",
+      "p2kbCommunityWs2811Ws2812Ws2812bWs2813Sk6812xNeopixelObject",
+      "p2kbCommunityXbeeRfTransparentAndApiModeDemo"
+    ],
     "quick exponential": [
       "p2kbSpin2OpOpQEXP"
     ],
     "quick logarithm": [
       "p2kbSpin2OpOpQLOG"
+    ],
+    "quick_bytes": [
+      "p2kbCommunity1WireDriverWithDs18b20TemperatureSensorDemo",
+      "p2kbCommunity32ChannelAdcObject",
+      "p2kbCommunity320x240LcdDriverForIli9341ControllerAndXpt2046TouchScreen",
+      "p2kbCommunityArloConversionToP2WithTheUniversalMotorController",
+      "p2kbCommunityBreakoutBoardOptionsForP2",
+      "p2kbCommunityBrushlessDcMotorControlDemo",
+      "p2kbCommunityColorfulTerminalOutputWithAnsiEscapeSequences",
+      "p2kbCommunityDht11Dht22Cm2302Object",
+      "p2kbCommunityDigitalSampleAdcToDacAnalogFrequencyToDac",
+      "p2kbCommunityDs3231RealTimeClockI2cDemo",
+      "p2kbCommunityDviVgaTextDriverDemo",
+      "p2kbCommunityEInkDisplayDemo",
+      "p2kbCommunityFiveButtonsOnOnePin",
+      "p2kbCommunityFloatingPointMath",
+      "p2kbCommunityGoertzelOperationWithUltrasonicTransducers",
+      "p2kbCommunityIOTestUtilityWithLedMatrix",
+      "p2kbCommunityI2cDeviceBusScanner",
+      "p2kbCommunityLedsBeyondTheBasics",
+      "p2kbCommunityMax7219LedDisplaySpiDemo",
+      "p2kbCommunityMultipleSerialPort16Object",
+      "p2kbCommunityMultipleServoControlUpTo64Object",
+      "p2kbCommunityNmeaGpsStringParsing",
+      "p2kbCommunityP2Edge16MbFlashReaderAndExplorerUtility",
+      "p2kbCommunityP2RtcAddOnBoardDemo",
+      "p2kbCommunityP2RtcAddOnWithGpsModule",
+      "p2kbCommunityP2SimpleVideoDriverUsingImagesIntroToUsingVideo2Of3",
+      "p2kbCommunityPcf8574I2cLcdDemo",
+      "p2kbCommunityPingUltrasonicDistanceSensorWithGraphicalDebugDemo",
+      "p2kbCommunityRotaryEncoder",
+      "p2kbCommunitySendEmailFromThePropeller2UsingTheIotGatewayOnRaspberryPi",
+      "p2kbCommunitySimpleAnalogInput",
+      "p2kbCommunitySimpleSoundEngineDemo",
+      "p2kbCommunitySmartPinsTsl235r",
+      "p2kbCommunitySolarPanelMonitoringDemoIntroToUsingVideo3Of3",
+      "p2kbCommunityStartingYourP2ProjectWithASpin2Template",
+      "p2kbCommunityTetris",
+      "p2kbCommunityVideoHardwareCharacterMap",
+      "p2kbCommunityVisualStudio",
+      "p2kbCommunityWebPageControlOfWs2811LedsUsingTheIotGatewayOnRaspberryPi",
+      "p2kbCommunityWirelessProgramming",
+      "p2kbCommunityWs2811Ws2812Ws2812bWs2813Sk6812xNeopixelObject",
+      "p2kbCommunityXbeeRfTransparentAndApiModeDemo"
+    ],
+    "quickbytes": [
+      "p2kbCommunity1WireDriverWithDs18b20TemperatureSensorDemo",
+      "p2kbCommunity32ChannelAdcObject",
+      "p2kbCommunity320x240LcdDriverForIli9341ControllerAndXpt2046TouchScreen",
+      "p2kbCommunityArloConversionToP2WithTheUniversalMotorController",
+      "p2kbCommunityBreakoutBoardOptionsForP2",
+      "p2kbCommunityBrushlessDcMotorControlDemo",
+      "p2kbCommunityColorfulTerminalOutputWithAnsiEscapeSequences",
+      "p2kbCommunityDht11Dht22Cm2302Object",
+      "p2kbCommunityDigitalSampleAdcToDacAnalogFrequencyToDac",
+      "p2kbCommunityDs3231RealTimeClockI2cDemo",
+      "p2kbCommunityDviVgaTextDriverDemo",
+      "p2kbCommunityEInkDisplayDemo",
+      "p2kbCommunityFiveButtonsOnOnePin",
+      "p2kbCommunityFloatingPointMath",
+      "p2kbCommunityGoertzelOperationWithUltrasonicTransducers",
+      "p2kbCommunityIOTestUtilityWithLedMatrix",
+      "p2kbCommunityI2cDeviceBusScanner",
+      "p2kbCommunityLedsBeyondTheBasics",
+      "p2kbCommunityMax7219LedDisplaySpiDemo",
+      "p2kbCommunityMultipleSerialPort16Object",
+      "p2kbCommunityMultipleServoControlUpTo64Object",
+      "p2kbCommunityNmeaGpsStringParsing",
+      "p2kbCommunityP2Edge16MbFlashReaderAndExplorerUtility",
+      "p2kbCommunityP2RtcAddOnBoardDemo",
+      "p2kbCommunityP2RtcAddOnWithGpsModule",
+      "p2kbCommunityP2SimpleVideoDriverUsingImagesIntroToUsingVideo2Of3",
+      "p2kbCommunityPcf8574I2cLcdDemo",
+      "p2kbCommunityPingUltrasonicDistanceSensorWithGraphicalDebugDemo",
+      "p2kbCommunityRotaryEncoder",
+      "p2kbCommunitySendEmailFromThePropeller2UsingTheIotGatewayOnRaspberryPi",
+      "p2kbCommunitySimpleAnalogInput",
+      "p2kbCommunitySimpleSoundEngineDemo",
+      "p2kbCommunitySmartPinsTsl235r",
+      "p2kbCommunitySolarPanelMonitoringDemoIntroToUsingVideo3Of3",
+      "p2kbCommunityStartingYourP2ProjectWithASpin2Template",
+      "p2kbCommunityTetris",
+      "p2kbCommunityVideoHardwareCharacterMap",
+      "p2kbCommunityVisualStudio",
+      "p2kbCommunityWebPageControlOfWs2811LedsUsingTheIotGatewayOnRaspberryPi",
+      "p2kbCommunityWirelessProgramming",
+      "p2kbCommunityWs2811Ws2812Ws2812bWs2813Sk6812xNeopixelObject",
+      "p2kbCommunityXbeeRfTransparentAndApiModeDemo"
     ],
     "qvector": [
       "p2kbPasm2Qvector"
@@ -12914,23 +13090,23 @@
   "files": {
     "p2kbAppNoteP2an001SinglePinInstrumentationAdc": {
       "path": "deliverables/ai/P2/application-notes/p2an001-single-pin-instrumentation-adc.yaml",
-      "mtime": 1798250968,
-      "sha256": "6fe2598a42ad1445142ea30fe973c5a5f2e0ccad5a5a800bf7c43ca9e501cb8a"
+      "mtime": 1798322365,
+      "sha256": "4261a5703a4796c0f856d51ab8b0544176f53399ae370eb6ad8ed6c00ed92d9d"
     },
     "p2kbAppNoteP2an002CordicForRealWork": {
       "path": "deliverables/ai/P2/application-notes/p2an002-cordic-for-real-work.yaml",
-      "mtime": 1798250968,
-      "sha256": "e0cda89d7d9382a16096785fb05a7500f617a9c87c71de01ce0d8b9a7c20dc6e"
+      "mtime": 1798322365,
+      "sha256": "8c4d530ee6a8d37d1cd82999ea2036d749b7461cbe3b82b63b85835549d75ab3"
     },
     "p2kbAppNoteP2an003DacAnalogSignalGeneration": {
       "path": "deliverables/ai/P2/application-notes/p2an003-dac-analog-signal-generation.yaml",
-      "mtime": 1798250968,
-      "sha256": "ed862057a2928ad859c932cf893cd5be8fdada434d8c7c89a758e13a814d07b6"
+      "mtime": 1798322365,
+      "sha256": "a98b0a3a3a7732397573a5ca61d1c8b5d131d2196284ad4dbc4c4ccbc64c680e"
     },
     "p2kbAppNoteP2an004FrequencyRotationRcTimingMeasurement": {
       "path": "deliverables/ai/P2/application-notes/p2an004-frequency-rotation-rc-timing-measurement.yaml",
-      "mtime": 1798250968,
-      "sha256": "3d1387b67f02811a55d763dd482b2c04d14a136835bc1cc1faae0049463d1b9d"
+      "mtime": 1798322365,
+      "sha256": "b7a25ef785f374c0f15a00eba53303721923cd99932e2659e9674c1f6cd3ba67"
     },
     "p2kbAppNoteP2an005CooperativeMultitaskingTasks": {
       "path": "deliverables/ai/P2/application-notes/p2an005-cooperative-multitasking-tasks.yaml",
@@ -12984,8 +13160,8 @@
     },
     "p2kbArchClickModuleIntegration": {
       "path": "deliverables/ai/P2/architecture/click_module_integration.yaml",
-      "mtime": 1798250968,
-      "sha256": "418c2577851f0fc9d1532908201581a8da24f2382d3b17cfc71739e72491bf42"
+      "mtime": 1798322365,
+      "sha256": "d4b18091dfcda8480248f0265a5f1ac2b69b9d350d891658c73e9a902c8c95e4"
     },
     "p2kbArchClockSystem": {
       "path": "deliverables/ai/P2/architecture/clock_system.yaml",
@@ -12994,8 +13170,8 @@
     },
     "p2kbArchCog": {
       "path": "deliverables/ai/P2/architecture/cog.yaml",
-      "mtime": 1798250968,
-      "sha256": "7058f5d73883eb3cd27758eaf57177a874f203346c1e7451197cf0c0c3630e7c"
+      "mtime": 1798322365,
+      "sha256": "020d7eb263eb46de46949dd242facf895c9c4fea11d39858c34294d8dfb2a602"
     },
     "p2kbArchCogAttention": {
       "path": "deliverables/ai/P2/architecture/cog_attention.yaml",
@@ -13004,13 +13180,13 @@
     },
     "p2kbArchCogState": {
       "path": "deliverables/ai/P2/architecture/cog_state.yaml",
-      "mtime": 1798250968,
-      "sha256": "455d6f2dfe7b706d520f8a8a9c08b282e1359017b991c60c9b94e96736843bbe"
+      "mtime": 1798322365,
+      "sha256": "d4b94423ab169e63222077834e7e4fb4f0f902f106f5e8e085f20bad571e0509"
     },
     "p2kbArchCordic": {
       "path": "deliverables/ai/P2/architecture/cordic.yaml",
-      "mtime": 1798250968,
-      "sha256": "2ae831d4e6ce820632122170aae9d1edef30e3082155c459c10725c96d099ee6"
+      "mtime": 1798322365,
+      "sha256": "25abf39c50108cb6c31a78bf4f391ec7a8228c0c62de180af42d656e19eac5df"
     },
     "p2kbArchDebugInterrupt": {
       "path": "deliverables/ai/P2/architecture/debug_interrupt.yaml",
@@ -13094,8 +13270,8 @@
     },
     "p2kbArchEventSystem": {
       "path": "deliverables/ai/P2/architecture/event_system.yaml",
-      "mtime": 1798250968,
-      "sha256": "1be6e968dffbac20d8f1a20a9436a511f59b300b83b09cea6dbfa077d4ea4191"
+      "mtime": 1798322365,
+      "sha256": "f5120f518fa07c7cc064502c890ff08d4e547912e105e8fe06b1ed55fb7eeffe"
     },
     "p2kbArchFifo": {
       "path": "deliverables/ai/P2/architecture/fifo.yaml",
@@ -13104,13 +13280,13 @@
     },
     "p2kbArchHub": {
       "path": "deliverables/ai/P2/architecture/hub.yaml",
-      "mtime": 1798250968,
-      "sha256": "a3d53eb0e601a9deadbba7f19ee712ca14d38f1fe2d2469f61855ca10afa0918"
+      "mtime": 1798322365,
+      "sha256": "04ec254efdc2f5f0b3eb693654939e1dd449fc35bb174f8da0a83d8d34f27ea9"
     },
     "p2kbArchInterrupts": {
       "path": "deliverables/ai/P2/architecture/interrupts.yaml",
-      "mtime": 1798250968,
-      "sha256": "2f564d2aac70b348ae479be535f0e76c1b1ebad720dfb4ca196e1f6bcee23e3d"
+      "mtime": 1798322365,
+      "sha256": "b231dee5da27d1bb5b150349361861a5928991d01fc9be44c384f392ea1e8302"
     },
     "p2kbArchIoPinTiming": {
       "path": "deliverables/ai/P2/architecture/io_pin_timing.yaml",
@@ -13124,13 +13300,13 @@
     },
     "p2kbArchLookupRam": {
       "path": "deliverables/ai/P2/architecture/lookup_ram.yaml",
-      "mtime": 1798250968,
-      "sha256": "84dacb82fa62f45e99db7fbd3dd12ba4931d38534b6281d63559d93a5f47af4b"
+      "mtime": 1798322365,
+      "sha256": "01ee4b143e09460d5c556c41948677b655b71820419de807f14173d751d12cf8"
     },
     "p2kbArchMultiResourceManagement": {
       "path": "deliverables/ai/P2/architecture/multi_resource_management.yaml",
-      "mtime": 1798250968,
-      "sha256": "56b6ea4a389bb6a590de4cef62f31e5dedd3bf85e8521cf8fa7f04acbeb8060b"
+      "mtime": 1798322365,
+      "sha256": "709ff3fcaf05a5f6ec91ba0c81bdace4a4c6c1a15a95a2b4bf3d5dc20cbefeb4"
     },
     "p2kbArchP2ArchitectureMentalModel": {
       "path": "deliverables/ai/P2/architecture/p2-architecture-mental-model.yaml",
@@ -13194,8 +13370,8 @@
     },
     "p2kbArchSiliconErrata": {
       "path": "deliverables/ai/P2/architecture/silicon_errata.yaml",
-      "mtime": 1798250968,
-      "sha256": "16c104ca3a8ce76923bea7a52189dd5c10df92004d13d14e009576ff88d9593b"
+      "mtime": 1798322365,
+      "sha256": "9caef68bc0ff2c85f385543cc4d2173e74ad007561185d9ead244a5e6e6e4578"
     },
     "p2kbArchSmartPin00000NormalMode": {
       "path": "deliverables/ai/P2/architecture/smart-pins/smart-pin-00000-normal-mode.yaml",
@@ -13204,18 +13380,18 @@
     },
     "p2kbArchSmartPin00001LongRepositoryOrDacNoise": {
       "path": "deliverables/ai/P2/architecture/smart-pins/smart-pin-00001-long-repository-or-dac-noise.yaml",
-      "mtime": 1798250968,
-      "sha256": "983cc4eba04498d0a58a52fc92bbeafc6347b63a13aa0246b4bbb8f9c6151017"
+      "mtime": 1798322365,
+      "sha256": "dc66c6ba8bd053cdfeb0802a3fdf8c9ff6f90a283d0e1c138167625cb8ad9c9c"
     },
     "p2kbArchSmartPin00010Dac16bitPseudoRandomDither": {
       "path": "deliverables/ai/P2/architecture/smart-pins/smart-pin-00010-dac-16bit-pseudo-random-dither.yaml",
-      "mtime": 1798085836,
-      "sha256": "68eaef27a2fd267d1cd7e8c75315dd7a5e06cfd834e16add5d3f353aaff87ae8"
+      "mtime": 1798322365,
+      "sha256": "2e4382310554a91ac24af0234d50ce1fc11700193393c990079ac8f2c4b3a162"
     },
     "p2kbArchSmartPin00011Dac16bitPwmDither": {
       "path": "deliverables/ai/P2/architecture/smart-pins/smart-pin-00011-dac-16bit-pwm-dither.yaml",
-      "mtime": 1798250968,
-      "sha256": "931e60bbe51e14f844ec536a3ba9e0bc96102ef0d15e2d0b3536e9d2191f3b23"
+      "mtime": 1798322365,
+      "sha256": "773396baefe8595ad47719f0ea1371d1d25101e02752cf43d2169a3bce28202c"
     },
     "p2kbArchSmartPin00100PulseCycleOutput": {
       "path": "deliverables/ai/P2/architecture/smart-pins/smart-pin-00100-pulse-cycle-output.yaml",
@@ -13319,8 +13495,8 @@
     },
     "p2kbArchSmartPin11000AdcInternalClock": {
       "path": "deliverables/ai/P2/architecture/smart-pins/smart-pin-11000-adc-internal-clock.yaml",
-      "mtime": 1798250968,
-      "sha256": "c2bcfdeb2e6e109903bcab88574b91040d4a01ecbe124c05573e5fc709791914"
+      "mtime": 1798322365,
+      "sha256": "e60e1397664a0b3c4fa64ed8168b1e3d777db6370f4000162b6418855ef2eabc"
     },
     "p2kbArchSmartPin11001AdcExternalClock": {
       "path": "deliverables/ai/P2/architecture/smart-pins/smart-pin-11001-adc-external-clock.yaml",
@@ -13334,8 +13510,8 @@
     },
     "p2kbArchSmartPin11011UsbHostDevice": {
       "path": "deliverables/ai/P2/architecture/smart-pins/smart-pin-11011-usb-host-device.yaml",
-      "mtime": 1798250968,
-      "sha256": "61218cc498c5d6a99f6849635a6e4083c8fa320cde9c9397bb4aa5f55f0a69eb"
+      "mtime": 1798322365,
+      "sha256": "aa873c2ca4d9b085dbd797aec2c26dd78ce9b46e079dc0e1693b1085c0118123"
     },
     "p2kbArchSmartPin11100SyncSerialTransmit": {
       "path": "deliverables/ai/P2/architecture/smart-pins/smart-pin-11100-sync-serial-transmit.yaml",
@@ -13369,8 +13545,8 @@
     },
     "p2kbArchSmartPins": {
       "path": "deliverables/ai/P2/architecture/smart_pins.yaml",
-      "mtime": 1798250968,
-      "sha256": "da8d081bf221172d65e8843710ccd914868b109fb08bd7972793eb8fb04cd582"
+      "mtime": 1798322365,
+      "sha256": "e7e565ee1f4d68f93d01df7621261b9e5ec6f5c26ebaf49b50afb6dbcb8e6fa0"
     },
     "p2kbArchStreamerIndex": {
       "path": "deliverables/ai/P2/architecture/streamer/_index.yaml",
@@ -13389,13 +13565,13 @@
     },
     "p2kbArchDdsGoertzel": {
       "path": "deliverables/ai/P2/architecture/streamer/dds-goertzel.yaml",
-      "mtime": 1798250968,
-      "sha256": "ac39a585ac0dd32262bdc45ce40fe21e2bfef5821db5aec8ce7fda8688e3e6e7"
+      "mtime": 1798322365,
+      "sha256": "d8fa1bc82da88ff6fa4160e88114832236f062e0c4c81b9b717f3cc23bbf51ec"
     },
     "p2kbArchModesReference": {
       "path": "deliverables/ai/P2/architecture/streamer/modes-reference.yaml",
-      "mtime": 1798250968,
-      "sha256": "33e7408fe2909adca5c4db01cc341a640e5ab5cc8562f5e608a78b03acded3ab"
+      "mtime": 1798322365,
+      "sha256": "a471cb59eced3bc5eff83dd88e16a671ba5c595956b46cf6059066cab5722067"
     },
     "p2kbArchNcoTiming": {
       "path": "deliverables/ai/P2/architecture/streamer/nco-timing.yaml",
@@ -13404,8 +13580,8 @@
     },
     "p2kbArchOverview": {
       "path": "deliverables/ai/P2/architecture/streamer/overview.yaml",
-      "mtime": 1798250968,
-      "sha256": "3fa394bcabd311a0dc7a1a9fb06d04b8af280af889f8f517744a373ae9144eb5"
+      "mtime": 1798322365,
+      "sha256": "9ab8ae70824efe26d36d0f93f42714ee47c180bd6bb7fce300d376f52f3f1548"
     },
     "p2kbArchPinCapture": {
       "path": "deliverables/ai/P2/architecture/streamer/pin-capture.yaml",
@@ -13414,8 +13590,8 @@
     },
     "p2kbArchPinSelection": {
       "path": "deliverables/ai/P2/architecture/streamer/pin-selection.yaml",
-      "mtime": 1798250968,
-      "sha256": "aac1b0f93351bc1674abb8f3e4bbc3b6b8f84944ffa4224cc16b212cabf690ce"
+      "mtime": 1798322365,
+      "sha256": "7d8aa27d49c2c9784b2dbee3745d14a71d985e33582a62cf4bf798a89999fefc"
     },
     "p2kbArchCompleteSystemRegistersIndex": {
       "path": "deliverables/ai/P2/architecture/system-registers/complete-system-registers-index.yaml",
@@ -13829,18 +14005,18 @@
     },
     "p2kbCommunity4080": {
       "path": "deliverables/ai/P2/community/obex/objects/4080.yaml",
-      "mtime": 1791784230,
-      "sha256": "7aaa26875ae15687071c97097c76d963f0799953ad1f4f34fcd3ab2a5621e2e4"
+      "mtime": 1798322365,
+      "sha256": "2cf001fc4e7a0e9a1eb4792ba090666b25a5798cb4c0137798092e369d14de9d"
     },
     "p2kbCommunity4087": {
       "path": "deliverables/ai/P2/community/obex/objects/4087.yaml",
-      "mtime": 1791784230,
-      "sha256": "92f1a9b21a0934305bc683d8d9bbe8dd91ba7e1b00cf372026a707c6d50d7b1e"
+      "mtime": 1798322365,
+      "sha256": "f99679e8f55186781f15cb439e446ab17b6be22c766b7d89d65c456fe781bce1"
     },
     "p2kbCommunity4162": {
       "path": "deliverables/ai/P2/community/obex/objects/4162.yaml",
-      "mtime": 1791784230,
-      "sha256": "420409e098ab7462d69e20505a95811e2e12ec3cf80d62f977be924f43f90779"
+      "mtime": 1798322365,
+      "sha256": "867a61fbe3ff09c9621db86f0c932676f497807de482676067e560d39bc686d7"
     },
     "p2kbCommunity4198": {
       "path": "deliverables/ai/P2/community/obex/objects/4198.yaml",
@@ -14334,23 +14510,23 @@
     },
     "p2kbGuideSpin2GettingStarted": {
       "path": "deliverables/ai/P2/guides/spin2-getting-started.yaml",
-      "mtime": 1798250968,
-      "sha256": "74f428dc79704b5b73426150da9f8e1e7a2de8902a3aa066c6ec22d39aa6483e"
+      "mtime": 1798322365,
+      "sha256": "e0591f9cb58b9bea8f7808e93d0c83e0ad0bea563dea093c7f93b60f5cd6d1c7"
     },
     "p2kbHwAddonAvBreakoutAddonAvBreakout": {
       "path": "deliverables/ai/P2/hardware/addon-av-breakout.yaml",
-      "mtime": 1798250968,
-      "sha256": "c0eea37659c679353364dbf3ba00afff00f23cf8f486934dca64e26c265965a4"
+      "mtime": 1798322365,
+      "sha256": "7fa2d3778115cba0f050389c867cea7ab0ca09b7fa872d525bfde5182e12ff9d"
     },
     "p2kbHwAddonClickAdapterAddonClickAdapter": {
       "path": "deliverables/ai/P2/hardware/addon-click-adapter.yaml",
-      "mtime": 1798250968,
-      "sha256": "bda0b9bfcdd71a2a6b30e3eaaf0f9ce5a2f5f47f4bd0021f72c02e66e629049a"
+      "mtime": 1798322365,
+      "sha256": "618c6f28816304094905bb0c28744f5611c83eb2e97dea2e368fda9c6adc89bd"
     },
     "p2kbHwAddonControlBoardAddonControlBoard": {
       "path": "deliverables/ai/P2/hardware/addon-control-board.yaml",
-      "mtime": 1798250968,
-      "sha256": "1b5c85aa14db21f91a8191fdabe9088bf3a416de0769d099e774b2c1c705751f"
+      "mtime": 1798322365,
+      "sha256": "66f894d24e72d886ece33192212b85f63eacc1c1a571e000fd8ac2b080262b1d"
     },
     "p2kbHwAddonDigitalVideoOutAddonDigitalVideoOut": {
       "path": "deliverables/ai/P2/hardware/addon-digital-video-out.yaml",
@@ -14359,28 +14535,28 @@
     },
     "p2kbHwAddonGoertzelTouchAddonGoertzelTouch": {
       "path": "deliverables/ai/P2/hardware/addon-goertzel-touch.yaml",
-      "mtime": 1798250968,
-      "sha256": "9267dfe41c2ec3c32abe546dcca5c3729f8427919637facb34efc4b0db0e701e"
+      "mtime": 1798322365,
+      "sha256": "697ad81b68e68f888afa730f5761f3f306a0b54d5696f0c4f20a21d437050fe7"
     },
     "p2kbHwAddonHdAudioAddonHdAudio": {
       "path": "deliverables/ai/P2/hardware/addon-hd-audio.yaml",
-      "mtime": 1798250968,
-      "sha256": "fbb0fa6b200c467d4057780bf19faaabe7dd0911ab184f6bd4ca9696041c3a8d"
+      "mtime": 1798322365,
+      "sha256": "7debed9ea011ca6d6b750a0eebc3a887f0052f931dfa660f8103ca6769bce22c"
     },
     "p2kbHwAddonHyperramHyperflashAddonHyperramHyperflash": {
       "path": "deliverables/ai/P2/hardware/addon-hyperram-hyperflash.yaml",
-      "mtime": 1798250968,
-      "sha256": "f0716fc52ca3b21025b1b68ab30d79f4d2af4efb5358b0ddddc992f4cb0bf735"
+      "mtime": 1798322365,
+      "sha256": "030114a476dbb404134fb23ab43ed58b35d62a241063f78413e2d9657889db08"
     },
     "p2kbHwAddonLedMatrixAddonLedMatrix": {
       "path": "deliverables/ai/P2/hardware/addon-led-matrix.yaml",
-      "mtime": 1798250968,
-      "sha256": "8d11c8b45b8aae2c45f74f3c32e7f411295e5b81229a3684d4af3de4f6b20e20"
+      "mtime": 1798322365,
+      "sha256": "788542961615d53fec4e80c13f3fffa12bf1477907bf139202d1730c3c284e45"
     },
     "p2kbHwAddonMicrosdAddonMicrosd": {
       "path": "deliverables/ai/P2/hardware/addon-microsd.yaml",
-      "mtime": 1798250968,
-      "sha256": "f3e89477224e0a192f06c7c7bd8f9cf4197ce46aa32d576dc1d4d03438674eec"
+      "mtime": 1798322365,
+      "sha256": "b4dbb9e3b675af0ca9ad7595c71bc57b7c7d4685afa9ebf7d526c903e84a4b5c"
     },
     "p2kbHwAddonMiniPrototypingAddonMiniPrototyping": {
       "path": "deliverables/ai/P2/hardware/addon-mini-prototyping.yaml",
@@ -14389,58 +14565,58 @@
     },
     "p2kbHwAddonMotorDriverAddonMotorDriver": {
       "path": "deliverables/ai/P2/hardware/addon-motor-driver.yaml",
-      "mtime": 1798250968,
-      "sha256": "3f5fb9169fef871037e6ebdabe0b0e624d8ce120b1acaf9c205e0a4451e57a22"
+      "mtime": 1798322365,
+      "sha256": "dacd15cb86f367593985ab8041ec584e1eadf82ae6890edafa15623404c1733a"
     },
     "p2kbHwAddonRtcAddonRtc": {
       "path": "deliverables/ai/P2/hardware/addon-rtc.yaml",
-      "mtime": 1798250968,
-      "sha256": "d72fa5872ee1a8f3195565bfaa9a307a2f811431160de0686ea007f4d4e3d5c8"
+      "mtime": 1798322365,
+      "sha256": "4f013efcf9460e74cded72e2c0757753d277629fab9e1b6495e8292651d8cec5"
     },
     "p2kbHwAddonSerialDeviceAddonSerialDevice": {
       "path": "deliverables/ai/P2/hardware/addon-serial-device.yaml",
-      "mtime": 1798250968,
-      "sha256": "54dbc9390554dc8c4d8576e3cb15aff2a3b2f185cec11a3ad0720e664055b0e5"
+      "mtime": 1798322365,
+      "sha256": "1ea7748bcf0a26008e2aff11294f5a9ac1cdf9daa0e387e3be962d7ac1820112"
     },
     "p2kbHwAddonSerialHostAddonSerialHost": {
       "path": "deliverables/ai/P2/hardware/addon-serial-host.yaml",
-      "mtime": 1798250968,
-      "sha256": "9dfe12f3e02169947ff8e8d272756cf86f87943f0a607eda3ff7848c86ebf2f4"
+      "mtime": 1798322365,
+      "sha256": "f8640352bd0f8b43c4f2eda4009a22db8fdac27db5f61ea0cb66723433db8bb2"
     },
     "p2kbHwAddonWxAdapterAddonWxAdapter": {
       "path": "deliverables/ai/P2/hardware/addon-wx-adapter.yaml",
-      "mtime": 1798250968,
-      "sha256": "bf2ec778f0c50b10afaba227d84b34870e8c212610017ebdeb25753baa0f5d41"
+      "mtime": 1798322365,
+      "sha256": "966c3e657552646f3561072a87629571210fe01a43db29e7e15ffec5592b06cc"
     },
     "p2kbHwAddonWxWifiAddonWxWifi": {
       "path": "deliverables/ai/P2/hardware/addon-wx-wifi.yaml",
-      "mtime": 1798250968,
-      "sha256": "3e83281fa9f40587c0728556374fb63d66a67d5881455e0a79af26e9fd8696ba"
+      "mtime": 1798322365,
+      "sha256": "767c3cf26ce4a58bb004d51eb421eebf8d43f1c3c27beb2b932e0012ba49c468"
     },
     "p2kbHwEdge32mbModuleEdge32mbModule": {
       "path": "deliverables/ai/P2/hardware/edge-32mb-module.yaml",
-      "mtime": 1798250968,
-      "sha256": "e49406c3d542ccf7a7397412924e4a402f20541daf53560c2e98b0f817678dfc"
+      "mtime": 1798322365,
+      "sha256": "3ab1fd17bed4515be2016c4d708fb7e94c077e67f128efac9fe913b70e97adc9"
     },
     "p2kbHwEdgeBreadboardCarrierEdgeBreadboardCarrier": {
       "path": "deliverables/ai/P2/hardware/edge-breadboard-carrier.yaml",
-      "mtime": 1798250968,
-      "sha256": "73a0ed93d260d34ac3f467ad633e9cfe76ea323be1b6e0d70e122e5cc6d9d8cd"
+      "mtime": 1798322365,
+      "sha256": "ec4e7456672aebe7f8459f78087283e45540b6019fe51a5c7ca10370777f6f1c"
     },
     "p2kbHwEdgeMiniBreakoutEdgeMiniBreakout": {
       "path": "deliverables/ai/P2/hardware/edge-mini-breakout.yaml",
-      "mtime": 1798250968,
-      "sha256": "21758237a564162a62b10adeb4b68c68601474d07b2cf1022b027d59930b6258"
+      "mtime": 1798322365,
+      "sha256": "98a9a2f1e7067d4fc33daa155c6b430b0fa85b455fdd850f3534f3cd7de15739"
     },
     "p2kbHwEdgeStandardBreakoutEdgeStandardBreakout": {
       "path": "deliverables/ai/P2/hardware/edge-standard-breakout.yaml",
-      "mtime": 1798250968,
-      "sha256": "3d0f8053006a45da2e69612322977dd3258d7b0892e541bc46fee8d2be09c5aa"
+      "mtime": 1798322365,
+      "sha256": "f30950151a3902f3a50653ddd23e67dc48c46c2fc903df4a7ba6c34922a2b3a2"
     },
     "p2kbHwEdgeStandardModuleEdgeStandardModule": {
       "path": "deliverables/ai/P2/hardware/edge-standard-module.yaml",
-      "mtime": 1798250968,
-      "sha256": "34c8e0065a5244a2f027acde5e11c59586a978cbdda1a7da7dff8066289d92ff"
+      "mtime": 1798322365,
+      "sha256": "f1c191dbbd5e39fec9c4dd802bbc90080a4f57d934a250ac4fa93b8b4c7fcbcd"
     },
     "p2kbHwHardwareCompatibilityMatrixHardwareCompatibilityMatrix": {
       "path": "deliverables/ai/P2/hardware/hardware-compatibility-matrix.yaml",
@@ -14449,28 +14625,28 @@
     },
     "p2kbHwHub75AdapterHub75Adapter": {
       "path": "deliverables/ai/P2/hardware/hub75_adapter.yaml",
-      "mtime": 1798250968,
-      "sha256": "2e71aebca2e92621ee2a47c4b108099096b4d2186ef007be7e9414be3ad85d88"
+      "mtime": 1798322365,
+      "sha256": "52d1e2c9efce707847b503b71918bff6fb02ebb863377c4595bc7d77c6a30e5c"
     },
     "p2kbHwP1RomFontCharacterSetP1RomFontCharacterSet": {
       "path": "deliverables/ai/P2/hardware/p1_rom_font_character_set.yaml",
-      "mtime": 1798250968,
-      "sha256": "add527cb978ece8cb1849b9271ad0337ea4de40959f28e99572ce21177d93869"
+      "mtime": 1798322365,
+      "sha256": "5fc9d9405c19283831b57107598d85cbe10ab743bacde85538125b1994385040"
     },
     "p2kbHwP2EvalBoardP2EvalBoard": {
       "path": "deliverables/ai/P2/hardware/p2-eval-board.yaml",
-      "mtime": 1798250968,
-      "sha256": "454b1a75942d5a5d73073f934856eb06680a02f84913155101167660c390238e"
+      "mtime": 1798322365,
+      "sha256": "d43a41268a18d54a725dad897be96c7d13bd3a6845a860f8ca0d21cef7a16f2c"
     },
     "p2kbHwP2HardwareFeatureComparisonP2HardwareFeatureComparison": {
       "path": "deliverables/ai/P2/hardware/p2-hardware-feature-comparison.yaml",
-      "mtime": 1798250968,
-      "sha256": "fab59f234b72a42d89864bfb1d28607f00514ba0ca5dcd3166a2de0b713f4774"
+      "mtime": 1798322365,
+      "sha256": "734e63b8b0acdaa0d3eed620c745d4161347959dfaa06f070e6680617b2e294e"
     },
     "p2kbHwP2HardwareSelectionGuideP2HardwareSelectionGuide": {
       "path": "deliverables/ai/P2/hardware/p2-hardware-selection-guide.yaml",
-      "mtime": 1798250968,
-      "sha256": "b25b7321e02a77f75b237512cb5b2fbd09eed654519a75864fd844ac99062bd0"
+      "mtime": 1798322365,
+      "sha256": "1c2724e3a7b0358a1481ed0a567ba644fad5474d90c326f64c0e7aad4276b60d"
     },
     "p2kbHwP2PackageMechanicalP2PackageMechanical": {
       "path": "deliverables/ai/P2/hardware/p2-package-mechanical.yaml",
@@ -14479,8 +14655,8 @@
     },
     "p2kbHwProgrammingPropPlugProgrammingPropPlug": {
       "path": "deliverables/ai/P2/hardware/programming-prop-plug.yaml",
-      "mtime": 1798250968,
-      "sha256": "38ebc7c8f7cd1bd175d518ef243df4014a0856d2de0459a5dcb6d5946c984d42"
+      "mtime": 1798322365,
+      "sha256": "eee928bdf50ac11fb0e74b05645bffa80763573df46958c514a34f4321910003"
     },
     "p2kbLanguageCaseSensitivity": {
       "path": "deliverables/ai/P2/language/fundamentals/case-sensitivity.yaml",
@@ -14564,18 +14740,18 @@
     },
     "p2kbPasm2Allowi": {
       "path": "deliverables/ai/P2/language/pasm2/allowi.yaml",
-      "mtime": 1798250968,
-      "sha256": "ff0c14e18a70486bfd3a5c5683acf492987f2f08b6c7aee713da1a6286b86acd"
+      "mtime": 1798322365,
+      "sha256": "0105f2eaab25848a1a34234567e23103f8e9398725d4a69662860f31228e5bde"
     },
     "p2kbPasm2Altb": {
       "path": "deliverables/ai/P2/language/pasm2/altb.yaml",
-      "mtime": 1798250968,
-      "sha256": "ef6477a39c309f5756be77df1eb54ae915980abb34e7f371e3fc0a5bf8f4a441"
+      "mtime": 1798322365,
+      "sha256": "698b581a3c39a65d8526205754c78fdc7e21c987d85e83765504a36cf357a84d"
     },
     "p2kbPasm2Altd": {
       "path": "deliverables/ai/P2/language/pasm2/altd.yaml",
-      "mtime": 1798250968,
-      "sha256": "114973ccd96594b89e2c23a2033644ce35a8e74d139a48f5e4110faf4c839295"
+      "mtime": 1798322365,
+      "sha256": "dfb1bb720f8487d18cb6f97039c183af9e97ccf77565c2ae59319f5522dba2d9"
     },
     "p2kbPasm2Altgb": {
       "path": "deliverables/ai/P2/language/pasm2/altgb.yaml",
@@ -14594,18 +14770,18 @@
     },
     "p2kbPasm2Alti": {
       "path": "deliverables/ai/P2/language/pasm2/alti.yaml",
-      "mtime": 1798250968,
-      "sha256": "a3bb4c2c60cea31eec1dc8b8386f2f3ef36071551feb98bb3c22035593237737"
+      "mtime": 1798322365,
+      "sha256": "87d50d2352cb88f677ff2e549e0565c7bd79e147fa44a8a91e1c98aa30d010a8"
     },
     "p2kbPasm2Altr": {
       "path": "deliverables/ai/P2/language/pasm2/altr.yaml",
-      "mtime": 1798250968,
-      "sha256": "5a9e222c8191e9efe7f564023131d211f0fdbf9542ef973de04bb547ed887409"
+      "mtime": 1798322365,
+      "sha256": "08b71b9477eaac7a86d48ee1bb3ba615f9d702809d63e7a1e15a820f194a4b32"
     },
     "p2kbPasm2Alts": {
       "path": "deliverables/ai/P2/language/pasm2/alts.yaml",
-      "mtime": 1798250968,
-      "sha256": "525dfe16387f2292f752b81299bbd4e4238388a1a035e0bec59302cb5d77f0d0"
+      "mtime": 1798322365,
+      "sha256": "0459b3f24a731d9d12758e19e0374837a2fba16577cd13bcfbe694c6c37142df"
     },
     "p2kbPasm2Altsb": {
       "path": "deliverables/ai/P2/language/pasm2/altsb.yaml",
@@ -14639,13 +14815,13 @@
     },
     "p2kbPasm2Augd": {
       "path": "deliverables/ai/P2/language/pasm2/augd.yaml",
-      "mtime": 1798250968,
-      "sha256": "59904be851e1ac3902f13efb1fca9daa4c693299b771d75a93669901cea888cc"
+      "mtime": 1798322365,
+      "sha256": "5b67e2593cdea0b60451f1d69c054008dc11e07d98721a6be0cc4babcfb9e888"
     },
     "p2kbPasm2Augs": {
       "path": "deliverables/ai/P2/language/pasm2/augs.yaml",
-      "mtime": 1798250968,
-      "sha256": "1a82646c5e8d0c4145eef35d533e920abb38c0320c82774f360bbcd380331964"
+      "mtime": 1798322365,
+      "sha256": "fe4f18b7dbbcceed7a9a220729c7af35e17cd8227f94c5c7e62031cebdc413f4"
     },
     "p2kbPasm2Bitc": {
       "path": "deliverables/ai/P2/language/pasm2/bitc.yaml",
@@ -14714,23 +14890,23 @@
     },
     "p2kbPasm2Call": {
       "path": "deliverables/ai/P2/language/pasm2/call.yaml",
-      "mtime": 1798250968,
-      "sha256": "9269a36dec76036eb3b7e7542d487a05aadfc5ade44edf7e4bef844578dc9329"
+      "mtime": 1798322365,
+      "sha256": "bc478a93369b8b771ff62eaa5ec09a16d9ae39270b6e18be1ccc41d83f0a0190"
     },
     "p2kbPasm2Calla": {
       "path": "deliverables/ai/P2/language/pasm2/calla.yaml",
-      "mtime": 1798250968,
-      "sha256": "45940ba97e3a5231d851a7e3856102a25c99e4f7d2f579db2c3f74c71a85bcab"
+      "mtime": 1798322365,
+      "sha256": "340e5291d97f3a623f09aaa80d321ed65eeb69cbb28b6fe7dcd5b12b329332b8"
     },
     "p2kbPasm2Callb": {
       "path": "deliverables/ai/P2/language/pasm2/callb.yaml",
-      "mtime": 1798250968,
-      "sha256": "52f0dab267d27dd7fc600152cb9925672b72d9778c42bb58b1007b0f4a3095c4"
+      "mtime": 1798322365,
+      "sha256": "984046e7e627d455d51764fbe184d310cca18ddd6a682014e3e35614d11fe3df"
     },
     "p2kbPasm2Calld": {
       "path": "deliverables/ai/P2/language/pasm2/calld.yaml",
-      "mtime": 1798085836,
-      "sha256": "d5b66865e0cf29165c83ed074a985f36905b05cb99496996bf3a55a4f4ed179a"
+      "mtime": 1798322365,
+      "sha256": "4040d6ea355032a64f48b22979c8b7ffdff8465af7c04c431ec1a56c20d93992"
     },
     "p2kbPasm2Callpa": {
       "path": "deliverables/ai/P2/language/pasm2/callpa.yaml",
@@ -14819,13 +14995,13 @@
     },
     "p2kbPasm2BranchAddressing": {
       "path": "deliverables/ai/P2/language/pasm2/concepts/branch_addressing.yaml",
-      "mtime": 1798250968,
-      "sha256": "6bab2ab1b34400956c9ce98871cd752da9df4708c8abc41811a8f43d17f43100"
+      "mtime": 1798322365,
+      "sha256": "16f6210787f7ed58e209ac80005f79419ed3b5e1ee175fae7bad44e17ad67a71"
     },
     "p2kbPasm2CogHubExecution": {
       "path": "deliverables/ai/P2/language/pasm2/concepts/cog_hub_execution.yaml",
-      "mtime": 1798250968,
-      "sha256": "9930544d6242d301d37d5c2c3b0ab0bf361b1ad7ae48b4dce5b7cdc4db45e28d"
+      "mtime": 1798322365,
+      "sha256": "8515ecf50bf45462e27cfea25fb1aba061ded29b0302f0ebd7a4ccea63c5de80"
     },
     "p2kbPasm2ConditionalExecution": {
       "path": "deliverables/ai/P2/language/pasm2/concepts/conditional_execution.yaml",
@@ -14839,13 +15015,13 @@
     },
     "p2kbPasm2EventInterruptConfig": {
       "path": "deliverables/ai/P2/language/pasm2/concepts/event_interrupt_config.yaml",
-      "mtime": 1798250968,
-      "sha256": "cb99ee31d24eec073cee0fc087fba0ecb9399078eed0c04f5d8e92401c55b4f1"
+      "mtime": 1798322365,
+      "sha256": "d6b307fde25256c5536a4e2aadbdbc6a3db0b5d57470615b68de045b2146e2d5"
     },
     "p2kbPasm2ExecutionModes": {
       "path": "deliverables/ai/P2/language/pasm2/concepts/execution_modes.yaml",
-      "mtime": 1798250968,
-      "sha256": "260b43fc7e51d481f8d7e11a60529a1634997e349bdc57435d01f9b1d5dd7349"
+      "mtime": 1798322365,
+      "sha256": "3b999bee578bbde85c726287055fa274fad632e81ae5c9dff6b1135503579731"
     },
     "p2kbPasm2InstructionEncodingKey": {
       "path": "deliverables/ai/P2/language/pasm2/concepts/instruction_encoding_key.yaml",
@@ -14879,8 +15055,8 @@
     },
     "p2kbPasm2RepInstruction": {
       "path": "deliverables/ai/P2/language/pasm2/concepts/rep_instruction.yaml",
-      "mtime": 1798250968,
-      "sha256": "09846ae55ade15988a5738021a730a9105f8712d5596294f2a895b06054db1bb"
+      "mtime": 1798322365,
+      "sha256": "4c1901d01f155489fd0ed348bf3d7de959c38456137bcb8618497f957630c12e"
     },
     "p2kbPasm2SetqBlockOps": {
       "path": "deliverables/ai/P2/language/pasm2/concepts/setq_block_ops.yaml",
@@ -15004,43 +15180,43 @@
     },
     "p2kbPasm2Drvc": {
       "path": "deliverables/ai/P2/language/pasm2/drvc.yaml",
-      "mtime": 1798250968,
-      "sha256": "053fc04318da42b37c6a928770cdabf02bc567df9c67f43e1e4071f2d068471a"
+      "mtime": 1798322365,
+      "sha256": "56ef1eff2628ac0213fbf5113ad986b87e0cd690d3d681654843895705d6ff9d"
     },
     "p2kbPasm2Drvh": {
       "path": "deliverables/ai/P2/language/pasm2/drvh.yaml",
-      "mtime": 1798250968,
-      "sha256": "a3ede5e0c4dc39f7b076be08caac64d78dc90c2f0586ad13658463d389197f99"
+      "mtime": 1798322365,
+      "sha256": "7620eced8549f77a4e618b8cc58508e3ee9892bec2cadae41aa1d200da35e242"
     },
     "p2kbPasm2Drvl": {
       "path": "deliverables/ai/P2/language/pasm2/drvl.yaml",
-      "mtime": 1798250968,
-      "sha256": "fb4a22dd6c68c49571411dd257381b4ffa0e57449079046de20de0549487fc69"
+      "mtime": 1798322365,
+      "sha256": "3750a747b454f830ac85c10187bf85162a0f59090f41cbaf84dfd453892d961c"
     },
     "p2kbPasm2Drvnc": {
       "path": "deliverables/ai/P2/language/pasm2/drvnc.yaml",
-      "mtime": 1798250968,
-      "sha256": "815afd1ff2504f47a1d3f0685aecf8d93ddd6245ed0bc537dcf8c0fedce47e8f"
+      "mtime": 1798322365,
+      "sha256": "4d4a906c3f6ee1eff25d3ae8acffc1311274c879989850b8d2fa009edddca131"
     },
     "p2kbPasm2Drvnot": {
       "path": "deliverables/ai/P2/language/pasm2/drvnot.yaml",
-      "mtime": 1798250968,
-      "sha256": "0906658f007e43398b1067db53a0792c41bb54258f8c430577e93233a63c782c"
+      "mtime": 1798322365,
+      "sha256": "43f9606198c14b8fc4a6286497133185782f6d35dcb6940f3af98d293e69f297"
     },
     "p2kbPasm2Drvnz": {
       "path": "deliverables/ai/P2/language/pasm2/drvnz.yaml",
-      "mtime": 1798250968,
-      "sha256": "de159b8ad45e882c5854ebacbdcd5bd38392977913a2606fbb549428d04bc9ed"
+      "mtime": 1798322365,
+      "sha256": "4bcd742eb2566a017a21b835143f63132013487135aa59d5f4373da9a5e0cc75"
     },
     "p2kbPasm2Drvrnd": {
       "path": "deliverables/ai/P2/language/pasm2/drvrnd.yaml",
-      "mtime": 1798250968,
-      "sha256": "3194eb6260d8a3d727ed6c4576ef93db4b9d510574a6224cecf47ffe6de15ffa"
+      "mtime": 1798322365,
+      "sha256": "7c35ab9bfe921f9baf6ef197fb4beff7746f6df7f97c9c35f2717bda58c9462f"
     },
     "p2kbPasm2Drvz": {
       "path": "deliverables/ai/P2/language/pasm2/drvz.yaml",
-      "mtime": 1798250968,
-      "sha256": "f4a7754ad1db66fcdc775c84df11c74221caf046dccb590fb77e0864b09f94a4"
+      "mtime": 1798322365,
+      "sha256": "8146f5ebbda9bb97e1394359a939335e06f55e5140166c8ad938f4b44fcf32b4"
     },
     "p2kbPasm2Encod": {
       "path": "deliverables/ai/P2/language/pasm2/encod.yaml",
@@ -15089,43 +15265,43 @@
     },
     "p2kbPasm2Fltc": {
       "path": "deliverables/ai/P2/language/pasm2/fltc.yaml",
-      "mtime": 1798250968,
-      "sha256": "7e4d06c029ea05e85cb3dd69bf868e87237fc9bee8bfcd929c811787bdf19d70"
+      "mtime": 1798322365,
+      "sha256": "d75df1addb69a56646e5383a137219fe43286c960be73baf30c1bf8a26fda3a6"
     },
     "p2kbPasm2Flth": {
       "path": "deliverables/ai/P2/language/pasm2/flth.yaml",
-      "mtime": 1798250968,
-      "sha256": "0eae413f72d8a0f95418893843be00ad3c7b63da14ddc80a13aafbfa73c49e6d"
+      "mtime": 1798322365,
+      "sha256": "9f615880e0199a5c69ec6e69b7299376c1c4960bcbac6b9345b716912bc9c469"
     },
     "p2kbPasm2Fltl": {
       "path": "deliverables/ai/P2/language/pasm2/fltl.yaml",
-      "mtime": 1798250968,
-      "sha256": "f4bc4c0319072cd5637cadfcd0268e5e3c82ae4d4db9ae2db9490963ca76732d"
+      "mtime": 1798322365,
+      "sha256": "6bbbd916744868f2b9baa19268d0767d95c42e8d0ed903b75ae87b584267e49d"
     },
     "p2kbPasm2Fltnc": {
       "path": "deliverables/ai/P2/language/pasm2/fltnc.yaml",
-      "mtime": 1798250968,
-      "sha256": "20141a40104cf5c32fdd8e8f9322d3b98bb7a86b993e854b4152b36706f7e706"
+      "mtime": 1798322365,
+      "sha256": "5b32b7a8a7c9cd6bdf8d0db85d74abeb79575f5bb879203d148111a65b798bc2"
     },
     "p2kbPasm2Fltnot": {
       "path": "deliverables/ai/P2/language/pasm2/fltnot.yaml",
-      "mtime": 1798250968,
-      "sha256": "c662ced420f9513665afc2a1c7cefea31fe12a77c1e40cab63a7f291abe8298d"
+      "mtime": 1798322365,
+      "sha256": "35e47be43da235d33aad90fb8d6d66ad48d99ab4dae0e3efda515139ad8c93a7"
     },
     "p2kbPasm2Fltnz": {
       "path": "deliverables/ai/P2/language/pasm2/fltnz.yaml",
-      "mtime": 1798250968,
-      "sha256": "6400406a18a6fa6ebc839579a696007a41d4ef604a779845d482647122f32a86"
+      "mtime": 1798322365,
+      "sha256": "9cf8f1104e4edc45af41a1d69a758f86b133828a71221d1f3c1420b63788bbd4"
     },
     "p2kbPasm2Fltrnd": {
       "path": "deliverables/ai/P2/language/pasm2/fltrnd.yaml",
-      "mtime": 1798250968,
-      "sha256": "85e2cdd3ccdb3e96d0be4f951b27f4f5d51568e19356417c935fcc36d8fe1822"
+      "mtime": 1798322365,
+      "sha256": "7321788dcac4450b71c3763e2c068e8883616b8113a41102854eddf864c09aac"
     },
     "p2kbPasm2Fltz": {
       "path": "deliverables/ai/P2/language/pasm2/fltz.yaml",
-      "mtime": 1798250968,
-      "sha256": "61ba3dd123a382644f71ce491b0d203f15907b60429804f208d738ced47c967d"
+      "mtime": 1798322365,
+      "sha256": "1b7571c562a04baa5ec0e48f5c5e08a7a18aeb2a2073845c34cdf606b4c49643"
     },
     "p2kbPasm2Fvar": {
       "path": "deliverables/ai/P2/language/pasm2/fvar.yaml",
@@ -15224,8 +15400,8 @@
     },
     "p2kbPasm2Hubexec": {
       "path": "deliverables/ai/P2/language/pasm2/hubexec.yaml",
-      "mtime": 1798250968,
-      "sha256": "5395967285ba93a9dc277911550f3ea4a7637b91749d8f54ede98181fb0048cc"
+      "mtime": 1798322365,
+      "sha256": "633276dd0098f14135cbd1e57cd8a7e47886248d7838ce13d9cb229637e2dae8"
     },
     "p2kbPasm2Hubset": {
       "path": "deliverables/ai/P2/language/pasm2/hubset.yaml",
@@ -15329,13 +15505,13 @@
     },
     "p2kbPasm2Jmp": {
       "path": "deliverables/ai/P2/language/pasm2/jmp.yaml",
-      "mtime": 1798250968,
-      "sha256": "ca2daf6bcd53754506b40aef4224c465a2ccd00a9b3e6a597d15dc2c3a431d36"
+      "mtime": 1798322365,
+      "sha256": "c094d63561cd82eb80019733b4a2affd467b928fdeb4583d554bc14bdd04350b"
     },
     "p2kbPasm2Jmprel": {
       "path": "deliverables/ai/P2/language/pasm2/jmprel.yaml",
-      "mtime": 1798250968,
-      "sha256": "1c283255479e05e9c562e9456c4c1f357ba18144038a9167fcae2f1664d63966"
+      "mtime": 1798322365,
+      "sha256": "eb68846eae6738593b08026be94c8717dc0514251919597874754fd3aa232795"
     },
     "p2kbPasm2Jnatn": {
       "path": "deliverables/ai/P2/language/pasm2/jnatn.yaml",
@@ -15619,18 +15795,18 @@
     },
     "p2kbPasm2Nixint1": {
       "path": "deliverables/ai/P2/language/pasm2/nixint1.yaml",
-      "mtime": 1794267485,
-      "sha256": "463f8362b7cc77189abca3d42403bb412ccefa67eae3311773718055ae8b8da5"
+      "mtime": 1798322365,
+      "sha256": "d3960efe0aafecae0f47e8220671b4e2e846bb1cf3794eb31a302eb8091a5058"
     },
     "p2kbPasm2Nixint2": {
       "path": "deliverables/ai/P2/language/pasm2/nixint2.yaml",
-      "mtime": 1794267485,
-      "sha256": "d5875a0312f3edef9b4b941af657c1bfdd3f99c28f19c7226d03fe4bce6db804"
+      "mtime": 1798322365,
+      "sha256": "a0d7decc8d1dea1cb7d1e57e07ca286d679e30d9ff03a68ddfb20617c4d5d13d"
     },
     "p2kbPasm2Nixint3": {
       "path": "deliverables/ai/P2/language/pasm2/nixint3.yaml",
-      "mtime": 1794267485,
-      "sha256": "131b0d06071aca5d2f05857d14016409db3048b20eb8607183ad03e56139ff07"
+      "mtime": 1798322365,
+      "sha256": "9bf313e30a56a5bf1db2b035c014154b25c805371c1c3865c696264f811f5e5c"
     },
     "p2kbPasm2Nop": {
       "path": "deliverables/ai/P2/language/pasm2/nop.yaml",
@@ -15864,8 +16040,8 @@
     },
     "p2kbPasm2Qrotate": {
       "path": "deliverables/ai/P2/language/pasm2/qrotate.yaml",
-      "mtime": 1798250968,
-      "sha256": "767c1dd69dea97600284634ec4c5341f681ead5ccdf562333b11ad8d492e5eab"
+      "mtime": 1798322365,
+      "sha256": "13e4f4fac434eb612607e53f8ed7e76b627a081a049e443d743b3c82903de099"
     },
     "p2kbPasm2Qsqrt": {
       "path": "deliverables/ai/P2/language/pasm2/qsqrt.yaml",
@@ -15874,8 +16050,8 @@
     },
     "p2kbPasm2Qvector": {
       "path": "deliverables/ai/P2/language/pasm2/qvector.yaml",
-      "mtime": 1798250968,
-      "sha256": "580c8cbc64b853be681c24a80e8ff1d98424d2dd6c0350723be1def681dfe305"
+      "mtime": 1798322365,
+      "sha256": "f141b7ab13db3318a9685389483802b2a849efb6a84bbea77b4fafb86cbc5b4d"
     },
     "p2kbPasm2Rcl": {
       "path": "deliverables/ai/P2/language/pasm2/rcl.yaml",
@@ -15934,8 +16110,8 @@
     },
     "p2kbPasm2Rep": {
       "path": "deliverables/ai/P2/language/pasm2/rep.yaml",
-      "mtime": 1798250968,
-      "sha256": "a578086875a9db536816e7e7c2acb9efc0d33b2675a9ef5cb0b7203cfc9d54f1"
+      "mtime": 1798322365,
+      "sha256": "da8ccd9ae6a669f81d77012c1fbaac42f3484f70933d7af8ac82db82e0eb8526"
     },
     "p2kbPasm2Res": {
       "path": "deliverables/ai/P2/language/pasm2/res.yaml",
@@ -15969,8 +16145,8 @@
     },
     "p2kbPasm2Reta": {
       "path": "deliverables/ai/P2/language/pasm2/reta.yaml",
-      "mtime": 1798250968,
-      "sha256": "0211af0a9b5d0069c9c9909218c0abfde1bd24cdf238659290540de2b26e5c10"
+      "mtime": 1798322365,
+      "sha256": "ca1fdffe36fdbf1ad5fc874a548c3d30c9f7249f9cf82160c1ad23c86ca45ecd"
     },
     "p2kbPasm2Retb": {
       "path": "deliverables/ai/P2/language/pasm2/retb.yaml",
@@ -16129,23 +16305,23 @@
     },
     "p2kbPasm2Setint1": {
       "path": "deliverables/ai/P2/language/pasm2/setint1.yaml",
-      "mtime": 1798250968,
-      "sha256": "a1a3ee15bc1b13b2ff42390851721c74304b2c18916f349945972a0e6e1fd755"
+      "mtime": 1798322365,
+      "sha256": "6d211cf8a108bdeb8aa639afe3af72c2fc76bfd16e14f2c5aaf439a12856d434"
     },
     "p2kbPasm2Setint2": {
       "path": "deliverables/ai/P2/language/pasm2/setint2.yaml",
-      "mtime": 1798250968,
-      "sha256": "65be1e125bd92750eaedb951f7e03972ff7137ae673e2062eacb6179e040dc5f"
+      "mtime": 1798322365,
+      "sha256": "cee52ef091fda78fcfb93cda5269c34203918da293c49f96f6e2c861ea8c73b1"
     },
     "p2kbPasm2Setint3": {
       "path": "deliverables/ai/P2/language/pasm2/setint3.yaml",
-      "mtime": 1798250968,
-      "sha256": "a9dde54fa329de5bc8fea6e5d925e3be5acc4e22a4fe0863f71d4d967b8388b1"
+      "mtime": 1798322365,
+      "sha256": "0186109ad5bb0c60f59b0eb8b32fad2afff58549b4e64c9ca52f119aa26b4303"
     },
     "p2kbPasm2Setluts": {
       "path": "deliverables/ai/P2/language/pasm2/setluts.yaml",
-      "mtime": 1798250968,
-      "sha256": "3cbb5caefdabd1bc2d892d6e36705a4409ce022e4724e3885367d06a9fb648a2"
+      "mtime": 1798322365,
+      "sha256": "994f313daf661b31f6c011d09a97442c188067a132d12570c2748d9dc9c7c3b4"
     },
     "p2kbPasm2Setnib": {
       "path": "deliverables/ai/P2/language/pasm2/setnib.yaml",
@@ -16194,8 +16370,8 @@
     },
     "p2kbPasm2Setse1": {
       "path": "deliverables/ai/P2/language/pasm2/setse1.yaml",
-      "mtime": 1798250968,
-      "sha256": "6dd987b79e4c4e4e8a0a2d86b3b40c03d5aa8f510d4d94fb4b6a6c11eb796b56"
+      "mtime": 1798322365,
+      "sha256": "5f93ab7f7fb0b732c99dc62fd7c3cca75fc61a3c2ba0e7f2a087575e33a3d655"
     },
     "p2kbPasm2Setse2": {
       "path": "deliverables/ai/P2/language/pasm2/setse2.yaml",
@@ -16204,8 +16380,8 @@
     },
     "p2kbPasm2Setse3": {
       "path": "deliverables/ai/P2/language/pasm2/setse3.yaml",
-      "mtime": 1798250968,
-      "sha256": "11463ec272e8a09356cc699e589de5babe8ecca55a99a701f14c19eb1c669be0"
+      "mtime": 1798322365,
+      "sha256": "f3d0941de0c0575617548d2f4a7805b25c58f9a9b46fb9e082f5645fd4e710a4"
     },
     "p2kbPasm2Setse4": {
       "path": "deliverables/ai/P2/language/pasm2/setse4.yaml",
@@ -16254,8 +16430,8 @@
     },
     "p2kbPasm2Skipf": {
       "path": "deliverables/ai/P2/language/pasm2/skipf.yaml",
-      "mtime": 1798250968,
-      "sha256": "b9c593509177e1a5120763801bdec51d40e786baa45644ed213f9b77ed67b29b"
+      "mtime": 1798322365,
+      "sha256": "1dc7c6e591c7141ffcba45448f80d5b41ffc4522b032d7aeedec445b9486f729"
     },
     "p2kbPasm2Pasm2SpecialRegisters": {
       "path": "deliverables/ai/P2/language/pasm2/special-registers.yaml",
@@ -16274,8 +16450,8 @@
     },
     "p2kbPasm2Stalli": {
       "path": "deliverables/ai/P2/language/pasm2/stalli.yaml",
-      "mtime": 1798250968,
-      "sha256": "3356a9a6710c3a1aa89ceb1d2c7d7e8a2c1587c0ca92e13d16c82b1d4a4183b6"
+      "mtime": 1798322365,
+      "sha256": "301a960fe3c5c6690e46e4e0e22c89aed212db4d8174a3f130cce1d73f2ac21b"
     },
     "p2kbPasm2Sub": {
       "path": "deliverables/ai/P2/language/pasm2/sub.yaml",
@@ -16394,13 +16570,13 @@
     },
     "p2kbPasm2Trgint2": {
       "path": "deliverables/ai/P2/language/pasm2/trgint2.yaml",
-      "mtime": 1798250968,
-      "sha256": "047dac6c204162c54316486b9b8f23d608cae745dc799a87001557a8c9cd31fc"
+      "mtime": 1798322365,
+      "sha256": "802ceab6045f0037a7ef192d49bb28646d119e7d08b564e93bc3682d8e090688"
     },
     "p2kbPasm2Trgint3": {
       "path": "deliverables/ai/P2/language/pasm2/trgint3.yaml",
-      "mtime": 1798250968,
-      "sha256": "5c96941b5321d9765bf72755305f43e42f17bbdb7d85bb31d4d1e0958badade6"
+      "mtime": 1798322365,
+      "sha256": "be1e19f21612ec4e455f00fbd9bc82632a7bf4e210eca755fca838aeb9b573fc"
     },
     "p2kbPasm2True": {
       "path": "deliverables/ai/P2/language/pasm2/true.yaml",
@@ -16464,8 +16640,8 @@
     },
     "p2kbPasm2Waitx": {
       "path": "deliverables/ai/P2/language/pasm2/waitx.yaml",
-      "mtime": 1798250968,
-      "sha256": "057ea4c9cbb7eb0b7f6caea9fc44c698a090ff5b9203d19aed41737ad50e0ebb"
+      "mtime": 1798322365,
+      "sha256": "20851e18ca0c1f08b5c230a4430a06e3585f853dd7ad261f068064d3aacf87e0"
     },
     "p2kbPasm2Waitxfi": {
       "path": "deliverables/ai/P2/language/pasm2/waitxfi.yaml",
@@ -16679,18 +16855,18 @@
     },
     "p2kbSpin2BasicIo": {
       "path": "deliverables/ai/P2/language/spin2/concepts/basic-io.yaml",
-      "mtime": 1798250968,
-      "sha256": "106a185b17e8f288c2a69cdd2adcc7e9f0d999993a19fe12191304ea5edd5efa"
+      "mtime": 1798322365,
+      "sha256": "d20976c47f200712ec0f6193b0eb2b96b8b060b77a7315ef629f28558fb624ca"
     },
     "p2kbSpin2CordicSolver": {
       "path": "deliverables/ai/P2/language/spin2/concepts/cordic_solver.yaml",
-      "mtime": 1798250968,
-      "sha256": "176338f9608a9d7eaee893147e686474973618dcde405ab89aa0b7dcbbf04a0a"
+      "mtime": 1798322365,
+      "sha256": "242393007b04fda48490903333db7d299c81f90a208afb27fd8999b9f23425c2"
     },
     "p2kbSpin2FloatingPoint": {
       "path": "deliverables/ai/P2/language/spin2/concepts/floating_point.yaml",
-      "mtime": 1798250968,
-      "sha256": "e9bad706fa7682259f15b0fbee51653d2df8a96805aee408760c017c9a5dc046"
+      "mtime": 1798322365,
+      "sha256": "6988b7d0666ee7f91531834461f0c151e605c44dbadd34e56ff7d736b9b0f617"
     },
     "p2kbSpin2InlinePasm2": {
       "path": "deliverables/ai/P2/language/spin2/concepts/inline_pasm2.yaml",
@@ -17029,8 +17205,8 @@
     },
     "p2kbSpin2KwCON": {
       "path": "deliverables/ai/P2/language/spin2/keywords/CON.yaml",
-      "mtime": 1798250968,
-      "sha256": "0a07a69bb851680eecade32c8fdbf77eed2222b7b6fa94d04b3b4b91dccc308a"
+      "mtime": 1798322365,
+      "sha256": "0d8f083e9046c475d8ee9c59948230b9d7d76bdf71db66a86f740e097c78e9f5"
     },
     "p2kbSpin2KwDAT": {
       "path": "deliverables/ai/P2/language/spin2/keywords/DAT.yaml",
@@ -17294,8 +17470,8 @@
     },
     "p2kbSpin2Getcrc": {
       "path": "deliverables/ai/P2/language/spin2/methods/getcrc.yaml",
-      "mtime": 1798250968,
-      "sha256": "e2e2529dff6e7af2b01b45b6e2841b6244c57b28ec8b878bb86e4f2c9cd4838a"
+      "mtime": 1798322365,
+      "sha256": "05c90de0a1d1d1f2babc843906b8a07474bd6af63db03329e77b05412d3c365b"
     },
     "p2kbSpin2Getct": {
       "path": "deliverables/ai/P2/language/spin2/methods/getct.yaml",
@@ -17429,8 +17605,8 @@
     },
     "p2kbSpin2Nan": {
       "path": "deliverables/ai/P2/language/spin2/methods/nan.yaml",
-      "mtime": 1798250968,
-      "sha256": "e4ea6bc3d93010d17565d3ba55ce2d2733275f331b8456be146bf7524837f5cb"
+      "mtime": 1798322365,
+      "sha256": "74137f3915c7932e2b950e48ca697175ca48e3c33a3a9f5ee291813b43728b91"
     },
     "p2kbSpin2Offsetof": {
       "path": "deliverables/ai/P2/language/spin2/methods/offsetof.yaml",
@@ -17534,8 +17710,8 @@
     },
     "p2kbSpin2Rotxy": {
       "path": "deliverables/ai/P2/language/spin2/methods/rotxy.yaml",
-      "mtime": 1798250968,
-      "sha256": "b7ffdd2e3067e210f0c149dd27dcdcdf6332c7660f9dce207722f563b97ff441"
+      "mtime": 1798322365,
+      "sha256": "425d8e8ea71aa6d16347f2e3db9d94c7ee6c2a598a04078d62995892bbd63597"
     },
     "p2kbSpin2Round": {
       "path": "deliverables/ai/P2/language/spin2/methods/round.yaml",
@@ -17674,8 +17850,8 @@
     },
     "p2kbSpin2Wrpin": {
       "path": "deliverables/ai/P2/language/spin2/methods/wrpin.yaml",
-      "mtime": 1798250968,
-      "sha256": "e13509705dd25af103e20147d3b339f2b3deb5d0599f3560f488f93f2d143e94"
+      "mtime": 1798322365,
+      "sha256": "06973c95d997bb2b8ac848cce9102e2424c4d32fabefe2266c1618a999ea3ff9"
     },
     "p2kbSpin2Wxpin": {
       "path": "deliverables/ai/P2/language/spin2/methods/wxpin.yaml",
@@ -17684,13 +17860,13 @@
     },
     "p2kbSpin2Wypin": {
       "path": "deliverables/ai/P2/language/spin2/methods/wypin.yaml",
-      "mtime": 1798250968,
-      "sha256": "e0e40d01719f443d7ab1764f9331990b7b90fda55b317cffae6615ac41a2fb70"
+      "mtime": 1798322365,
+      "sha256": "8a70b3f335dc397164c195fdc4a97984e375a244ca27e3d6ff90e8b5a4dcf8ec"
     },
     "p2kbSpin2Xypol": {
       "path": "deliverables/ai/P2/language/spin2/methods/xypol.yaml",
-      "mtime": 1798250968,
-      "sha256": "69b431702e6ffd590eb3fb89371d0f85b5554b21d8108d6d41541c66f6953fce"
+      "mtime": 1798322365,
+      "sha256": "830bee351dadd20c2b23377abab18f79200b2df8f983af68c0f1440ed579e8b0"
     },
     "p2kbSpin2OpFIELD": {
       "path": "deliverables/ai/P2/language/spin2/operators/FIELD.yaml",
@@ -18599,8 +18775,8 @@
     },
     "p2kbSpin2StreamerSymbols": {
       "path": "deliverables/ai/P2/language/spin2/symbols/streamer-symbols.yaml",
-      "mtime": 1798250968,
-      "sha256": "5c97cb6792a0aa9da72668124b06b0dfc2ec38395908d9c61ae13af7b0252b62"
+      "mtime": 1798322365,
+      "sha256": "778c5bb781c43d9eef113767f8deb7baa54821e0ae57d892a0fc35c428c81220"
     },
     "p2kbSpin2VarClkfreq": {
       "path": "deliverables/ai/P2/language/spin2/system-variables/clkfreq.yaml",
