@@ -1,0 +1,1911 @@
+'' =============================================================================
+''
+''   File....... test-bv-44-rep-and-branches.spin2
+''   Purpose.... REP and hub branches on SILICON, three arms, no pins: the order in which instructions run when a
+''               SKIPF pattern reaches into a REP block (arm R); whether CALL, RET, CALLA, RETA or DJNZ inside a REP
+''               block ends the REP (arm B); whether a hub branch costs one more clock when its target is not
+''               long-aligned, on every hub slice and at every start phase (arm T).
+''   Authors.... Iron Sheep Productions, LLC
+''   E-mail..... stephen@ironsheep.biz
+''   Started.... Dec 2026
+''   Updated.... Dec 2026
+''
+'' =============================================================================
+
+{ WHY THIS TEST EXISTS
+
+  Each arm asks one question that the documents leave open, or that an accepted entry covers for some forms only.
+  The instructions under test, by arm:
+    R  SKIPF pattern; REP #2,#4 or REP #3,#4; twelve one-instruction slots: which slots run, in which order?
+    B  REP #4,#5 over a block that holds CALL #, RET, CALLA #, RETA, a taken DJNZ or an untaken DJNZ: does the
+       block run once, or five times?
+    T  From hub code: JMP #, CALL #, RET, a taken DJNZ and JMP D to a target 0, 1, 2 or 3 bytes past a long: does the
+       branch take one clock more than to the long itself?
+  The concern, per row (each row's "why" column): a loop body that calls a routine or uses a skip pattern runs the
+  wrong number of times if this is guessed (R and B, VO-J-222); timed hub code is told to align every branch target
+  (T, VO-J-223).  Each arm measures; none predicts.  A value no source states is printed and never gated on.
+
+  REGISTERS  (each versioned in this repository)
+    VO-J-222, VO-J-223
+              engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md
+              (:278, :279): arms R and B answer VO-J-222 (1) and (2), arm T answers VO-J-223
+    G-058, G-059   engineering/ingestion/KNOWLEDGE-GAPS.md
+    EF-122, EF-129, EF-146, EF-151, EF-163, EF-164, EF-166, EF-174, EF-198
+              engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md: accepted
+              entries a leg, control or bound rests on (named per arm)
+    Documents: SD = engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt; CSV = engineering/ingestion/
+              sources/p2-instructions-csv/P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv (cited by file line).
+
+  POSSIBLE OUTCOMES AND WHAT EACH MEANS  (each arm prints its own VERDICT lines; arms are independent)
+    a named reading    the outcome, as pre-registered in the arm's block below; it settles that question for this
+                       board and this program.
+    NONE / OTHER       no pre-registered outcome fits: the whole order, or every clock count, is printed and is the
+                       finding.
+    INCONCLUSIVE       the runs differ: the printed raw values are the evidence for a redesigned arm.
+    NO VERDICT         a leg or control failed: the rig, not the chip, is in question; nothing is concluded.
+    DID-NOT-END        a REP did not finish.  The engine left by its CT1 interrupt, or cog 0 stopped it and read its
+                       LUT.  The trial counts as fitting no model (arm R) or as OTHER (arm B).  The letters printed
+                       are what LUT 0 to 23 held at the stop: after more than 512 letters that is the last lap over
+                       the LUT, which begins with whatever slot the moment of the stop left there.  The start of the
+                       order is lost, so two such trials count as the same reading whatever letters they show.
+    READING            printed beside the verdicts and never gated: what a cancelled WRLUT #letter,PTRB++ does to
+                       PTRB (arm R), and the EARLY set (arm T).
+    LOG TAIL LOST      the line "--- end of report: N lines above ---" is missing or cut short in the log, or N
+                       differs from the report lines logged above it (counted from the "=== BV-44" title line on;
+                       the loader's own "Cog0  INIT" lines come before it): no line of this run is trusted; run again.
+
+  LEGS (Stephen, 2026-12-02: every bench test has a positive and a negative leg)
+    Every arm runs a POSITIVE leg (the effect is known present and the rig must see it) and a NEGATIVE leg (the
+    effect is known absent and the rig must report it absent).  A failed leg or rig check makes the verdict NO VERDICT
+    for its own arm in its own memory (cog or hub) in arms R and B, and for its own branch form in arm T.  One leg is
+    shared: the way out of an endless REP gates arms R and B in its memory.  A failed rig check names its trial.
+
+  ARMS, OUTCOMES AND LEGS  (outcomes pre-registered; + = positive leg; - = negative leg)
+
+  R  VO-J-222 (1).  Engine es in cog 1, cog code and hub code.  Bit 0 of the pattern meets the REP and is 0.  After
+     the REP come twelve slots A..L, each one instruction, WRLUT #letter,PTRB++, so each writes its own letter at the
+     next LUT long: the LUT holds the ORDER, and the counts follow from it.  Each pattern runs before REP #2,#4
+     (block A B) and REP #3,#4 (block A B C); the slots after the block are the tail.  No source says whether a
+     cancelled slot still steps PTRB (EF-174 lists forms inside REP or SKIP as not tested).  PTRB only moves up, so
+     the letters stand in their order either way: orders are compared by their letters, and a LUT long that PTRB
+     stepped over without a letter is printed as "." and counted.
+     MODELS, fixed before the run (the row's three, and one extra):
+       EXECUTED    a 1 bit steps the PC over one instruction, also across a loop-back (it then steps on from A); REP
+                   counts the instructions that run (SD:785, :856, :885).
+       ADDRESSES   REP counts addresses: every slot met on every pass uses one bit and runs only if it is 0.
+       ENDS-AT-REP the pattern is gone at the REP: every slot runs.
+       extra: LOOP-TO-A   as EXECUTED, but a loop-back always lands on A and the bits of its step are used up.  It is
+                   no outcome of the row: whether it fits is printed as a sub-reading beside the verdict.
+     PREDICTED ORDERS  (the first three differ from each other on every line)
+       pattern block  EXECUTED               ADDRESSES              ENDS-AT-REP            LOOP-TO-A (extra)
+       $148    A B    ABBCBDABCDEFGHIJKL     ABBAACDEFGHIJKL        ABABABABCDEFGHIJKL     ABABACABCDEFGHIJKL
+       $148    A B C  ABDACEABCABCDEFGHIJKL  ABABACABCDEFGHIJKL     ABCABCABCABCDEFGHIJKL  ABDACEABCABCDEFGHIJKL
+       $2AA    A B    BDBDBCABCDEFGHIJKL     BBBBDEFGHIJKL          ABABABABCDEFGHIJKL     BDACABABCDEFGHIJKL
+       $2AA    A B C  BDFBDEABCABCDEFGHIJKL  BACBABCDEFGHIJKL       ABCABCABCABCDEFGHIJKL  BDFACDABCABCDEFGHIJKL
+       $04C    A B    ADACABABCDEFGHIJKL     ABAABCDEFGHIJKL        ABABABABCDEFGHIJKL     ADACABABCDEFGHIJKL
+       $04C    A B C  ADEBCDABCABCDEFGHIJKL  AABABCABCDEFGHIJKL     ABCABCABCABCDEFGHIJKL  ADEABCABCABCDEFGHIJKL
+       $018    A B    ABCDABABCDEFGHIJKL     ABABABCDEFGHIJKL       ABABABABCDEFGHIJKL     ABABABABCDEFGHIJKL
+       $018    A B C  ABEABCABCABCDEFGHIJKL  ABBCABCABCDEFGHIJKL    ABCABCABCABCDEFGHIJKL  ABEABCABCABCDEFGHIJKL
+       $0F0    A B    ABAFABABCDEFGHIJKL     ABABCDEFGHIJKL         ABABABABCDEFGHIJKL     ABAFABABCDEFGHIJKL
+       $0F0    A B C  ABCEFGABCABCDEFGHIJKL  ABCBCABCDEFGHIJKL      ABCABCABCABCDEFGHIJKL  ABCABCABCABCDEFGHIJKL
+       outcomes  per memory: EXECUTED / ADDRESSES / ENDS-AT-REP (that model gives the whole order in all ten cases of
+                 all three runs) / NONE-OF-THE-THREE (every order printed; which models fit which block printed) /
+                 INCONCLUSIVE (a case's order differs between runs).
+                 In hub code SKIPF is documented to act as SKIP (SD:856, EF-122, EF-166), and SKIP to use one bit per
+                 instruction met (SD:780, :883, EF-164): that is the ADDRESSES order.  It is not gated.
+       + leg     SKIP $148 before REP #2,#4: the order ABBAACDEFGHIJKL, so A 3, B 2, C 1 (EF-164's counts; order by
+                 SD:780, :789, :883).  The rig sees a pattern reach into a REP.
+       - legs    no skip instruction: REP #2,#4 gives four whole passes of A B, REP #3,#4 four of A B C (SD:757), a
+                 letter at every step of PTRB, since nothing is cancelled.
+       reading   per memory, from the + leg's trial, never gated: PTRB at a cancelled WRLUT STAYS (ABBAACDEFGHIJKL,
+                 no gap) / STEPS (AB.BA.A.CDEFGHIJKL, one gap for each of the three cancelled) / OTHER / NOT READ
+                 (the + leg's own order or a rig check failed).
+       control   the instruction words at the skip and REP slots, read back by the engine, are the ones asked for.
+       not excluded: patterns other than these five; a pattern with bit 0 = 1; REP of one instruction; other counts;
+                 LUT execution; EXECF; a call inside the block under a pattern.
+
+  B  VO-J-222 (2).  The same engine.  REP #4,#5 over the block [A][x][B][D], then the tail E F.  A, B, D, E and F are
+     WRLUT as in arm R; x is the instruction asked about, and a taken branch at x lands on D, over B: B missing from
+     the order proves the branch was taken.  The forms:
+       CALL            x = CALL #D: pushes, lands on D, never returns
+       RET             x = RET, to D's address pushed before the REP
+       CALL and RET    x = CALL #s: routine s, outside the block, writes "s" and returns with RET, to B
+       CALLA, RETA, CALLA and RETA    the same three through PTRA's hub stack
+       DJNZ taken      x = DJNZ c,#D with c = 100 before the REP, so it branches on every pass
+       DJNZ untaken    the same x, but [A] is MOV c,#1 instead, so it never branches
+       outcomes  per form and memory: ENDS (one pass: ADEF; AsBDEF for the routines; BDEF for the untaken DJNZ) /
+                 CONTINUES (five passes, in one of two orders: a pass ends at the block's end, so AD or AsBD five
+                 times, then EF; or a pass is any four instructions run, arm R's EXECUTED count, so ADE five times,
+                 then F, and As five times, then BDEF.  For the untaken DJNZ both counts give BD five times, then EF,
+                 so its lines name neither) / OTHER (the order printed).  One order in every run, else INCONCLUSIVE.
+       + legs    x = JMP to the next instruction, EF-163's own case: ABDEF, one pass; x = JMP #D: ADEF (SD:775, any
+                 branch in the block cancels the REP).
+       - leg     x = NOP: ABD five times, then EF (SD:757).
+       control   the word at x and at the routine's return, read back; the routine lies 7 instructions after x, D 2.
+       way out   per run and memory: REP #2,#0, which repeats until something leaves it (SD:759, EF-163), must be
+                 reported DID-NOT-END with only A and B in its order: a REP that does not end would be seen.
+       not excluded: a branch as the block's first or last instruction; a branch out of the block or backward; _RET_;
+                 CALL D; CALLB, RETB, CALLPA, CALLPB, CALLD; LUT execution.
+
+  T  VO-J-223.  Engine et in cog 1.  For each case cog 0 writes two pieces of code into a 32-byte-aligned hub block:
+       source, at the block's start (hub slice 0):  WAITX k; GETCT t0; the branch; two trap instructions
+       target, at block + 128 + 4s + o:             MOV mk,#mark; WAITX tw; GETCT t1; JMP #\ back to cog
+     s = 0..7 is the target's hub slice, o = 0..3 its byte offset past the long.  dt = t1 - t0 = the branch + 6 (MOV
+     2, WAITX #0 2, the GETCT pair 2), so a branch of 13..20 clocks (CSV:341, :343, :426, :427, :193) reads dt
+     19..26.  p = t0 mod 8 is the start phase, read and not assumed: k runs over 8 values, a hub read fixes the phase
+     before each pass, and the eight passes must give eight different p.
+     Forms: JMP # and CALL # (20-bit relative, in bytes, SD:713-748, so any byte is reached), RET (the target's
+     address pushed), DJNZ taken (9-bit relative, in whole instructions, SD:690: source and target can only be equally
+     offset, so its source stands at o as well), JMP D, and JMP # moved (a JMP # whose source stands at o: DJNZ's
+     geometry).  "JMP # moved" is this rig's addition: it tells the target's offset from the source's.
+     Four sets of 8 passes each: SETTLED k = 40..47 (the verdict; at least 40 clocks after the entry into hub code, so
+     the FIFO is full: 19 stages, SD:3015); TWIN the same with tw = 1; RELEASE k = 48..55, one hub rotation later;
+     EARLY k = 0..7, EF-198's own distance from the entry, a printed sub-reading.  EARLY runs last in each case, and
+     none of its passes is a control: one that fails leaves a cell without a reading and EARLY's class INCOMPLETE.
+     Every comparison is between two passes of the same form, slice and p; only o (or s, or the set) differs.
+       outcomes  per form, over d = dt(o) - dt(0), o = 1..3, 8 slices, 8 phases, 192 cells: NO-COST (all 0) /
+                 COSTS-ONE (all +1) / VARIES (each 0 or +1, both present; the map printed) / OTHER (some other d:
+                 every dt printed).  The same dt in every cell of every run, else INCONCLUSIVE.
+                 Sub-readings, printed only: the cells whose dt(o) equals the next slice's dt(0) (192 = a target that
+                 behaves as one long further on); the EARLY class; the lowest and highest branch cost.
+       + leg     offset 0, the target one long further on (s + 1): dt moves by the slice: +1 in seven of the eight
+                 slices and -7 in one, at every p (SD:2999, the next slice each clock; EF-198's second slot phase).
+                 It is a one-clock change of the branch's own wait, by the path a target's offset would change it.
+       twin      tw = 1 (WAITX, 2 + D clocks, CSV:290): +1 in all 256 cells.
+       - leg     the same target at the same p, one rotation later: 0 in all 256 cells, offset 0's 64 among them.
+       control   per case, read back from hub: the target at its byte and slice, its four words whole; the branch word
+                 decoded back to the target's address; the code at $400 or above; cog 1 free before and stopped after.
+                 Per pass of SETTLED, TWIN and RELEASE: the target's own mark.  Per set of these: eight different p.
+       not excluded: another first instruction at the target; JMP #\ (absolute), CALL D, CALLA, CALLB, RETA, RETB, TJZ
+                 and the other conditional branches; a cog-to-hub branch; a branch with a REP, a skip or an interrupt
+                 pending; a source on another slice; another cog; another clock.
+
+  GATE BASIS AND GOOD-CHIP VALUES  (a value no source states is printed, never gated)
+    gate                     rests on                                 a chip as its sources say reads
+    R + leg SKIP             EF-164; SD:780, :789, :883                ABBAACDEFGHIJKL
+    R - legs                 SD:757                                    ABABABABC..L ; ABCABCABCABCD..L
+    B + legs                 EF-163; SD:775                            ABDEF ; ADEF
+    B - leg                  SD:757                                    ABDABDABDABDABDEF
+    way out                  SD:759; EF-163; EF-146 (LUT kept)         DID-NOT-END; A and B only
+    R, B word controls       the rig's own patches, read back          equal
+    R - legs, B - leg: LUT   EF-174 (WRLUT PTRB++: one LUT long)       a letter at every step, 0 after the last
+    all other orders         letters only: PTRB moves up (EF-174)      the letters above, gaps allowed and printed
+    T + leg                  SD:2999, :3001; EF-198, EF-129            per p: +1 seven times, -7 once
+    T twin                   CSV:290                                   +1 in 256 of 256
+    T - leg                  SD:3001 (a turn every 8 clocks)           0 in 256 of 256
+    T layout, marks, phases  read back; CSV:284 (GETCT)                all right; 8 of 8
+    printed only             models, classes, costs, EARLY, and PTRB   open
+                             at a cancelled WRLUT
+
+  COVERAGE  3 runs in one load.  Arm R: 10 cases x 2 memories per run; arm B: 8 forms x 2 memories; 6 legs and the
+    way-out case x 2 memories.  Arm T: 6 forms x 32 targets x 32 passes per run = 6,144 passes, every one judged or
+    printed.  A class claimed for a case holds in every run of it.
+
+  ARM TABLE  (where each leg, control and class is judged in this file)
+    arm  row            + leg line    - leg line    controls line         classes line
+    R    VO-J-222 (1)   949           943, 946      534, 965, 1005, 1019  682, 698, 1029
+    B    VO-J-222 (2)   953, 956      958           558, 965, 1007, 1021  820, 847, 1032
+    T    VO-J-223       1400, 1403    1406          1200, 1397            1203, 1364, 1474
+    readings, never gated: PTRB at a cancelled WRLUT 908, 1024; EARLY 1354, 1478
+    engines: es 1651 (way out 1705), ed 1760, the patched words 1779, et 1812 (way out 1843), es's hub copy 1864
+
+  RIG  (BARE BOARD -- NO PIN IS USED, NOTHING ATTACHED)
+    No pin instruction anywhere; P62/P63 are the debugger's.  Locks: none.  Every engine runs in cog 1, started by
+    COGINIT, writes its results and a done flag last, then stops itself.  An engine's way out is INT1 on CT1, 1 ms
+    after its start; inside a REP that does not end an interrupt is ignored (SD:775), so there the way out is from
+    outside: cog 0 waits 10 ms, stops cog 1, and starts a reader in it that copies the LUT (kept, EF-146) to hub.
+    Cog 0 stops only cog 1, and only after its limit.  No engine contains a debug().
+
+  DEBUGGER (EF-057)
+    DEBUG_COGS = %0000_0001.  Every printed line is built in a hub buffer and sent by the ONE debug() record in
+    ln_out().  Compile with pnut-ts -d.
+
+  HOW TO RUN
+    1. USB serial connected (DEBUG on P62/P63).  Compile: pnut-ts -d test-bv-44-rep-and-branches.spin2
+    2. Load to RAM with DEBUG after a reset (the campaign's bench runner, pnut-term-ts -r, naming the PropPlug).
+    3. Expected run time: about 3 s (an estimate).  The program ends by printing the last VERDICT line, then "--- end
+       of report: N lines above ---", then after 100 ms "=== END ===" as its last line; it then idles.  Hang limit
+       60 s: no "=== END ===" within 60 s = a hang.  With every engine timing out it still ends, in under 30 s.
+    4. Clock: _clkfreq = 200_000_000 from the board's 20 MHz crystal.  Every reading is an order or a clock count.
+    5. Pins: NONE.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq          = 200_000_000
+  DEBUG_COGS        = %0000_0001        ' the debugger in cog 0 only: no engine takes a debug interrupt
+
+  RUNS              = 3                 ' runs of every arm
+  ENG_COG           = 1                 ' every engine runs here
+  ENGINE_DONE       = 1
+  POLL_US           = 10                ' cog 0's poll step while waiting
+  ENG_WAIT_MS       = 10                ' cog 0 waits this long for an engine's done flag
+  FREE_WAIT_MS      = 10                ' wait for a started cog to stop itself
+  END_WAIT_MS       = 100               ' pause before the last line
+  WAY_OUT           = 200_000           ' clocks from an engine's start to its CT1 interrupt (1 ms)
+  EV_CT1            = 1                 ' interrupt source: CT-passed-CT1 (SD:2277)
+  HUB_CODE          = $400              ' the first hub address that runs as hub code (SD:341)
+  MEMS              = 2                 ' 0 cog, 1 hub
+  RIG_COG           = 1                 ' rigFail: cog 1 was not free, did not stop itself, or its LUT was not read
+  RIG_END           = 2                 ' rigFail: a LUT long past the last step of PTRB is filled
+  RIG_WORD          = 4                 ' rigFail: a word read back is not the one patched
+
+CON ' ---- Arms R and B: the engine's block, the order, the cases ----
+  #0, EB_DONE, EB_GO, EB_LAND, EB_PAT, EB_CNT, EB_STK, EB_TR, EB_A1, EB_A2, {
+}   EB_N, EB_DP, EB_C, EB_HNG, EB_W1, EB_W2, EB_LONGS
+  TR_LONGS          = 64                ' LUT longs cleared before and read after a trial
+  ORD_BYTES         = TR_LONGS + 1      ' an order as a string
+  HANG_SHOW         = 24                ' letters shown of a REP that did not end
+  STK_LONGS         = 32                ' CALLA's hub stack; it starts in the middle
+  STK_DEEP          = 8                 ' the hardware stack's levels (SD:166)
+  #0, HOW_SELF, HOW_INT, HOW_STOP, HOW_LOST     ' how a trial ended
+  R_PATS            = 5
+  R_REPS            = 2                 ' REP #2,#4 and REP #3,#4
+  R_MODELS          = 4                 ' the row's three and the extra
+  #0, RM_EXEC, RM_ADDR, RM_ENDS, RM_LOOPA
+  R_CASES           = R_PATS * R_REPS
+  SKIP_PAT          = $148              ' the + leg's pattern (EF-164)
+  B_FORMS           = 8
+  #0, BF_CALL, BF_RET, BF_CALLS, BF_CALLA, BF_RETA, BF_CALLAS, BF_DJT, BF_DJU
+  B_TAKEN           = 100               ' DJNZ's count before the REP
+  D_DIST            = 2                 ' instructions from x to D
+  S_DIST            = 7                 ' instructions from x to the routine
+  T_ORDERS          = MEMS * (R_CASES + B_FORMS)
+  #0, BC_ENDS, BC_CONT, BC_COUNT, BC_OTHER
+  #0, ARM_R, ARM_B, RB_ARMS             ' legs and rig checks are kept per arm and memory
+  #0, PS_STAYS, PS_STEPS, PS_OTHER, PS_NONE     ' the reading of PTRB at a cancelled WRLUT
+  #0, CA_SITE, CA_RREP, CA_BREP, CA_X, CA_D, CA_RET
+
+CON ' ---- Arm T: the hub block, the sets, the cases ----
+  #0, TB_DONE, TB_SRC, TB_TGT, TB_IN, TB_OUT, TB_SYNC, TB_HNG, TB_LONGS
+  T_ALIGN           = 32                ' bytes in one round of the eight slices
+  T_TG_OFF          = 128               ' the targets' offset: past the 76 bytes the FIFO reads ahead of the source
+  T_AREA            = 192               ' bytes written per case
+  #0, TS_SETTLED, TS_TWIN, TS_RELEASE, TS_EARLY
+  T_SETS            = 4
+  T_PHASES          = 8
+  T_SLICES          = 8
+  T_OFFS            = 4
+  T_PASSES          = T_SETS * T_PHASES
+  T_CELLS           = T_OFFS * T_SLICES * T_PHASES      ' 256: one form in one set
+  T_QCELLS          = (T_OFFS - 1) * T_SLICES * T_PHASES        ' 192: the cells with o = 1..3
+  T_FORMS           = 6
+  #0, TF_JMP, TF_CALL, TF_RET, TF_DJNZ, TF_JMPD, TF_JMPM
+  T_K0              = 40                ' SETTLED's first WAITX count
+  T_BR              = 8                 ' the branch's offset in the source
+  T_FELL            = $0EE              ' the mark of a branch that fell through
+  T_MARK            = $100              ' a target's mark: T_MARK | s << 2 | o
+  T_NONE            = $FF               ' a cell with no reading
+  T_REST            = 6                 ' dt less the branch: MOV 2, WAITX #0 2, the GETCT pair 2
+  A20               = $F_FFFF           ' the 20-bit address field
+  R_BIT             = $10_0000          ' R = 1: relative (SD:711)
+  #0, TC_NONE, TC_ONE, TC_VARIES, TC_OTHER, TC_HOLES
+  MIXED             = 99                ' the runs differ
+
+CON ' ---- Report Parameters ----
+  LINE_MAX          = 480
+  DEC_TOP           = 1_000_000_000
+  DEC_DIGITS        = 10
+  DEC_BASE          = 10
+  HEX_DIGITS        = 8
+  HEX_BITS          = 4
+  HEX_GROUP         = 4
+  HEX_LETTERS       = 10
+
+VAR ' ---- Blocks, Records & Report State ----
+  long rigFail                          ' the rig checks this trial failed (RIG_*), 0 when none
+  long eblk[EB_LONGS]                   ' arms R, B: the engine's block
+  long eTr[TR_LONGS]                    ' arms R, B: the LUT order copied to hub
+  long eStk[STK_LONGS]                  ' arms R, B: CALLA's hub stack
+  long nBlank                           ' arms R, B: LUT longs PTRB stepped over that hold no letter, this trial
+  long bLeg[RB_ARMS * MEMS]             ' arms R, B: every leg and rig check of an arm in a memory held in every run
+  long nRig[RB_ARMS * MEMS]             ' arms R, B: trials with a failed rig check, per arm and memory
+  long pStep[MEMS]                      ' arm R: the reading of PTRB at a cancelled WRLUT, over runs
+  long rFit[MEMS * R_REPS]              ' arm R: the models that fit so far (bit m), per memory and block
+  long rHung[MEMS]                      ' arm R: trials that did not end, per memory
+  long oDiff[T_ORDERS]                  ' arms R, B: a case's order differs between runs
+  long bCls[MEMS * B_FORMS]             ' arm B: class per memory and form
+  long bHung[MEMS * B_FORMS]            ' arm B: trials that did not end, per memory and form
+  long tblk[TB_LONGS]                   ' arm T: the engine's block
+  long tIn[T_PASSES * 2]                ' arm T: k and tw per pass
+  long tOut[T_PASSES * 3]               ' arm T: t0, t1 and the mark per pass
+  long tBuf[(T_AREA + T_ALIGN) / 4]     ' arm T: holds the 32-byte-aligned block
+  long tBase                            ' arm T: that block
+  long tSync                            ' arm T: the hub long whose read fixes the phase
+  long tCls[T_FORMS]                    ' arm T: class per form over runs
+  long tEarly[T_FORMS]                  ' arm T: EARLY's class per form over runs
+  long tLeg[T_FORMS]                    ' arm T: every leg and control of a form held in every run
+  long tDiff[T_FORMS]                   ' arm T: cells whose dt differs from run 1's
+  long tN0, tN1, tNx, tNext             ' arm T: one class's counts: d = 0, +1, other; equal to the next slice
+  long tMiss                            ' arm T: one class's cells with no d, a reading being absent
+  long tWord                            ' arm T: the last case's branch word, read back from hub
+  long linePos
+  long lineCount                        ' report lines sent so far (the closing line states it)
+  byte dtv[T_SETS * T_FORMS * T_CELLS]  ' arm T: dt per set, form, offset, slice and phase, this run
+  byte dt1[T_FORMS * T_CELLS]           ' arm T: SETTLED's dt in run 1
+  byte tStr[ORD_BYTES]                  ' arms R, B: this trial's order: its letters only
+  byte tRaw[ORD_BYTES]                  ' arms R, B: the same LUT longs with "." for one that holds no letter
+  byte tFirst[T_ORDERS * ORD_BYTES]     ' arms R, B: each case's order in run 1
+  byte lineBuf[LINE_MAX + 1]
+
+PUB main()
+'' Run the three arms, each reporting its own verdicts.
+''
+
+  linePos := 0
+  lineCount := 0
+  say(string("=== BV-44 rep-and-branches: VO-J-222, VO-J-223, three arms, each with + and - legs ==="))
+  say(string("no pins; NOTHING attached; arms R and B share an engine and its legs; arm T stands alone"))
+  ln_kd(string("clkfreq "), clkfreq)
+  ln_kh(string(" clkmode "), clkmode)
+  ln_out()
+  print_predictions()
+  arm_rb()
+  arm_t()
+  finish()
+
+PRI finish()
+' Every terminal path ends here.  The runner keys on the "=== END ===" line, the last line the program prints:
+' a closing line with the count of report lines before it, a pause, then the marker.
+'
+
+  ln_s(string("--- end of report: "))
+  ln_u(lineCount)
+  say(string(" lines above ---"))
+  waitms(END_WAIT_MS)
+  say(string("=== END ==="))
+  repeat
+
+' ---------------------------------------------------------------------------
+' shared helpers
+' ---------------------------------------------------------------------------
+PRI wait_flag(pFlag) : bOk | stepIdx
+' Wait up to ENG_WAIT_MS for a hub long to read ENGINE_DONE.
+'
+' @param pFlag - hub address of the long
+' @returns bOk - TRUE when it was seen
+
+' Local Variables:
+' @local stepIdx - poll step
+
+  repeat stepIdx from 0 to ENG_WAIT_MS * (1000 / POLL_US)
+    if long[pFlag] == ENGINE_DONE
+      return TRUE
+    waitus(POLL_US)
+  bOk := FALSE
+
+PRI wait_stopped() | stepIdx
+' Wait until cog 1 has stopped itself; stop it, and record the failure, when it has not.
+'
+
+' Local Variables:
+' @local stepIdx - poll step
+
+  repeat stepIdx from 0 to FREE_WAIT_MS * (1000 / POLL_US)
+    if cogchk(ENG_COG) == FALSE
+      return
+    waitus(POLL_US)
+  cogstop(ENG_COG)
+  rigFail |= RIG_COG
+
+PRI leg(bOk, memIdx, pText) : bRet
+' Print one leg or control with its result.
+'
+' @param bOk - it held
+' @param memIdx - 0 cog, 1 hub; -1 none named
+' @param pText - its description
+' @returns bRet - bOk
+
+  ln_s(string("  "))
+  if memIdx >= 0
+    ln_s(mem_name(memIdx))
+  ln_s(pText)
+  if bOk
+    say(string(" -- held"))
+  else
+    say(string(" -- FAILED"))
+  bRet := bOk
+
+PRI mem_name(memIdx) : pText
+' A memory's name.
+'
+' @param memIdx - 0 cog, 1 hub
+' @returns pText - its name, with a blank after it
+
+  pText := memIdx ? string("hub ") : string("cog ")
+
+' ---------------------------------------------------------------------------
+' arms R and B: one trial of engine es
+' ---------------------------------------------------------------------------
+PRI es_go(goAdr, landAdr, patVal, cntVal, adr1, adr2) : how | idx, nVal, nKept, ch
+' Run engine es once from goAdr and read its order into tRaw, and without blanks into tStr.  PTRB only moves up, so
+' the letters stand in the order they were written whether or not a cancelled WRLUT steps PTRB.
+'
+' @param goAdr - the code under test: a cog address, or a hub address
+' @param landAdr - the address left on both stacks (RET and RETA land there)
+' @param patVal - the skip pattern
+' @param cntVal - DJNZ's count
+' @param adr1 - the first word to read back (cog or hub address)
+' @param adr2 - the second
+' @returns how - HOW_SELF, or how the trial was ended
+
+' Local Variables:
+' @local idx - index
+' @local nVal - LUT longs to read
+' @local nKept - letters found
+' @local ch - one letter
+
+  longfill(@eblk, 0, EB_LONGS)
+  longfill(@eTr, 0, TR_LONGS)
+  longfill(@eStk, landAdr, STK_LONGS)
+  eblk[EB_GO] := goAdr
+  eblk[EB_LAND] := landAdr
+  eblk[EB_PAT] := patVal
+  eblk[EB_CNT] := cntVal
+  eblk[EB_STK] := @eStk[STK_LONGS / 2]
+  eblk[EB_TR] := @eTr
+  eblk[EB_A1] := adr1
+  eblk[EB_A2] := adr2
+  bytefill(@tStr, 0, ORD_BYTES)
+  bytefill(@tRaw, 0, ORD_BYTES)
+  nBlank := 0
+  rigFail := 0
+  if cogchk(ENG_COG)
+    rigFail |= RIG_COG
+    return HOW_LOST
+  coginit(ENG_COG, @es, @eblk)
+  if wait_flag(@eblk[EB_DONE])
+    how := eblk[EB_HNG] ? HOW_INT : HOW_SELF
+  else
+    ' the REP holds off the interrupt: stop the cog, then read the LUT it kept
+    cogstop(ENG_COG)
+    coginit(ENG_COG, @ed, @eblk)
+    how := wait_flag(@eblk[EB_DONE]) ? HOW_STOP : HOW_LOST
+  wait_stopped()
+  case how
+    HOW_SELF:
+      nVal := eblk[EB_N]
+    HOW_LOST:
+      nVal := 0
+      rigFail |= RIG_COG
+    other:
+      nVal := HANG_SHOW
+  ' more steps than TR_LONGS: LUT 0 to TR_LONGS - 1 is kept, and order_out() prints the count
+  if nVal < 0 or nVal > TR_LONGS
+    nVal := TR_LONGS
+  ' a self-ended trial has nothing at entry N, N being the steps PTRB made
+  if how == HOW_SELF and nVal < TR_LONGS
+    if eTr[nVal] <> 0
+      rigFail |= RIG_END
+  nKept := 0
+  if nVal > 0
+    repeat idx from 0 to nVal - 1
+      ch := eTr[idx]
+      if ch == 0
+        tRaw[idx] := "."
+        nBlank++
+      else
+        if (ch < "A" or ch > "L") and ch <> "s"
+          ch := "?"
+        tRaw[idx] := ch
+        tStr[nKept++] := ch
+
+PRI words_ok(w1, w2)
+' Check the two words the engine read back; a trial that did not end by itself has none.
+'
+' @param w1 - the first word expected
+' @param w2 - the second
+
+  if eblk[EB_W1] <> w1 or eblk[EB_W2] <> w2
+    rigFail |= RIG_WORD
+
+PRI rig_note(armIdx, memIdx)
+' Charge a trial's failed rig checks to its own arm and memory, and name the trial: the next line printed is its own.
+'
+' @param armIdx - ARM_*
+' @param memIdx - 0 cog, 1 hub
+
+  if rigFail
+    nRig[armIdx * MEMS + memIdx]++
+    bLeg[armIdx * MEMS + memIdx] := FALSE
+    ln_kd(string("    RIG CHECK FAILED in the next line's trial, cause "), rigFail)
+    say(string(" (sum of: 1 cog 1, 2 a LUT long filled past PTRB, 4 a word read back)"))
+
+PRI r_run(memIdx, siteW, repW, patVal) : how | pSite, pRep, goAdr
+' One arm-R trial: patch the skip instruction and the REP, run, read back.
+'
+' @param memIdx - 0 cog, 1 hub
+' @param siteW - the instruction before the REP
+' @param repW - the REP
+' @param patVal - the skip pattern
+' @returns how - HOW_*
+
+' Local Variables:
+' @local pSite, pRep - hub addresses of the two instructions
+' @local goAdr - where the engine enters: the instruction before the REP
+
+  pSite := memIdx ? @hs_site : @cs_site
+  pRep := memIdx ? @hs_rep : @cs_rep
+  goAdr := memIdx ? pSite : cogAdr[CA_SITE]
+  long[pSite] := siteW
+  long[pRep] := repW
+  how := es_go(goAdr, 0, patVal, 0, goAdr, memIdx ? pRep : cogAdr[CA_RREP])
+  if how == HOW_SELF
+    words_ok(siteW, repW)
+  rig_note(ARM_R, memIdx)
+
+PRI b_run(memIdx, slotW, xW, retW) : how | pSlot, pX, pRet
+' One arm-B trial: patch the block's first slot, x and the routine's return, run, read back.
+'
+' @param memIdx - 0 cog, 1 hub
+' @param slotW - the block's first instruction
+' @param xW - the instruction asked about
+' @param retW - the routine's return
+' @returns how - HOW_*
+
+' Local Variables:
+' @local pSlot, pX, pRet - hub addresses of the three instructions
+
+  pSlot := memIdx ? @hb_a : @cb_a
+  pX := memIdx ? @hb_x : @cb_x
+  pRet := memIdx ? @hb_ret : @cb_ret
+  long[pSlot] := slotW
+  long[pX] := xW
+  long[pRet] := retW
+  how := es_go(memIdx ? @hb_rep : cogAdr[CA_BREP], memIdx ? @hb_d : cogAdr[CA_D], 0, B_TAKEN, {
+}     memIdx ? pX : cogAdr[CA_X], memIdx ? pRet : cogAdr[CA_RET])
+  if how == HOW_SELF
+    words_ok(xW, retW)
+  rig_note(ARM_B, memIdx)
+
+PRI order_out(how)
+' Append this trial's order as the LUT holds it, and how it ended when not by itself.
+'
+' @param how - HOW_*
+
+  if how == HOW_LOST
+    ln_s(string("no order was read (cog 1 was not free, or its LUT was not read)"))
+    return
+  ln_s(@tRaw)
+  if how <> HOW_SELF
+    ln_kd(string(" (what LUT 0 to "), HANG_SHOW - 1)
+    ln_s(string(" held at the stop: after more than 512 letters the last lap, not the start) DID-NOT-END: "))
+    ln_s((how == HOW_INT) ? string("left by its CT1 interrupt") : string("stopped by cog 0"))
+  else
+    if eblk[EB_N] > TR_LONGS
+      ln_kd(string(" (cut: PTRB made "), eblk[EB_N])
+      ln_s(string(" steps; after more than 512 this is the last lap)"))
+    if nBlank
+      ln_kd(string(" ; PTRB stepped without a letter "), nBlank)
+
+PRI is_order(how, pText) : bOk
+' TRUE when the trial ended by itself with exactly this order of letters.
+'
+' @param how - HOW_*
+' @param pText - the order
+' @returns bOk - it is
+
+  bOk := FALSE
+  if how == HOW_SELF
+    bOk := strcomp(@tStr, pText)
+
+PRI keep_order(ordIdx, runIdx, how) | pText
+' Keep run 1's order of a case; mark the case when a later run's differs.  A trial that did not end is kept as "-":
+' the letters it left depend on the moment of the stop, so only "it did not end" is compared.
+'
+' @param ordIdx - the case among all arm-R and arm-B cases
+' @param runIdx - run
+' @param how - how the trial ended
+
+' Local Variables:
+' @local pText - what stands for this trial
+
+  pText := (how == HOW_SELF) ? @tStr : string("-")
+  if runIdx == 0
+    bytemove(@tFirst + ordIdx * ORD_BYTES, pText, strsize(pText) + 1)
+  elseif strcomp(@tFirst + ordIdx * ORD_BYTES, pText) == FALSE
+    oDiff[ordIdx] := TRUE
+
+PRI count_of(ch) : nVal | idx
+' How often a letter stands in this trial's order.
+'
+' @param ch - the letter
+' @returns nVal - the count
+
+' Local Variables:
+' @local idx - index
+
+  nVal := 0
+  repeat idx from 0 to ORD_BYTES - 1
+    if tStr[idx] == ch
+      nVal++
+
+' ---------------------------------------------------------------------------
+' arm R: VO-J-222 (1), a SKIPF pattern that reaches into a REP block
+' ---------------------------------------------------------------------------
+PRI pred_of(patIdx, repIdx, modIdx) : pText
+' A predicted order.
+'
+' @param patIdx - pattern
+' @param repIdx - 0 REP #2,#4, 1 REP #3,#4
+' @param modIdx - RM_*
+' @returns pText - the order
+
+  pText := @rPred
+  repeat ((patIdx * R_REPS + repIdx) * R_MODELS + modIdx)
+    pText += strsize(pText) + 1
+
+PRI rep_word(repIdx) : repW
+' The REP of a case.
+'
+' @param repIdx - 0 REP #2,#4, 1 REP #3,#4
+' @returns repW - its instruction word
+
+  repW := repIdx ? tp_r34 : tp_r24
+
+PRI fit_names(fitBits)
+' Append the names of the models in a mask.
+'
+' @param fitBits - bit m = model m
+
+  if fitBits == 0
+    ln_s(string("none"))
+  if fitBits & (1 << RM_EXEC)
+    ln_s(string("EXECUTED "))
+  if fitBits & (1 << RM_ADDR)
+    ln_s(string("ADDRESSES "))
+  if fitBits & (1 << RM_ENDS)
+    ln_s(string("ENDS-AT-REP "))
+  if fitBits & (1 << RM_LOOPA)
+    ln_s(string("(extra LOOP-TO-A) "))
+
+PRI r_ten(memIdx, runIdx) | patIdx, repIdx, modIdx, how, fitBits
+' Arm R's ten cases in one memory in one run.
+'
+' @param memIdx - 0 cog, 1 hub
+' @param runIdx - run
+
+' Local Variables:
+' @local patIdx - pattern
+' @local repIdx - block
+' @local modIdx - model
+' @local how - how the trial ended
+' @local fitBits - the models that give this order
+
+  repeat patIdx from 0 to R_PATS - 1
+    repeat repIdx from 0 to R_REPS - 1
+      how := r_run(memIdx, tp_skipf, rep_word(repIdx), rPat[patIdx])
+      if how == HOW_INT or how == HOW_STOP
+        rHung[memIdx]++
+      fitBits := 0
+      repeat modIdx from 0 to R_MODELS - 1
+        if is_order(how, pred_of(patIdx, repIdx, modIdx))
+          fitBits |= 1 << modIdx
+      rFit[memIdx * R_REPS + repIdx] &= fitBits
+      keep_order(memIdx * R_CASES + patIdx * R_REPS + repIdx, runIdx, how)
+      ln_s(string("    R "))
+      ln_s(mem_name(memIdx))
+      ln_kh(string("SKIPF "), rPat[patIdx])
+      ln_s(repIdx ? string(" REP #3,#4: ") : string(" REP #2,#4: "))
+      order_out(how)
+      if how == HOW_SELF
+        ln_kd(string(" ; A "), count_of("A"))
+        ln_kd(string(" B "), count_of("B"))
+        ln_kd(string(" C "), count_of("C"))
+      ln_s(string(" ; fits "))
+      fit_names(fitBits)
+      ln_out()
+
+PRI r_verdict(memIdx) | idx, bDiff, fitBits, ordBase
+' Arm R's verdict for one memory.
+'
+' @param memIdx - 0 cog, 1 hub
+
+' Local Variables:
+' @local idx - case
+' @local bDiff - a case's order differs between runs
+' @local fitBits - the models that fit all ten cases of all runs
+' @local ordBase - the memory's first case
+
+  ln_s(string("VERDICT VO-J-222 (1) SKIPF before REP, "))
+  ln_s(mem_name(memIdx))
+  ln_s(string("code: "))
+  if bLeg[ARM_R * MEMS + memIdx] == FALSE
+    say(string("NO VERDICT - a leg or control of arm R in this memory failed (lines above)"))
+    return
+  bDiff := FALSE
+  ordBase := memIdx * R_CASES
+  repeat idx from ordBase to ordBase + R_CASES - 1
+    if oDiff[idx]
+      bDiff := TRUE
+  fitBits := rFit[memIdx * R_REPS] & rFit[memIdx * R_REPS + 1]
+  if bDiff
+    ln_s(string("INCONCLUSIVE (a case's order differs between runs)"))
+  elseif fitBits & (1 << RM_EXEC)
+    ln_s(string("EXECUTED (the pattern steps over instructions, REP counts those that run)"))
+  elseif fitBits & (1 << RM_ADDR)
+    ln_s(string("ADDRESSES (every slot met on every pass uses one bit)"))
+  elseif fitBits & (1 << RM_ENDS)
+    ln_s(string("ENDS-AT-REP (the pattern is gone at the REP)"))
+  else
+    ln_s(string("NONE-OF-THE-THREE (every order printed above)"))
+  ln_s(string(" ; fits every REP #2,#4 case: "))
+  fit_names(rFit[memIdx * R_REPS])
+  ln_s(string("; every REP #3,#4 case: "))
+  fit_names(rFit[memIdx * R_REPS + 1])
+  ln_s(string("; sub-reading, the extra order LOOP-TO-A fits all ten: "))
+  ln_s((fitBits & (1 << RM_LOOPA)) ? string("yes") : string("no"))
+  ln_kd(string(" ; trials that did not end "), rHung[memIdx])
+  ln_out()
+
+' ---------------------------------------------------------------------------
+' arm B: VO-J-222 (2), a branch inside a REP block
+' ---------------------------------------------------------------------------
+PRI b_name(formIdx) : pText
+' A form's name.
+'
+' @param formIdx - BF_*
+' @returns pText - its name
+
+  pText := lookupz(formIdx: string("CALL"), string("RET"), string("CALL and RET"), string("CALLA"), {
+}   string("RETA"), string("CALLA and RETA"), string("DJNZ taken"), string("DJNZ untaken"))
+
+PRI b_ends(formIdx) : pText
+' The order of a form that ends the REP.
+'
+' @param formIdx - BF_*
+' @returns pText - the order
+
+  if formIdx == BF_CALLS or formIdx == BF_CALLAS
+    pText := string("AsBDEF")
+  elseif formIdx == BF_DJU
+    pText := string("BDEF")
+  else
+    pText := string("ADEF")
+
+PRI b_cont(formIdx) : pText
+' The order of a form that leaves the REP running, when a pass ends at the block's last address.
+'
+' @param formIdx - BF_*
+' @returns pText - the order
+
+  if formIdx == BF_CALLS or formIdx == BF_CALLAS
+    pText := string("AsBDAsBDAsBDAsBDAsBDEF")
+  elseif formIdx == BF_DJU
+    pText := string("BDBDBDBDBDEF")
+  else
+    pText := string("ADADADADADEF")
+
+PRI b_count(formIdx) : pText
+' The order of a form that leaves the REP running, when a pass is any four instructions run: a taken branch lets E,
+' or the routine, count, and after the fifth pass the code goes on from where it stands.
+'
+' @param formIdx - BF_*
+' @returns pText - the order; for the untaken DJNZ it is b_cont()'s
+
+  if formIdx == BF_CALLS or formIdx == BF_CALLAS
+    pText := string("AsAsAsAsAsBDEF")
+  elseif formIdx == BF_DJU
+    pText := b_cont(formIdx)
+  else
+    pText := string("ADEADEADEADEADEF")
+
+PRI b_cname(formIdx, clsVal) : pText
+' A class's name.  The untaken DJNZ has one order for both ways of counting a pass, so its CONTINUES names neither.
+'
+' @param formIdx - BF_*
+' @param clsVal - BC_*
+' @returns pText - its name
+
+  if formIdx == BF_DJU and clsVal == BC_CONT
+    pText := string("CONTINUES (a pass by the block's end or by four instructions run: both give this order)")
+  else
+    pText := lookupz(clsVal: string("ENDS"), string("CONTINUES (a pass ends at the block's end)"), {
+}     string("CONTINUES (a pass is four instructions run)"), string("OTHER (the lines above)"))
+
+PRI b_eight(memIdx, runIdx) | formIdx, how, xW, clsVal
+' Arm B's eight forms in one memory in one run.
+'
+' @param memIdx - 0 cog, 1 hub
+' @param runIdx - run
+
+' Local Variables:
+' @local formIdx - form
+' @local how - how the trial ended
+' @local xW - the instruction asked about
+' @local clsVal - this trial's class
+
+  repeat formIdx from 0 to B_FORMS - 1
+    xW := lookupz(formIdx: tp_call, tp_ret, tp_calls, tp_calla, tp_reta, tp_callas, tp_djnz, tp_djnz)
+    how := b_run(memIdx, formIdx == BF_DJU ? tp_one : tp_a, xW, formIdx == BF_CALLAS ? tp_reta : tp_ret)
+    if is_order(how, b_ends(formIdx))
+      clsVal := BC_ENDS
+    elseif is_order(how, b_cont(formIdx))
+      clsVal := BC_CONT
+    elseif is_order(how, b_count(formIdx))
+      clsVal := BC_COUNT
+    else
+      clsVal := BC_OTHER
+    if runIdx == 0
+      bCls[memIdx * B_FORMS + formIdx] := clsVal
+    if how == HOW_INT or how == HOW_STOP
+      bHung[memIdx * B_FORMS + formIdx]++
+    keep_order(MEMS * R_CASES + memIdx * B_FORMS + formIdx, runIdx, how)
+    ln_s(string("    B "))
+    ln_s(mem_name(memIdx))
+    ln_s(b_name(formIdx))
+    ln_s(string(": "))
+    order_out(how)
+    ' an engine that cog 0 stopped wrote none of these
+    if how == HOW_SELF or how == HOW_INT
+      ln_kd(string(" ; count after "), eblk[EB_C])
+      ln_kd(string(" ; PTRA moved "), eblk[EB_DP])
+      ln_kh(string(" ; word "), eblk[EB_W1])
+    ln_s(string(" ; "))
+    ln_s(b_cname(formIdx, clsVal))
+    ln_out()
+
+PRI b_verdict(memIdx, formIdx)
+' Arm B's verdict for one form in one memory.
+'
+' @param memIdx - 0 cog, 1 hub
+' @param formIdx - BF_*
+
+  ln_s(string("VERDICT VO-J-222 (2) inside REP #4,#5, "))
+  ln_s(mem_name(memIdx))
+  ln_s(string("code, "))
+  ln_s(b_name(formIdx))
+  ln_s(string(": "))
+  if bLeg[ARM_B * MEMS + memIdx] == FALSE
+    say(string("NO VERDICT - a leg or control of arm B in this memory failed (lines above)"))
+    return
+  if oDiff[MEMS * R_CASES + memIdx * B_FORMS + formIdx]
+    ln_s(string("INCONCLUSIVE (the order differs between runs)"))
+  else
+    ln_s(b_cname(formIdx, bCls[memIdx * B_FORMS + formIdx]))
+  ln_kd(string(" ; trials that did not end "), bHung[memIdx * B_FORMS + formIdx])
+  ln_out()
+
+' ---------------------------------------------------------------------------
+' arms R and B: legs, and the two arms together
+' ---------------------------------------------------------------------------
+PRI rb_leg(armIdx, memIdx, how, pWant, bWhole, pText) | bOk
+' Judge one leg of one arm by its order; print the order when it failed or PTRB stepped without a letter.
+'
+' @param armIdx - ARM_*, the arm it gates
+' @param memIdx - 0 cog, 1 hub
+' @param how - how its trial ended
+' @param pWant - the order it must give
+' @param bWhole - TRUE where no instruction is cancelled: every step of PTRB must then have left a letter
+' @param pText - its description
+
+' Local Variables:
+' @local bOk - it held
+
+  bOk := is_order(how, pWant)
+  if bWhole and nBlank
+    bOk := FALSE
+  if leg(bOk, memIdx, pText) == FALSE
+    bLeg[armIdx * MEMS + memIdx] := FALSE
+  if bOk == FALSE or nBlank
+    ln_s(string("    read "))
+    order_out(how)
+    ln_s(string(" ; wanted "))
+    say(pWant)
+
+PRI p_cname(clsVal) : pText
+' Name of a reading of PTRB at a cancelled WRLUT #letter,PTRB++.
+'
+' @param clsVal - PS_* or MIXED
+' @returns pText - its name
+
+  if clsVal == MIXED
+    pText := string("the runs differ")
+  else
+    pText := lookupz(clsVal: string("STAYS (no LUT long left without a letter)"), {
+}     string("STEPS (one LUT long without a letter for each of the three cancelled)"), {
+}     string("OTHER (the leg's order above)"), string("NOT READ (the SKIP leg's order or rig check failed)"))
+
+PRI p_read(memIdx, runIdx, how) | clsVal
+' From the SKIP leg's trial, still held in tStr and tRaw: does a cancelled WRLUT step PTRB?  Printed, never gated.
+'
+' @param memIdx - 0 cog, 1 hub
+' @param runIdx - run
+' @param how - how the trial ended
+
+' Local Variables:
+' @local clsVal - PS_*
+
+  if rigFail or is_order(how, pred_of(0, 0, RM_ADDR)) == FALSE
+    clsVal := PS_NONE
+  elseif nBlank == 0
+    clsVal := PS_STAYS
+  elseif strcomp(@tRaw, string("AB.BA.A.CDEFGHIJKL"))
+    clsVal := PS_STEPS
+  else
+    clsVal := PS_OTHER
+  if runIdx == 0
+    pStep[memIdx] := clsVal
+  elseif pStep[memIdx] <> clsVal
+    pStep[memIdx] := MIXED
+
+PRI rb_legs(memIdx, runIdx) | how, idx, bOk
+' The legs of one memory in one run: arm R's, arm B's, and the way out of a REP without an end, which gates both.
+'
+' @param memIdx - 0 cog, 1 hub
+' @param runIdx - run
+
+' Local Variables:
+' @local how - how a trial ended
+' @local idx - letter
+' @local bOk - the way-out case held
+
+  how := r_run(memIdx, tp_nop, tp_r24, 0)
+  rb_leg(ARM_R, memIdx, how, pred_of(0, 0, RM_ENDS), TRUE, {
+}   string("R - leg: no skip, REP #2,#4: four whole passes (SD:757)"))
+  how := r_run(memIdx, tp_nop, tp_r34, 0)
+  rb_leg(ARM_R, memIdx, how, pred_of(0, 1, RM_ENDS), TRUE, {
+}   string("R - leg: no skip, REP #3,#4: four whole passes (SD:757)"))
+  how := r_run(memIdx, tp_skip, tp_r24, SKIP_PAT)
+  rb_leg(ARM_R, memIdx, how, pred_of(0, 0, RM_ADDR), FALSE, {
+}   string("R + leg: SKIP $148 before REP #2,#4: letters ABBAACDEFGHIJKL (EF-164)"))
+  p_read(memIdx, runIdx, how)
+  how := b_run(memIdx, tp_a, tp_jmpn, tp_ret)
+  rb_leg(ARM_B, memIdx, how, string("ABDEF"), FALSE, {
+}   string("B + leg: JMP to the next instruction ends the REP: ABDEF (EF-163)"))
+  how := b_run(memIdx, tp_a, tp_jmp, tp_ret)
+  rb_leg(ARM_B, memIdx, how, string("ADEF"), FALSE, string("B + leg: JMP over B ends the REP: ADEF (SD:775)"))
+  how := b_run(memIdx, tp_a, tp_nop, tp_ret)
+  rb_leg(ARM_B, memIdx, how, string("ABDABDABDABDABDEF"), TRUE, {
+}   string("B - leg: no branch: five whole passes (SD:757)"))
+  how := r_run(memIdx, tp_nop, tp_r20, 0)
+  bOk := how == HOW_INT or how == HOW_STOP
+  repeat idx from 0 to HANG_SHOW - 1
+    if tRaw[idx] <> "A" and tRaw[idx] <> "B"
+      bOk := FALSE
+  if leg(bOk, memIdx, string("way out: REP #2,#0 is reported DID-NOT-END, A and B only (SD:759, EF-163)")) == FALSE
+    bLeg[ARM_R * MEMS + memIdx] := FALSE
+    bLeg[ARM_B * MEMS + memIdx] := FALSE
+  ln_s(string("    read "))
+  order_out(how)
+  ln_out()
+
+PRI rb_layout(armIdx, memIdx) : bOk
+' One arm's code in one memory: the distances its words were made for, and hub code at $400 or above.
+'
+' @param armIdx - ARM_*
+' @param memIdx - 0 cog, 1 hub
+' @returns bOk - they hold
+
+  if armIdx == ARM_R
+    if memIdx
+      bOk := @hs_rep - @hs_site == 4 and @hs_site >= HUB_CODE
+    else
+      bOk := cogAdr[CA_RREP] - cogAdr[CA_SITE] == 1
+  elseif memIdx
+    bOk := @hb_d - @hb_x == D_DIST * 4 and @hb_sub - @hb_x == S_DIST * 4 and @hb_rep >= HUB_CODE
+  else
+    bOk := cogAdr[CA_D] - cogAdr[CA_X] == D_DIST and @cb_sub - @cb_x == S_DIST * 4
+
+PRI arm_rb() | runIdx, memIdx, formIdx
+' VO-J-222: per run and memory the legs, arm R's ten cases and arm B's eight; then the verdicts.
+'
+
+' Local Variables:
+' @local runIdx - run
+' @local memIdx - 0 cog, 1 hub
+' @local formIdx - arm B's form
+
+  say(string("--- ARMS R and B / VO-J-222: a SKIPF pattern into a REP block; a branch inside a REP block ---"))
+  longfill(@oDiff, FALSE, T_ORDERS)
+  longfill(@rFit, (1 << R_MODELS) - 1, MEMS * R_REPS)
+  longfill(@rHung, 0, MEMS)
+  longfill(@bHung, 0, MEMS * B_FORMS)
+  longfill(@nRig, 0, RB_ARMS * MEMS)
+  repeat memIdx from 0 to MEMS - 1
+    bLeg[ARM_R * MEMS + memIdx] := leg(rb_layout(ARM_R, memIdx), memIdx, {
+}     string("arm R control: the REP is the instruction after the skip slot; in hub, from $400 up"))
+    bLeg[ARM_B * MEMS + memIdx] := leg(rb_layout(ARM_B, memIdx), memIdx, {
+}     string("arm B control: D 2 and routine s 7 instructions after x; in hub, from $400 up"))
+  repeat runIdx from 0 to RUNS - 1
+    repeat memIdx from 0 to MEMS - 1
+      ln_kd(string("  run "), runIdx + 1)
+      ln_s(string(", "))
+      ln_s(mem_name(memIdx))
+      say(string("code:"))
+      rb_legs(memIdx, runIdx)
+      r_ten(memIdx, runIdx)
+      b_eight(memIdx, runIdx)
+  repeat memIdx from 0 to MEMS - 1
+    leg(nRig[ARM_R * MEMS + memIdx] == 0, memIdx, {
+}     string("arm R control: cog 1 free before and after each trial; words read back; LUT empty past PTRB"))
+    leg(nRig[ARM_B * MEMS + memIdx] == 0, memIdx, {
+}     string("arm B control: cog 1 free before and after each trial; words read back; LUT empty past PTRB"))
+  repeat memIdx from 0 to MEMS - 1
+    ln_s(string("READING (printed only), PTRB at a cancelled WRLUT #letter,PTRB++, "))
+    ln_s(mem_name(memIdx))
+    ln_s(string("code: "))
+    say(p_cname(pStep[memIdx]))
+  repeat memIdx from 0 to MEMS - 1
+    r_verdict(memIdx)
+  repeat memIdx from 0 to MEMS - 1
+    repeat formIdx from 0 to B_FORMS - 1
+      b_verdict(memIdx, formIdx)
+
+' ---------------------------------------------------------------------------
+' arm T: VO-J-223, a hub branch to a target at each byte offset
+' ---------------------------------------------------------------------------
+PRI t_name(formIdx) : pText
+' A form's name.
+'
+' @param formIdx - TF_*
+' @returns pText - its name
+
+  pText := lookupz(formIdx: string("JMP #"), string("CALL #"), string("RET"), string("DJNZ taken"), {
+}   string("JMP D"), string("JMP # moved"))
+
+PRI t_cname(clsVal) : pText
+' A class's name.
+'
+' @param clsVal - TC_* or MIXED
+' @returns pText - its name
+
+  if clsVal == MIXED
+    pText := string("INCONCLUSIVE (the runs differ)")
+  else
+    pText := lookupz(clsVal: string("NO-COST"), string("COSTS-ONE"), string("VARIES"), string("OTHER"), {
+}     string("INCOMPLETE (cells without a reading)"))
+
+PRI ln_dt(dtVal)
+' Append one dt, or "--" for a cell without a reading.
+'
+' @param dtVal - the cell
+
+  if dtVal == T_NONE
+    ln_s(string(" --"))
+  else
+    ln_kd(string(" "), dtVal)
+
+PRI t_ix(setIdx, formIdx, offs, slc, phs) : cellIx
+' Index of a cell in dtv.
+'
+' @param setIdx - TS_*
+' @param formIdx - TF_*
+' @param offs - byte offset 0..3
+' @param slc - hub slice 0..7
+' @param phs - start phase 0..7
+' @returns cellIx - the index
+
+  cellIx := (((setIdx * T_FORMS + formIdx) * T_OFFS + offs) * T_SLICES + slc) * T_PHASES + phs
+
+PRI t_build(formIdx, slc, offs) : bOk, pSrc, pTgt | brAdr, brWord, mkWord
+' Write one case's source and target into the hub block, then prove the layout from what the hub holds.
+'
+' @param formIdx - TF_*
+' @param slc - the target's slice
+' @param offs - the target's byte offset
+' @returns bOk - the layout is as asked
+' @returns pSrc - the source
+' @returns pTgt - the target
+
+' Local Variables:
+' @local brAdr - the branch's address
+' @local brWord - the branch
+' @local mkWord - the target's first instruction, with its mark
+
+  pSrc := tBase
+  if formIdx == TF_DJNZ or formIdx == TF_JMPM
+    pSrc += offs
+  pTgt := tBase + T_TG_OFF + slc * 4 + offs
+  brAdr := pSrc + T_BR
+  ' relative distances count from the instruction after the branch: bytes for JMP and CALL, longs for DJNZ
+  case formIdx
+    TF_CALL:
+      brWord := tw_call | ((pTgt - brAdr - 4) & A20)
+    TF_RET:
+      brWord := tp_ret
+    TF_DJNZ:
+      brWord := tw_djnz | (((pTgt - brAdr - 4) >> 2) & $1FF)
+    TF_JMPD:
+      brWord := tw_jmpd
+    other:
+      brWord := tw_jmp | ((pTgt - brAdr - 4) & A20)
+  mkWord := tw_mk | T_MARK | (slc << 2) | offs
+  bytefill(tBase, 0, T_AREA)
+  long[pSrc] := tw_k
+  long[pSrc + 4] := tw_g0
+  long[brAdr] := brWord
+  long[brAdr + 4] := tw_fell
+  long[brAdr + 8] := tw_back
+  long[pTgt] := mkWord
+  long[pTgt + 4] := tw_tw
+  long[pTgt + 8] := tw_g1
+  long[pTgt + 12] := tw_back
+  bOk := pSrc >= HUB_CODE and (tBase & (T_ALIGN - 1)) == 0
+  bOk &= (pTgt & 3) == offs and ((pTgt >> 2) & 7) == slc
+  bOk &= long[pSrc] == tw_k and long[pSrc + 4] == tw_g0 and long[brAdr + 4] == tw_fell
+  bOk &= long[pTgt] == mkWord and long[pTgt + 4] == tw_tw and long[pTgt + 8] == tw_g1 and long[pTgt + 12] == tw_back
+  tWord := long[brAdr]
+  bOk &= t_leads(formIdx, tWord, brAdr) == pTgt
+
+PRI t_leads(formIdx, brWord, brAdr) : pTo
+' Where a branch word leads, decoded by its encoding; RET and JMP D take the target from a register or the stack.
+'
+' @param formIdx - TF_*
+' @param brWord - the word read back from hub
+' @param brAdr - its address
+' @returns pTo - the address it leads to (0: not the instruction it should be)
+
+  pTo := 0
+  case formIdx
+    TF_RET:
+      if brWord == tp_ret
+        pTo := tblk[TB_TGT]
+    TF_JMPD:
+      if brWord == tw_jmpd
+        pTo := tblk[TB_TGT]
+    TF_DJNZ:
+      if (brWord & !$1FF) == tw_djnz
+        pTo := brAdr + 4 + ((brWord << 23) SAR 23) * 4
+    TF_CALL:
+      if (brWord & !A20) == tw_call and brWord & R_BIT
+        pTo := brAdr + 4 + ((brWord << 12) SAR 12)
+    other:
+      if (brWord & !A20) == tw_jmp and brWord & R_BIT
+        pTo := brAdr + 4 + ((brWord << 12) SAR 12)
+
+PRI t_case(formIdx, slc, offs) : bOk | idx, pSrc, pTgt, t0Val, dtVal, cellIx, bPass
+' Build and run one case: 32 passes, each stored under its set and its measured start phase.  EARLY's passes come
+' last; one that fails, or does not come back, only leaves its cell without a reading.
+'
+' @param formIdx - TF_*
+' @param slc - the target's slice
+' @param offs - the target's byte offset
+' @returns bOk - the layout, cog 1, and the marks and phases of SETTLED, TWIN and RELEASE are right
+
+' Local Variables:
+' @local idx - pass
+' @local pSrc, pTgt - the source and the target
+' @local t0Val - a pass's GETCT before the branch
+' @local dtVal - its GETCT at the target less t0Val
+' @local cellIx - the pass's cell
+' @local bPass - the pass reached its target, with a dt, at a phase its set did not have yet
+
+  rigFail := 0
+  longfill(@tblk, 0, TB_LONGS)
+  longfill(@tOut, 0, T_PASSES * 3)
+  tblk[TB_TGT] := tBase + T_TG_OFF + slc * 4 + offs
+  bOk, pSrc, pTgt := t_build(formIdx, slc, offs)
+  if bOk == FALSE or cogchk(ENG_COG)
+    return FALSE
+  tblk[TB_SRC] := pSrc
+  tblk[TB_IN] := @tIn
+  tblk[TB_OUT] := @tOut
+  tblk[TB_SYNC] := @tSync
+  coginit(ENG_COG, @et, @tblk)
+  if wait_flag(@tblk[TB_DONE]) == FALSE
+    cogstop(ENG_COG)
+  wait_stopped()
+  if rigFail
+    bOk := FALSE
+  ' the mark is a pass's last write, over a cleared long: a pass that did not come back has none, nor has any after it
+  repeat idx from 0 to T_PASSES - 1
+    t0Val := tOut[idx * 3]
+    dtVal := tOut[idx * 3 + 1] - t0Val
+    cellIx := t_ix(idx / T_PHASES, formIdx, offs, slc, t0Val & (T_PHASES - 1))
+    bPass := tOut[idx * 3 + 2] == (T_MARK | (slc << 2) | offs) and dtVal >= 1 and dtVal < T_NONE
+    if dtv[cellIx] <> T_NONE
+      bPass := FALSE                    ' two passes of one set at one phase: another phase has none
+    if bPass
+      dtv[cellIx] := dtVal
+    elseif idx / T_PHASES <> TS_EARLY
+      bOk := FALSE
+
+PRI t_class(setIdx, formIdx) : clsVal | offs, slc, phs, base0, dVal
+' Class of one form in one set, from every cell with o = 1..3; leaves the counts in tN0, tN1, tNx, tNext and tMiss.
+'
+' @param setIdx - TS_*
+' @param formIdx - TF_*
+' @returns clsVal - TC_*
+
+' Local Variables:
+' @local offs, slc, phs - the cell
+' @local base0 - dt at offset 0, the same slice and phase
+' @local dVal - dt less base0
+
+  tN0 := tN1 := tNx := tNext := tMiss := 0
+  repeat offs from 1 to T_OFFS - 1
+    repeat slc from 0 to T_SLICES - 1
+      repeat phs from 0 to T_PHASES - 1
+        base0 := dtv[t_ix(setIdx, formIdx, 0, slc, phs)]
+        dVal := dtv[t_ix(setIdx, formIdx, offs, slc, phs)]
+        if base0 == T_NONE or dVal == T_NONE
+          tMiss++
+          next
+        dVal -= base0
+        if dVal == 0
+          tN0++
+        elseif dVal == 1
+          tN1++
+        else
+          tNx++
+        if base0 + dVal == dtv[t_ix(setIdx, formIdx, 0, (slc + 1) & (T_SLICES - 1), phs)]
+          tNext++
+  if tMiss
+    clsVal := TC_HOLES
+  elseif tN0 == T_QCELLS
+    clsVal := TC_NONE
+  elseif tN1 == T_QCELLS
+    clsVal := TC_ONE
+  elseif tNx == 0
+    clsVal := TC_VARIES
+  else
+    clsVal := TC_OTHER
+
+PRI t_steps(formIdx) : nPlus, nTwin, nRel | slc, phs, offs, dVal, nWrap, nOne, cellIx
+' The + leg, the twin and the - leg of one form.
+'
+' @param formIdx - TF_*
+' @returns nPlus - phases (of 8) at which a target one long further on costs +1 in seven slices and -7 in one
+' @returns nTwin - cells (of 256) that the twin moves by exactly +1
+' @returns nRel - cells (of 256) that one hub rotation leaves unchanged
+
+' Local Variables:
+' @local slc, phs, offs - the cell
+' @local dVal - a difference
+' @local nWrap, nOne - slices with -7, with +1, at one phase
+' @local cellIx - SETTLED's cell
+
+  nPlus := nTwin := nRel := 0
+  repeat phs from 0 to T_PHASES - 1
+    nWrap := nOne := 0
+    repeat slc from 0 to T_SLICES - 1
+      dVal := dtv[t_ix(TS_SETTLED, formIdx, 0, (slc + 1) & (T_SLICES - 1), phs)]
+      dVal -= dtv[t_ix(TS_SETTLED, formIdx, 0, slc, phs)]
+      if dVal == 1
+        nOne++
+      elseif dVal == 1 - T_SLICES
+        nWrap++
+    if nOne == T_SLICES - 1 and nWrap == 1
+      nPlus++
+  repeat offs from 0 to T_OFFS - 1
+    repeat slc from 0 to T_SLICES - 1
+      repeat phs from 0 to T_PHASES - 1
+        cellIx := t_ix(TS_SETTLED, formIdx, offs, slc, phs)
+        if dtv[cellIx] == T_NONE
+          next
+        if dtv[t_ix(TS_TWIN, formIdx, offs, slc, phs)] - dtv[cellIx] == 1
+          nTwin++
+        if dtv[t_ix(TS_RELEASE, formIdx, offs, slc, phs)] == dtv[cellIx]
+          nRel++
+
+PRI t_maps(formIdx) | offs, slc, phs, base0, dVal
+' Print d = dt(o) - dt(0) for every cell of SETTLED, one line per offset: 0, 1, w for -7, x for any other, - for a
+' cell without a reading.
+'
+' @param formIdx - TF_*
+
+' Local Variables:
+' @local offs, slc, phs - the cell
+' @local base0 - dt(0)
+' @local dVal - dt(o), then d
+
+  repeat offs from 1 to T_OFFS - 1
+    ln_kd(string("      map +"), offs)
+    ln_s(string(", slices 0..7, each phases 0..7:"))
+    repeat slc from 0 to T_SLICES - 1
+      ln_c(" ")
+      repeat phs from 0 to T_PHASES - 1
+        base0 := dtv[t_ix(TS_SETTLED, formIdx, 0, slc, phs)]
+        dVal := dtv[t_ix(TS_SETTLED, formIdx, offs, slc, phs)]
+        if base0 == T_NONE or dVal == T_NONE
+          ln_c("-")
+          next
+        dVal -= base0
+        if dVal == 0 or dVal == 1
+          ln_c("0" + dVal)
+        elseif dVal == 1 - T_SLICES
+          ln_c("w")
+        else
+          ln_c("x")
+    ln_out()
+
+PRI t_raw(setIdx, formIdx) | offs, slc, phs
+' Print every dt of one form in one set, one line per offset.
+'
+' @param setIdx - TS_*
+' @param formIdx - TF_*
+
+' Local Variables:
+' @local offs, slc, phs - the cell
+
+  repeat offs from 0 to T_OFFS - 1
+    ln_kd(string("      dt of set "), setIdx)
+    ln_kd(string(", offset +"), offs)
+    ln_s(string(", slices 0..7, each phases 0..7:"))
+    repeat slc from 0 to T_SLICES - 1
+      ln_s(string(" |"))
+      repeat phs from 0 to T_PHASES - 1
+        ln_dt(dtv[t_ix(setIdx, formIdx, offs, slc, phs)])
+    ln_out()
+
+PRI t_form(formIdx, runIdx, nBad) | clsVal, erlCls, nPlus, nTwin, nRel, nHole, idx, lowVal, highVal, base, bOk
+' Judge and print one form in one run.
+'
+' @param formIdx - TF_*
+' @param runIdx - run
+' @param nBad - cases (of 32) that failed a control; EARLY's passes are not among the controls
+
+' Local Variables:
+' @local clsVal - SETTLED's class
+' @local erlCls - EARLY's class
+' @local nPlus, nTwin, nRel - the legs' counts
+' @local nHole - cells of SETTLED, TWIN and RELEASE with no reading
+' @local idx - index
+' @local lowVal, highVal - the lowest and highest dt of SETTLED
+' @local base - SETTLED's first cell of this form
+' @local bOk - the controls and legs held this run
+
+  nHole := 0
+  repeat idx from TS_SETTLED to TS_RELEASE
+    base := t_ix(idx, formIdx, 0, 0, 0)
+    repeat T_CELLS
+      if dtv[base++] == T_NONE
+        nHole++
+  erlCls := t_class(TS_EARLY, formIdx)
+  ln_kd(string("    run "), runIdx + 1)
+  ln_s(string(" T "))
+  ln_s(t_name(formIdx))
+  ln_s(string(": EARLY (printed only) "))
+  ln_s(t_cname(erlCls))
+  ln_kd(string(", d 0/+1/other "), tN0)
+  ln_kd(string("/"), tN1)
+  ln_kd(string("/"), tNx)
+  ln_kd(string(", not read "), tMiss)
+  clsVal := t_class(TS_SETTLED, formIdx)
+  nPlus, nTwin, nRel := t_steps(formIdx)
+  base := t_ix(TS_SETTLED, formIdx, 0, 0, 0)
+  lowVal := T_NONE
+  highVal := 0
+  repeat idx from 0 to T_CELLS - 1
+    if dtv[base + idx] <> T_NONE
+      lowVal <#= dtv[base + idx]
+      highVal #>= dtv[base + idx]
+    if runIdx == 0
+      dt1[formIdx * T_CELLS + idx] := dtv[base + idx]
+    elseif dt1[formIdx * T_CELLS + idx] <> dtv[base + idx]
+      tDiff[formIdx]++
+  ln_s(string(" ; SETTLED "))
+  ln_s(t_cname(clsVal))
+  ln_kd(string(", d 0/+1/other "), tN0)
+  ln_kd(string("/"), tN1)
+  ln_kd(string("/"), tNx)
+  ln_kd(string(" of 192, as the next slice "), tNext)
+  if highVal
+    ln_kd(string(" ; the branch alone, lowest "), lowVal - T_REST)
+    ln_kd(string(" highest "), highVal - T_REST)
+  ln_kh(string(" ; last branch word "), tWord)
+  ln_out()
+  ln_s(string("      offset 0, dt by phase 0..7: slice 0"))
+  repeat idx from 0 to T_PHASES - 1
+    ln_dt(dtv[base + idx])
+  ln_s(string(" ; slice 1"))
+  repeat idx from 0 to T_PHASES - 1
+    ln_dt(dtv[base + T_PHASES + idx])
+  ln_out()
+  t_maps(formIdx)
+  bOk := nBad == 0 and nHole == 0
+  ln_kd(string("      control, EARLY left out: cases with a wrong layout, stop, mark or phase "), nBad)
+  ln_kd(string(" of 32, cells without a reading "), nHole)
+  ln_s(bOk ? string(" -- held") : string(" -- FAILED"))
+  ln_kd(string(" ; + leg: one long further on moves dt +1, or -7 once, at "), nPlus)
+  ln_s(string(" of 8 phases"))
+  ln_s((nPlus == T_PHASES) ? string(" -- held") : string(" -- FAILED"))
+  ln_kd(string(" ; twin: +1 in "), nTwin)
+  ln_s(string(" of 256"))
+  ln_s((nTwin == T_CELLS) ? string(" -- held") : string(" -- FAILED"))
+  ln_kd(string(" ; - leg: one rotation later, 0 in "), nRel)
+  ln_s(string(" of 256"))
+  say((nRel == T_CELLS) ? string(" -- held") : string(" -- FAILED"))
+  bOk &= nPlus == T_PHASES and nTwin == T_CELLS and nRel == T_CELLS
+  tLeg[formIdx] &= bOk
+  if runIdx == 0 or tDiff[formIdx] or bOk == FALSE or clsVal == TC_OTHER
+    t_raw(TS_SETTLED, formIdx)
+  if bOk == FALSE
+    t_raw(TS_TWIN, formIdx)
+    t_raw(TS_RELEASE, formIdx)
+  if erlCls == TC_OTHER or erlCls == TC_VARIES or erlCls == TC_HOLES
+    t_raw(TS_EARLY, formIdx)
+  if runIdx == 0
+    tCls[formIdx] := clsVal
+    tEarly[formIdx] := erlCls
+  else
+    if tCls[formIdx] <> clsVal
+      tCls[formIdx] := MIXED
+    if tEarly[formIdx] <> erlCls
+      tEarly[formIdx] := MIXED
+
+PRI arm_t() | runIdx, formIdx, slc, offs, nBad, idx
+' VO-J-223: per run and form 32 targets of 32 passes each; then one verdict per form.
+'
+
+' Local Variables:
+' @local runIdx - run
+' @local formIdx - form
+' @local slc, offs - the target's slice and byte offset
+' @local nBad - cases with a failed control
+' @local idx - pass
+
+  say(string("--- ARM T / VO-J-223: a hub branch to a target 0..3 bytes past a long, 8 slices, 8 start phases ---"))
+  tBase := (@tBuf + T_ALIGN - 1) & !(T_ALIGN - 1)
+  tSync := 0
+  repeat idx from 0 to T_PASSES - 1
+    tIn[idx * 2] := lookupz(idx / T_PHASES: T_K0, T_K0, T_K0 + T_PHASES, 0) + (idx & (T_PHASES - 1))
+    tIn[idx * 2 + 1] := (idx / T_PHASES == TS_TWIN) ? 1 : 0
+  longfill(@tLeg, TRUE, T_FORMS)
+  longfill(@tDiff, 0, T_FORMS)
+  ln_kh(string("  hub block "), tBase)
+  ln_kh(string(" ; words: JMP # "), tw_jmp)
+  ln_kh(string(" CALL # "), tw_call)
+  ln_kh(string(" RET "), tp_ret)
+  ln_kh(string(" DJNZ "), tw_djnz)
+  ln_kh(string(" JMP D "), tw_jmpd)
+  ln_kh(string(" JMP #\ back "), tw_back)
+  ln_out()
+  repeat runIdx from 0 to RUNS - 1
+    bytefill(@dtv, T_NONE, T_SETS * T_FORMS * T_CELLS)
+    repeat formIdx from 0 to T_FORMS - 1
+      nBad := 0
+      repeat slc from 0 to T_SLICES - 1
+        repeat offs from 0 to T_OFFS - 1
+          if t_case(formIdx, slc, offs) == FALSE
+            nBad++
+      t_form(formIdx, runIdx, nBad)
+  repeat formIdx from 0 to T_FORMS - 1
+    ln_s(string("VERDICT VO-J-223 "))
+    ln_s(t_name(formIdx))
+    ln_s(string(": "))
+    if tLeg[formIdx] == FALSE
+      say(string("NO VERDICT - a leg or control of this form failed (lines above)"))
+      next
+    if tDiff[formIdx]
+      ln_s(t_cname(MIXED))
+      ln_kd(string(" ; cells whose dt differs from run 1's "), tDiff[formIdx])
+    else
+      ln_s(t_cname(tCls[formIdx]))
+      if tCls[formIdx] == TC_VARIES or tCls[formIdx] == TC_OTHER
+        ln_s(string(" (maps above)"))
+    ln_s(string(" ; sub-reading EARLY, printed only: "))
+    say(t_cname(tEarly[formIdx]))
+
+' ---------------------------------------------------------------------------
+' pre-registered outcomes
+' ---------------------------------------------------------------------------
+PRI print_predictions() | patIdx, repIdx, modIdx
+' Print the outcomes and the predicted orders fixed before the run.
+'
+
+' Local Variables:
+' @local patIdx, repIdx, modIdx - the prediction
+
+  say(string("PRE-REGISTERED OUTCOMES (fixed before the run):"))
+  ln_s(string("  R VO-J-222 (1) per memory: EXECUTED | ADDRESSES | ENDS-AT-REP | NONE-OF-THE-THREE (the orders "))
+  say(string("printed) | INCONCLUSIVE; predicted orders:"))
+  repeat patIdx from 0 to R_PATS - 1
+    repeat repIdx from 0 to R_REPS - 1
+      ln_kh(string("    "), rPat[patIdx])
+      ln_s(repIdx ? string(" REP #3,#4:") : string(" REP #2,#4:"))
+      repeat modIdx from 0 to R_MODELS - 1
+        ln_s(lookupz(modIdx: string(" EXECUTED "), string(" ADDRESSES "), string(" ENDS-AT-REP "), {
+}         string(" (extra LOOP-TO-A) ")))
+        ln_s(pred_of(patIdx, repIdx, modIdx))
+      ln_out()
+  ln_s(string("  B VO-J-222 (2) per form and memory: ENDS (ADEF; AsBDEF; BDEF) | CONTINUES, a pass ending at the "))
+  ln_s(string("block's end (AD or AsBD x5, EF) or being four instructions run (ADE x5, F; As x5, BDEF); for the "))
+  say(string("untaken DJNZ both give BD x5, EF | OTHER (the order printed) | INCONCLUSIVE"))
+  ln_s(string("  reading, printed only, from the SKIP leg: PTRB at a cancelled WRLUT #letter,PTRB++ STAYS "))
+  say(string("(ABBAACDEFGHIJKL) | STEPS (AB.BA.A.CDEFGHIJKL) | OTHER | NOT READ"))
+  ln_s(string("  R and B legs: + SKIP $148 before REP #2,#4 ABBAACDEFGHIJKL; + JMP in the block ends it; - no "))
+  say(string("skip, no branch: 4 or 5 whole passes; way out: REP #2,#0 reported DID-NOT-END"))
+  ln_s(string("  T VO-J-223 per form over 192 cells: NO-COST | COSTS-ONE | VARIES | OTHER | INCONCLUSIVE; + leg "))
+  say(string("one long further on: +1, -7 once; twin +1; - leg one rotation later: 0"))
+
+' ---------------------------------------------------------------------------
+' line output.  Text lives in hub (string(...)), not in DEBUG data: each line
+' is built in lineBuf and sent by the single debug() record in ln_out().
+' ---------------------------------------------------------------------------
+PRI ln_c(ch)
+' Append one character to the line (cut at LINE_MAX).
+'
+' @param ch - the character
+
+  if linePos < LINE_MAX
+    lineBuf[linePos++] := ch
+
+PRI ln_s(pStr) | ch
+' Append a zero-terminated hub string to the line.
+'
+' @param pStr - hub address of the string
+
+' Local Variables:
+' @local ch - the character being copied
+
+  repeat
+    ch := byte[pStr++]
+    if ch == 0
+      quit
+    ln_c(ch)
+
+PRI ln_u(numVal) | divisor, digitVal, bStarted
+' Append an unsigned decimal to the line.
+'
+' @param numVal - the number, read as unsigned
+
+' Local Variables:
+' @local divisor - the decimal place being printed
+' @local digitVal - the digit at that place
+' @local bStarted - a non-zero digit has been printed
+
+  divisor := DEC_TOP
+  bStarted := FALSE
+  repeat DEC_DIGITS
+    digitVal := numVal +/ divisor
+    if digitVal <> 0 or bStarted or divisor == 1
+      ln_c("0" + digitVal)
+      bStarted := TRUE
+    numVal := numVal +// divisor
+    divisor /= DEC_BASE
+
+PRI ln_d(numVal)
+' Append a signed decimal to the line.
+'
+' @param numVal - the number, read as signed
+
+  if numVal < 0
+    ln_c("-")
+    numVal := -numVal
+  ln_u(numVal)
+
+PRI ln_h(numVal) | idx, nibble
+' Append a long in hex as $XXXX_XXXX.
+'
+' @param numVal - the number
+
+' Local Variables:
+' @local idx - nibble index, 7 (top) .. 0
+' @local nibble - the nibble value
+
+  ln_c("$")
+  repeat idx from HEX_DIGITS - 1 to 0
+    nibble := (numVal >> (idx * HEX_BITS)) & $F
+    if nibble < HEX_LETTERS
+      ln_c("0" + nibble)
+    else
+      ln_c("A" + nibble - HEX_LETTERS)
+    if idx == HEX_GROUP
+      ln_c("_")
+
+PRI ln_kh(pKey, numVal)
+' Append a key and a hex long.
+'
+' @param pKey - the key text
+' @param numVal - the long
+
+  ln_s(pKey)
+  ln_h(numVal)
+
+PRI ln_kd(pKey, numVal)
+' Append a key and a signed decimal.
+'
+' @param pKey - the key text
+' @param numVal - the number
+
+  ln_s(pKey)
+  ln_d(numVal)
+
+PRI ln_out()
+' Send the line built so far as one debug() record and start a new line.
+'
+
+  lineBuf[linePos] := 0
+  debug(zstr_(@lineBuf))
+  linePos := 0
+  lineCount++
+
+PRI say(pStr)
+' Append a string and send the line.
+'
+' @param pStr - hub address of the string
+
+  ln_s(pStr)
+  ln_out()
+
+DAT ' ---- arm R's patterns, and the predicted orders: EXECUTED, ADDRESSES, ENDS-AT-REP, LOOP-TO-A ----
+rPat            long    $148, $2AA, $04C, $018, $0F0
+
+rPred           byte    "ABBCBDABCDEFGHIJKL", 0, "ABBAACDEFGHIJKL", 0           ' $148, REP #2,#4
+                byte    "ABABABABCDEFGHIJKL", 0, "ABABACABCDEFGHIJKL", 0
+                byte    "ABDACEABCABCDEFGHIJKL", 0, "ABABACABCDEFGHIJKL", 0     ' $148, REP #3,#4
+                byte    "ABCABCABCABCDEFGHIJKL", 0, "ABDACEABCABCDEFGHIJKL", 0
+                byte    "BDBDBCABCDEFGHIJKL", 0, "BBBBDEFGHIJKL", 0             ' $2AA, REP #2,#4
+                byte    "ABABABABCDEFGHIJKL", 0, "BDACABABCDEFGHIJKL", 0
+                byte    "BDFBDEABCABCDEFGHIJKL", 0, "BACBABCDEFGHIJKL", 0       ' $2AA, REP #3,#4
+                byte    "ABCABCABCABCDEFGHIJKL", 0, "BDFACDABCABCDEFGHIJKL", 0
+                byte    "ADACABABCDEFGHIJKL", 0, "ABAABCDEFGHIJKL", 0           ' $04C, REP #2,#4
+                byte    "ABABABABCDEFGHIJKL", 0, "ADACABABCDEFGHIJKL", 0
+                byte    "ADEBCDABCABCDEFGHIJKL", 0, "AABABCABCDEFGHIJKL", 0     ' $04C, REP #3,#4
+                byte    "ABCABCABCABCDEFGHIJKL", 0, "ADEABCABCABCDEFGHIJKL", 0
+                byte    "ABCDABABCDEFGHIJKL", 0, "ABABABCDEFGHIJKL", 0          ' $018, REP #2,#4
+                byte    "ABABABABCDEFGHIJKL", 0, "ABABABABCDEFGHIJKL", 0
+                byte    "ABEABCABCABCDEFGHIJKL", 0, "ABBCABCABCDEFGHIJKL", 0    ' $018, REP #3,#4
+                byte    "ABCABCABCABCDEFGHIJKL", 0, "ABEABCABCABCDEFGHIJKL", 0
+                byte    "ABAFABABCDEFGHIJKL", 0, "ABABCDEFGHIJKL", 0            ' $0F0, REP #2,#4
+                byte    "ABABABABCDEFGHIJKL", 0, "ABAFABABCDEFGHIJKL", 0
+                byte    "ABCEFGABCABCDEFGHIJKL", 0, "ABCBCABCDEFGHIJKL", 0      ' $0F0, REP #3,#4
+                byte    "ABCABCABCABCDEFGHIJKL", 0, "ABCABCABCABCDEFGHIJKL", 0
+                alignl                          ' every image and hub word below is long-aligned
+
+{ ENGINE S -- arms R and B.  Clears the order in LUT, fills both stacks with the landing address, arms its CT1 way
+  out, enters the code under test in cog or hub, then copies the order and its results to hub; done; stop.  No pin;
+  no debug().  The code under test stands twice, here for cog and below for hub, in the same layout. }
+DAT             org     0               ' ---- Engine S ----
+es              mov     e_blk, ptra
+                rdlong  e_go, ptra[EB_GO]
+                rdlong  e_ld, ptra[EB_LAND]
+                rdlong  e_pat, ptra[EB_PAT]
+                rdlong  e_c, ptra[EB_CNT]
+                rdlong  e_stk, ptra[EB_STK]
+                rdlong  e_tr, ptra[EB_TR]
+                rdlong  e_a1, ptra[EB_A1]
+                rdlong  e_a2, ptra[EB_A2]
+                mov     ptrb, #0
+                mov     e_i, #TR_LONGS
+e_clr           wrlut   #0, ptrb++
+                djnz    e_i, #e_clr
+                mov     e_i, #STK_DEEP
+e_psh           push    e_ld                    ' every level: RET lands on D
+                djnz    e_i, #e_psh
+                mov     ijmp1, #e_isr
+                getct   e_v
+                addct1  e_v, ##WAY_OUT
+                setint1 #EV_CT1
+                mov     ptra, e_stk             ' the middle of the hub stack: RETA lands on D
+                mov     ptrb, #0                ' the LUT long the next letter goes to
+                jmp     e_go                    ' cog or hub (PC = D[19:0])
+
+cs_site         nop                             ' SKIPF e_pat, SKIP e_pat or NOP, patched
+cs_rep          rep     #2, #4                  ' or REP #3,#4 or REP #2,#0, patched
+                wrlut   #"A", ptrb++
+                wrlut   #"B", ptrb++
+                wrlut   #"C", ptrb++
+                wrlut   #"D", ptrb++
+                wrlut   #"E", ptrb++
+                wrlut   #"F", ptrb++
+                wrlut   #"G", ptrb++
+                wrlut   #"H", ptrb++
+                wrlut   #"I", ptrb++
+                wrlut   #"J", ptrb++
+                wrlut   #"K", ptrb++
+                wrlut   #"L", ptrb++
+                jmp     #\e_end
+                jmp     #\e_end                 ' in case a pattern bit is left for the first
+
+cb_rep          rep     #4, #5
+cb_a            wrlut   #"A", ptrb++            ' or MOV e_c,#1, patched
+cb_x            nop                             ' the instruction asked about, patched
+                wrlut   #"B", ptrb++
+cb_d            wrlut   #"D", ptrb++            ' a taken branch lands here; the block's last instruction
+                wrlut   #"E", ptrb++
+                wrlut   #"F", ptrb++
+                jmp     #\e_end
+                jmp     #\e_end
+cb_sub          wrlut   #"s", ptrb++
+cb_ret          ret                             ' or RETA, patched
+                jmp     #\e_end
+
+e_isr           mov     e_hng, #1               ' the way out: CT1 passed, the code under test had not ended
+e_end           setint1 #0
+                mov     e_n, ptrb               ' letters written
+                sub     ptra, e_stk
+                sar     ptra, #2
+                mov     e_dp, ptra              ' longs PTRA moved
+                mov     ptra, e_tr
+                mov     ptrb, #0
+                mov     e_i, #TR_LONGS
+e_cpy           rdlut   e_v, ptrb++
+                wrlong  e_v, ptra++
+                djnz    e_i, #e_cpy
+                cmp     e_a1, e_hub     wc      ' C = 1: the code ran in cog
+        if_c    alts    e_a1, #0
+        if_c    mov     e_w1, 0-0
+        if_nc   rdlong  e_w1, e_a1
+        if_c    alts    e_a2, #0
+        if_c    mov     e_w2, 0-0
+        if_nc   rdlong  e_w2, e_a2
+                mov     ptra, e_blk
+                wrlong  e_n, ptra[EB_N]
+                wrlong  e_dp, ptra[EB_DP]
+                wrlong  e_c, ptra[EB_C]
+                wrlong  e_hng, ptra[EB_HNG]
+                wrlong  e_w1, ptra[EB_W1]
+                wrlong  e_w2, ptra[EB_W2]
+                wrlong  #ENGINE_DONE, ptra[EB_DONE]     ' done -- always the last write
+                cogid   e_v
+                cogstop e_v
+
+e_hub           long    HUB_CODE
+e_hng           long    0
+e_pat           long    0
+e_c             long    0
+e_blk           long    0
+e_go            long    0
+e_ld            long    0
+e_stk           long    0
+e_tr            long    0
+e_a1            long    0
+e_a2            long    0
+e_i             long    0
+e_v             long    0
+e_n             long    0
+e_dp            long    0
+e_w1            long    0
+e_w2            long    0
+                fit     $1F0
+
+' cog addresses of the cog code under test, for cog 0
+cogAdr          long    cs_site, cs_rep, cb_rep, cb_x, cb_d, cb_ret
+
+{ READER D -- arms R and B.  Started in cog 1 after cog 0 stopped a REP that did not end: copies the order the LUT
+  still holds to hub; done; stop.  No pin; no debug(). }
+DAT             org     0               ' ---- Reader D ----
+ed              rdlong  d_tr, ptra[EB_TR]
+                mov     ptrb, #0
+                mov     d_i, #TR_LONGS
+d_cpy           rdlut   d_v, ptrb++
+                wrlong  d_v, d_tr
+                add     d_tr, #4
+                djnz    d_i, #d_cpy
+                wrlong  #ENGINE_DONE, ptra[EB_DONE]     ' done -- always the last write
+                cogid   d_v
+                cogstop d_v
+
+d_tr            res     1
+d_i             res     1
+d_v             res     1
+
+{ WORDS -- the instructions cog 0 patches into the code under test of arms R and B, and copies to hub in arm T.  Never
+  executed here.  A "$+n" branch is assembled relative, so its word is right wherever its target lies n instructions
+  on, in cog and in hub. }
+DAT             org     0               ' ---- Words ----
+tp_nop          nop
+tp_skipf        skipf   e_pat
+tp_skip         skip    e_pat
+tp_r24          rep     #2, #4
+tp_r34          rep     #3, #4
+tp_r20          rep     #2, #0                  ' repeats without an end
+tp_a            wrlut   #"A", ptrb++
+tp_one          mov     e_c, #1
+tp_jmpn         jmp     #$ + 1                  ' to the next instruction, EF-163's case
+tp_jmp          jmp     #$ + D_DIST
+tp_call         call    #$ + D_DIST
+tp_ret          ret
+tp_calls        call    #$ + S_DIST
+tp_calla        calla   #$ + D_DIST
+tp_reta         reta
+tp_callas       calla   #$ + S_DIST
+tp_djnz         djnz    e_c, #$ + D_DIST
+tw_k            waitx   t_k                     ' the source
+tw_g0           getct   t_t0
+tw_jmp          jmp     #$ + 1                  ' distance 0; cog 0 adds the distance
+tw_call         call    #$ + 1
+tw_djnz         djnz    t_c, #$ + 1
+tw_jmpd         jmp     t_tg
+tw_fell         mov     t_mk, #T_FELL           ' reached only when the branch falls through
+tw_mk           mov     t_mk, #0                ' the target; cog 0 adds its mark
+tw_tw           waitx   t_tw
+tw_g1           getct   t_t1
+tw_back         jmp     #\t_tb                  ' absolute, to cog: the same word at any hub address
+
+{ ENGINE T -- arm T.  32 passes: k and tw from hub; the target's address pushed; a hub read to fix the phase; a jump
+  to the source in hub; back from the target, t0, t1 and the mark to hub.  Way out: INT1 on CT1.  Done; stop.  No pin;
+  no debug(). }
+DAT             org     0               ' ---- Engine T ----
+et              rdlong  t_src, ptra[TB_SRC]
+                rdlong  t_tg, ptra[TB_TGT]
+                rdlong  t_ip, ptra[TB_IN]
+                rdlong  t_op, ptra[TB_OUT]
+                rdlong  t_sy, ptra[TB_SYNC]
+                mov     ijmp1, #t_isr
+                getct   t_x
+                addct1  t_x, ##WAY_OUT
+                setint1 #EV_CT1
+                mov     t_i, #T_PASSES
+t_lp            rdlong  t_k, t_ip
+                add     t_ip, #4
+                rdlong  t_tw, t_ip
+                add     t_ip, #4
+                mov     t_mk, #0
+                mov     t_c, #2                 ' DJNZ: 1 left, so taken
+                push    t_tg                    ' RET's address
+                rdlong  t_x, t_sy               ' ends on one slice: a fixed phase before the jump
+                jmp     t_src                   ' cog to hub
+t_tb            wrlong  t_t0, t_op
+                add     t_op, #4
+                wrlong  t_t1, t_op
+                add     t_op, #4
+                wrlong  t_mk, t_op
+                add     t_op, #4
+                djnz    t_i, #t_lp
+t_end           setint1 #0
+                wrlong  t_hng, ptra[TB_HNG]
+                wrlong  #ENGINE_DONE, ptra[TB_DONE]     ' done -- always the last write
+                cogid   t_x
+                cogstop t_x
+t_isr           mov     t_hng, #1               ' the way out: CT1 passed before the 32 passes were done
+                jmp     #\t_end
+
+t_hng           long    0
+t_src           res     1
+t_tg            res     1
+t_ip            res     1
+t_op            res     1
+t_sy            res     1
+t_i             res     1
+t_k             res     1
+t_tw            res     1
+t_mk            res     1
+t_c             res     1
+t_t0            res     1
+t_t1            res     1
+t_x             res     1
+
+{ The hub copy of the code under test of arms R and B, entered from and left to engine S. }
+DAT             orgh                    ' ---- Engine S, the code under test in hub ----
+                alignl
+hs_site         nop                             ' patched as cs_site
+hs_rep          rep     #2, #4                  ' patched as cs_rep
+                wrlut   #"A", ptrb++
+                wrlut   #"B", ptrb++
+                wrlut   #"C", ptrb++
+                wrlut   #"D", ptrb++
+                wrlut   #"E", ptrb++
+                wrlut   #"F", ptrb++
+                wrlut   #"G", ptrb++
+                wrlut   #"H", ptrb++
+                wrlut   #"I", ptrb++
+                wrlut   #"J", ptrb++
+                wrlut   #"K", ptrb++
+                wrlut   #"L", ptrb++
+                jmp     #\e_end
+                jmp     #\e_end
+
+hb_rep          rep     #4, #5
+hb_a            wrlut   #"A", ptrb++
+hb_x            nop                             ' patched as cb_x
+                wrlut   #"B", ptrb++
+hb_d            wrlut   #"D", ptrb++
+                wrlut   #"E", ptrb++
+                wrlut   #"F", ptrb++
+                jmp     #\e_end
+                jmp     #\e_end
+hb_sub          wrlut   #"s", ptrb++
+hb_ret          ret                             ' patched as cb_ret
+                jmp     #\e_end
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}

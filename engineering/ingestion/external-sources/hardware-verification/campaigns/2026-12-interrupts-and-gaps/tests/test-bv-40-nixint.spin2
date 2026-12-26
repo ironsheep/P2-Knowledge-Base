@@ -1,0 +1,1839 @@
+'' =============================================================================
+''
+''   File....... test-bv-40-nixint.spin2
+''   Purpose.... Which placements of NIXINT1, NIXINT2 and NIXINT3 stop an interrupt, on SILICON: beside the branch,
+''               across a CT event, at the end of a REP, in STALLI..ALLOWI, after SETINTx #0; and whether STALLI
+''               holds TRGINT2 and TRGINT3 as it holds TRGINT1.
+''   Authors.... Iron Sheep Productions, LLC
+''   E-mail..... stephen@ironsheep.biz
+''   Started.... Dec 2026
+''   Updated.... Dec 2026
+''
+'' =============================================================================
+
+{ WHY THIS TEST EXISTS
+
+  SD:2334 says interrupts "that have been triggered and are waiting to branch may be nixed in software by the NIXINTx
+  instructions", and calls them useful only after STALLI or in an ISR.  No sentence says what happens when a NIXINTx
+  is the last instruction to run before the branch, alone, in STALLI..ALLOWI, or as the last instruction of a REP.
+  CSV:328-330 say TRGINTx triggers "regardless of STALLI mode"; EF-112 and EF-167 measured TRGINT1 held under STALLI,
+  and name TRGINT2 and TRGINT3 as not measured.
+
+  REGISTERS  (each versioned in this repository)
+    VO-J-216, VO-J-220  engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md
+    EF-057, EF-112, EF-145, EF-153, EF-154, EF-157, EF-159, EF-167, EF-383
+              engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md
+    Documents: SD = engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt; CSV = engineering/ingestion/
+              sources/p2-instructions-csv/P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv (file line n).
+
+  HOW A TRIAL WORKS.  Each trial is one fresh cog.  The engine loads a WINDOW of up to 50 instructions to cog $180,
+  sets IJMPx, a CT1 target and SETINTx, and jumps to it.  The instruction under test is always at slot 12 of the
+  window ("the NIX slot", N).  The windows are written once, for INT1; cog 0 makes the INT2 and INT3 forms by
+  exchanging whole assembled words (table tabSub), so every spacing is the same for the three levels.  The engine
+  writes the window it ran back to hub, and cog 0 compares it.
+    NIXINT row     the window as written
+    NOP row        + leg: the NIXINTx replaced by a NOP, nothing else changed
+    no-event row   - leg: the NIXINTx in place; the TRGINTx replaced by a NOP, or the CT1 target 2^30 clocks away
+  THE ISR.  Its first instruction is REP #13,#1.  REP holds every branch to the end of its block (SD:2352, EF-157), so
+  once the REP has run the block runs whole, however soon the next branch is due: it stamps CT, reads GETBRK D WCZ,
+  copies IRETx, counts itself, keeps the first and the last entry's readings, and on entry 8 executes STALLI.  A
+  branch that comes before the REP has run is not counted.  After the block it puts CT1 out of reach, counts a pass,
+  and does RETIx.
+  ITS WAY OUT.  If a second branch falls inside the ISR, IRETx then points into the ISR and RETIx alone never gets
+  back to the window.  So the ISR leaves by force on its 8th entry, or on its 8th pass to RETIx: STALLI, SETINTx #0,
+  IRETx := the engine's end, RETIx.  Forced exits are recorded.  A re-entry before the ISR's first instruction could
+  run is the one loop this does not end: cog 0 then sees no done flag in 2 ms, stops the cog, and reports it.
+  WHAT "ENTRIES" COUNTS: starts of the ISR body.  RETIx back to the ISR's own start is one of them, so where a raw
+  line's IRET lies in the ISR (its range is printed) the count is not a count of branches; more than 1 still means
+  that the ISR was entered again.
+
+  ARMS
+    A  VO-J-216  TRGINTx (selector 0; no trigger follows the last NIXINTx), 16 windows:
+         TRGINTx, then NIXINTx 0, 1 and 2 instructions after it
+         REP #4,#1 and REP #4,#4 holding TRGINTx, with NIXINTx last and last but one in the block
+         the same seven in STALLI..ALLOWI, the ALLOWI directly after the last of them
+         STALLI, TRGINTx, NIXINTx, 16 NOPs, ALLOWI; D and the count just before the ALLOWI are printed for every run
+         STALLI, TRGINTx, 4 NOPs, ALLOWI, NIXINTx: the NIXINTx follows the ALLOWI that lets the held branch go
+    B  VO-J-216  CT1 event with SETINTx #1, its target T swept over 24 places one clock apart, x = N - T = -8 to 15,
+         4 windows: NIXINTx alone; SETINTx #0 directly before it; SETINTx #0 one instruction before; NIXINTx alone
+         in STALLI..ALLOWI.
+         A ruler window (GETCT at slot 12) measures N against the engine's GETCT; x rests on that measurement.
+    C  VO-J-220  EF-112's arm for the three levels: STALLI, TRGINTx, 16 NOPs, GETBRK, count; ALLOWI, 16 NOPs, count.
+         + leg: ALLOWI in the STALLI's place.  - leg: a NOP in the TRGINTx's place.  INT1 must reproduce EF-112.
+
+  THE PLACEMENT IS READ, NOT ASSUMED.  IRETx names the instruction the branch came before; it is printed as an offset
+  from the NIX slot.  In the NOP row "+1" means the instruction in the NIX slot was the last to run before the branch;
+  "+2" or more, that others ran after it; "0" or less, that the branch came before it, and the case then says nothing
+  about cancelling.  No source says which of these the ALLOWI, NIXINTx window gives.
+
+  POSSIBLE OUTCOMES AND WHAT EACH MEANS, per window, level and (arm B) place x, over all 4 runs
+    CANCELLED          0 entries: with this placement the interrupt did not happen.  Where the verdict line counts
+                       trials that started with a level not idle, that state may be the reason instead.
+    TAKEN-NORMALLY     1 entry, GETBRK in the ISR shows that level %11, ISR executing.  In arm A no trigger follows
+                       the NIXINTx: where the NOP row's branch is at +1 or later, NIXINTx did not stop the interrupt.
+                       In arm B's two windows whose SETINTx stays on CT1 it does NOT say that: see CT1 below.
+                       "later by d": the ISR started d clocks after the NOP row's.
+    TAKEN-UNPROTECTED  1 entry, GETBRK in the ISR shows that level %0x, idle: the ISR ran, and the cog does not hold
+                       that level as busy.
+    TAKEN, 1 entry, state not told   1 entry, where the + leg the window rests on does not show %11, so that the
+                       two classes above cannot be told apart; D is printed.
+    REENTERED          more than 1 entry; the first and last state and IRETx are printed.
+    OTHER              any other reading, runs that differ, or a silent engine: all runs' raw values are printed.
+    CT1 IN ARM B       CT1's flag stays set while CT is past the target (EF-383), so an interrupt that NIXINTx
+                       cancelled may be raised again, and reads as taken.  In NIXINT alone the ISR may then start
+                       "later by d", or at the same clock; in STALLI..ALLOWI both rows branch after the same ALLOWI,
+                       so no delay can show.  The verdict lines say so.  Arm A's STALLI windows answer for STALLI.
+    VO-J-220: HELD     0 entries at the first count, 1 at the second.
+              BRANCHES 1 or more at the first count.
+              LOST     0 and 0.
+              OTHER    anything else, or runs that differ: every raw value is printed.
+    NO VERDICT         a leg or control that the window rests on failed.
+    LOG TAIL LOST      the line "--- end of report: N lines above ---" is missing or cut short, or N differs from the
+                       report lines logged above it (from the "=== BV-40" title line on): trust no line; run again.
+
+  LEGS (Stephen, 2026-12-02: every bench test has a positive and a negative leg)
+    + leg    1 entry, 1 pass to RETIx, not forced out, whatever state the ISR shows.  Arm A, each window: the NOP row,
+             in 4 of 4 runs.  Arm B, each level: the NOP rows of NIXINT alone and of STALLI, at every x and run.
+             The two SETINTx windows rest on the NIXINT-alone window's leg; their own NOP rows show what SETINTx #0
+             does by itself, not gated.  Arm C: as above, the entry already there at the first count.
+    - leg    every window and level, at every x: 0 entries in 4 of 4 runs.
+    A CANCELLED or LOST is a reading of no event; the NOP row (arm C: the + leg) on the same engine and the same
+    window is its proof that an entry would have been counted.
+  CONTROLS   the window each cog ran is the one cog 0 built; every built window and engine holds the count of
+             exchanged words it must; GETBRK at each start shows selectors 0 and ALLOWI mode; N less the engine's
+             GETCT is one number in all 12 ruler trials (arm B); D[1] = 1 at the first count of arm C and 0 in its
+             + leg, in every run that reported.
+  STATE CONTROL  per window and level: at least one + leg trial has 1 entry, and each such trial shows its level %11.
+             The two SETINTx windows take it from NIXINT alone at the same level, as they do the leg.  It gates no
+             leg.  Where it fails only the split between TAKEN-NORMALLY and TAKEN-UNPROTECTED is lost.
+  START STATE  a level already pending or in its ISR (%1x) at a trial's start is not gated.  Such trials are counted
+             on the window's verdict line; the first one's row, place, run and D are printed with the window.
+  NOT EXCLUDED
+    main code or ISR in hub or LUT; a NIXINTx for another level, or in an ISR; a NIXINTx after ALLOWI with a CT1
+    event, in a REP, or more than one instruction after it; event sources other than CT1; nested levels; a REP of
+    other lengths or in arm B; SETINTx #0 in STALLI..ALLOWI; whether a CT1 interrupt was cancelled and raised again.
+
+  GATE BASIS AND GOOD-CHIP VALUES  (a value no source states is printed, never gated)
+    gate                          rests on                               a chip as its sources say reads
+    + leg, 1 entry                CSV:328-330; SD:2327, :2357; EF-112    1 in every run (B: 1 at every x)
+    + leg, 1 pass, not forced     SD:2304-2311, :2359                    RETIx goes back to the window: 1 and 0
+    - leg, 0 entries              SD:2347, :2363                         0
+    start selectors, STALLI mode  SD:2276, :2343, :2538-2544; EF-145     D[19:8] = 0, D[1] = 0
+    ruler one number              CSV:25, :34, :82, :169, :284, :290,    72 (printed; the gate is that it is one)
+                                  :334-336, :426
+    arm C, INT1                   EF-112, EF-167                         0, then 1
+    arm C, D[1]                   SD:2544; EF-112                        1 in STALLI, 0 in the + leg
+    NIXINT rows                   no source for these placements: open   (VO-J-216 asks this)
+    INT2, INT3 under STALLI       SD:2272 against CSV:329-330: open      (VO-J-220 asks this)
+    state control, voids only the NORMALLY / UNPROTECTED split: SD:2541-2543 (no ledger entry reads it in an ISR;
+    EF-112 read INT1 pending, %10): INT1 D[3:2], INT2 D[5:4], INT3 D[7:6] = %11.
+    printed, no gate: the states at a trial's start (no source gives them after a restart); and against held values,
+    INT1's NOP-row IRET1 (EF-153: one instruction runs after TRGINT1; EF-157: a REP block ends first)
+    and its ISR start less T, 8 at even x and 9 at odd (EF-154).
+
+  COVERAGE  A: 16 windows x 3 levels x 3 rows x 4 runs = 576.  B: 4 windows x 3 levels x 3 rows x 24 places x 4 runs =
+    3,456, and the ruler 12.  C: 36.  In all 4,080 trials, each in a freshly started cog; the 4 runs use cogs 1, 2, 3
+    and 4.  Every leg, control and class covers all 4 runs.
+
+  ARM TABLE  (where each leg, control and class is judged in this file)
+    arm  row       + leg   - leg   controls        class         verdict
+    A    VO-J-216  910     911     494, 1260       619, 649      1262
+    B    VO-J-216  1080    1085    494, 1047,1260  619, 649      1300
+    C    VO-J-220  1188    1194    494, 1199,1260  1111          1315
+         state control 582; engine 1471, ISR 1498, windows 1587, word table 1557; the ruler 952; rows built 362
+
+  RIG  (BARE BOARD, NO WIRE, NOTHING ATTACHED)
+    No pin, smart pin, lock or streamer is used; no hub FIFO.  Engines run in cog RAM and write their done flag last.
+    Before each start cog 0 waits up to 1 ms for the cog to be stopped, and starts none that is not.  It stops only a
+    cog it started whose flag did not come.  No engine contains a debug().
+
+  DEBUGGER (EF-057)
+    DEBUG_COGS = %0000_0001.  Every printed line is built in a hub buffer and sent by the ONE debug() record in
+    ln_out().  Compile with pnut-ts -d.
+
+  HOW TO RUN
+    1. USB serial connected (DEBUG on P62/P63).  Compile: pnut-ts -d test-bv-40-nixint.spin2
+    2. Load to RAM with DEBUG (the campaign's bench runner, pnut-term-ts -r, naming the PropPlug).
+    3. Expected run time: about 1 to 5 s, estimated, not measured; about 175 report lines, and a raw line for each of
+       the 4 runs wherever a class is not CANCELLED or TAKEN-NORMALLY.  At most 4,068 raw lines of about 300
+       characters: 6 s of serial at 2 Mbaud, and up to about 11 s to build them.  Every engine silent: about
+       4 ms a trial with its line, 17 s.  Each trial is one or the other, so the worst is taken as 20 to 25 s,
+       estimated, against the hang limit of 90 s.
+       The program ends with "--- end of report: N lines above ---", then after 100 ms "=== END ===" as its last line;
+       it then idles.  Hang limit for the manifest line: 90 s.
+    4. Clock: _clkfreq = 200_000_000 from the board's 20 MHz crystal; the program prints it.  All results are clocks.
+    5. Pins: none.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq        = 200_000_000
+  DEBUG_COGS      = %0000_0001          ' the debugger in cog 0 only
+
+  RUNS            = 4                   ' each in its own cog, 1 to 4
+  LEVELS          = 3                   ' INT1, INT2, INT3
+  ENGINE_DONE     = 1
+  ENG_WAIT_US     = 2000                ' cog 0 waits this long for a done flag (a trial is about 10 us)
+  POLL_US         = 5
+  FREE_WAIT_US    = 1000
+  END_WAIT_MS     = 100                 ' pause before the last line
+
+CON ' ---- The Window and the Sweep ----
+  WIN_AT          = $180                ' cog address of the window
+  WIN_MAX         = 50                  ' longs
+  NS              = 12                  ' slot of the instruction under test
+  X_LO            = -8                  ' x = N - T, the first place
+  NX              = 24                  ' places, one clock apart
+  FAR             = $4000_0000          ' a CT1 target that does not come
+  LIM             = 8                   ' the ISR's entries, and its passes to RETIx, before it leaves by force
+  K_SRC           = 72                  ' N less the engine's GETCT, from the instruction table
+  PC_MASK         = $F_FFFF
+
+CON ' ---- Windows, Rows, Blocks ----
+  ' in the order of the windows' labels, w_t0 up
+  #0, WD_T0, WD_T1, WD_T2, WD_RL1, WD_RB1, WD_RL4, WD_RB4, WD_ST0, WD_ST1, WD_ST2, WD_SRL1, WD_SRB1, WD_SRL4, {
+}     WD_SRB4, WD_WIDE, WD_AFT, WD_CT0, WD_CT1, WD_CT2, WD_CTS, WD_HOLD, WD_RUL, WINDOWS
+  A_CASES         = WD_AFT + 1
+  B_LAYS          = 4                   ' WD_CT0 to WD_CTS
+  #0, VR_NIX, VR_NOP, VR_OFF, VARS      ' the NIXINT row, the + leg, the - leg
+  #0, SB_TRG, SB_NIX, SB_SI0, SB_SIV, SB_RET, SB_IJM, SB_RIR, SB_WIR, SB_ROWS   ' rows of tabSub
+  ENG_SUBS        = 7                   ' words of the engine that name a level
+  ENG_LONGS       = 504                 ' what COGINIT loads
+  ' the engine's parameter block
+  #0, PK_DONE, PK_WIN, PK_OFF, PK_SEL, PK_RES, PK_BACK, PK_LONGS
+  ' the engine's record, then cog 0's two fields
+  #0, RR_DS, RR_T0, RR_TG, RR_W, RR_N, RR_P, RR_F, RR_DB, RR_NB, RR_G1, RR_D1, RR_R1, RR_DL, RR_RL, RR_DE, RR_LONGS
+  RC_OK           = RR_LONGS            ' the engine reported
+  RC_BACK         = RR_LONGS + 1        ' longs of the window it ran that differ from the one built
+  REC_N           = RR_LONGS + 2
+  D_START         = $000F_FF02          ' GETBRK: selectors and STALLI mode
+  D_STATES        = $0000_00A8          ' GETBRK: a level pending or in its ISR; %0x is idle (SD:2541-2543)
+  D_STALL         = %10
+  ST_ISR          = %11                 ' a level's state: ISR executing (SD:2541-2543)
+
+CON ' ---- Classes ----
+  #0, CL_CAN, CL_NORM, CL_UNP, CL_TAKE, CL_REE, CL_OTH, CL_HANG, CL_MIX
+  #0, HL_HELD, HL_BRAN, HL_LOST, HL_OTH
+  NO_VAL          = $4000_0000          ' no entry
+  VARIES          = $4000_0001          ' the runs differ
+
+CON ' ---- Report Parameters ----
+  LINE_MAX        = 400
+  SEG_ROOM        = 80                  ' a stretch of x, or the NOP row's heading, fits in this
+  A_ROOM          = 170                 ' one level of an arm A verdict fits in this
+  DEC_TOP         = 1_000_000_000
+  DEC_DIGITS      = 10
+  DEC_BASE        = 10
+
+VAR ' ---- Rig State ----
+  long  pk[PK_LONGS]
+  long  engBuf[LEVELS * ENG_LONGS]      ' the engine for each level
+  long  winBuf[VARS * WIN_MAX]          ' the window of each row
+  long  winBack[WIN_MAX]
+  long  rec[VARS * NX * RUNS * REC_N]   ' one group's records
+  long  kMeas                           ' N less the engine's GETCT, measured
+  long  bRuler                          ' that is one number
+  long  bBuilt                          ' every engine and window held its count of exchanged words
+  long  bState                          ' the group's + leg shows its level %11: the state in an ISR can be told
+  long  stOnce, stBad, stFirst          ' its + leg trials with one entry; those not %11; the first such D
+  long  refState[LEVELS]                ' bState of the NIXINT-alone window
+  long  busyN                           ' the group's trials that started with a level not idle
+  long  aBusy[A_CASES * LEVELS]         ' that count, for each verdict
+  long  bBusy[B_LAYS * LEVELS]
+  long  hBusy[LEVELS]
+  long  aCls[A_CASES * LEVELS]          ' arm A: the NIXINT row's class
+  long  aD[A_CASES * LEVELS]            ' and its first entry's D, run 1
+  long  aRel[A_CASES * LEVELS]          ' and where the NOP row's branch came
+  long  aOk[A_CASES * LEVELS]           ' its legs and controls held
+  long  bOkB[B_LAYS * LEVELS]           ' arm B: a group's own legs and controls held
+  long  refRel[LEVELS * NX]             ' the NIXINT-alone window's NOP row: where the branch came
+  long  vDel[B_LAYS * LEVELS * NX]      ' clocks the NIXINT row's ISR started after the NOP row's
+  byte  vCls[B_LAYS * LEVELS * 2 * NX]  ' classes: NIXINT row, NOP row
+  long  hCls[LEVELS]                    ' arm C
+  long  hOk[LEVELS]
+  byte  lineBuf[LINE_MAX + 1]
+  long  linePos
+  long  lineCount                       ' report lines sent so far (the closing line states it)
+
+PUB main()
+'' Build the engines, run the arms, print the verdicts, end.
+''
+
+  linePos := 0
+  lineCount := 0
+  bBuilt := TRUE
+  ln_s(string("=== BV-40 nixint: VO-J-216 which placements of NIXINTx stop an interrupt; VO-J-220 STALLI against "))
+  say(string("TRGINT2 and TRGINT3; + and - legs ==="))
+  ln_kd(string("no pins; NO wire, NOTHING attached; clkfreq "), clkfreq)
+  ln_out()
+  print_predictions()
+  build_engines()
+  arm_a()
+  arm_b()
+  arm_c()
+  verdicts()
+  finish()
+
+PRI finish()
+' The one end path.  The runner keys on the "=== END ===" line, the last line the program prints: a closing line
+' with the count of report lines before it, a pause, then the marker.
+'
+
+  ln_s(string("--- end of report: "))
+  ln_u(lineCount)
+  say(string(" lines above ---"))
+  waitms(END_WAIT_MS)
+  say(string("=== END ==="))
+  repeat
+
+' ---------------------------------------------------------------- building engines and windows
+
+PRI sub_word(rowIdx, level) : w
+' One assembled word of the exchange table.
+'
+' @param rowIdx - SB_*
+' @param level - 1 to 3
+' @returns w - that instruction for that level
+
+  w := long[@tabSub][rowIdx * LEVELS + level - 1]
+
+PRI to_level(w, level) : r, bHit | rowIdx
+' Exchange a word that names INT1 for the same instruction of another level.
+'
+' @param w - an assembled word
+' @param level - 1 to 3
+' @returns r - the word for that level
+' @returns bHit - it was in the table
+
+' Local Variables:
+' @local rowIdx - SB_*
+
+  r := w
+  bHit := FALSE
+  repeat rowIdx from 0 to SB_ROWS - 1
+    if w == sub_word(rowIdx, 1)
+      r := sub_word(rowIdx, level)
+      bHit := TRUE
+
+PRI build_engines() | level, i, n, w, bHit, nHit, pBuf
+' Make the engine for each level, and print the words that name it.
+'
+
+' Local Variables:
+' @local level - 1 to 3
+' @local i, n - long of the engine, and their number
+' @local w, bHit - a word, and whether it was exchanged
+' @local nHit - words exchanged
+' @local pBuf - this level's engine
+
+  longfill(@engBuf, 0, LEVELS * ENG_LONGS)
+  n := (@eng_end - @eng) / 4
+  repeat level from 1 to LEVELS
+    pBuf := @engBuf + (level - 1) * ENG_LONGS * 4
+    nHit := 0
+    repeat i from 0 to n - 1
+      w, bHit := to_level(long[@eng][i], level)
+      long[pBuf][i] := w
+      if bHit
+        nHit++
+    if nHit <> ENG_SUBS
+      bBuilt := FALSE
+    ln_kd(string("  INT"), level)
+    ln_kd(string(" engine: words exchanged "), nHit)
+    ln_kd(string(" of "), ENG_SUBS)
+    ln_kh(string(" ; TRGINT "), sub_word(SB_TRG, level))
+    ln_kh(string(", NIXINT "), sub_word(SB_NIX, level))
+    ln_kh(string(", SETINT #0 "), sub_word(SB_SI0, level))
+    ln_kh(string(", RETI "), sub_word(SB_RET, level))
+    ln_out()
+
+PRI win_addr(wIdx) : pWin
+' @param wIdx - WD_*, or WINDOWS for the end of the last
+' @returns pWin - the hub address of that window
+
+  pWin := lookupz(wIdx: @w_t0, @w_t1, @w_t2, @w_rl1, @w_rb1, @w_rl4, @w_rb4, @w_st0, @w_st1, @w_st2, @w_srl1, {
+}   @w_srb1, @w_srl4, @w_srb4, @w_wide, @w_aft, @w_ct0, @w_ct1, @w_ct2, @w_cts, @w_hold, @w_rul, @w_zz)
+
+PRI is_ct(wIdx) : bYes
+' @param wIdx - WD_*
+' @returns bYes - its event is CT1
+
+  bYes := wIdx >= WD_CT0 and wIdx <= WD_CTS
+
+PRI build_window(wIdx, level) | vr, i, n, w, bHit, nNix, nTrg, pBuf
+' Make a window's three rows for a level, and check that each holds the NIXINTx and TRGINTx it must.
+'
+' @param wIdx - WD_*
+' @param level - 1 to 3
+
+' Local Variables:
+' @local vr - VR_*
+' @local i, n - long of the window, and their number
+' @local w, bHit - a word
+' @local nNix, nTrg - NIXINTx and TRGINTx words in the finished row
+' @local pBuf - this row's window
+
+  longfill(@winBuf, 0, VARS * WIN_MAX)
+  n := (win_addr(wIdx + 1) - win_addr(wIdx)) / 4
+  repeat vr from VR_NIX to VR_OFF
+    pBuf := @winBuf + vr * WIN_MAX * 4
+    nNix := nTrg := 0
+    repeat i from 0 to n - 1
+      w, bHit := to_level(long[win_addr(wIdx)][i], level)
+      if vr == VR_NOP and wIdx == WD_HOLD and w == long[@refStal]
+        w := long[@refAllow]
+      if vr == VR_NOP and w == sub_word(SB_NIX, level)
+        w := 0
+      if vr == VR_OFF and w == sub_word(SB_TRG, level)
+        w := 0
+      if w == sub_word(SB_NIX, level)
+        nNix++
+      if w == sub_word(SB_TRG, level)
+        nTrg++
+      long[pBuf][i] := w
+    if wIdx <> WD_RUL
+      if nNix <> ((wIdx == WD_HOLD or vr == VR_NOP) ? 0 : 1) or nTrg <> ((is_ct(wIdx) or vr == VR_OFF) ? 0 : 1)
+        bBuilt := FALSE
+
+PRI slot_of(vr, w) : s | i
+' Where a word stands in a built window, from the NIX slot.
+'
+' @param vr - VR_*
+' @param w - the word
+' @returns s - its slot less NS, or NO_VAL
+
+' Local Variables:
+' @local i - slot
+
+  s := NO_VAL
+  repeat i from 0 to WIN_MAX - 1
+    if winBuf[vr * WIN_MAX + i] == w
+      return i - NS
+
+' ---------------------------------------------------------------- one trial, one group
+
+PRI rc(vr, xi, runIdx) : pRec
+' @param vr - VR_*
+' @param xi - place, 0 up
+' @param runIdx - run
+' @returns pRec - that trial's record
+
+  pRec := @rec + ((vr * NX + xi) * RUNS + runIdx) * REC_N * 4
+
+PRI trial(vr, xi, runIdx, level, sel, off) | cogN, pRec, stepIdx, bDone, i, nBad
+' Run one trial in a fresh cog and file its record.
+'
+' @param vr - VR_*
+' @param xi - place
+' @param runIdx - run
+' @param level - 1 to 3
+' @param sel - SETINTx's event
+' @param off - the CT1 target less the engine's GETCT
+
+' Local Variables:
+' @local cogN - the cog
+' @local pRec - its record
+' @local stepIdx - poll step
+' @local bDone - the done flag came
+' @local i - long of the window
+' @local nBad - longs that differ
+
+  cogN := runIdx + 1
+  pRec := rc(vr, xi, runIdx)
+  longfill(pRec, 0, REC_N)
+  repeat stepIdx from 0 to FREE_WAIT_US / POLL_US
+    if not cogchk(cogN)
+      quit
+    waitus(POLL_US)
+  if cogchk(cogN)
+    return
+  pk[PK_DONE] := 0
+  pk[PK_WIN] := @winBuf + vr * WIN_MAX * 4
+  pk[PK_OFF] := off
+  pk[PK_SEL] := sel
+  pk[PK_RES] := pRec
+  pk[PK_BACK] := @winBack
+  coginit(cogN, @engBuf + (level - 1) * ENG_LONGS * 4, @pk)
+  bDone := FALSE
+  repeat stepIdx from 0 to ENG_WAIT_US / POLL_US
+    if pk[PK_DONE] == ENGINE_DONE
+      bDone := TRUE
+      quit
+    waitus(POLL_US)
+  if bDone == FALSE
+    cogstop(cogN)
+    return
+  nBad := 0
+  repeat i from 0 to WIN_MAX - 1
+    if winBack[i] <> winBuf[vr * WIN_MAX + i]
+      nBad++
+  long[pRec][RC_BACK] := nBad
+  long[pRec][RC_OK] := TRUE
+
+PRI group(wIdx, level, places) | runIdx, vr, xi, off
+' One window at one level: its three rows, every place, every run.
+'
+' @param wIdx - WD_*
+' @param level - 1 to 3
+' @param places - 1, or NX for the sweep
+
+' Local Variables:
+' @local runIdx - run
+' @local vr - VR_*
+' @local xi - place
+' @local off - the CT1 target less the engine's GETCT
+
+  build_window(wIdx, level)
+  repeat runIdx from 0 to RUNS - 1
+    repeat vr from VR_NIX to VR_OFF
+      repeat xi from 0 to places - 1
+        off := FAR
+        if is_ct(wIdx) and vr <> VR_OFF
+          off := kMeas - (X_LO + xi)
+        trial(vr, xi, runIdx, level, is_ct(wIdx) ? 1 : 0, off)
+
+PRI group_ctl(places) : bOk | vr, xi, runIdx, pRec, nBack, nStart, dStart, pBusy, busyVr, busyXi, busyRun
+' The controls every trial of a group must pass.  A silent engine is an outcome of its row, not counted here.
+' A level's state at the start is not gated: no source gives it after a restart.  The trials that start with a level
+' not idle are counted in busyN, for the verdict line.
+'
+' @param places - 1 or NX
+' @returns bOk - the windows ran as built and every start had selectors 0 and ALLOWI mode
+
+' Local Variables:
+' @local vr, xi, runIdx - the trial
+' @local pRec - its record
+' @local nBack - trials whose window differed
+' @local nStart, dStart - trials that started with a selector or STALLI mode on, and the first one's D
+' @local pBusy, busyVr, busyXi, busyRun - the first trial that started with a level not idle
+
+  nBack := nStart := dStart := busyN := 0
+  repeat vr from VR_NIX to VR_OFF
+    repeat xi from 0 to places - 1
+      repeat runIdx from 0 to RUNS - 1
+        pRec := rc(vr, xi, runIdx)
+        if long[pRec][RC_OK]
+          if long[pRec][RC_BACK]
+            nBack++
+          if long[pRec][RR_DS] & D_START
+            if nStart++ == 0
+              dStart := long[pRec][RR_DS]
+          if long[pRec][RR_DS] & D_STATES
+            if busyN++ == 0
+              pBusy, busyVr, busyXi, busyRun := pRec, vr, xi, runIdx
+  bOk := nBack == 0 and nStart == 0
+  if bOk == FALSE
+    ln_kd(string("      CONTROL FAILED: trials whose window read back wrong "), nBack)
+    ln_kd(string(", trials that started with a selector or STALLI mode on "), nStart)
+    ln_kh(string(" (the first one's start D "), dStart)
+    say(string(")"))
+  if busyN
+    ln_kd(string("      not gated: trials whose start D shows a level pending or in its ISR "), busyN)
+    ln_s(string("; the first: "))
+    ln_s(row_name(busyVr))
+    ln_kd(string(" place "), busyXi)
+    ln_kd(string(" run "), busyRun + 1)
+    ln_kh(string(", start D "), long[pBusy][RR_DS])
+    say(string("; 0 entries in such a trial may come from that state, not from the window"))
+
+PRI busy_note(n)
+' Append to a verdict how many of its window's trials started with a level not idle.
+'
+' @param n - that count
+
+  if n
+    ln_kd(string(" ["), n)
+    ln_s(string(" trials started with a level not idle: see above]"))
+
+PRI row_name(vr) : pName
+' @param vr - VR_*
+' @returns pName - its name
+
+  pName := lookupz(vr: string("NIXINT row"), string("+ leg row"), string("- leg row"))
+
+' ---------------------------------------------------------------- classes
+
+PRI once(pRec) : bYes
+' @param pRec - a trial's record
+' @returns bYes - it reported 1 entry, 1 pass to RETIx, and was not forced out
+
+  bYes := long[pRec][RC_OK] and long[pRec][RR_N] == 1 and long[pRec][RR_P] == 1 and long[pRec][RR_F] == 0
+
+PRI all_once(vr, places) : bOk | xi, runIdx
+' @param vr - VR_*
+' @param places - 1 or NX
+' @returns bOk - every trial of the row was taken once, whatever state it showed
+
+' Local Variables:
+' @local xi, runIdx - the trial
+
+  bOk := TRUE
+  repeat xi from 0 to places - 1
+    repeat runIdx from 0 to RUNS - 1
+      if not once(rc(vr, xi, runIdx))
+        bOk := FALSE
+
+PRI isr_state(pRec, level) : st
+' @param pRec - a trial's record
+' @param level - 1 to 3
+' @returns st - that level's state in the first entry (SD:2541-2543)
+
+  st := (long[pRec][RR_D1] >> (level * 2)) & %11
+
+PRI state_ctl(places, level) | xi, runIdx, pRec
+' Set bState: the NOP row was taken once in at least one trial, and every such trial shows its level %11.  Called
+' before the group's classes are read, and only for a window whose NOP row is a + leg.
+'
+' @param places - 1 or NX
+' @param level - 1 to 3
+
+' Local Variables:
+' @local xi, runIdx - the trial
+' @local pRec - its record
+
+  stOnce := stBad := stFirst := 0
+  repeat xi from 0 to places - 1
+    repeat runIdx from 0 to RUNS - 1
+      pRec := rc(VR_NOP, xi, runIdx)
+      if once(pRec)
+        stOnce++
+        if isr_state(pRec, level) <> ST_ISR
+          if stBad++ == 0
+            stFirst := long[pRec][RR_D1]
+  bState := stOnce > 0 and stBad == 0
+
+PRI state_text() : pText
+' @returns pText - the state control's description
+
+  pText := string("state control: every + leg shows its level %11 (SD:2541-2543); voids only NORMALLY / UNPROTECTED")
+
+PRI state_line()
+' Print what state_ctl() found, where it failed.
+'
+
+  if bState == FALSE
+    ln_kd(string("      state control failed: + leg trials with 1 entry "), stOnce)
+    ln_kd(string(", of them not %11 "), stBad)
+    ln_kh(string(" (the first one's D "), stFirst)
+    say(string("); a trial with 1 entry reads TAKEN, state not told; every other class stands"))
+
+PRI classify(pRec, level) : cl | n, st
+' One trial's class.
+'
+' @param pRec - its record
+' @param level - 1 to 3
+' @returns cl - CL_*
+
+' Local Variables:
+' @local n - ISR entries
+' @local st - the level's state in the first entry, used only where the group's + leg shows it can be told
+
+  n := long[pRec][RR_N]
+  st := isr_state(pRec, level)
+  if long[pRec][RC_OK] == FALSE
+    cl := CL_HANG
+  elseif n > 1
+    cl := CL_REE
+  elseif long[pRec][RR_F] or long[pRec][RR_P] <> n
+    cl := CL_OTH
+  elseif n == 0
+    cl := CL_CAN
+  elseif bState == FALSE
+    cl := CL_TAKE
+  elseif st == ST_ISR
+    cl := CL_NORM
+  elseif st < %10
+    cl := CL_UNP
+  else
+    cl := CL_OTH
+
+PRI cell(vr, xi, level) : cl | runIdx
+' The class of a row at one place, over all runs.
+'
+' @param vr - VR_*
+' @param xi - place
+' @param level - 1 to 3
+' @returns cl - CL_*; CL_MIX where the runs differ
+
+' Local Variables:
+' @local runIdx - run
+
+  cl := classify(rc(vr, xi, 0), level)
+  repeat runIdx from 1 to RUNS - 1
+    if classify(rc(vr, xi, runIdx), level) <> cl
+      cl := CL_MIX
+
+PRI first_rel(vr, xi) : v | runIdx, r
+' Where the first branch came: IRETx less the NIX slot.
+'
+' @param vr - VR_*
+' @param xi - place
+' @returns v - instructions, NO_VAL or VARIES
+
+' Local Variables:
+' @local runIdx - run
+' @local r - one run's value
+
+  repeat runIdx from 0 to RUNS - 1
+    r := NO_VAL
+    if long[rc(vr, xi, runIdx)][RR_N]
+      r := (long[rc(vr, xi, runIdx)][RR_R1] & PC_MASK) - WIN_AT - NS
+    if runIdx == 0
+      v := r
+    elseif r <> v
+      v := VARIES
+
+PRI first_lat(vr, xi) : v | runIdx, r
+' Clocks from the CT1 target to the start of the ISR (its GETCT less the REP before it).
+'
+' @param vr - VR_*
+' @param xi - place
+' @returns v - clocks, NO_VAL or VARIES
+
+' Local Variables:
+' @local runIdx - run
+' @local r - one run's value
+
+  repeat runIdx from 0 to RUNS - 1
+    r := NO_VAL
+    if long[rc(vr, xi, runIdx)][RR_N]
+      r := long[rc(vr, xi, runIdx)][RR_G1] - 2 - long[rc(vr, xi, runIdx)][RR_TG]
+    if runIdx == 0
+      v := r
+    elseif r <> v
+      v := VARIES
+
+PRI all_are(vr, places, level, cl) : bOk | xi
+' @param vr - VR_*
+' @param places - 1 or NX
+' @param level - 1 to 3
+' @param cl - a class
+' @returns bOk - every place of the row has it, in every run
+
+' Local Variables:
+' @local xi - place
+
+  bOk := TRUE
+  repeat xi from 0 to places - 1
+    if cell(vr, xi, level) <> cl
+      bOk := FALSE
+
+PRI cl_name(cl) : pName
+' @param cl - CL_*
+' @returns pName - its name
+
+  pName := lookupz(cl: string("CANCELLED"), string("TAKEN-NORMALLY"), string("TAKEN-UNPROTECTED"), {
+}   string("TAKEN, 1 entry, state not told"), string("REENTERED"), string("OTHER"), {
+}   string("OTHER (engine silent)"), string("OTHER (the runs differ)"))
+
+' ---------------------------------------------------------------- lines of a group
+
+PRI ln_val(v)
+' Append a value, "-" for no entry, or "v" where the runs differ.
+'
+' @param v - the value
+
+  if v == NO_VAL
+    ln_c("-")
+  elseif v == VARIES
+    ln_c("v")
+  else
+    if v > 0
+      ln_c("+")
+    ln_d(v)
+
+PRI ln_row(vr, level) | runIdx
+' Append a one-place row: its entries in each run, and where and in what state the first was.
+'
+' @param vr - VR_*
+' @param level - 1 to 3
+
+' Local Variables:
+' @local runIdx - run
+
+  ln_s(cl_name(cell(vr, 0, level)))
+  ln_s(string(", entries"))
+  repeat runIdx from 0 to RUNS - 1
+    ln_kd(string(" "), long[rc(vr, 0, runIdx)][RR_N])
+  if first_rel(vr, 0) <> NO_VAL
+    ln_s(string(", IRET at NIX slot "))
+    ln_val(first_rel(vr, 0))
+    ln_kh(string(", D "), long[rc(vr, 0, 0)][RR_D1])
+
+PRI raw_line(vr, xi, runIdx) | pRec
+' Print every value of one trial.
+'
+' @param vr - VR_*
+' @param xi - place
+' @param runIdx - run
+
+' Local Variables:
+' @local pRec - its record
+
+  pRec := rc(vr, xi, runIdx)
+  ln_s(string("      raw "))
+  ln_s(row_name(vr))
+  ln_kd(string(" place "), xi)
+  ln_kd(string(" run "), runIdx + 1)
+  if long[pRec][RC_OK] == FALSE
+    say(string(": no report: cog 0 stopped the engine at its time limit, or its cog was never free and none started"))
+    return
+  ln_kd(string(": entries "), long[pRec][RR_N])
+  ln_kd(string(" passes to RETI "), long[pRec][RR_P])
+  ln_kd(string(" forced out "), long[pRec][RR_F])
+  ln_kh(string(" ; first D "), long[pRec][RR_D1])
+  ln_kh(string(" IRET "), long[pRec][RR_R1])
+  ln_kd(string(" CT less T0 "), long[pRec][RR_G1] - long[pRec][RR_T0])
+  ln_kh(string(" ; last D "), long[pRec][RR_DL])
+  ln_kh(string(" IRET "), long[pRec][RR_RL])
+  ln_kd(string(" ; before ALLOWI entries "), long[pRec][RR_NB])
+  ln_kh(string(" D "), long[pRec][RR_DB])
+  ln_kh(string(" ; start D "), long[pRec][RR_DS])
+  ln_kh(string(" end D "), long[pRec][RR_DE])
+  ln_kd(string(" ; T less T0 "), long[pRec][RR_TG] - long[pRec][RR_T0])
+  ln_out()
+
+PRI raw_row(vr, places, level, clWant) | xi, cl, runIdx
+' Print the raw values, all runs, of every place whose class is neither CANCELLED nor TAKEN-NORMALLY, nor the one
+' a leg reads on a chip as its sources say.
+'
+' @param vr - VR_*
+' @param places - 1 or NX
+' @param level - 1 to 3
+' @param clWant - the class such a leg reads, or -1
+
+' Local Variables:
+' @local xi - place
+' @local cl - its class
+' @local runIdx - run
+
+  repeat xi from 0 to places - 1
+    cl := cell(vr, xi, level)
+    if clWant == -1 and (cl == CL_CAN or cl == CL_NORM)
+      next
+    if cl == clWant
+      next
+    repeat runIdx from 0 to RUNS - 1
+      raw_line(vr, xi, runIdx)
+
+PRI held_line() | vr, runIdx
+' Print what the window counted and read just before its ALLOWI, every run of the three rows.
+'
+
+' Local Variables:
+' @local vr - VR_*
+' @local runIdx - run
+
+  ln_s(string("      before ALLOWI, entries and D, runs 1 to 4:"))
+  repeat vr from VR_NIX to VR_OFF
+    ln_s(lookupz(vr: string(" NIXINT row"), string(" | NOP row"), string(" | no trigger")))
+    repeat runIdx from 0 to RUNS - 1
+      if long[rc(vr, 0, runIdx)][RC_OK]
+        ln_kd(string(" "), long[rc(vr, 0, runIdx)][RR_NB])
+        ln_kh(string(","), long[rc(vr, 0, runIdx)][RR_DB])
+      else
+        ln_s(string(" -"))
+  ln_out()
+
+PRI a_name(caseIdx) | base
+' Append an arm A window's name.
+'
+' @param caseIdx - WD_T0 to WD_AFT
+
+' Local Variables:
+' @local base - the same window without STALLI
+
+  if caseIdx == WD_WIDE
+    ln_s(string("STALLI: TRGINT, NIXINT, 16 NOPs, ALLOWI"))
+    return
+  if caseIdx == WD_AFT
+    ln_s(string("STALLI: TRGINT, 4 NOPs, ALLOWI, NIXINT"))
+    return
+  base := caseIdx
+  if caseIdx >= WD_ST0
+    ln_s(string("STALLI: "))
+    base := caseIdx - WD_ST0
+  ln_s(lookupz(base: string("TRGINT, NIXINT"), string("TRGINT, NOP, NIXINT"), string("TRGINT, NOP, NOP, NIXINT"), {
+}   string("REP #4,#1 TRGINT, NIXINT last"), string("REP #4,#1 TRGINT, NIXINT last but one"), {
+}   string("REP #4,#4 TRGINT, NIXINT last"), string("REP #4,#4 TRGINT, NIXINT last but one")))
+  if caseIdx >= WD_ST0
+    ln_s(string(", ALLOWI"))
+
+' ---------------------------------------------------------------- arm A
+
+PRI arm_a() | caseIdx, level, k, bPlus, bMinus, s, nPlus, nMinus, nState
+' Arm A: TRGINTx and NIXINTx, 16 windows at 3 levels.
+'
+
+' Local Variables:
+' @local caseIdx - WD_T0 to WD_AFT
+' @local level - 1 to 3
+' @local k - the window and level
+' @local bPlus, bMinus - its legs held
+' @local s - ALLOWI's place
+' @local nPlus, nMinus - windows whose leg held
+' @local nState - windows whose + leg shows the state
+
+  say(string("--- arm A: VO-J-216, TRGINTx and NIXINTx ---"))
+  ln_s(string("  IRET is given from the NIX slot: +1 = the instruction in that slot was the last to run before the "))
+  say(string("branch; 0 or less = the branch came before it"))
+  ln_kh(string("  the ISR is at cog "), (@isr - @eng) / 4)
+  ln_kh(string(" to "), (@v_fr - @eng) / 4 - 1)
+  ln_s(string(": where a raw line's IRET[19:0] lies there, RETI went back into the ISR, and the entries count its "))
+  say(string("starts, returns included, not branches (raw lines, all arms)"))
+  nPlus := nMinus := nState := 0
+  repeat caseIdx from 0 to A_CASES - 1
+    repeat level from 1 to LEVELS
+      group(caseIdx, level, 1)
+      state_ctl(1, level)
+      k := caseIdx * LEVELS + level - 1
+      ln_kd(string("  INT"), level)
+      ln_c(" ")
+      a_name(caseIdx)
+      s := slot_of(VR_NIX, long[@refAllow])
+      if s <> NO_VAL
+        ln_s(string(" (ALLOWI at NIX slot "))
+        ln_val(s)
+        ln_c(")")
+      ln_s(string(": NIXINT row "))
+      ln_row(VR_NIX, level)
+      ln_s(string(" | NOP row "))
+      ln_row(VR_NOP, level)
+      ln_s(string(" | no trigger "))
+      ln_row(VR_OFF, level)
+      ln_out()
+      if caseIdx == WD_WIDE
+        held_line()
+      state_line()
+      raw_row(VR_NIX, 1, level, -1)
+      raw_row(VR_NOP, 1, level, CL_NORM)
+      raw_row(VR_OFF, 1, level, CL_CAN)
+      bPlus := all_once(VR_NOP, 1)
+      bMinus := all_are(VR_OFF, 1, level, CL_CAN)
+      if bPlus
+        nPlus++
+      if bMinus
+        nMinus++
+      if bState
+        nState++
+      aCls[k] := cell(VR_NIX, 0, level)
+      aD[k] := long[rc(VR_NIX, 0, 0)][RR_D1]
+      aRel[k] := first_rel(VR_NOP, 0)
+      aOk[k] := group_ctl(1) and bPlus and bMinus
+      aBusy[k] := busyN
+  say(string("ARM A LEGS:"))
+  leg(nPlus == A_CASES * LEVELS, {
+}   string("+ leg: in every window, NOP for NIXINTx, 1 entry, 1 pass, not forced out, 4 of 4 runs (CSV:328-330)"))
+  leg(nMinus == A_CASES * LEVELS, {
+}   string("- leg: in every window, no trigger, 0 entries, 4 of 4 runs (SD:2347)"))
+  leg(nState == A_CASES * LEVELS, state_text())
+  say(string("    (a window's verdict rests on its own legs)"))
+
+' ---------------------------------------------------------------- arm B
+
+PRI b_name(layIdx) : pName
+' @param layIdx - 0 to 3
+' @returns pName - the window's name
+
+  pName := lookupz(layIdx: string("NIXINT alone"), string("SETINT #0, NIXINT"), string("SETINT #0, NOP, NIXINT"), {
+}   string("STALLI: NIXINT alone, ALLOWI"))
+
+PRI b_note(layIdx)
+' Append what TAKEN can and cannot say in a window whose SETINTx stays on CT1 (EF-383).
+'
+' @param layIdx - 0 to 3
+
+  if layIdx == 0
+    ln_s(string(" [CT1 stays past its target and may raise the interrupt again: TAKEN here does NOT show that "))
+    ln_s(string("NIXINTx failed to cancel; a cancel may show as later by d, or not at all]"))
+  elseif layIdx == B_LAYS - 1
+    ln_s(string(" [CT1 stays past its target and may raise the interrupt again before ALLOWI: TAKEN here does NOT "))
+    ln_s(string("show that NIXINTx failed, and no delay can show it; arm A's STALLI windows answer for STALLI]"))
+
+PRI ruler() | level, runIdx, v, lo, hi
+' Measure N less the engine's GETCT.
+'
+
+' Local Variables:
+' @local level, runIdx - the trial
+' @local v - its value
+' @local lo, hi - the bounds
+
+  lo := POSX
+  hi := NEGX
+  repeat level from 1 to LEVELS
+    build_window(WD_RUL, level)
+    repeat runIdx from 0 to RUNS - 1
+      trial(VR_NIX, 0, runIdx, level, 1, FAR)
+      v := NEGX
+      if long[rc(VR_NIX, 0, runIdx)][RC_OK] and long[rc(VR_NIX, 0, runIdx)][RC_BACK] == 0
+        v := long[rc(VR_NIX, 0, runIdx)][RR_W] - long[rc(VR_NIX, 0, runIdx)][RR_T0]
+      lo <#= v
+      hi #>= v
+  bRuler := lo == hi and lo <> NEGX
+  kMeas := lo
+  ln_kd(string("  ruler: the NIX slot starts "), lo)
+  if lo <> hi
+    ln_kd(string(".."), hi)
+  ln_kd(string(" clocks after the engine's GETCT, 12 trials (the instruction table gives "), K_SRC)
+  say(string(")"))
+
+PRI ln_map(vr, level) | xi
+' Append a row's classes by place.
+'
+' @param vr - VR_*
+' @param level - 1 to 3
+
+' Local Variables:
+' @local xi - place
+
+  repeat xi from 0 to NX - 1
+    ln_c(lookupz(cell(vr, xi, level): "0", "N", "U", "T", "R", "X", "H", "m"))
+
+PRI b_lines(layIdx, level) | xi
+' Print one sweep: classes, IRETx and ISR start by place.
+'
+' @param layIdx - 0 to 3
+' @param level - 1 to 3
+
+' Local Variables:
+' @local xi - place
+
+  ln_kd(string("  INT"), level)
+  ln_s(string(" CT1, "))
+  ln_s(b_name(layIdx))
+  ln_s(string(": classes by x: NIXINT row "))
+  ln_map(VR_NIX, level)
+  ln_s(string(" | NOP row "))
+  ln_map(VR_NOP, level)
+  ln_s(string(" | no event "))
+  ln_map(VR_OFF, level)
+  ln_out()
+  ln_s(string("      IRET from the NIX slot, by x: NIXINT row"))
+  repeat xi from 0 to NX - 1
+    ln_c(" ")
+    ln_val(first_rel(VR_NIX, xi))
+  ln_s(string(" | NOP row"))
+  repeat xi from 0 to NX - 1
+    ln_c(" ")
+    ln_val(first_rel(VR_NOP, xi))
+  ln_out()
+  ln_s(string("      ISR start less T, by x: NIXINT row"))
+  repeat xi from 0 to NX - 1
+    ln_c(" ")
+    ln_val(first_lat(VR_NIX, xi))
+  ln_s(string(" | NOP row"))
+  repeat xi from 0 to NX - 1
+    ln_c(" ")
+    ln_val(first_lat(VR_NOP, xi))
+  ln_out()
+
+PRI arm_b() | layIdx, level, k, xi, a, b, bPlus, bMinus, nPlus, nMinus, nState
+' Arm B: a CT1 event swept across the NIXINTx, 4 windows at 3 levels.
+'
+
+' Local Variables:
+' @local layIdx - 0 to 3
+' @local level - 1 to 3
+' @local k - the window and level
+' @local xi - place
+' @local a, b - ISR start in the NIXINT and the NOP row
+' @local bPlus, bMinus - the group's legs held
+' @local nPlus, nMinus - groups whose leg held
+' @local nState - groups with a + leg of their own, whose + leg shows the state
+
+  say(string("--- arm B: VO-J-216, a CT1 event swept across NIXINTx ---"))
+  ruler()
+  longfill(@bOkB, 0, B_LAYS * LEVELS)
+  if leg(bRuler, string("control: the ruler is one number in all 12 trials")) == FALSE
+    say(string("  arm B not run: x cannot be placed"))
+    return
+  ln_kd(string("  x = start of the NIX slot less the CT1 target T; places x = "), X_LO)
+  ln_kd(string(" to "), X_LO + NX - 1)
+  ln_s(string("; classes: 0 CANCELLED, N TAKEN-NORMALLY, U TAKEN-UNPROTECTED, T TAKEN, state not told, "))
+  ln_s(string("R REENTERED, X OTHER, H silent, m the runs differ; - no entry, v the runs differ; "))
+  say(string("in a raw line place 0 is the first x"))
+  ln_s(string("  in NIXINT alone and in STALLI, N, U and T do not say that NIXINTx failed: CT1 may raise a "))
+  say(string("cancelled interrupt again while it is past its target (EF-383)"))
+  nPlus := nMinus := nState := 0
+  repeat layIdx from 0 to B_LAYS - 1
+    repeat level from 1 to LEVELS
+      k := layIdx * LEVELS + level - 1
+      group(WD_CT0 + layIdx, level, NX)
+      if layIdx == 0 or layIdx == B_LAYS - 1
+        state_ctl(NX, level)
+        if bState
+          nState++
+        if layIdx == 0
+          refState[level - 1] := bState
+        b_lines(layIdx, level)
+        state_line()
+      else                                      ' its + leg, and so its state control, is NIXINT alone's
+        bState := refState[level - 1]
+        b_lines(layIdx, level)
+        if bState == FALSE
+          say(string("      a trial with 1 entry reads TAKEN, state not told: NIXINT alone's state control failed"))
+      raw_row(VR_NIX, NX, level, -1)
+      raw_row(VR_OFF, NX, level, CL_CAN)
+      bPlus := TRUE
+      if layIdx == 0 or layIdx == B_LAYS - 1
+        raw_row(VR_NOP, NX, level, CL_NORM)
+        bPlus := all_once(VR_NOP, NX)
+        if bPlus
+          nPlus++
+      else
+        raw_row(VR_NOP, NX, level, -1)
+      bMinus := all_are(VR_OFF, NX, level, CL_CAN)
+      if bMinus
+        nMinus++
+      bOkB[k] := group_ctl(NX) and bPlus and bMinus
+      bBusy[k] := busyN
+      repeat xi from 0 to NX - 1
+        vCls[k * 2 * NX + xi] := cell(VR_NIX, xi, level)
+        vCls[(k * 2 + 1) * NX + xi] := cell(VR_NOP, xi, level)
+        if layIdx == 0
+          refRel[(level - 1) * NX + xi] := first_rel(VR_NOP, xi)
+        a := first_lat(VR_NIX, xi)
+        b := first_lat(VR_NOP, xi)
+        vDel[k * NX + xi] := 0
+        if a == VARIES or b == VARIES
+          vDel[k * NX + xi] := VARIES
+        elseif a <> NO_VAL and b <> NO_VAL
+          vDel[k * NX + xi] := a - b
+  say(string("ARM B LEGS:"))
+  leg(nPlus == 2 * LEVELS, {
+}   string("+ leg: NOP for NIXINTx, alone and in STALLI, 1 entry, 1 pass, not forced out, every x and run (SD:2357)"))
+  leg(nMinus == B_LAYS * LEVELS, {
+}   string("- leg: in every window, the CT1 target out of reach, 0 entries at every x and run (SD:2347)"))
+  leg(nState == 2 * LEVELS, state_text())
+
+' ---------------------------------------------------------------- arm C
+
+PRI hold_cls() : hl | runIdx, h, pRec
+' Arm C's class over all runs, from the two counts; no state is used.
+'
+' @returns hl - HL_*
+
+' Local Variables:
+' @local runIdx - run
+' @local h - one run's class
+' @local pRec - its record
+
+  repeat runIdx from 0 to RUNS - 1
+    pRec := rc(VR_NIX, 0, runIdx)
+    h := HL_OTH
+    if long[pRec][RC_OK]
+      if long[pRec][RR_NB] > 0
+        h := HL_BRAN
+      elseif long[pRec][RR_N] == 0
+        h := HL_LOST
+      elseif once(pRec)
+        h := HL_HELD
+    if runIdx == 0
+      hl := h
+    elseif h <> hl
+      hl := HL_OTH
+
+PRI hold_d(vr, want) : bOk | runIdx
+' GETBRK's STALLI bit at the first count.  A silent engine is skipped: it is OTHER in the STALLI row, and fails the
+' + leg in the other.
+'
+' @param vr - VR_NIX or VR_NOP
+' @param want - the bit
+' @returns bOk - it reads so in every run that reported
+
+' Local Variables:
+' @local runIdx - run
+
+  bOk := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    if long[rc(vr, 0, runIdx)][RC_OK] and (long[rc(vr, 0, runIdx)][RR_DB] & D_STALL) <> want
+      bOk := FALSE
+
+PRI hl_name(hl) : pName
+' @param hl - HL_*
+' @returns pName - its name
+
+  pName := lookupz(hl: string("HELD"), string("BRANCHES"), string("LOST"), string("OTHER"))
+
+PRI arm_c() | level, vr, runIdx, bPlus, bMinus, bD
+' Arm C: does STALLI hold TRGINTx, at 3 levels.
+'
+
+' Local Variables:
+' @local level - 1 to 3
+' @local vr - VR_*
+' @local runIdx - run
+' @local bPlus, bMinus - the legs held
+' @local bD - the STALLI bit was as it must be
+
+  say(string("--- arm C: VO-J-220, STALLI against TRGINTx ---"))
+  repeat level from 1 to LEVELS
+    group(WD_HOLD, level, 1)
+    state_ctl(1, level)
+    hCls[level - 1] := hold_cls()
+    ln_kd(string("  INT"), level)
+    ln_s(string(" entries at the first count, at the end, runs 1 to 4:"))
+    repeat vr from VR_NIX to VR_OFF
+      ln_s(lookupz(vr: string(" STALLI"), string(" | ALLOWI for STALLI"), string(" | no trigger")))
+      repeat runIdx from 0 to RUNS - 1
+        ln_kd(string(" "), long[rc(vr, 0, runIdx)][RR_NB])
+        ln_kd(string(","), long[rc(vr, 0, runIdx)][RR_N])
+      ln_kh(string(" D "), long[rc(vr, 0, 0)][RR_DB])
+    ln_out()
+    if hCls[level - 1] <> HL_LOST and (hCls[level - 1] <> HL_HELD or cell(VR_NIX, 0, level) <> CL_NORM)
+      repeat runIdx from 0 to RUNS - 1
+        raw_line(VR_NIX, 0, runIdx)
+    raw_row(VR_NOP, 1, level, CL_NORM)
+    raw_row(VR_OFF, 1, level, CL_CAN)
+    bPlus := all_once(VR_NOP, 1)
+    repeat runIdx from 0 to RUNS - 1
+      if long[rc(VR_NOP, 0, runIdx)][RR_NB] <> 1
+        bPlus := FALSE
+    ln_kd(string("  INT"), level)
+    bPlus := leg(bPlus, string("+ leg: TRGINTx under ALLOWI, 1 entry at the first count, 4 of 4 runs (CSV:328-330)"))
+    bMinus := all_are(VR_OFF, 1, level, CL_CAN)
+    ln_kd(string("  INT"), level)
+    bMinus := leg(bMinus, string("- leg: no trigger, 0 entries, 4 of 4 runs (SD:2347)"))
+    bD := hold_d(VR_NIX, D_STALL) and hold_d(VR_NOP, 0)
+    ln_kd(string("  INT"), level)
+    bD := leg(bD, {
+}   string("control: GETBRK D[1] at the first count, runs that reported: 1 in STALLI, 0 in the + leg (SD:2544)"))
+    hOk[level - 1] := group_ctl(1) and bPlus and bMinus and bD
+    hBusy[level - 1] := busyN
+    ln_kd(string("  INT"), level)
+    leg(bState, string("state control: the + leg shows its level %11 (SD:2541-2543); no class here rests on it"))
+
+' ---------------------------------------------------------------- verdicts
+
+PRI ln_segs(k, rowIdx) | xi, x0, cl, del, bEnd
+' Append a sweep's classes as stretches of x.
+'
+' @param k - window and level
+' @param rowIdx - 0 the NIXINT row, 1 the NOP row
+
+' Local Variables:
+' @local xi - place
+' @local x0 - the stretch's first place
+' @local cl, del - its class, and clocks later than the NOP row
+' @local bEnd - the stretch ends here
+
+  x0 := 0
+  repeat xi from 0 to NX - 1
+    cl := vCls[(k * 2 + rowIdx) * NX + xi]
+    del := rowIdx == 0 ? vDel[k * NX + xi] : 0
+    bEnd := xi == NX - 1
+    if bEnd == FALSE
+      bEnd := vCls[(k * 2 + rowIdx) * NX + xi + 1] <> cl
+      if rowIdx == 0 and vDel[k * NX + xi + 1] <> del
+        bEnd := TRUE
+    if bEnd
+      if linePos > LINE_MAX - SEG_ROOM
+        ln_out()
+        ln_s(string("      (continued)"))
+      ln_kd(string(" x "), X_LO + x0)
+      if xi <> x0
+        ln_kd(string(".."), X_LO + xi)
+      ln_c(" ")
+      ln_s(cl_name(cl))
+      if del == VARIES
+        ln_s(string(" (ISR start varies)"))
+      elseif del <> 0
+        ln_kd(string(" (later by "), del)
+        ln_c(")")
+      ln_c(";")
+      x0 := xi + 1
+
+PRI verdicts() | caseIdx, level, k, xi, layIdx, bAll, nLast
+' Print every verdict.
+'
+
+' Local Variables:
+' @local caseIdx - arm A window
+' @local level - 1 to 3
+' @local k - window and level
+' @local xi - place
+' @local layIdx - arm B window
+' @local bAll - the build control held
+' @local nLast - places where the NIX slot ran last before the branch
+
+  say(string("--- verdicts ---"))
+  bAll := leg(bBuilt, string("control: every engine and window held the exchanged words it must"))
+  repeat caseIdx from 0 to A_CASES - 1
+    verdict_of(string("VO-J-216"))
+    a_name(caseIdx)
+    ln_c(":")
+    repeat level from 1 to LEVELS
+      k := caseIdx * LEVELS + level - 1
+      if linePos > LINE_MAX - A_ROOM
+        ln_out()
+        ln_s(string("      (continued)"))
+      ln_kd(string(" INT"), level)
+      ln_c(" ")
+      if aOk[k] and bAll
+        ln_s(cl_name(aCls[k]))
+        if aCls[k] == CL_TAKE
+          ln_kh(string(", D "), aD[k])
+        ln_s(string(" (NOP row: branch at "))
+        ln_val(aRel[k])
+        if aRel[k] <= 0
+          ln_s(string(", before the NIXINT"))
+        ln_c(")")
+      else
+        ln_s(string("NO VERDICT - a leg or control failed (lines above)"))
+      busy_note(aBusy[k])
+      ln_c(";")
+    ln_out()
+  repeat level from 1 to LEVELS
+    ln_kd(string("  INT"), level)
+    ln_s(string(" CT1: the NIX slot is the last to run before the branch (NOP row, IRET +1) at x"))
+    nLast := 0
+    repeat xi from 0 to NX - 1
+      if bRuler and refRel[(level - 1) * NX + xi] == 1
+        ln_kd(string(" "), X_LO + xi)
+        nLast++
+    if nLast == 0
+      ln_s(string(" - none"))
+    ln_out()
+  repeat layIdx from 0 to B_LAYS - 1
+    repeat level from 1 to LEVELS
+      k := layIdx * LEVELS + level - 1
+      verdict_of(string("VO-J-216"))
+      ln_kd(string("INT"), level)
+      ln_s(string(" CT1, "))
+      ln_s(b_name(layIdx))
+      b_note(layIdx)
+      busy_note(bBusy[k])
+      ln_c(":")
+      if bOkB[k] and bOkB[level - 1] and bAll
+        ln_segs(k, 0)
+        ln_s(string(" | with a NOP:"))
+        ln_segs(k, 1)
+      else
+        ln_s(string(" NO VERDICT - a leg or control failed (lines above)"))
+      ln_out()
+  repeat level from 1 to LEVELS
+    verdict_of(string("VO-J-220"))
+    ln_kd(string("STALLI, TRGINT"), level)
+    busy_note(hBusy[level - 1])
+    ln_s(string(": "))
+    if not (hOk[level - 1] and hOk[0] and bAll)
+      say(string("NO VERDICT - a leg or control failed (lines above)"))
+    elseif level > 1 and hCls[0] <> HL_HELD
+      ln_s(string("NO VERDICT - INT1 did not reproduce EF-112; this level read "))
+      say(hl_name(hCls[level - 1]))
+    else
+      ln_s(hl_name(hCls[level - 1]))
+      if level == 1
+        ln_s(string(" (EF-112 read HELD)"))
+      ln_out()
+
+PRI print_predictions()
+' Print the outcomes fixed before the run.
+'
+
+  say(string("PRE-REGISTERED OUTCOMES (fixed before the run):"))
+  ln_s(string("  VO-J-216, per window, level and place: CANCELLED (0 entries) | TAKEN-NORMALLY (1, state %11) | "))
+  say(string("TAKEN-UNPROTECTED (1, state idle) | REENTERED (more than 1) | OTHER (raw values printed)"))
+  ln_s(string("    where the + leg does not show %11, the two TAKEN classes are not told apart: TAKEN, 1 entry, "))
+  say(string("state not told (D printed); every other class stands"))
+  ln_s(string("    + leg the same trigger with a NOP for NIXINTx: 1 entry; - leg no trigger: 0 entries; no source "))
+  say(string("states the NIXINT rows: printed, not gated"))
+  ln_s(string("  VO-J-220, per level: HELD (0, then 1) | BRANCHES (1 or more before ALLOWI) | LOST (0 and 0) | "))
+  say(string("OTHER; INT1 must reproduce EF-112"))
+
+' ---------------------------------------------------------------- line output
+' Text lives in hub (string(...)), not in DEBUG data: each line is built in lineBuf and sent by the single
+' debug() record in ln_out().
+
+PRI ln_c(ch)
+' Append one character to the line (cut at LINE_MAX).
+'
+' @param ch - the character
+
+  if linePos < LINE_MAX
+    lineBuf[linePos++] := ch
+
+PRI ln_s(pStr) | ch
+' Append a zero-terminated hub string to the line.
+'
+' @param pStr - hub address of the string
+
+' Local Variables:
+' @local ch - the character being copied
+
+  repeat
+    ch := byte[pStr++]
+    if ch == 0
+      quit
+    ln_c(ch)
+
+PRI ln_u(numVal) | divisor, digitVal, bStarted
+' Append an unsigned decimal to the line.
+'
+' @param numVal - the number, read as unsigned
+
+' Local Variables:
+' @local divisor - the decimal place being printed
+' @local digitVal - the digit at that place
+' @local bStarted - a non-zero digit has been printed
+
+  divisor := DEC_TOP
+  bStarted := FALSE
+  repeat DEC_DIGITS
+    digitVal := numVal +/ divisor
+    if digitVal <> 0 or bStarted or divisor == 1
+      ln_c("0" + digitVal)
+      bStarted := TRUE
+    numVal := numVal +// divisor
+    divisor /= DEC_BASE
+
+PRI ln_d(numVal)
+' Append a signed decimal to the line.
+'
+' @param numVal - the number, read as signed
+
+  if numVal < 0
+    ln_c("-")
+    numVal := -numVal
+  ln_u(numVal)
+
+PRI ln_kd(pKey, numVal)
+' Append a key and a signed decimal.
+'
+' @param pKey - the key text
+' @param numVal - the number
+
+  ln_s(pKey)
+  ln_d(numVal)
+
+PRI ln_kh(pKey, numVal) | i
+' Append a key and a long as $ and 8 hex digits.
+'
+' @param pKey - the key text
+' @param numVal - the long
+
+' Local Variables:
+' @local i - digit, from the top
+
+  ln_s(pKey)
+  ln_c("$")
+  repeat i from 7 to 0
+    ln_c(lookupz((numVal >> (i * 4)) & $F: "0".."9", "A".."F"))
+
+PRI ln_out()
+' Send the line built so far as one debug() record and start a new line.
+'
+
+  lineBuf[linePos] := 0
+  debug(zstr_(@lineBuf))
+  linePos := 0
+  lineCount++
+
+PRI say(pStr)
+' Append a string and send the line.
+'
+' @param pStr - hub address of the string
+
+  ln_s(pStr)
+  ln_out()
+
+PRI verdict_of(pId)
+' Start a VERDICT line.
+'
+' @param pId - the row id
+
+  ln_s(string("VERDICT "))
+  ln_s(pId)
+  ln_s(string(": "))
+
+PRI leg(bOk, pText) : bRet
+' Print one leg or control with its result (after whatever the line already holds).
+'
+' @param bOk - it held
+' @param pText - its description
+' @returns bRet - bOk
+
+  ln_s(string("  "))
+  ln_s(pText)
+  if bOk
+    say(string(" -- held"))
+  else
+    say(string(" -- FAILED"))
+  bRet := bOk
+
+{ THE ENGINE, written for INT1.  Loads its parameters and its window; IJMPx, the CT1 target, SETINTx; the window; then
+  its record, the window as it ran, and the done flag.  No debug(), no pin, no hub FIFO; no hub instruction between
+  the GETCT and the engine's end.
+  Clocks from the GETCT's value c: MOV c+2, ADD, ADDCT1, MOV, ADD, SETINT1 c+12, JMP c+14, window slot 0 (WAITX #30)
+  c+18, slot 1 c+50, slot 12 c+72.
+}
+DAT             org     0               ' ---- Engine ----
+eng             setq    #PK_LONGS - 1
+                rdlong  v_pk, ptra              ' v_pk .. v_back, in PK_* order
+                getbrk  r_ds            wcz     ' the start state
+                setq    #WIN_MAX - 1
+                rdlong  WIN_AT, v_win
+                mov     ijmp1, #isr             ' C, Z at entry: 0, 0 (EF-159)
+                getct   r_t0
+                mov     r_tg, r_t0
+                add     r_tg, v_off
+                addct1  r_tg, #0                ' the target; the CT1 flag cleared (SD:2136)
+                mov     i_far, r_t0
+                add     i_far, v_fr
+                setint1 v_sel                   ' 1: CT1; 0: off, for TRGINTx
+                jmp     #\WIN_AT
+
+' every window, and a forced ISR, ends here
+w_out           getbrk  r_de            wcz     ' the end state
+                stalli
+                setq    #RR_LONGS - 1
+                wrlong  r_ds, v_res
+                setq    #WIN_MAX - 1
+                wrlong  WIN_AT, v_back
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   v_x
+                cogstop v_x
+
+' ---- the ISR ----
+isr             rep     @i_end, #1              ' no branch until the block ends (SD:2352)
+                getct   i_g                     ' the ISR's start + 2
+                getbrk  i_d             wcz
+                mov     i_r, iret1
+                add     r_n, #1
+                cmp     r_n, #1         wz
+        if_z    mov     r_g1, i_g               ' the first entry
+        if_z    mov     r_d1, i_d
+        if_z    mov     r_r1, i_r
+                mov     r_dl, i_d               ' the last entry
+                mov     r_rl, i_r
+                cmp     r_n, #LIM       wc
+        if_nc   stalli                          ' entry LIM: no more branches
+                nop
+i_end
+        if_nc   jmp     #i_frc                  ' a branch taken here makes IRET1 name this instruction
+                addct1  i_far, #0               ' CT1 out of reach, its flag cleared
+                add     r_p, #1
+                djz     i_lim, #i_frc           ' pass LIM: RETI1 returns into the ISR
+                reti1
+i_frc           stalli                          ' leave by force
+                mov     r_f, #1
+                setint1 #0
+                mov     iret1, #w_out
+                reti1
+
+v_fr            long    FAR
+i_lim           long    LIM
+r_ds            long    -1                      ' the record, in RR_* order; -1 = not written
+r_t0            long    0
+r_tg            long    0
+r_w             long    -1
+r_n             long    0
+r_p             long    0
+r_f             long    0
+r_db            long    -1
+r_nb            long    0
+r_g1            long    -1
+r_d1            long    -1
+r_r1            long    -1
+r_dl            long    -1
+r_rl            long    -1
+r_de            long    -1
+eng_end         long    0
+v_pk            res     1                       ' the parameters, in PK_* order
+v_win           res     1
+v_off           res     1
+v_sel           res     1
+v_res           res     1
+v_back          res     1
+v_x             res     1
+i_far           res     1
+i_g             res     1
+i_d             res     1
+i_r             res     1
+                fit     WIN_AT
+
+' ---- the words that name a level, INT1, INT2, INT3, in SB_* order ----
+DAT             org     0
+tabSub          trgint1
+                trgint2
+                trgint3
+                nixint1
+                nixint2
+                nixint3
+                setint1 #0
+                setint2 #0
+                setint3 #0
+                setint1 v_sel
+                setint2 v_sel
+                setint3 v_sel
+                reti1
+                reti2
+                reti3
+                mov     ijmp1, #isr
+                mov     ijmp2, #isr
+                mov     ijmp3, #isr
+                mov     i_r, iret1
+                mov     i_r, iret2
+                mov     i_r, iret3
+                mov     iret1, #w_out
+                mov     iret2, #w_out
+                mov     iret3, #w_out
+refStal         stalli
+refAllow        allowi
+
+{ THE WINDOWS, for INT1.  Slot 0 is WAITX #30 in each; slot 12 (cog $18C) holds the instruction under test.
+}
+DAT             org     WIN_AT                  ' TRGINT, NIXINT
+w_t0            waitx   #30
+                long    0[10]
+                trgint1                         ' slot 11
+                nixint1                         ' slot 12
+                long    0[20]
+                jmp     #w_out
+
+                org     WIN_AT                  ' TRGINT, NOP, NIXINT
+w_t1            waitx   #30
+                long    0[9]
+                trgint1                         ' slot 10
+                nop
+                nixint1                         ' slot 12
+                long    0[20]
+                jmp     #w_out
+
+                org     WIN_AT                  ' TRGINT, NOP, NOP, NIXINT
+w_t2            waitx   #30
+                long    0[8]
+                trgint1                         ' slot 9
+                nop
+                nop
+                nixint1                         ' slot 12
+                long    0[20]
+                jmp     #w_out
+
+                org     WIN_AT                  ' REP #4,#1, NIXINT last
+w_rl1           waitx   #30
+                long    0[7]
+                rep     #4, #1                  ' slot 8
+                trgint1
+                nop
+                nop
+                nixint1                         ' slot 12, the block's last
+                long    0[20]
+                jmp     #w_out
+
+                org     WIN_AT                  ' REP #4,#1, NIXINT last but one
+w_rb1           waitx   #30
+                long    0[8]
+                rep     #4, #1                  ' slot 9
+                trgint1
+                nop
+                nixint1                         ' slot 12
+                nop                             ' the block's last
+                long    0[20]
+                jmp     #w_out
+
+                org     WIN_AT                  ' REP #4,#4, NIXINT last
+w_rl4           waitx   #30
+                long    0[7]
+                rep     #4, #4                  ' slot 8
+                trgint1
+                nop
+                nop
+                nixint1                         ' slot 12, the block's last
+                long    0[20]
+                jmp     #w_out
+
+                org     WIN_AT                  ' REP #4,#4, NIXINT last but one
+w_rb4           waitx   #30
+                long    0[8]
+                rep     #4, #4                  ' slot 9
+                trgint1
+                nop
+                nixint1                         ' slot 12
+                nop                             ' the block's last
+                long    0[20]
+                jmp     #w_out
+
+                org     WIN_AT                  ' STALLI: TRGINT, NIXINT, ALLOWI
+w_st0           waitx   #30
+                stalli                          ' slot 1
+                long    0[9]
+                trgint1                         ' slot 11
+                nixint1                         ' slot 12
+                allowi                          ' slot 13
+                long    0[20]
+                jmp     #w_out
+
+                org     WIN_AT                  ' STALLI: TRGINT, NOP, NIXINT, ALLOWI
+w_st1           waitx   #30
+                stalli                          ' slot 1
+                long    0[8]
+                trgint1                         ' slot 10
+                nop
+                nixint1                         ' slot 12
+                allowi                          ' slot 13
+                long    0[20]
+                jmp     #w_out
+
+                org     WIN_AT                  ' STALLI: TRGINT, NOP, NOP, NIXINT, ALLOWI
+w_st2           waitx   #30
+                stalli                          ' slot 1
+                long    0[7]
+                trgint1                         ' slot 9
+                nop
+                nop
+                nixint1                         ' slot 12
+                allowi                          ' slot 13
+                long    0[20]
+                jmp     #w_out
+
+                org     WIN_AT                  ' STALLI: REP #4,#1, NIXINT last, ALLOWI
+w_srl1          waitx   #30
+                stalli                          ' slot 1
+                long    0[6]
+                rep     #4, #1                  ' slot 8
+                trgint1
+                nop
+                nop
+                nixint1                         ' slot 12, the block's last
+                allowi                          ' slot 13
+                long    0[20]
+                jmp     #w_out
+
+                org     WIN_AT                  ' STALLI: REP #4,#1, NIXINT last but one, ALLOWI
+w_srb1          waitx   #30
+                stalli                          ' slot 1
+                long    0[7]
+                rep     #4, #1                  ' slot 9
+                trgint1
+                nop
+                nixint1                         ' slot 12
+                nop                             ' the block's last
+                allowi                          ' slot 14
+                long    0[20]
+                jmp     #w_out
+
+                org     WIN_AT                  ' STALLI: REP #4,#4, NIXINT last, ALLOWI
+w_srl4          waitx   #30
+                stalli                          ' slot 1
+                long    0[6]
+                rep     #4, #4                  ' slot 8
+                trgint1
+                nop
+                nop
+                nixint1                         ' slot 12, the block's last
+                allowi                          ' slot 13
+                long    0[20]
+                jmp     #w_out
+
+                org     WIN_AT                  ' STALLI: REP #4,#4, NIXINT last but one, ALLOWI
+w_srb4          waitx   #30
+                stalli                          ' slot 1
+                long    0[7]
+                rep     #4, #4                  ' slot 9
+                trgint1
+                nop
+                nixint1                         ' slot 12
+                nop                             ' the block's last
+                allowi                          ' slot 14
+                long    0[20]
+                jmp     #w_out
+
+                org     WIN_AT                  ' STALLI: TRGINT, NIXINT, 16 NOPs, ALLOWI
+w_wide          waitx   #30
+                stalli                          ' slot 1
+                long    0[9]
+                trgint1                         ' slot 11
+                nixint1                         ' slot 12
+                long    0[16]
+                getbrk  r_db            wcz
+                mov     r_nb, r_n
+                allowi                          ' slot 31
+                long    0[16]
+                jmp     #w_out
+
+                org     WIN_AT                  ' STALLI: TRGINT, ALLOWI, NIXINT
+w_aft           waitx   #30
+                stalli                          ' slot 1
+                long    0[4]
+                trgint1                         ' slot 6
+                long    0[4]
+                allowi                          ' slot 11
+                nixint1                         ' slot 12
+                long    0[20]
+                jmp     #w_out
+
+                org     WIN_AT                  ' CT1: NIXINT alone
+w_ct0           waitx   #30
+                long    0[11]
+                nixint1                         ' slot 12
+                long    0[20]
+                jmp     #w_out
+
+                org     WIN_AT                  ' CT1: SETINT #0, NIXINT
+w_ct1           waitx   #30
+                long    0[10]
+                setint1 #0                      ' slot 11
+                nixint1                         ' slot 12
+                long    0[20]
+                jmp     #w_out
+
+                org     WIN_AT                  ' CT1: SETINT #0, NOP, NIXINT
+w_ct2           waitx   #30
+                long    0[9]
+                setint1 #0                      ' slot 10
+                nop
+                nixint1                         ' slot 12
+                long    0[20]
+                jmp     #w_out
+
+                org     WIN_AT                  ' CT1: STALLI, NIXINT alone, ALLOWI
+w_cts           waitx   #30
+                stalli                          ' slot 1
+                long    0[10]
+                nixint1                         ' slot 12
+                long    0[16]
+                getbrk  r_db            wcz
+                mov     r_nb, r_n
+                allowi                          ' slot 31
+                long    0[16]
+                jmp     #w_out
+
+                org     WIN_AT                  ' arm C: STALLI, TRGINT, 16 NOPs, count, ALLOWI, 16 NOPs
+w_hold          waitx   #30
+                long    0[10]
+                stalli                          ' slot 11
+                trgint1                         ' slot 12
+                long    0[16]
+                getbrk  r_db            wcz
+                mov     r_nb, r_n               ' the first count
+                allowi                          ' slot 31
+                long    0[16]
+                jmp     #w_out                  ' the second count is the record's
+
+                org     WIN_AT                  ' the ruler
+w_rul           waitx   #30
+                long    0[11]
+                getct   r_w                     ' slot 12
+                long    0[4]
+                jmp     #w_out
+w_zz            long    0
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}

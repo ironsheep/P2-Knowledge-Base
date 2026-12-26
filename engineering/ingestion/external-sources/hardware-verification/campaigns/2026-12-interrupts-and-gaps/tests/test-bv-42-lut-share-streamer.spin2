@@ -1,0 +1,2423 @@
+'' =============================================================================
+''
+''   File....... test-bv-42-lut-share-streamer.spin2
+''   Purpose.... One question on SILICON: a cog's streamer reads its lookup RAM with SETLUTS #1 in force while the
+''               partner cog writes that RAM.  What does the streamer output on the clock of the write, and does the
+''               written address matter?  P4 to P7, no wire.
+''   Authors.... Iron Sheep Productions, LLC
+''   E-mail..... stephen@ironsheep.biz
+''   Started.... Dec 2026
+''   Updated.... Dec 2026
+''
+'' =============================================================================
+
+{ WHY THIS TEST EXISTS
+
+  A program that takes messages through a shared lookup RAM and streams from the same RAM needs to know which writes
+  disturb the stream and what then appears on the pins.  SD:500 says the partner's writes use the RAM's second port,
+  that the streamer shares that port in its DDS/LUT modes, and that a write on the clock of a streamer read "gets
+  priority".  It does not say what the streamer outputs then.  That the write has priority is documented and is not
+  asked here.  The program measures; it predicts nothing.  A value no source states is printed and never gated on.
+
+  REGISTERS  (each versioned in this repository)
+    VO-J-219  engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md (:275)
+    EF-057, EF-062, EF-096, EF-105, EF-144, EF-176, EF-177, EF-247, EF-267, EF-372, EF-373, EF-374, EF-376, EF-427
+              engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md: the debugger's
+              cogs, streamer output needs DIR, LUT sharing of block loads, a stopped cog's pins, a block's clocks,
+              when a partner's write arrives, block sizes, the clock after WAITCT1, the 4-pin capture at one sample
+              a clock, its first sample, an immediate mode's first output, when a captured byte lands, a FIFO set for
+              the wrong direction, a capture with no hub access beside it
+    No accepted entry reads a LUT mode's output at the pins, none measures a partner's write while the streamer reads
+              the same lookup RAM, and none has four lanes that all change on every clock.  EF-373 is one immediate
+              1-bit command; EF-376 lists the LUT modes as not tested.  The + leg is the first reading of each here.
+    Documents: SD = engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt; CSV = engineering/ingestion/
+              sources/p2-instructions-csv/P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv (file line n).
+
+  POSSIBLE OUTCOMES AND WHAT EACH MEANS  (per rate, form of write and place written; then over all of them)
+    REPEATS-LAST       every wrong clock shows the value the streamer showed for the sample before.
+    WRITTEN-VALUE      every wrong clock shows a value the partner wrote, at an address the sample did not ask for.
+    ZERO               every wrong clock shows all four lanes low.
+    OTHER              anything else, each k's first wrong sample printed: the written address's old value
+                       (OTHER:OLD-VALUE), a third address's, no table value, a mixture; or a new value that landed and
+                       is never shown.
+    STAYS-WRONG        the stream is still wrong in the last pass of the capture, long after the last write: it
+                       slipped or stopped, and its later clocks say nothing about the lost sample.
+    WRITE-DROPPED      written longs are missing from the streaming cog's lookup RAM afterwards: the write, not the
+                       sample, was lost.  SD:500 says that the write has priority, so this is a finding against it.
+                       Alone: every sample shown was the one due.  Added to a class above, as in
+                       REPEATS-LAST+WRITE-DROPPED: samples were wrong too.  The maps print how many longs are missing
+                       at each k of each run, and a count tells how many k have both.
+    WRITE-ASTRAY       a long outside the written range changed; the last one's address, row and k are printed.
+    WRITE-ALTERED      a written long holds neither its old value nor the one written.
+                       In these two the wrong clocks are printed by kind; the class names the write.
+    WHOLE              no sample was wrong and no write missing at any step of the sweep: the write cost the streamer
+                       nothing.  Needs the step control (below), which shows that the sweep took the write across the
+                       streamer's read.
+    VARIES             two or more of the above, by rate, form or place; each is printed on its own line.  A WHOLE
+                       among them at a rate with no step control is named as not proved.
+    INCONCLUSIVE       a row is NOT-REPEATED (its class, or the k that landed, differ between the runs, or its four
+                       captures differ in what landed), or all is WHOLE without the step control.
+    address MATTERS    two places written at the same clocks lose different clocks, show different kinds, or miss
+                       different writes, and the values written do not explain it.
+    address OPEN       not to be told: the class is OTHER and the places show different samples (a mixture holds the
+                       written value, which differs by address), or a class that says nothing about the sample
+                       (STAYS-WRONG, WRITE-ASTRAY, WRITE-ALTERED, NOT-REPEATED), or EIGHT, whose addresses take every
+                       value of the low three bits, does not lose or miss eight times what ONE does.
+    address NOT        none of these.  Where a wrong sample is due the very address being written, the written (or
+                       old) value is also the right one: such clocks are counted as hidden and printed with the
+                       verdict.  They are a difference only when the class is not WRITTEN-VALUE or the old value.  At
+                       READ the old value of the written address can also be the sample before: such a clock counts as
+                       REPEAT, and is taken for the old value only when that is what NEAR shows.
+    NOTHING TO COMPARE  every row is WHOLE.
+    NO VERDICT         at a rate whose leg or control failed: the rig, not the chip, is in question.  The other rates
+                       still stand.  One chip also reads so: one that lets in no write at any k of any rate while it
+                       streams cannot be told from a rig that lands none, and the LANDED line says it.
+    LOG TAIL LOST      the line "--- end of report: N lines above ---" is missing or cut short in the log, or N
+                       differs from the report lines logged above it (counted from the "=== BV-42" title line on):
+                       no line of this report is trusted; run it again.
+    A result holds for this board, 200 MHz, the RFLONG 4 x 8-bit LUT mode, and an odd streaming cog.
+
+  THE THREE COGS  (one fresh set per run; the pair by COGEXEC_NEW_PAIR)
+    streaming cog, odd    loads its lookup RAM from hub, SETLUTS #1 (or #0), RDFAST, streams LUT longs to P4..P7,
+                          stops, SETLUTS #0, then compares all 512 longs of its lookup RAM with the table
+    partner, even         clears its own copy of the written range, then writes; it never enables sharing itself
+    capture cog           reads P4..P7 once a clock with its own streamer (4-pin mode), then runs the checker
+    Only longs' bits 4 to 7 reach a pin: the mode puts long bit n on pin n (SD:1342-1345, :1446) and only P4 to P7
+    have DIR high (EF-062).
+
+  WHICH VALUE IS WHICH  (the position code; the arithmetic of the separation)
+    Every LUT address a (0..511) has a 16-bit code for its old value (v = 0) and one for the value the partner writes
+    there (v = 1), in four nibbles:   n1 = a[3:0]   n2 = a[7:4]   n3 = a[8] + 2v   n0 = n1 ^ n2 ^ n3 ^ $F
+    So n0 ^ n1 ^ n2 ^ n3 = $F for every code.  a and v can be read back out of n1, n2, n3: the 1,024 codes are all
+    different.  All-low is no code (0 ^ 0 ^ 0 ^ 0 = 0), all-high is none ($F four times is 0), and the buffers' fill
+    $5555 is none.  One wrong nibble changes the exclusive-or, so it never turns one code into another.
+    One nibble reaches the pins at a time.  Each row is therefore taken in four views: view v loads the table and
+    the written values rotated right by 8v bits, which brings nibble v to bits 4..7, and the four captures of one row,
+    alike in every clock (stamps below), are put together again clock by clock.  Every clock of a row thus names the
+    LUT address and the age of the value on the pins, or shows that it is no value of the table.
+    The streamer reads 20 addresses in turn, $040 + (7p mod 20):
+        40 47 4E 41 48 4F 42 49 50 43 4A 51 44 4B 52 45 4C 53 46 4D, all different, since 7 and 20 share no factor.
+    The value before a sample is 7 (or 13) addresses away, never a neighbour's.
+    Example, one write to $062 while the streamer is due $042 (its code $0429): REPEATS-LAST shows $04F4 (address
+    $04F), WRITTEN-VALUE $2629, the old value of the written address $062B, ZERO $0000: five different values, and
+    a read of any third address shows a sixth, which names that address.
+    A lost sample whose last value is itself a written one is told apart too: a partner never writes one address
+    twice in a row, so the value being written is not the one last shown.
+
+  THE WRITES AND THE SWEEP  (relative timing: one counter, three targets)
+    All cogs wait with WAITCT1 for targets made from one CT value T0, which the capture cog publishes when both others
+    are ready.  CT is one counter for all cogs (SD:2040), and the clock after a WAITCT1 is fixed (EF-247).
+        partner   T0 + 200                      T0 is a multiple of 8, so a block's hub wait is the same every time
+        capture   T0 + k                        (EF-144: it depends on the slice against CT mod 8)
+        streamer  T0 + k + 16                   k = 0 .. 20 x N, N clocks per read
+    In the captures the stream stands still and the write moves one clock earlier at each k, over one whole pass of
+    the table and one step more: every place of the write against the 20 reads and their N phases is taken.
+        rates     N = 1, 2 and 4 clocks per LUT read (SETXFRQ $8000_0000, $4000_0000, $2000_0000)
+        forms     ONE     one WRLUT
+                  EIGHT   eight WRLUTs to eight addresses, 24 clocks apart (four reads on at N = 1, mod 20)
+                  BLOCK   SETQ2 #15 and RDLONG: sixteen longs, one a clock (EF-144)
+        places    NEAR    $062 on      not read by the streamer, address bit 5 only away from the read ones
+                  FAR     $19D on      not read, in the half of the RAM the stream never uses; every address bit the
+                                       opposite of NEAR's.  BLOCK starts at $19A: the same low three bits as NEAR, so
+                                       that its wait for the hub, and its clocks, are NEAR's (EF-144)
+                  READ    $042 on      read by the streamer (eight and sixteen of its 20 addresses in EIGHT, BLOCK)
+    Stamps: each cog takes GETCT straight after its timed instruction; stamp less target must be the same in every
+    capture of a run, per cog and form.  One differing stamp fails that rate; the last one is printed.
+
+  THE CHECKER  (one PASM routine in the capture cog; every row goes through it)
+    Rows are 576 clocks.  c2 is the first clock that shows position 2 straight after a clock of position 1, in the
+    rate's first row, which has no write.  From it on, clock c belongs to position 2 + (c - c2) / N.  What the pins
+    show before c2 is not judged: no source states what a LUT mode shows between its XINIT and its first value.  There
+    a value that is neither low nor position 0 or 1 is counted and printed with its clock, and the first 64 clocks of
+    each run's last row are printed as they came.  Only a c2 that is never found fails the rate.
+    A clock is right when it shows its address's old value, or, for a written address with sharing on, the new one;
+    once the new value has been shown the old one is wrong, unless a write of that row is missing.  A wrong clock is
+    counted in one kind: ZERO, REPEAT, WRITTEN, OLD (old value of a written address), ELSEWHERE (another table value),
+    NONE (no table value).  For each row with sharing on, FAR's and READ's wrong clocks are compared with NEAR's clock
+    by clock: moved (wrong in one only) or hidden (above).  A stream that never shows a landed value it must read, or
+    is still wrong in the last pass, is flagged.
+
+  ARM S  VO-J-219
+       classes   per row (rate, form, place) and run from the kinds seen, and the writes landed, over all k; the three
+                 runs must agree
+       + leg     the same stream with no partner write, sharing on and sharing off, at every k: no wrong clock
+       - leg     the same nine writes with SETLUTS #0, at every k: no wrong clock, the streaming cog's lookup RAM
+                 unchanged in 512 longs, and the partner's own copy written (the writes did run)
+       - leg     a loss the program puts in must be seen: one clock of a real capture with no write is overwritten, in
+                 all four views, with each of the six kinds in turn, at 200 + k.  The checker must report exactly one
+                 wrong clock, at that clock, of that kind.
+       control   LANDED: after every capture RDLUT in the streaming cog counts the written longs that are missing, and
+                 finds any other change.  A missing long is a result, not a failure, once the rig is shown to land
+                 writes: each run that misses any must have a row with sharing on, at any rate, that landed some of
+                 its longs.  Reads leave clocks free at 1:2 and 1:4, so a chip that drops a write only on a clock of a
+                 read, or only at 1:1, shows such rows; a rig that lands nothing shows none.  The partner's own copy
+                 must be written
+       control   STAMPS as above
+       control   STEP, needed by WHOLE only: in ONE, READ, over the k whose write landed, the first clock that shows
+                 the new value falls as k grows, never rises, and falls by exactly one pass (20 x N clocks) from the
+                 first to the last.  A sweep of one whole pass must bring the same picture back one pass earlier; if k
+                 moved nothing, it would not.
+       sub-readings  printed, never gated: first clock of the stream; the k at which the write passes the read of its
+                 own address, and the clock NEAR loses there; clocks wrong per loss (N = the whole sample, fewer = a
+                 part of it); how many k lose; the stamps; what the pins show before c2
+       not excluded  an even streaming cog; DDS/Goertzel; the immediate, 1-, 2- and 4-bit LUT modes; NCO rates
+                 that are no power of 2; a write by the streaming cog itself; an address rule that treats NEAR, FAR
+                 and READ alike and gives eight addresses in a row eight times what one gives
+
+  GATE BASIS AND GOOD-CHIP VALUES  (a value no source states is printed, never gated)
+    gate                         rests on                                a chip as its sources say reads
+    + leg, from position 2 on    SD:1345, :1470-1472, :1288-1303;        0 wrong clocks of about 550, every k
+                                 EF-062, EF-267, EF-372, EF-427; no
+                                 entry for a LUT mode at the pins
+    - leg, SETLUTS #0            SD:497, EF-096, EF-176, EF-177          0 wrong clocks; 0 longs changed; own copy
+                                                                         1, 8, 16
+    - leg, loss put in           arithmetic (the code, above)            1 clock, at 200 + k, of its kind
+    control, LANDED              SD:493-500; EF-096, EF-177: some        0 missing of 1, 8, 16 longs; 0 others changed
+                                 write must land; none is required
+                                 to land on a clock of a read
+    control, STAMPS              SD:2040, :2228; EF-247, EF-144; CSV     one value per cog and form; 6, 6 and 6 for
+                                 (clocks)                                single instructions; 198 EIGHT; 30..37 BLOCK
+    control, STEP                arithmetic (one pass = 20 x N)          falls once, by 20, 40, 80
+    classes with SETLUTS #1      no source states them: open             (VO-J-219 asks this)
+
+  COVERAGE  143 steps of k (21, 41, 81) x 26 rows (2 with no write, 9 with sharing on, 9 off, 6 losses put in) = 3,718
+    rows a run, four captures each = 14,872; three runs in fresh cogs = 11,154 rows, 44,616 captures.  Every leg,
+    control and class covers every run.
+
+  ARM TABLE  (where each leg, control and class is judged in this file)
+    arm  row       + leg   - legs        controls (LANDED, STAMPS, STEP)   classes, address      verdicts
+    S    VO-J-219  :756    :762, :777    :845 (:820), :857, :904           :629, :660, :925, :982  :1361, :1446
+    engines: pair :1697 (streaming cog :1709, partner :1782), capture cog :1931 (checker :2139, losses put in :2093)
+
+  RIG  (NO WIRE; NOTHING IS NEEDED ON ANY PIN)
+    Pins P4 to P7 only: driven by the streaming cog, OUT low between commands, read by the capture cog, which never
+    raises DIR.  No smart pin, no WRPIN.  A streaming cog that ends releases them itself.  Every cog has its own way
+    out of every wait: a handshake that does not come in about 0.12 s ends it, and its partner's wait then ends the
+    same way.  Cog 0 stops engines only when the capture cog did not report within the limit, and only the cogs
+    COGINIT returned; a stopped cog's DIR no longer reaches a pin (EF-105); cog 0 then clears P4 to P7.  Locks: none.
+    The engines contain no debug().
+
+  DEBUGGER (EF-057)
+    DEBUG_COGS = %0000_0001.  Every printed line is built in a hub buffer and sent by the ONE debug() record in
+    ln_out().  Compile with pnut-ts -d.
+
+  HOW TO RUN
+    1. Nothing to fit; P4 to P7 must be free.  USB serial connected (DEBUG on P62/P63).
+       Compile: pnut-ts -d test-bv-42-lut-share-streamer.spin2
+    2. Load to RAM with DEBUG (the campaign's bench runner, pnut-term-ts -r, naming the PropPlug).
+    3. Expected run time: about 8 s: three runs of about 2 s, silent after "RUNNING", then 114 report lines when every
+       row has one class and all writes land (600 at most, when samples and landing maps are listed too).  Counted
+       from the code, not measured; a silent engine: about 14 s.
+       It ends by printing its VERDICT lines, then "--- end of report: N lines above ---", then after 100 ms
+       "=== END ===" as its last line; it then idles.  Hang limit 40 s: no "=== END ===" by then = a hang.
+    4. Clock: _clkfreq = 200_000_000 from the board's 20 MHz crystal; the program prints it.
+    5. Pins: P4, P5, P6, P7.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq        = 200_000_000
+  DEBUG_COGS      = %0000_0001          ' the debugger in cog 0 only
+
+  RUNS            = 3                   ' fresh-cog repeats
+  RUN_WAIT_MS     = 8_000               ' the engines' limit for one run (about 2 s); x 200_000 stays below 2^31
+  END_WAIT_MS     = 100                 ' pause before the last line
+  POLLS           = 1_000_000           ' turns of a handshake loop, about 24 clocks each, before a cog gives up
+
+  PINS_ALL        = 4 | 3 << 6          ' P4..P7 as one pin field
+  CAP             = 576                 ' clocks captured per row
+  CAP_LONGS       = CAP / 8             ' of one view: two samples a byte
+  VIEWS           = 4                   ' nibbles of a code
+  FILL            = $5555_5555          ' the buffers before a capture: no code in any clock
+
+  PERIOD          = 20                  ' addresses in one pass of the stream
+  STRIDE          = 7                   ' from one address to the next
+  LUT_LONGS       = 512
+  A_READ          = $040                ' the 20 addresses the streamer reads start here
+  W_READ          = $042                ' the first address written, by place
+  W_NEAR          = $062
+  W_FAR           = $19D                ' every address bit the opposite of W_NEAR's
+  W_FARB          = $19A                ' BLOCK: the same low three bits as W_NEAR, so the same hub slice and wait
+  A_ELSE          = $1B7                ' the address whose value stands for "elsewhere" in the losses put in
+  EIGHT           = 8
+  BLOCK           = 16
+  CD_AGE          = $2002               ' a code's written value is its old one with these bits changed
+  CD_NEAR         = W_NEAR >> 8 << 12 | (W_NEAR & $FF) << 4 | (W_NEAR ^ W_NEAR >> 4 ^ W_NEAR >> 8 ^ $F) & $F
+  CD_ELSE         = A_ELSE >> 8 << 12 | (A_ELSE & $FF) << 4 | (A_ELSE ^ A_ELSE >> 4 ^ A_ELSE >> 8 ^ $F) & $F
+
+  LEAD           = 800                 ' clocks from the go signal to T0
+  LEAD_S          = 16                  ' the streamer after the capture
+  LEAD_W          = 200                 ' the partner after T0: more than one pass of the slowest stream after k = 80
+  SPAN_S          = 700                 ' the stream lasts longer than the capture
+  SPAN_C          = CAP + 400           ' the capture cog stays off the hub until the capture has landed (EF-374)
+  STREAM_N        = 1000                ' reads in one stream command, and bytes in its hub sequence
+  X_PUT           = 200                 ' a loss put in stands at clock X_PUT + k
+  LAST_PASS       = CAP - 4 * PERIOD    ' the slowest stream's last pass starts here, past every write's own sample
+  LEAD_SHOW       = 64                  ' clocks of a capture's beginning that are printed
+
+CON ' ---- Streamer Words, and the same words decoded by hand ----
+  C_STREAM        = X_RFLONG_4X8_LUT | X_PINS_ON | STREAM_N     ' SD:1345, :1439; group %000; LUT base in S = 0
+  C_CAPTURE       = X_4P_4DAC1_WFBYTE | X_WRITE_ON | 4 << 17 | CAP      ' SD:1375, :1441; base P4
+  H_STREAM        = $7088_03E8
+  H_CAPTURE       = $E088_0240
+
+CON ' ---- Rows, Results ----
+  RATES           = 3                   ' 1, 2 and 4 clocks per read
+  K_ALL           = 143                 ' 21 + 41 + 81
+  #0, FM_NONE, FM_ONE, FM_EIGHT, FM_BLOCK, FORMS
+  #0, PL_NEAR, PL_FAR, PL_READ, PLACES
+  PL_FARB         = 3                   ' in a row word only: FAR's place for BLOCK
+  V_PLUS          = 0                   ' no write, sharing on, then off
+  V_WRITE         = 2                   ' form, then sharing on or off, then place
+  V_PUT           = 20                  ' the six losses put in
+  VARS            = 26
+  ROWS_AT         = VIEWS * CAP_LONGS   ' where the row words stand in the capture cog's lookup RAM
+
+  #0, KD_ZERO, KD_REP, KD_WR, KD_OLD, KD_ELSE, KD_NONE, KINDS   ' what a wrong clock shows
+  ' a row word: rate 1:0, form 3:2, place 5:4, sharing 6, view 9:8, loss 15:12, first address 24:16, longs 31:25;
+  ' the pair gets bits 9:0, with the capture's number above them
+  F_EN            = 1 << 6
+  D_NEAR          = PL_NEAR << 4 | W_NEAR << 16
+  D_FAR           = PL_FAR << 4 | W_FAR << 16
+  D_FARB          = PL_FARB << 4 | W_FARB << 16
+  D_READ          = PL_READ << 4 | W_READ << 16
+  D_ONE           = FM_ONE << 2 | 1 << 25
+  D_EIGHT         = FM_EIGHT << 2 | EIGHT << 25
+  D_BLOCK         = FM_BLOCK << 2 | BLOCK << 25
+  D_PUT           = D_NEAR | F_EN
+  #0, R_LOW, R_HIGH, R_AT, R_FIRST, R_LONGS
+  ' R_LOW   ZERO, REPEAT, WRITTEN, OLD, one byte each       R_HIGH   ELSEWHERE, NONE, moved, hidden
+  ' R_AT    first wrong clock 9:0, first clock with a new value 19:10, flags 26:20, landing 31:27
+  ' R_FIRST shown 15:0, due 31:16; in a row with no wrong clock and FL_PRE: value 15:0, clock 31:16
+  AT_NONE         = $3FF
+  FL_LEAD         = 1                   ' position 2 never followed position 1
+  FL_SEEN         = 2                   ' the stream never showed a written value it had to read
+  FL_UNEVEN       = 4                   ' the row's four captures differ in what landed
+  FL_OWN          = 8                   ' the partner's own copy was not written
+  FL_STAMP        = 16                  ' a stamp differs from the run's first
+  FL_PRE          = 32                  ' before position 2: a value neither low nor position 0 or 1 (never gated)
+  FL_STAY         = 64                  ' still wrong in the last pass of the capture
+  FL_LAND         = 7                   ' the landing starts at this bit of the flags
+  ' landing: 0 to 16 = written longs missing from the streaming cog's lookup RAM; or'ed from 16 up:
+  LD_AWAY         = 17                  ' a long outside the written range changed
+  LD_VALUE        = 18                  ' a long in the range has another value; 19 both, or changed when it may not
+
+  #0, BK_DONE, BK_WHERE, BK_SEQ, BK_RES, BK_MB, BK_CAP, BK_TAB, BK_ORG0, BK_ORG1, BK_ORG2, BK_REF0, BK_REF1, BK_REF2
+  #13, BK_REF3, BK_REF4, BK_REF5, BK_BADF, BK_BADS, BK_ROWS, BK_LONGS   ' BK_REF: capture, streamer, partner by form
+  REF_LONGS       = 8                   ' the six references, then the last stamp that differed: which, and its value
+  ENGINE_DONE     = 1
+  ENGINE_FAIL     = 2
+  #0, MB_CFG, MB_K, MB_GO, MB_T0, MB_SRDY, MB_WRDY, MB_SDONE, MB_WDONE, MB_SST, MB_WST, MB_LAND, MB_OWN
+  #12, MB_SGONE, MB_WGONE, MB_IMG, MB_SEQ, MB_AWAY, MB_AWAYK, MB_LONGS  ' MB_AWAY: address 8:0, row word 15:9
+
+CON ' ---- Classes ----
+  #0, CL_WHOLE, CL_ZERO, CL_REP, CL_WR, CL_OLD, CL_OTHER, CL_STAY, CL_ASTRAY, CL_ALTER
+  CL_BASE         = 15                  ' the bits of the ones above
+  CL_DROP         = 16                  ' added to a class: writes were missing at some k
+  CL_SPLIT        = 24
+  #0, T_LOST, T_KIND, T_KIND1, T_KIND2, T_KIND3, T_KIND4, T_KIND5, T_MOVED, T_HID, T_FLAGS, T_LO, T_HI, T_CLS
+  #13, T_UNLIKE, T_RES, T_K             ' T_RES: the first losing row's result, or 0, and T_K its k
+  #16, T_MISSK, T_MISS, T_BOTH, T_ASTR, T_LONGS         ' k with writes missing, longs, k with a loss too; k astray
+  #0, AD_SAME, AD_DIFF, AD_OPEN         ' one place against NEAR
+
+CON ' ---- Report Parameters ----
+  LINE_MAX        = 400
+  BEGIN_ROOM      = 16                  ' one entry of the begin line, and the mark of its cut
+  RAW_LINE        = 12                  ' wrong samples to a line of the raw listing
+  DEC_TOP         = 1_000_000_000
+  DEC_DIGITS      = 10
+  DEC_BASE        = 10
+  HEX_LETTERS     = 10
+  CODE_DIGITS     = 4
+
+VAR ' ---- Rig State ----
+  long  blk[BK_LONGS]                   ' the capture cog's block
+  long  mb[MB_LONGS]                    ' the three cogs' mailbox
+  long  img[2 * VIEWS * LUT_LONGS]      ' the table: old values in four views, then the written ones
+  long  capBuf[VIEWS * CAP_LONGS]       ' the four captures of one row
+  long  codeTab[PERIOD]                 ' the codes of the 20 positions, old values
+  long  seqBuf[STREAM_N / 4]            ' the LUT addresses the streamer asks for, one byte each
+  long  rowRes[RUNS * K_ALL * VARS * R_LONGS]   ' every row's result
+  long  tal[RATES * VARS * T_LONGS]
+  long  orgs[RUNS * RATES]              ' first clock not low 15:0, first clock of position 2 31:16
+  long  refs[RUNS * REF_LONGS]          ' each run's stamps
+  long  aways[RUNS * 2]                 ' each run's last long changed outside the written range, and its k
+  long  bProof                          ' every run with writes missing has a row, at any rate, that landed some
+  long  nRuns                           ' complete runs
+  long  rateHeld[RATES]                 ' the rate's legs and controls held
+  byte  lineBuf[LINE_MAX + 1]
+  long  linePos
+  long  lineCount                       ' report lines sent so far (the closing line states it)
+
+PUB main() | bWords, bCodes
+'' Check the words and the table, run the engines, judge, end.
+''
+
+' Local Variables:
+' @local bWords - the streamer words equal the hand-decoded ones
+' @local bCodes - the table's codes read back
+
+  linePos := 0
+  lineCount := 0
+  nRuns := 0
+  say(string("=== BV-42 lut-share-streamer: VO-J-219 a partner's LUT write against the streamer's read ==="))
+  ln_kd(string("P4..P7 driven by the streaming cog, read by a third cog; no wire; clkfreq "), clkfreq)
+  ln_out()
+  print_predictions()
+  build_tables()
+  bWords := words_ok()
+  bCodes := codes_ok()
+  if bWords and bCodes
+    run_all()
+  judge(bWords and bCodes)
+  finish()
+
+PRI finish()
+' The one end path.  The runner keys on the "=== END ===" line, the last line the program prints: a closing line
+' with the count of report lines before it, a pause, then the marker.
+'
+
+  ln_s(string("--- end of report: "))
+  ln_u(lineCount)
+  say(string(" lines above ---"))
+  waitms(END_WAIT_MS)
+  say(string("=== END ==="))
+  repeat
+
+' ---------------------------------------------------------------- the table
+
+PRI code_of(adr, bNew) : code | n1, n2, n3
+' The position code.
+'
+' @param adr - LUT address
+' @param bNew - 0 the old value, 1 the one the partner writes
+' @returns code - four nibbles, n3 on top
+
+' Local Variables:
+' @local n1, n2, n3 - its nibbles
+
+  n1 := adr & $F
+  n2 := (adr >> 4) & $F
+  n3 := (adr >> 8) | (bNew << 1)
+  code := n3 << 12 | n2 << 8 | n1 << 4 | (n1 ^ n2 ^ n3 ^ $F)
+
+PRI spread(code) : lutLong
+' @param code - a position code
+' @returns lutLong - its nibble v at bits 8v + 4 on, which a rotation right by 8v brings to P4..P7
+
+  lutLong := (code & $F) << 4 | (code & $F0) << 8 | (code & $F00) << 12 | (code & $F000) << 16
+
+PRI adr_of(pos) : adr
+' @param pos - position in the pass, any number from 0 up
+' @returns adr - the LUT address the streamer reads there
+
+  adr := A_READ + (STRIDE * pos) // PERIOD
+
+PRI build_tables() | adr, bNew, vw, lutLong, pos
+' Fill the eight table images, the stream's address sequence and the checker's codes.
+'
+
+' Local Variables:
+' @local adr - LUT address
+' @local bNew - 0 old values, 1 written ones
+' @local vw - view
+' @local lutLong - an entry before rotation
+' @local pos - position
+
+  repeat bNew from 0 to 1
+    repeat adr from 0 to LUT_LONGS - 1
+      lutLong := spread(code_of(adr, bNew))
+      repeat vw from 0 to VIEWS - 1
+        img[(bNew * VIEWS + vw) * LUT_LONGS + adr] := lutLong ror (vw * 8)
+  repeat pos from 0 to PERIOD - 1
+    codeTab[pos] := code_of(adr_of(pos), 0)
+  repeat pos from 0 to STREAM_N - 1
+    byte[@seqBuf][pos] := adr_of(pos)
+
+PRI codes_ok() : bOk | adr, bNew, vw, code
+' Read every code back out of the images, nibble by nibble, and decode it.
+'
+' @returns bOk - every image entry gives its own address and age, and none is 0
+
+' Local Variables:
+' @local adr - LUT address
+' @local bNew - 0 old, 1 written
+' @local vw - view
+' @local code - the code put together from bits 4..7 of the four views
+
+  bOk := TRUE
+  repeat bNew from 0 to 1
+    repeat adr from 0 to LUT_LONGS - 1
+      code := 0
+      repeat vw from 0 to VIEWS - 1
+        code |= ((img[(bNew * VIEWS + vw) * LUT_LONGS + adr] >> 4) & $F) << (vw * 4)
+      bOk &= code <> 0
+      bOk &= ((code >> 4) & $FF | (code >> 4) & $100) == adr
+      bOk &= (code >> 13) == bNew
+      bOk &= ((code ^ code >> 4 ^ code >> 8 ^ code >> 12) & $F) == $F
+      bOk &= code_of(adr, 1) == code_of(adr, 0) ^ CD_AGE
+  bOk &= code_of(W_NEAR, 0) == CD_NEAR and code_of(A_ELSE, 0) == CD_ELSE
+  ln_s(string("TABLE: 1024 codes read back to their own address and age, none all-low: "))
+  ln_yn(bOk)
+  ln_s(string(" ; the pass, address:code"))
+  repeat adr from 0 to PERIOD - 1
+    ln_c(" ")
+    ln_hex(adr_of(adr), 3)
+    ln_c(":")
+    ln_hex(codeTab[adr], CODE_DIGITS)
+  ln_out()
+
+PRI words_ok() : bOk
+' Check both streamer words against their hand-decoded values, and print them.
+'
+' @returns bOk - both match
+
+  bOk := C_STREAM == H_STREAM and C_CAPTURE == H_CAPTURE
+  ln_s(string("WORDS: stream $"))
+  ln_hex(C_STREAM, 8)
+  ln_s(string(", capture $"))
+  ln_hex(C_CAPTURE, 8)
+  ln_s(string(" ; both equal the hand-decoded ones: "))
+  ln_yn(bOk)
+  ln_out()
+
+' ---------------------------------------------------------------- the runs
+
+PRI run_all() | runIdx
+' RUNS runs, three fresh cogs each; nRuns counts the complete ones.
+'
+
+' Local Variables:
+' @local runIdx - run
+
+  say(string("RUNNING (three runs of about 2 s, silent)"))
+  repeat runIdx from 0 to RUNS - 1
+    longfill(@mb, 0, MB_LONGS)
+    longfill(@blk, 0, BK_LONGS)
+    mb[MB_IMG] := @img
+    mb[MB_SEQ] := @seqBuf
+    blk[BK_RES] := @rowRes +runIdx * K_ALL * VARS * R_LONGS * 4
+    blk[BK_MB] := @mb
+    blk[BK_CAP] := @capBuf
+    blk[BK_TAB] := @codeTab
+    blk[BK_ROWS] := @rowTab
+    if not run_once()
+      return
+    longmove(@orgs[runIdx * RATES], @blk[BK_ORG0], RATES)
+    longmove(@refs[runIdx * REF_LONGS], @blk[BK_REF0], REF_LONGS)
+    longmove(@aways[runIdx * 2], @mb[MB_AWAY], 2)
+    print_begin(runIdx)
+    nRuns++
+
+PRI print_begin(runIdx) | c, vw, code, last
+' How the stream began in the run's last row (1:4, no write): the value on the pins at each change, from capBuf.
+'
+' @param runIdx - run
+
+' Local Variables:
+' @local c - clock
+' @local vw - view
+' @local code - the four views' nibbles at that clock
+' @local last - the code printed last
+
+  ln_kd(string("  begin of the last row of run "), runIdx + 1)
+  ln_s(string(", clock:value at each change, never gated:"))
+  last := -1
+  repeat c from 0 to LEAD_SHOW - 1
+    code := 0
+    repeat vw from 0 to VIEWS - 1
+      code |= ((capBuf[vw * CAP_LONGS + c / 8] >> ((c & 7) * 4)) & $F) << (vw * 4)
+    if code <> last
+      if linePos > LINE_MAX - BEGIN_ROOM
+        ln_s(string(" ... cut"))
+        quit
+      ln_kd(string(" "), c)
+      ln_c(":")
+      ln_hex(code, CODE_DIGITS)
+      last := code
+  ln_out()
+
+PRI run_once() : bOk | pairCog, capCog, t0, limClk
+' Start the pair and the capture cog, wait for the done flag; stop them, and only them, if it does not come.
+'
+' @returns bOk - the run is complete
+
+' Local Variables:
+' @local pairCog - the pair's even cog
+' @local capCog - the capture cog
+' @local t0 - CT at the start
+' @local limClk - the limit in clocks
+
+  limClk := clkfreq / 1000 * RUN_WAIT_MS
+  pairCog := coginit(COGEXEC_NEW_PAIR, @pr_en, @mb)
+  if pairCog < 0
+    say(string("  (no free even/odd pair of cogs)"))
+    return FALSE
+  capCog := coginit(COGEXEC_NEW, @c_en, @blk)
+  if capCog < 0
+    cogstop(pairCog)
+    cogstop(pairCog + 1)
+    say(string("  (no free cog for the capture)"))
+    return FALSE
+  t0 := getct()
+  repeat until blk[BK_DONE]
+    if getct() - t0 > limClk
+      cogstop(capCog)
+      cogstop(pairCog)
+      cogstop(pairCog + 1)
+      pinclear(PINS_ALL)
+      say(string("  (the capture cog did not report within its limit; cog 0 stopped the three cogs)"))
+      return FALSE
+  if blk[BK_DONE] <> ENGINE_DONE
+    ln_kd(string("  (a handshake did not come; the engines ended themselves: wait "), blk[BK_WHERE])
+    ln_kd(string(" of 1 ready, 2 streamer done, 3 partner done, at capture "), blk[BK_SEQ])
+    say(string(")"))
+    return FALSE
+  ln_kd(string("  run complete: partner cog "), pairCog)
+  ln_kd(string(", streaming cog "), pairCog + 1)
+  ln_kd(string(", capture cog "), capCog)
+  ln_out()
+  bOk := TRUE
+
+' ---------------------------------------------------------------- readings
+
+PRI n_of(ri) : n
+' @param ri - rate index
+' @returns n - clocks per LUT read
+
+  n := 1 << ri
+
+PRI steps_of(ri) : cnt
+' @param ri - rate index
+' @returns cnt - steps of k: one pass and one more
+
+  cnt := PERIOD * n_of(ri) + 1
+
+PRI res_ptr(runIdx, ri, k, vr) : pRes
+' @param runIdx, ri, k, vr - run, rate index, step, row
+' @returns pRes - hub address of its result
+
+  pRes := @rowRes + ((runIdx * K_ALL + lookupz(ri: 0, 21, 62) + k) * VARS + vr) * R_LONGS * 4
+
+PRI row_of(fm, bShare, pl) : vr
+' @param fm - FM_ONE..FM_BLOCK
+' @param bShare - sharing on
+' @param pl - PL_*
+' @returns vr - the row
+
+  vr := V_WRITE + (fm - 1) * 6 + (bShare ? 0 : PLACES) + pl
+
+PRI tl(ri, vr, f) : v
+' One field of a row's tally.
+'
+' @param ri, vr - rate index, row
+' @param f - T_*
+' @returns v - the field
+
+  v := tal[(ri * VARS + vr) * T_LONGS + f]
+
+PRI kind_mask(pRes) : m | i
+' @param pRes - a result
+' @returns m - bit i set when it has a wrong clock of kind i
+
+' Local Variables:
+' @local i - kind
+
+  repeat i from 0 to KINDS - 1
+    if byte[pRes][i]
+      m |= 1 << i
+
+PRI class_of(kindBits) : cls
+' The outcome of the kinds of wrong clocks a row showed over all k of one run.
+'
+' @param kindBits - from kind_mask()
+' @returns cls - CL_*
+
+  case kindBits
+    0:             cls := CL_WHOLE
+    1 << KD_ZERO:  cls := CL_ZERO
+    1 << KD_REP:   cls := CL_REP
+    1 << KD_WR:    cls := CL_WR
+    1 << KD_OLD:   cls := CL_OLD
+    other:         cls := CL_OTHER
+
+PRI tally_all() | ri, vr
+' Tally every row of every rate over all k and the complete runs.
+'
+
+' Local Variables:
+' @local ri, vr - rate index, row
+
+  repeat ri from 0 to RATES - 1
+    repeat vr from 0 to VARS - 1
+      tally(ri, vr)
+
+PRI land_of(pRes) : land
+' @param pRes - a result
+' @returns land - written longs missing from the streaming cog's lookup RAM, or above BLOCK: LD_*
+
+  land := long[pRes][R_AT] >> (20 + FL_LAND)
+
+PRI tally(ri, vr) | pT, runIdx, k, pRes, kindBits, flags, i, cnt, cls, land, f, nMiss, nAstray, bAway, bAlike
+' One row's tally.
+'
+' @param ri, vr - rate index, row
+
+' Local Variables:
+' @local pT - the tally
+' @local runIdx, k - run, step
+' @local pRes - a result
+' @local kindBits - kinds of wrong clocks in the run
+' @local flags - FL_* in the run
+' @local i - kind
+' @local cnt - wrong clocks of a result
+' @local cls - the run's class
+' @local land, f - what landed in a result, its flags
+' @local nMiss, nAstray - k of the run with writes missing, and with another address or value changed
+' @local bAway - at one of these another address changed, not only a value
+' @local bAlike - the writes landed as in run 1
+
+  pT := @tal + (ri * VARS + vr) * T_LONGS * 4
+  longfill(pT, 0, T_LONGS)
+  long[pT][T_LO] := POSX
+  repeat runIdx from 0 to nRuns - 1
+    kindBits := 0
+    flags := 0
+    nMiss := 0
+    nAstray := 0
+    bAway := FALSE
+    bAlike := TRUE
+    repeat k from 0 to steps_of(ri) - 1
+      pRes := res_ptr(runIdx, ri, k, vr)
+      land := land_of(pRes)
+      f := (long[pRes][R_AT] >> 20) & $7F
+      if land
+        f &= $7F - FL_SEEN                              ' a missing write is not one the stream had to show
+        if land > BLOCK
+          nAstray++
+          bAway |= land <> LD_VALUE
+        else
+          nMiss++
+          long[pT][T_MISS] += land
+      flags |= f
+      bAlike &= land == land_of(res_ptr(0, ri, k, vr))
+      cnt := 0
+      if long[pRes][R_LOW] or long[pRes][R_HIGH]
+        repeat i from 0 to KINDS - 1
+          cnt += byte[pRes][i]
+          long[pT][T_KIND + i] += byte[pRes][i]
+        long[pT][T_MOVED] += byte[pRes][KINDS]
+        long[pT][T_HID] += byte[pRes][KINDS + 1]
+        kindBits |= kind_mask(pRes)
+      if cnt
+        long[pT][T_LOST]++
+        if land > 0 and land <= BLOCK
+          long[pT][T_BOTH]++
+        long[pT][T_LO] := long[pT][T_LO] <# cnt
+        long[pT][T_HI] := long[pT][T_HI] #> cnt
+        if long[pT][T_RES] == 0
+          long[pT][T_RES] := pRes
+          long[pT][T_K] := k
+      if runIdx
+        repeat i from 0 to R_LONGS - 1
+          if long[pRes][i] <> long[res_ptr(0, ri, k, vr)][i]
+            long[pT][T_UNLIKE]++
+            quit
+    long[pT][T_FLAGS] |= flags
+    long[pT][T_MISSK] += nMiss
+    long[pT][T_ASTR] += nAstray
+    if kindBits == (1 << KD_REP | 1 << KD_OLD) and vr >= V_WRITE and (vr - V_WRITE) // 6 == PL_READ
+      if (tl(ri, vr - PL_READ, T_CLS) & CL_BASE) == CL_OLD   ' NEAR, tallied before: the last value is the old one
+        kindBits := 1 << KD_OLD
+    cls := class_of(kindBits)
+    if flags & (FL_LEAD | FL_SEEN)
+      cls := CL_OTHER
+    if flags & FL_STAY
+      cls := CL_STAY
+    if nMiss
+      cls |= CL_DROP
+    if nAstray
+      cls := bAway ? CL_ASTRAY : CL_ALTER
+    if (flags & FL_UNEVEN) or not bAlike
+      cls := CL_SPLIT
+    if runIdx == 0
+      long[pT][T_CLS] := cls
+    elseif long[pT][T_CLS] <> cls
+      long[pT][T_CLS] := CL_SPLIT
+
+' ---------------------------------------------------------------- legs and controls
+
+PRI clean(ri, vr) : bOk
+' @param ri, vr - rate index, row
+' @returns bOk - no wrong clock, no stream flag and no long of the lookup RAM changed, at every k of every run
+
+  bOk := tl(ri, vr, T_LOST) == 0 and tl(ri, vr, T_ASTR) == 0
+  bOk &= (tl(ri, vr, T_FLAGS) & (FL_LEAD | FL_SEEN | FL_UNEVEN)) == 0
+
+PRI plus_ok(ri) : bOk
+' @param ri - rate index
+' @returns bOk - the table came out whole with no partner write, sharing on and off
+
+  bOk := clean(ri, V_PLUS) and clean(ri, V_PLUS + 1)
+
+PRI minus_ok(ri) : bOk | fm, pl, vr
+' @param ri - rate index
+' @returns bOk - with SETLUTS #0 the nine writes ran, changed nothing in the streaming cog and cost no sample
+
+' Local Variables:
+' @local fm, pl - form, place
+' @local vr - row
+
+  bOk := TRUE
+  repeat fm from FM_ONE to FM_BLOCK
+    repeat pl from PL_NEAR to PL_READ
+      vr := row_of(fm, FALSE, pl)
+      bOk &= clean(ri, vr)
+      bOk &= (tl(ri, vr, T_FLAGS) & FL_OWN) == 0
+
+PRI put_ok(ri) : bOk | runIdx, k, kd, pRes, i
+' @param ri - rate index
+' @returns bOk - each loss put in was seen as one wrong clock, at its clock, of its kind
+
+' Local Variables:
+' @local runIdx, k - run, step
+' @local kd - the kind put in
+' @local pRes - its result
+' @local i - kind
+
+  bOk := TRUE
+  repeat runIdx from 0 to nRuns - 1
+    repeat k from 0 to steps_of(ri) - 1
+      repeat kd from 0 to KINDS - 1
+        pRes := res_ptr(runIdx, ri, k, V_PUT + kd)
+        bOk &= (long[pRes][R_AT] & $3FF) == X_PUT + k
+        bOk &= ((long[pRes][R_AT] >> 20) & ($FFF - FL_PRE)) == 0
+        repeat i from 0 to KINDS - 1
+          bOk &= byte[pRes][i] == (i == kd ? 1 : 0)
+
+PRI longs_of(fm) : cnt
+' @param fm - FM_ONE..FM_BLOCK
+' @returns cnt - longs the partner writes in a row
+
+  cnt := lookupz(fm: 0, 1, EIGHT, BLOCK)
+
+PRI missing(ri) : cnt | fm, pl
+' @param ri - rate index
+' @returns cnt - written longs missing from the streaming cog's lookup RAM, sharing on, all k and runs
+
+' Local Variables:
+' @local fm, pl - form, place
+
+  repeat fm from FM_ONE to FM_BLOCK
+    repeat pl from PL_NEAR to PL_READ
+      cnt += tl(ri, row_of(fm, TRUE, pl), T_MISS)
+
+PRI due(ri) : cnt
+' @param ri - rate index
+' @returns cnt - longs written with sharing on, all k and runs
+
+  cnt := (1 + EIGHT + BLOCK) * PLACES * steps_of(ri) * nRuns
+
+PRI proof() : bOk | runIdx, ri, fm, pl, k, land, bMiss, bRun
+' The rig lands writes: in every run that misses any, some row with sharing on, at any rate, landed some of its longs.
+' One rate can miss every write: the three rates run the same code, and only the stream's NCO word differs.
+'
+' @returns bOk - that holds
+
+' Local Variables:
+' @local runIdx, ri, fm, pl, k - run, rate index, form, place, step
+' @local land - what landed in a result: longs missing, or LD_*, which is above every count of longs
+' @local bMiss - the run has a missing long
+' @local bRun - such a row was found in the run
+
+  bOk := TRUE
+  repeat runIdx from 0 to nRuns - 1
+    bMiss := FALSE
+    bRun := FALSE
+    repeat ri from 0 to RATES - 1
+      repeat fm from FM_ONE to FM_BLOCK
+        repeat pl from PL_NEAR to PL_READ
+          repeat k from 0 to steps_of(ri) - 1
+            land := land_of(res_ptr(runIdx, ri, k, row_of(fm, TRUE, pl)))
+            bMiss |= land > 0 and land <= BLOCK
+            bRun |= land < longs_of(fm)
+    bOk &= bRun or not bMiss
+
+PRI landed_ok(ri) : bOk | fm, pl
+' @param ri - rate index
+' @returns bOk - with sharing on the partner's writes ran, and none is missing, or missing ones are proved
+
+' Local Variables:
+' @local fm, pl - form, place
+
+  bOk := missing(ri) == 0 or bProof
+  repeat fm from FM_ONE to FM_BLOCK
+    repeat pl from PL_NEAR to PL_READ
+      bOk &= (tl(ri, row_of(fm, TRUE, pl), T_FLAGS) & FL_OWN) == 0
+
+PRI stamps_ok(ri) : bOk | vr
+' @param ri - rate index
+' @returns bOk - every stamp of every row equals its run's first
+
+' Local Variables:
+' @local vr - row
+
+  bOk := TRUE
+  repeat vr from 0 to VARS - 1
+    bOk &= (tl(ri, vr, T_FLAGS) & FL_STAMP) == 0
+
+PRI new_at(runIdx, ri, k) : c
+' @param runIdx, ri, k - run, rate index, step
+' @returns c - in ONE, READ, sharing on: the first clock that shows the new value, AT_NONE if none does
+
+  c := (long[res_ptr(runIdx, ri, k, row_of(FM_ONE, TRUE, PL_READ))][R_AT] >> 10) & $3FF
+
+PRI step_scan(runIdx, ri) : bOk, first, last, falls, at | k, c
+' Follow the new value's first clock over the k whose write landed, in ONE, READ, sharing on.
+'
+' @param runIdx, ri - run, rate index
+' @returns bOk - it shows at every such k, never rises with k and falls by one pass over the sweep
+' @returns first, last - that clock at the first and the last such k, AT_NONE if there is none
+' @returns falls - steps at which it falls
+' @returns at - the last such step
+
+' Local Variables:
+' @local k - step
+' @local c - the clock
+
+  bOk := TRUE
+  first := AT_NONE
+  last := AT_NONE
+  repeat k from 0 to steps_of(ri) - 1
+    if land_of(res_ptr(runIdx, ri, k, row_of(FM_ONE, TRUE, PL_READ))) == 0
+      c := new_at(runIdx, ri, k)
+      bOk &= c <> AT_NONE
+      if first == AT_NONE
+        first := c
+      elseif c < last
+        falls++
+        at := k
+      elseif c > last
+        bOk := FALSE
+      last := c
+  bOk &= first - last == PERIOD * n_of(ri)
+
+PRI step_ok(ri) : bOk | runIdx, bRun, first, last, falls, at
+' @param ri - rate index
+' @returns bOk - step_scan() holds in every run
+
+' Local Variables:
+' @local runIdx - run
+' @local bRun, first, last, falls, at - from step_scan()
+
+  bOk := TRUE
+  repeat runIdx from 0 to nRuns - 1
+    bRun, first, last, falls, at := step_scan(runIdx, ri)
+    bOk &= bRun
+
+' ---------------------------------------------------------------- address
+
+PRI open_class(cls) : bYes
+' @param cls - CL_*
+' @returns bYes - what the row shows can depend on the values written, or did not settle
+
+  bYes := cls == CL_SPLIT or (cls & CL_BASE) >= CL_OTHER
+
+PRI place_cmp(ri, fm, pl) : ad | vn, vx, cn, cx, runIdx, k, pn, px, bLand, bShown
+' Compare one place written with NEAR at one rate and form.
+'
+' @param ri, fm - rate index, form
+' @param pl - PL_FAR or PL_READ
+' @returns ad - AD_SAME, AD_DIFF, or AD_OPEN: they differ, or may, only by what the values themselves are
+
+' Local Variables:
+' @local vn, vx - the rows NEAR and pl
+' @local cn, cx - their classes
+' @local runIdx, k - run, step
+' @local pn, px - their results
+' @local bLand - the same writes are missing at every k
+' @local bShown - the first wrong clock and what it shows are the same at every k
+
+  vn := row_of(fm, TRUE, PL_NEAR)
+  vx := row_of(fm, TRUE, pl)
+  cn := tl(ri, vn, T_CLS)
+  cx := tl(ri, vx, T_CLS)
+  if cn == CL_SPLIT or cx == CL_SPLIT
+    return AD_OPEN
+  if cn <> cx
+    if cn == CL_WHOLE or cx == CL_WHOLE
+      return AD_DIFF
+    return (open_class(cn) or open_class(cx)) ? AD_OPEN : AD_DIFF
+  if (cn & CL_BASE) >= CL_STAY
+    return AD_OPEN
+  bLand := TRUE
+  bShown := TRUE
+  repeat runIdx from 0 to nRuns - 1
+    repeat k from 0 to steps_of(ri) - 1
+      pn := res_ptr(runIdx, ri, k, vn)
+      px := res_ptr(runIdx, ri, k, vx)
+      bLand &= land_of(pn) == land_of(px)
+      bShown &= (long[pn][R_AT] & $3FF) == (long[px][R_AT] & $3FF)
+      if (long[pn][R_AT] & $3FF) <> AT_NONE
+        bShown &= long[pn][R_FIRST] == long[px][R_FIRST]
+  if not bLand
+    return AD_DIFF
+  if (cn & CL_BASE) == CL_OTHER
+    return (tl(ri, vx, T_MOVED) or tl(ri, vx, T_HID) or not bShown) ? AD_OPEN : AD_SAME
+  if tl(ri, vx, T_MOVED)
+    return AD_DIFF
+  if tl(ri, vx, T_HID) and (cn & CL_BASE) <> CL_WR and (cn & CL_BASE) <> CL_OLD
+    return AD_DIFF
+  ad := AD_SAME
+
+PRI lost_clocks(ri, vr) : cnt | i
+' @param ri, vr - rate index, row
+' @returns cnt - the row's wrong clocks, all kinds, k and runs
+
+' Local Variables:
+' @local i - kind
+
+  repeat i from 0 to KINDS - 1
+    cnt += tl(ri, vr, T_KIND + i)
+
+PRI eight_ok(ri) : bOk | v1, v8
+' Eight writes 24 clocks apart, a whole number of reads at every rate, meet the stream as one write does.  They take
+' every value of the low three address bits in turn.
+'
+' @param ri - rate index
+' @returns bOk - EIGHT NEAR has ONE NEAR's class, eight times its wrong clocks and eight times its missing writes
+
+' Local Variables:
+' @local v1, v8 - the rows
+
+  v1 := row_of(FM_ONE, TRUE, PL_NEAR)
+  v8 := row_of(FM_EIGHT, TRUE, PL_NEAR)
+  bOk := tl(ri, v1, T_CLS) == tl(ri, v8, T_CLS)
+  bOk &= lost_clocks(ri, v8) == EIGHT * lost_clocks(ri, v1)
+  bOk &= tl(ri, v8, T_MISS) == EIGHT * tl(ri, v1, T_MISS)
+
+' ---------------------------------------------------------------- report
+
+PRI ln_rate(ri)
+' Append a rate as 1:N.
+'
+' @param ri - rate index
+
+  ln_kd(string("1:"), n_of(ri))
+
+PRI ln_form(fm)
+' @param fm - FM_ONE..FM_BLOCK
+
+  ln_s(lookupz(fm: string("NONE"), string("ONE"), string("EIGHT"), string("BLOCK")))
+
+PRI ln_place(pl)
+' @param pl - PL_*
+
+  ln_s(lookupz(pl: string("NEAR"), string("FAR"), string("READ")))
+
+PRI ln_class(cls)
+' @param cls - CL_*
+
+  if cls == CL_SPLIT
+    ln_s(string("NOT-REPEATED"))
+  elseif cls == CL_DROP
+    ln_s(string("WRITE-DROPPED"))
+  else
+    ln_s(lookupz(cls & CL_BASE: string("WHOLE"), string("ZERO"), string("REPEATS-LAST"), string("WRITTEN-VALUE"), {
+}     string("OTHER:OLD-VALUE"), string("OTHER"), string("STAYS-WRONG"), string("WRITE-ASTRAY"), {
+}     string("WRITE-ALTERED")))
+    if cls & CL_DROP
+      ln_s(string("+WRITE-DROPPED"))
+
+PRI ln_kinds(ri, vr) | i
+' Append a row's wrong clocks by kind.
+'
+' @param ri, vr - rate index, row
+
+' Local Variables:
+' @local i - kind
+
+  repeat i from 0 to KINDS - 1
+    ln_s(lookupz(i: string(" ZERO "), string(" REPEAT "), string(" WRITTEN "), string(" OLD "), {
+}     string(" ELSEWHERE "), string(" NONE ")))
+    ln_d(tl(ri, vr, T_KIND + i))
+
+PRI ln_first(ri, vr) | pRes
+' Append a row's first losing capture: the clock, what was due and what came.
+'
+' @param ri, vr - rate index, row
+
+' Local Variables:
+' @local pRes - its result
+
+  pRes := tl(ri, vr, T_RES)
+  if pRes
+    ln_kd(string(" ; first at k "), tl(ri, vr, T_K))
+    ln_kd(string(" clock "), long[pRes][R_AT] & $3FF)
+    ln_s(string(" due $"))
+    ln_hex(long[pRes][R_FIRST] >> 16, CODE_DIGITS)
+    ln_s(string(" shown $"))
+    ln_hex(long[pRes][R_FIRST], CODE_DIGITS)
+
+PRI print_run_values() | runIdx, ri, i, w
+' The stamps and the stream's first clocks, per run, and the last stamp and the last long that were not as due.
+'
+
+' Local Variables:
+' @local runIdx - run
+' @local ri - rate index
+' @local i - stamp
+' @local w - where a long changed
+
+  repeat runIdx from 0 to nRuns - 1
+    ln_kd(string("RUN "), runIdx + 1)
+    ln_s(string(": stamp less target, capture, streamer, partner none / ONE / EIGHT / BLOCK:"))
+    repeat i from 0 to 5
+      ln_kd(string(" "), refs[runIdx * REF_LONGS + i])
+    ln_s(string(" ; first clock not low / position 2:"))
+    repeat ri from 0 to RATES - 1
+      ln_c(" ")
+      ln_rate(ri)
+      ln_kd(string(" "), orgs[runIdx * RATES + ri] & $FFFF)
+      ln_kd(string("/"), orgs[runIdx * RATES + ri] >> 16)
+    ln_out()
+    if refs[runIdx * REF_LONGS + 6] or refs[runIdx * REF_LONGS + 7]
+      ln_s(string("    the last stamp that differed: "))
+      i := refs[runIdx * REF_LONGS + 6]
+      ln_s(lookupz(i: string("capture"), string("streamer"), string("partner none"), string("partner ONE"), {
+}       string("partner EIGHT"), string("partner BLOCK")))
+      ln_kd(string(" "), refs[runIdx * REF_LONGS + 7])
+      ln_kd(string(" against "), refs[runIdx * REF_LONGS + i])
+      ln_out()
+    w := aways[runIdx * 2]
+    if w
+      ln_s(string("    the last long changed outside the written range: $"))
+      ln_hex(w & $1FF, 3)
+      ln_s(string(" in "))
+      ln_rate((w >> 9) & 3)
+      ln_c(" ")
+      ln_form((w >> 11) & 3)
+      ln_c(" ")
+      ln_place(lookupz((w >> 13) & 3: PL_NEAR, PL_FAR, PL_READ, PL_FAR))
+      ln_kd(string(" at k "), aways[runIdx * 2 + 1])
+      ln_out()
+
+PRI print_pre(ri) | runIdx, k, vr, pRes, cnt, pAt
+' How many of a rate's rows showed something before position 2 that is neither low nor position 0 or 1.
+'
+' @param ri - rate index
+
+' Local Variables:
+' @local runIdx, k, vr - run, step, row
+' @local pRes - a result
+' @local cnt - such rows
+' @local pAt - the first of them that has no wrong clock, so that it holds the value
+
+  cnt := 0
+  pAt := 0
+  repeat runIdx from 0 to nRuns - 1
+    repeat k from 0 to steps_of(ri) - 1
+      repeat vr from 0 to VARS - 1
+        pRes := res_ptr(runIdx, ri, k, vr)
+        if (long[pRes][R_AT] >> 20) & FL_PRE
+          cnt++
+          if pAt == 0 and (long[pRes][R_AT] & $3FF) == AT_NONE
+            pAt := pRes
+  ln_s(string("BEFORE POSITION 2 at "))
+  ln_rate(ri)
+  ln_kd(string(" (never gated): rows with a value neither low nor position 0 or 1: "), cnt)
+  ln_kd(string(" of "), nRuns * steps_of(ri) * VARS)
+  if pAt
+    ln_kd(string(" ; in the first, last at clock "), long[pAt][R_FIRST] >> 16)
+    ln_s(string(" value $"))
+    ln_hex(long[pAt][R_FIRST], CODE_DIGITS)
+  ln_out()
+
+PRI print_row(ri, fm, pl) | vr, k, m
+' One row with sharing on: its counts, then one letter per k of run 1.
+'
+' @param ri, fm, pl - rate index, form, place
+
+' Local Variables:
+' @local vr - the row
+' @local k - step
+' @local m - kinds in one result
+
+  vr := row_of(fm, TRUE, pl)
+  ln_rate(ri)
+  ln_c(" ")
+  ln_form(fm)
+  ln_c(" ")
+  ln_place(pl)
+  ln_s(string(": "))
+  ln_class(tl(ri, vr, T_CLS))
+  ln_kd(string(" ; k that lose "), tl(ri, vr, T_LOST))
+  ln_kd(string(" of "), steps_of(ri) * nRuns)
+  if tl(ri, vr, T_LOST)
+    ln_kd(string(", clocks wrong in each "), tl(ri, vr, T_LO))
+    ln_kd(string(".."), tl(ri, vr, T_HI))
+  ln_s(string(" ;"))
+  ln_kinds(ri, vr)
+  ln_kd(string(" ; against NEAR moved "), tl(ri, vr, T_MOVED))
+  ln_kd(string(" hidden "), tl(ri, vr, T_HID))
+  ln_kd(string(" ; rows unlike run 1 "), tl(ri, vr, T_UNLIKE))
+  ln_kd(string(" ; flags "), tl(ri, vr, T_FLAGS))
+  ln_first(ri, vr)
+  ln_out()
+  ln_s(string("    by k: "))
+  repeat k from 0 to steps_of(ri) - 1
+    m := kind_mask(res_ptr(0, ri, k, vr))
+    if m == 0
+      ln_c(".")
+    elseif m & (m - 1)
+      ln_c("M")
+    else
+      ln_c(lookupz(encod(m): "Z", "R", "W", "O", "E", "N"))
+  ln_out()
+  if tl(ri, vr, T_MISSK) or tl(ri, vr, T_ASTR)
+    print_land(ri, vr, longs_of(fm))
+  if (tl(ri, vr, T_CLS) & CL_BASE) >= CL_OLD or tl(ri, vr, T_CLS) == CL_SPLIT
+    print_raw(ri, vr)
+
+PRI print_land(ri, vr, cnt) | runIdx, k, land
+' Where one row's writes did not land: the counts, then one character per k for each run.
+'
+' @param ri, vr - rate index, row
+' @param cnt - longs written in the row
+
+' Local Variables:
+' @local runIdx, k - run, step
+' @local land - what landed
+
+  ln_kd(string("    writes: k with longs missing "), tl(ri, vr, T_MISSK))
+  ln_kd(string(" of "), steps_of(ri) * nRuns)
+  ln_kd(string(", with a wrong clock too "), tl(ri, vr, T_BOTH))
+  ln_kd(string(" ; longs missing "), tl(ri, vr, T_MISS))
+  ln_kd(string(" of "), cnt * steps_of(ri) * nRuns)
+  ln_kd(string(" ; k with another address or value changed "), tl(ri, vr, T_ASTR))
+  ln_out()
+  repeat runIdx from 0 to nRuns - 1
+    ln_kd(string("    writes by k, run "), runIdx + 1)
+    ln_s(string(": "))
+    repeat k from 0 to steps_of(ri) - 1
+      land := land_of(res_ptr(runIdx, ri, k, vr))
+      if land == 0
+        ln_c(".")
+      elseif land < 10
+        ln_c("0" + land)
+      elseif land <= BLOCK
+        ln_c("a" + land - 10)
+      else
+        ln_c(lookupz(land - LD_AWAY: "A", "V", "B"))
+    ln_out()
+
+PRI print_raw(ri, vr) | runIdx, k, pRes, cnt
+' The first wrong sample of every k and run of one row, RAW_LINE to a line.
+'
+' @param ri, vr - rate index, row
+
+' Local Variables:
+' @local runIdx, k - run, step
+' @local pRes - a result
+' @local cnt - samples printed for the run
+
+  repeat runIdx from 0 to nRuns - 1
+    cnt := 0
+    repeat k from 0 to steps_of(ri) - 1
+      pRes := res_ptr(runIdx, ri, k, vr)
+      if (long[pRes][R_AT] & $3FF) <> AT_NONE
+        if cnt // RAW_LINE == 0
+          if cnt
+            ln_out()
+          ln_kd(string("    run "), runIdx + 1)
+          ln_s(string(" k:clock:due>shown"))
+        ln_kd(string(" "), k)
+        ln_kd(string(":"), long[pRes][R_AT] & $3FF)
+        ln_c(":")
+        ln_hex(long[pRes][R_FIRST] >> 16, CODE_DIGITS)
+        ln_c(">")
+        ln_hex(long[pRes][R_FIRST], CODE_DIGITS)
+        cnt++
+    if cnt
+      ln_out()
+
+PRI print_step(ri) | runIdx, bRun, first, last, falls, at
+' The step control's reading: where the write passes the read of its own address.
+'
+' @param ri - rate index
+
+' Local Variables:
+' @local runIdx - run
+' @local bRun, first, last, falls, at - from step_scan()
+
+  ln_s(string("STEP at "))
+  ln_rate(ri)
+  ln_s(string(", ONE READ, clock of the first new value at the first and last k that landed, falls, last fall "))
+  ln_s(string("at k, NEAR's lost clock there:"))
+  repeat runIdx from 0 to nRuns - 1
+    bRun, first, last, falls, at := step_scan(runIdx, ri)
+    ln_kd(string(" | "), first)
+    ln_kd(string(" "), last)
+    ln_kd(string(" "), falls)
+    ln_kd(string(" "), at)
+    ln_kd(string(" "), long[res_ptr(runIdx, ri, at, row_of(FM_ONE, TRUE, PL_NEAR))][R_AT] & $3FF)
+  ln_kd(string("  ("), AT_NONE)
+  ln_s(string(" = none)"))
+  ln_out()
+
+PRI print_bad(ri) | vr
+' The rows of the legs that are not clean, with their first wrong clock.
+'
+' @param ri - rate index
+
+' Local Variables:
+' @local vr - row
+
+  repeat vr from 0 to V_PUT - 1
+    if vr < V_WRITE or ((vr - V_WRITE) // 6) >= PLACES
+      if tl(ri, vr, T_LOST) or tl(ri, vr, T_ASTR) or (tl(ri, vr, T_FLAGS) & ($7F - FL_PRE))
+        ln_s(string("    leg row "))
+        if vr < V_WRITE
+          ln_s(vr == V_PLUS ? string("no write, sharing on") : string("no write, sharing off"))
+        else
+          ln_form((vr - V_WRITE) / 6 + 1)
+          ln_c(" ")
+          ln_place((vr - V_WRITE) // 3)
+          ln_s(string(", sharing off"))
+        ln_kd(string(": k that lose "), tl(ri, vr, T_LOST))
+        ln_kinds(ri, vr)
+        ln_kd(string(" ; k with a long changed "), tl(ri, vr, T_ASTR))
+        ln_kd(string(" ; flags "), tl(ri, vr, T_FLAGS))
+        ln_first(ri, vr)
+        ln_out()
+
+PRI legs(ri) : bOk
+' Judge and print one rate's legs and controls.
+'
+' @param ri - rate index
+' @returns bOk - all that gate the rate held
+
+  ln_s(string("LEGS AND CONTROLS at "))
+  ln_rate(ri)
+  ln_out()
+  bOk := leg(plus_ok(ri), {
+}   string("+ leg: no partner write, sharing on and off: the table whole at every k, every run"))
+  bOk &= leg(minus_ok(ri), {
+}   string("- leg: the nine writes with SETLUTS #0 ran and the table is whole at every k, every run"))
+  bOk &= leg(put_ok(ri), {
+}   string("- leg: a loss put in at one clock, six kinds, seen there and as its kind at every k, every run"))
+  bOk &= leg(landed_ok(ri), {
+}   string("control LANDED: every write arrived, or each run that missed any has a row that landed some too"))
+  ln_kd(string("    longs written with sharing on "), due(ri))
+  ln_kd(string(", missing "), missing(ri))
+  if missing(ri) and not bProof
+    ln_s(string(" ; a rig that lands none and a chip that lets none in while it streams look alike"))
+  ln_out()
+  bOk &= leg(stamps_ok(ri), {
+}   string("control STAMPS: each cog's stamp less target is one value per form, every capture and run"))
+  leg(step_ok(ri), {
+}   string("control STEP (gates WHOLE only): the write crossed the streamer's read one clock at a time"))
+  if not bOk
+    print_bad(ri)
+
+PRI judge(bTables) | ri, fm, pl
+' Print what was measured, judge each rate's legs and controls, and give the verdicts.
+'
+' @param bTables - the words and the table are right
+
+' Local Variables:
+' @local ri, fm, pl - rate index, form, place
+
+  if not bTables
+    verdict_of()
+    say(string("NO VERDICT - a streamer word or the table is wrong; nothing was run"))
+    return
+  if nRuns > 0
+    tally_all()
+    bProof := proof()
+    print_run_values()
+    repeat ri from 0 to RATES - 1
+      print_pre(ri)
+    ln_s(string("ROWS WITH SETLUTS #1 (by k: . none wrong, Z zero, R repeat, W written, O old, E elsewhere, "))
+    say(string("N no value, M mixed)"))
+    ln_s(string("  writes by k: . all landed, 1 to 9 and a to g (16) = longs missing, A another address changed, "))
+    say(string("V another value, B both"))
+    ln_s(string("  flags: 1 position 2 not found, 2 a landed value never shown, 4 the four captures' writes "))
+    ln_s(string("differ, 8 the partner's own copy, 16 a stamp, 32 a value before position 2 (never gated), "))
+    say(string("64 wrong to the end"))
+    repeat ri from 0 to RATES - 1
+      repeat fm from FM_ONE to FM_BLOCK
+        repeat pl from PL_NEAR to PL_READ
+          print_row(ri, fm, pl)
+      print_step(ri)
+  if nRuns < RUNS
+    verdict_of()
+    say(string("NO VERDICT - an engine did not report, or no cogs were free"))
+    return
+  repeat ri from 0 to RATES - 1
+    rateHeld[ri] := legs(ri)
+  verdict_sample()
+  verdict_address()
+
+PRI verdict_sample() | ri, fm, pl, cls, seen, nHeld, noStep, sep
+' Print the verdict on what a lost sample shows, over the rates whose legs and controls held.
+'
+
+' Local Variables:
+' @local ri, fm, pl - rate index, form, place
+' @local cls - a row's class
+' @local seen - bit CL_* set for each class met
+' @local nHeld - rates judged
+' @local noStep - bit ri set for each rate with a WHOLE row and no step control
+' @local sep - the character before the next class listed
+
+  seen := 0
+  nHeld := 0
+  noStep := 0
+  repeat ri from 0 to RATES - 1
+    ln_s(string("CLASSES at "))
+    ln_rate(ri)
+    ln_s(string(":"))
+    if not rateHeld[ri]
+      say(string(" NO VERDICT at this rate - a leg or a control failed (lines above)"))
+      next
+    nHeld++
+    repeat fm from FM_ONE to FM_BLOCK
+      ln_c(" ")
+      ln_form(fm)
+      repeat pl from PL_NEAR to PL_READ
+        cls := tl(ri, row_of(fm, TRUE, pl), T_CLS)
+        seen |= 1 << cls
+        if cls == CL_WHOLE and not step_ok(ri)
+          noStep |= 1 << ri
+        ln_c(" ")
+        ln_place(pl)
+        ln_c(" ")
+        ln_class(cls)
+      ln_c(";")
+    ln_out()
+  verdict_of()
+  ln_s(string("LOST SAMPLE: "))
+  if nHeld == 0
+    say(string("NO VERDICT - no rate's legs and controls held"))
+    return
+  if seen & (1 << CL_SPLIT)
+    ln_s(string("INCONCLUSIVE - on a row the runs, or the four captures, differ (NOT-REPEATED above)"))
+  elseif seen == 1 << CL_WHOLE and noStep
+    ln_s(string("INCONCLUSIVE - no sample was wrong and no write missing, but the step control failed"))
+  elseif seen == 1 << CL_WHOLE
+    ln_s(string("WHOLE - no sample was wrong and no write missing at any step, though the write crossed the read"))
+  elseif seen == 1 << CL_DROP
+    ln_s(string("WRITE-DROPPED - every sample shown was the one due, and writes are missing at the k in the maps"))
+  elseif seen & (seen - 1)
+    ln_s(string("VARIES by rate, form or place:"))
+    sep := " "
+    repeat cls from 0 to CL_SPLIT
+      if seen & (1 << cls)
+        ln_c(sep)
+        ln_class(cls)
+        sep := "/"
+    if noStep
+      ln_s(string(" ; WHOLE is not proved (no step control) at"))
+      repeat ri from 0 to RATES - 1
+        if noStep & (1 << ri)
+          ln_c(" ")
+          ln_rate(ri)
+  else
+    ln_class(encod(seen))
+    ln_s(string(", every form and place"))
+  ln_held(nHeld)
+
+PRI ln_place_cmp(ad)
+' @param ad - AD_*
+
+  ln_s(lookupz(ad: string(" same"), string(" DIFFERS"), string(" open")))
+
+PRI ln_span(first)
+' Append the addresses written at one place: BLOCK's sixteen, which hold those of ONE and EIGHT.
+'
+' @param first - BLOCK's first address there
+
+  ln_s(string(" ($"))
+  ln_hex(first, 3)
+  ln_s(string("-$"))
+  ln_hex(first + BLOCK - 1, 3)
+  ln_c(")")
+
+PRI verdict_address() | ri, fm, pl, nHeld, nFar, nRead, nOpen, nAsked, nHid, adFar, adRead, bEight
+' Print the comparison of the places at each rate, then the verdict on the written address, over the same rates.
+'
+
+' Local Variables:
+' @local ri, fm, pl - rate index, form, place
+' @local nHeld - rates judged
+' @local nFar, nRead - rate and form pairs in which that place differs from NEAR
+' @local nOpen - pairs that cannot be told, or whose EIGHT is not eight times ONE
+' @local nAsked - pairs in which something was lost, or a write was missing, at some place
+' @local nHid - clocks hidden at READ
+' @local adFar, adRead - the two places against NEAR
+' @local bEight - EIGHT is as eight ONEs
+
+  nHeld := 0
+  nFar := 0
+  nRead := 0
+  nOpen := 0
+  nAsked := 0
+  nHid := 0
+  repeat ri from 0 to RATES - 1
+    if rateHeld[ri]
+      nHeld++
+      ln_s(string("ADDRESS at "))
+      ln_rate(ri)
+      ln_s(string(", places against NEAR:"))
+      repeat fm from FM_ONE to FM_BLOCK
+        ln_c(" ")
+        ln_form(fm)
+        repeat pl from PL_NEAR to PL_READ
+          if tl(ri, row_of(fm, TRUE, pl), T_CLS) <> CL_WHOLE
+            nAsked++
+        adFar := place_cmp(ri, fm, PL_FAR)
+        adRead := place_cmp(ri, fm, PL_READ)
+        bEight := fm <> FM_EIGHT or eight_ok(ri)
+        ln_s(string(" FAR"))
+        ln_place_cmp(adFar)
+        ln_s(string(" READ"))
+        ln_place_cmp(adRead)
+        ln_kd(string(" (hidden "), tl(ri, row_of(fm, TRUE, PL_READ), T_HID))
+        ln_c(")")
+        if fm == FM_EIGHT
+          ln_s(bEight ? string(" as eight ONEs") : string(" NOT as eight ONEs"))
+        ln_c(";")
+        nHid += tl(ri, row_of(fm, TRUE, PL_READ), T_HID)
+        if adFar == AD_DIFF
+          nFar++
+        if adRead == AD_DIFF
+          nRead++
+        if adFar == AD_OPEN or adRead == AD_OPEN or not bEight
+          nOpen++
+      ln_out()
+  verdict_of()
+  ln_s(string("WRITTEN ADDRESS: "))
+  if nHeld == 0
+    say(string("NO VERDICT - no rate's legs and controls held"))
+    return
+  if nFar or nRead
+    ln_kd(string("MATTERS - rate and form pairs that differ from NEAR: FAR "), nFar)
+    ln_kd(string(", READ "), nRead)
+    ln_kd(string(" of "), nHeld * (FORMS - 1))
+    ln_kd(string(" ; open "), nOpen)
+  elseif nOpen
+    ln_kd(string("OPEN in "), nOpen)
+    ln_kd(string(" of "), nHeld * (FORMS - 1))
+    ln_s(string(" rate and form pairs - what is shown depends on the values, or does not settle, or the runs "))
+    ln_s(string("differ, or eight writes are not as eight ONEs; see the raw lines"))
+  elseif nAsked == 0
+    ln_s(string("NOTHING TO COMPARE - no sample was lost and no write is missing at any place"))
+  else
+    ln_s(string("NOT - NEAR"))
+    ln_span(W_NEAR)
+    ln_s(string(", FAR"))
+    ln_span(W_FARB)
+    ln_s(string(" and READ"))
+    ln_span(W_READ)
+    ln_s(string(" lose the same clocks, but for the hidden ones, show the same kind and miss the same writes ; "))
+    ln_s(string("a rule that treats these addresses alike reads NOT too"))
+  ln_kd(string(" ; hidden clocks (wrong at NEAR, right at READ, where the address due is itself written): "), nHid)
+  ln_held(nHeld)
+
+PRI ln_held(nHeld) | ri
+' End a verdict line with the rates it covers.
+'
+' @param nHeld - rates judged
+
+' Local Variables:
+' @local ri - rate index
+
+  ln_kd(string(" ; rates covered "), nHeld)
+  ln_s(string(" of 3:"))
+  repeat ri from 0 to RATES - 1
+    if rateHeld[ri]
+      ln_c(" ")
+      ln_rate(ri)
+  ln_out()
+
+' ---------------------------------------------------------------- pre-registered outcomes
+
+PRI print_predictions()
+' Print the outcomes fixed before the run.
+'
+
+  say(string("PRE-REGISTERED OUTCOMES (fixed before the run; no accepted reading answers the row):"))
+  ln_s(string("  VO-J-219, per lost sample: REPEATS-LAST | WRITTEN-VALUE | ZERO | OTHER (the sample printed) | "))
+  ln_s(string("STAYS-WRONG ; WRITE-DROPPED if writes are missing, alone or with one of these | WRITE-ASTRAY | "))
+  ln_s(string("WRITE-ALTERED | WHOLE if nothing is lost ; VARIES if rows differ | INCONCLUSIVE ; address MATTERS | "))
+  say(string("NOT | OPEN"))
+  ln_s(string("    + leg the table whole with no partner write; - legs the same writes with SETLUTS #0, and a loss "))
+  say(string("put in; controls LANDED and STAMPS; else NO VERDICT at that rate"))
+
+' ---------------------------------------------------------------- line output
+' Text lives in hub (string(...)), not in DEBUG data: each line is built in lineBuf and sent by the single
+' debug() record in ln_out().
+
+PRI ln_c(ch)
+' Append one character to the line (cut at LINE_MAX).
+'
+' @param ch - the character
+
+  if linePos < LINE_MAX
+    lineBuf[linePos++] := ch
+
+PRI ln_s(pStr) | ch
+' Append a zero-terminated hub string to the line.
+'
+' @param pStr - hub address of the string
+
+' Local Variables:
+' @local ch - the character being copied
+
+  repeat
+    ch := byte[pStr++]
+    if ch == 0
+      quit
+    ln_c(ch)
+
+PRI ln_u(numVal) | divisor, digitVal, bStarted
+' Append an unsigned decimal to the line.
+'
+' @param numVal - the number, read as unsigned
+
+' Local Variables:
+' @local divisor - the decimal place being printed
+' @local digitVal - the digit at that place
+' @local bStarted - a non-zero digit has been printed
+
+  divisor := DEC_TOP
+  bStarted := FALSE
+  repeat DEC_DIGITS
+    digitVal := numVal +/ divisor
+    if digitVal <> 0 or bStarted or divisor == 1
+      ln_c("0" + digitVal)
+      bStarted := TRUE
+    numVal := numVal +// divisor
+    divisor /= DEC_BASE
+
+PRI ln_d(numVal)
+' Append a signed decimal to the line.
+'
+' @param numVal - the number, read as signed
+
+  if numVal < 0
+    ln_c("-")
+    numVal := -numVal
+  ln_u(numVal)
+
+PRI ln_hex(numVal, digits) | idx, nibble
+' Append the low hex digits of a number.
+'
+' @param numVal - the number
+' @param digits - how many, 1..8
+
+' Local Variables:
+' @local idx - nibble index
+' @local nibble - the nibble value
+
+  repeat idx from digits - 1 to 0
+    nibble := (numVal >> (idx * 4)) & $F
+    if nibble < HEX_LETTERS
+      ln_c("0" + nibble)
+    else
+      ln_c("A" + nibble - HEX_LETTERS)
+
+PRI ln_kd(pKey, numVal)
+' Append a key and a signed decimal.
+'
+' @param pKey - the key text
+' @param numVal - the number
+
+  ln_s(pKey)
+  ln_d(numVal)
+
+PRI ln_yn(bVal)
+' Append yes or no.
+'
+' @param bVal - the condition
+
+  ln_s(bVal ? string("yes") : string("no"))
+
+PRI ln_out()
+' Send the line built so far as one debug() record and start a new line.
+'
+
+  lineBuf[linePos] := 0
+  debug(zstr_(@lineBuf))
+  linePos := 0
+  lineCount++
+
+PRI say(pStr)
+' Append a string and send the line.
+'
+' @param pStr - hub address of the string
+
+  ln_s(pStr)
+  ln_out()
+
+PRI verdict_of()
+' Start a VERDICT line.
+'
+
+  ln_s(string("VERDICT VO-J-219 "))
+
+PRI leg(bOk, pText) : bRet
+' Print one leg or control with its result.
+'
+' @param bOk - it held
+' @param pText - its description
+' @returns bRet - bOk
+
+  ln_s(string("  "))
+  ln_s(pText)
+  if bOk
+    say(string(" -- held"))
+  else
+    say(string(" -- FAILED"))
+  bRet := bOk
+
+DAT ' ---- the 26 row words, in the order of V_PLUS, V_WRITE and V_PUT ----
+rowTab          long    D_NEAR | F_EN, D_NEAR
+                long    D_ONE | D_NEAR | F_EN, D_ONE | D_FAR | F_EN, D_ONE | D_READ | F_EN
+                long    D_ONE | D_NEAR, D_ONE | D_FAR, D_ONE | D_READ
+                long    D_EIGHT | D_NEAR | F_EN, D_EIGHT | D_FAR | F_EN, D_EIGHT | D_READ | F_EN
+                long    D_EIGHT | D_NEAR, D_EIGHT | D_FAR, D_EIGHT | D_READ
+                long    D_BLOCK | D_NEAR | F_EN, D_BLOCK | D_FARB | F_EN, D_BLOCK | D_READ | F_EN
+                long    D_BLOCK | D_NEAR, D_BLOCK | D_FARB, D_BLOCK | D_READ
+                long    D_PUT | (KD_ZERO + 1) << 12, D_PUT | (KD_REP + 1) << 12, D_PUT | (KD_WR + 1) << 12
+                long    D_PUT | (KD_OLD + 1) << 12, D_PUT | (KD_ELSE + 1) << 12, D_PUT | (KD_NONE + 1) << 12
+
+DAT ' ---- the even/odd pair, one image: even = partner (writes), odd = streaming cog; PTRA = @mb ----
+                org     0
+pr_en           rdlong  p_imgs, ptra[MB_IMG]
+                rdlong  p_seq, ptra[MB_SEQ]
+                mov     p_last, #0
+                setluts #0
+                cogid   p_x
+                testb   p_x, #0                 wc
+        if_nc   jmp     #w_next
+
+' the streaming cog
+                xinit   #0, #0                          ' streamer stopped (SD:1405)
+                outl    #PINS_ALL
+                dirh    #PINS_ALL                       ' low between commands (SD:1401, :1439)
+s_next          call    #p_row
+        if_c    jmp     #s_quit
+                mov     p_n, ##POLLS                    ' the partner has cleared its copy before sharing goes on
+s_wait          rdlong  p_x, ptra[MB_WRDY]
+                cmp     p_x, p_cf               wz
+        if_nz   djnz    p_n, #s_wait
+        if_nz   jmp     #s_quit
+                mov     ptrb, p_img
+                setq2   #LUT_LONGS - 1
+                rdlong  0, ptrb                         ' the table's old values, this view
+                setluts p_on
+                rdlong  p_k, ptra[MB_K]
+                rdfast  #0, p_seq                       ' waits until the FIFO has data (SD:3041)
+                altd    p_ri, #t_nco
+                setxfrq 0-0
+                wrlong  p_cf, ptra[MB_SRDY]
+                call    #p_go
+        if_c    jmp     #s_quit
+                add     p_t, p_k
+                addct1  p_t, #LEAD_S
+                waitct1
+                xinit   s_cmd, #0                       ' S = 0: LUT base 0
+                getct   p_st
+                sub     p_st, p_t
+                waitx   ##SPAN_S
+                xinit   #0, #0
+                setluts #0
+                wrlong  p_st, ptra[MB_SST]
+                rdfast  #0, p_img                       ' all 512 longs against the old values
+                mov     p_a, #0
+                mov     s_in, #0                        ' longs changed in the row's range
+                mov     s_out, #0                       ' and outside it
+                rep     @.r_chg, ##LUT_LONGS
+                rflong  p_x
+                rdlut   p_y, p_a
+                cmp     p_x, p_y                wz
+                mov     p_x, p_a
+                sub     p_x, p_aw
+                cmp     p_x, p_cnt              wc
+   if_nz_and_c  add     s_in, #1
+   if_nz_and_nc add     s_out, #1
+   if_nz_and_nc mov     s_away, p_a
+                add     p_a, #1
+.r_chg
+                call    #p_new                          ' longs of the range that hold the written value
+                mov     p_x, p_cnt
+                sub     p_x, p_cntr                     ' the written longs that are missing
+                cmp     p_on, #0                wz
+        if_nz   jmp     #.shared
+                mov     p_x, s_in               wz      ' sharing off: nothing is due, any change is astray
+        if_nz   mov     p_x, #LD_VALUE | LD_AWAY
+.shared         cmp     s_in, p_cntr            wz
+        if_nz   mov     p_x, #LD_VALUE
+                cmp     s_out, #0               wz
+        if_nz   fge     p_x, #16
+        if_nz   or      p_x, #LD_AWAY
+                shl     p_x, #FL_LAND
+                wrlong  p_x, ptra[MB_LAND]
+        if_z    jmp     #s_told
+                mov     p_x, p_cf                       ' where: the address, and the row's rate, form and place
+                and     p_x, #$7F
+                shl     p_x, #9
+                or      p_x, s_away
+                wrlong  p_x, ptra[MB_AWAY]
+                wrlong  p_k, ptra[MB_AWAYK]
+s_told          wrlong  p_cf, ptra[MB_SDONE]
+                jmp     #s_next
+
+s_quit          dirl    #PINS_ALL
+                wrlong  #1, ptra[MB_SGONE]
+                jmp     #p_stop
+
+' the partner
+w_next          call    #p_row
+        if_c    jmp     #w_quit
+                mov     p_a, p_aw
+                mov     p_n, #BLOCK
+w_clr           wrlut   #0, p_a
+                add     p_a, #1
+                djnz    p_n, #w_clr
+                call    #p_src
+                setq    #EIGHT - 1
+                rdlong  w_val, ptrb                     ' the first eight written values
+                setd    w_blk, p_aw
+                mov     p_a, p_aw
+                mov     w_i, #0
+                wrlong  p_cf, ptra[MB_WRDY]
+                call    #p_go
+        if_c    jmp     #w_quit
+                addct1  p_t, #LEAD_W
+                cmp     p_fm, #FM_ONE           wcz
+        if_z    jmp     #w_one
+        if_b    jmp     #w_none
+                cmp     p_fm, #FM_EIGHT         wz
+        if_z    jmp     #w_eight
+
+                waitct1                                 ' BLOCK
+                setq2   #BLOCK - 1
+w_blk           rdlong  0-0, ptrb
+                getct   p_st
+                jmp     #w_done
+w_none          waitct1
+                nop
+                getct   p_st
+                jmp     #w_done
+w_one           waitct1
+                wrlut   w_val, p_a
+                getct   p_st
+                jmp     #w_done
+w_eight         waitct1
+                rep     @.r_wr, #EIGHT                  ' 2 + 2 + 2 + 2 + 16 = 24 clocks a write
+                altd    w_i, #w_val
+                wrlut   0-0, p_a
+                add     p_a, #1
+                add     w_i, #1
+                waitx   #14
+.r_wr
+                getct   p_st
+
+w_done          sub     p_st, p_t
+                wrlong  p_st, ptra[MB_WST]
+                call    #p_new
+                wrlong  p_cntr, ptra[MB_OWN]
+                wrlong  p_cf, ptra[MB_WDONE]
+                jmp     #w_next
+
+w_quit          wrlong  #1, ptra[MB_WGONE]
+p_stop          cogid   p_x
+                cogstop p_x
+
+' wait for the next row word and take it apart; C = 1: none came, or the run is over
+p_row           mov     p_n, ##POLLS
+.wait           rdlong  p_cf, ptra[MB_CFG]
+                cmp     p_cf, p_last            wz
+        if_nz   jmp     #.got
+                djnz    p_n, #.wait
+        _ret_   modc    _set                    wc
+.got            mov     p_last, p_cf
+                mov     p_ri, p_cf
+                and     p_ri, #3
+                mov     p_fm, p_cf
+                shr     p_fm, #2
+                and     p_fm, #3
+                mov     p_x, p_cf
+                shr     p_x, #4
+                and     p_x, #3
+                alts    p_x, #p_taw
+                mov     p_aw, 0-0
+                alts    p_fm, #p_tcnt
+                mov     p_cnt, 0-0
+                testb   p_cf, #6                wc
+                wrc     p_on
+                mov     p_img, p_cf
+                shr     p_img, #8
+                and     p_img, #3
+                shl     p_img, #11                      ' 512 longs a view
+                add     p_img, p_imgs
+                cmp     p_cf, ##-1              wz
+        _ret_   modc    _z                      wc
+
+' wait for the go signal and take T0; C = 1: it did not come
+p_go            mov     p_n, ##POLLS
+.wait           rdlong  p_x, ptra[MB_GO]
+                cmp     p_x, p_cf               wz
+        if_z    jmp     #.go
+                djnz    p_n, #.wait
+        _ret_   modc    _set                    wc
+.go             rdlong  p_t, ptra[MB_T0]
+        _ret_   modc    _clr                    wc
+
+' PTRB = the written values for this row's range, this view
+p_src           mov     ptrb, p_aw
+                shl     ptrb, #2
+                add     ptrb, p_img
+        _ret_   add     ptrb, ##VIEWS * LUT_LONGS * 4
+
+' p_cntr = longs of the row's range that hold the written value in this cog's lookup RAM
+p_new           mov     p_cntr, #0
+                call    #p_src
+                mov     p_a, p_aw
+                mov     p_n, p_cnt              wz
+        if_z    ret
+.next           rdlong  p_x, ptrb++
+                rdlut   p_y, p_a
+                cmp     p_x, p_y                wz
+        if_z    add     p_cntr, #1
+                add     p_a, #1
+                djnz    p_n, #.next
+                ret
+
+s_cmd           long    C_STREAM
+t_nco           long    $8000_0000, $4000_0000, $2000_0000      ' SD:1296-1299
+p_taw           long    W_NEAR, W_FAR, W_READ, W_FARB           ' by PL_*
+p_tcnt          long    0, 1, EIGHT, BLOCK                      ' by FM_*
+
+p_imgs          res     1
+p_seq           res     1
+p_last          res     1
+p_cf            res     1
+p_ri            res     1
+p_fm            res     1
+p_aw            res     1
+p_cnt           res     1
+p_on            res     1
+p_img           res     1
+p_k             res     1
+p_t             res     1
+p_st            res     1
+p_a             res     1
+p_n             res     1
+p_x             res     1
+p_y             res     1
+p_cntr          res     1
+s_in            res     1
+s_out           res     1
+s_away          res     1
+w_i            res     1
+w_val           res     EIGHT
+                fit     $1F0
+
+DAT ' ---- the capture cog: runs every row, puts losses in, checks; PTRA = @blk, PTRB = @mb ----
+                org     0
+c_en            rdlong  c_res, ptra[BK_RES]
+                rdlong  ptrb, ptra[BK_MB]
+                rdlong  c_cap, ptra[BK_CAP]
+                rdlong  c_t, ptra[BK_TAB]
+                setq    #PERIOD - 1
+                rdlong  t_old, c_t
+                rdlong  c_t, ptra[BK_ROWS]
+                setq2   #VARS - 1
+                rdlong  ROWS_AT, c_t                    ' the row words stay in the lookup RAM, past the captures
+                setxfrq ##$8000_0000                    ' one sample a clock
+                mov     c_ri, #0
+c_rate          mov     c_n, #1
+                shl     c_n, c_ri
+                mov     c_kend, c_n
+                mul     c_kend, #PERIOD
+                add     c_kend, #1
+                mov     c_o0, c_none
+                mov     c_o1, c_none
+                mov     c_k, #0
+c_step          mov     c_v, ##ROWS_AT
+
+' one row: four captures, then the checker
+c_row           rdlut   c_ds, c_v
+                getnib  c_put, c_ds, #3
+                getword c_aw, c_ds, #1
+                and     c_aw, #$1FF
+                mov     c_cnt, c_ds
+                shr     c_cnt, #25
+                mov     c_want, c_cnt                  ' longs that must change in the streaming cog
+                testb   c_ds, #6                wc
+        if_nc   mov     c_want, #0
+                mov     c_flt, #0
+                mov     c_vw, #0
+c_view          mov     c_cf, c_ds
+                and     c_cf, #$7F
+                or      c_cf, c_ri
+                setbyte c_cf, c_vw, #1
+                add     c_seq, #1
+                setword c_cf, c_seq, #1
+                mov     c_bf, c_vw
+                mul     c_bf, #CAP_LONGS * 4
+                add     c_bf, c_cap
+                wrfast  #0, c_bf
+                rep     #1, #CAP_LONGS
+                wflong  c_fill
+                wrlong  c_k, ptrb[MB_K]
+                wrlong  c_cf, ptrb[MB_CFG]              ' the row word: both others prepare
+                wrlong  c_seq, ptra[BK_SEQ]
+                wrfast  #0, c_bf                        ' waits for the fill to land (SD:3041)
+                mov     c_wh, #1
+                mov     c_a, #MB_SRDY
+                call    #c_poll                         ' the streamer is ready only after the partner
+        if_nz   jmp     #c_fail
+                getct   c_tt
+                add     c_tt, ##LEAD
+                andn    c_tt, #7                        ' T0: a multiple of 8
+                wrlong  c_tt, ptrb[MB_T0]
+                wrlong  c_cf, ptrb[MB_GO]
+                addct1  c_tt, c_k
+                waitct1
+                xinit   c_cmd, #0
+                getct   c_st
+                sub     c_st, c_tt
+                waitx   ##SPAN_C
+                mov     c_wh, #2
+                mov     c_a, #MB_SDONE
+                call    #c_poll
+        if_nz   jmp     #c_fail
+                mov     c_wh, #3
+                mov     c_a, #MB_WDONE
+                call    #c_poll
+        if_nz   jmp     #c_fail
+
+                mov     c_a, #0                         ' stamps: the run's first of each is the reference
+                call    #c_stamp
+                rdlong  c_st, ptrb[MB_SST]
+                mov     c_a, #1
+                call    #c_stamp
+                rdlong  c_st, ptrb[MB_WST]
+                getnib  c_a, c_ds, #0
+                shr     c_a, #2
+                add     c_a, #2                         ' 2 + the form
+                call    #c_stamp
+                rdlong  c_t, ptrb[MB_LAND]              ' what landed, in its place among the flags
+                cmp     c_vw, #0                wz
+        if_z    mov     c_land, c_t
+                cmp     c_t, c_land             wz
+        if_nz   or      c_flt, #FL_UNEVEN
+                or      c_flt, c_t
+                rdlong  c_t, ptrb[MB_OWN]
+                cmp     c_t, c_cnt              wz
+        if_nz   or      c_flt, #FL_OWN
+                add     c_vw, #1
+                cmp     c_vw, #VIEWS            wz
+        if_nz   jmp     #c_view
+
+                setq2   ##VIEWS * CAP_LONGS - 1         ' the four views, one after the other, into this cog's LUT
+                rdlong  0, c_cap
+                cmp     c_put, #0               wz
+        if_nz   call    #c_edit
+                call    #c_check
+                setq    #R_LONGS - 1
+                wrlong  n_zero, c_res
+                add     c_res, #R_LONGS * 4
+
+                add     c_v, #1
+                cmp     c_v, ##ROWS_AT + VARS   wz
+        if_nz   jmp     #c_row
+                add     c_k, #1
+                cmp     c_k, c_kend             wz
+        if_nz   jmp     #c_step
+                setword c_o0, c_o1, #1
+                mov     c_t, c_ri
+                add     c_t, #BK_ORG0
+                shl     c_t, #2
+                add     c_t, ptra
+                wrlong  c_o0, c_t
+                add     c_ri, #1
+                cmp     c_ri, #RATES            wz
+        if_nz   jmp     #c_rate
+
+                mov     c_t, ptra
+                add     c_t, #BK_REF0 * 4
+                setq    #5
+                wrlong  c_ref, c_t
+                mov     c_x, #ENGINE_DONE
+                jmp     #c_end
+c_fail          wrlong  c_wh, ptra[BK_WHERE]
+                mov     c_x, #ENGINE_FAIL
+c_end           wrlong  ##-1, ptrb[MB_CFG]              ' the run is over: the pair releases the pins and stops
+                mov     c_i, ##POLLS
+c_gone          rdlong  c_t, ptrb[MB_SGONE]
+                rdlong  c_u, ptrb[MB_WGONE]
+                and     c_t, c_u                wz
+        if_z    djnz    c_i, #c_gone
+                wrlong  c_x, ptra[BK_DONE]              ' done -- always the last write
+                cogid   c_t
+                cogstop c_t
+
+' wait until mailbox long c_a equals this capture's row word; Z = 1 it did
+c_poll          shl     c_a, #2
+                add     c_a, ptrb
+                mov     c_i, ##POLLS
+.wait           rdlong  c_t, c_a
+                cmp     c_t, c_cf               wz
+        if_nz   djnz    c_i, #.wait
+                ret
+
+' stamp c_st against reference c_a
+c_stamp         alts    c_a, #c_ref
+                mov     c_t, 0-0
+                cmp     c_t, #0                 wz
+        if_z    altd    c_a, #c_ref
+        if_z    mov     0-0, c_st
+        if_z    mov     c_t, c_st
+                cmp     c_t, c_st               wz
+        if_nz   or      c_flt, #FL_STAMP
+        if_nz   wrlong  c_a, ptra[BK_BADF]
+        if_nz   wrlong  c_st, ptra[BK_BADS]
+                ret
+
+' put a loss in: the code of kind c_put over clock X_PUT + k of the four views
+c_edit          mov     c_x, c_k
+                add     c_x, #X_PUT
+                mov     c_i, c_x
+                sub     c_i, c_n
+                call    #c_get                          ' the clock one sample earlier: the value last shown
+                cmp     c_put, #KD_REP + 1      wz
+        if_nz   alts    c_put, #t_put - 1
+        if_nz   mov     c_got, 0-0
+                mov     c_i, c_x
+                call    #c_place
+                sub     c_a, #VIEWS * CAP_LONGS - CAP_LONGS     ' view 0
+                mov     c_i, #VIEWS
+.view           rdlut   c_t, c_a
+                mov     c_u, #$F
+                shl     c_u, c_b
+                andn    c_t, c_u
+                mov     c_u, c_got
+                and     c_u, #$F
+                shl     c_u, c_b
+                or      c_t, c_u
+                wrlut   c_t, c_a
+                shr     c_got, #4
+                add     c_a, #CAP_LONGS
+                djnz    c_i, #.view
+                ret
+
+' clock c_i: c_a = its long in view 3, c_b = its nibble's lowest bit
+c_place         mov     c_a, c_i
+                shr     c_a, #3
+                add     c_a, #VIEWS * CAP_LONGS - CAP_LONGS
+                mov     c_b, c_i
+                and     c_b, #7
+        _ret_   shl     c_b, #2
+
+' c_got = the code on the pins at clock c_i
+c_get           call    #c_place
+                mov     c_got, #0
+                rep     @.r_get, #VIEWS
+                rdlut   c_t, c_a
+                shr     c_t, c_b
+                rolnib  c_got, c_t, #0
+                sub     c_a, #CAP_LONGS
+.r_get
+                ret
+
+' the checker: 576 clocks of this cog's lookup RAM against the pass, for writes of c_cnt longs from c_aw
+c_check         mov     c_t, #n_rep
+                rep     @.r_clr, #8
+                altd    c_t                             ' the eight counters
+                mov     0-0, #0
+                add     c_t, #1
+.r_clr
+                mov     c_c1, c_none
+                mov     c_cn, c_none
+                mov     c_w3, #0
+                mov     c_seen, #0
+                mov     c_ph, #1                        ' the first clock judged begins position 2
+                mov     c_pos, #1
+                mov     c_prev, #0
+                testb   c_ds, #6                wc
+                wrc     c_on
+                mov     c_cmp, #0                       ' 0 no comparison, 1 keep NEAR's clocks, 2 compare with them
+                cmp     c_put, #0               wz
+        if_nz   mov     c_cnt, #1                       ' a loss put in: one address stands for the written one
+        if_nz   jmp     #.start
+                cmp     c_want, #0              wz
+        if_z    jmp     #.start                         ' no write, or sharing off
+                cmp     c_aw, #W_NEAR           wz
+        if_z    mov     c_cmp, #1
+        if_nz   mov     c_cmp, #2
+.start          mov     c_c, #0
+                mov     c_li, #0
+.long           mov     c_a, c_li
+                rdlut   c_g0, c_a
+                add     c_a, #CAP_LONGS
+                rdlut   c_g1, c_a
+                add     c_a, #CAP_LONGS
+                rdlut   c_g2, c_a
+                add     c_a, #CAP_LONGS
+                rdlut   c_g3, c_a
+                mov     c_i, #8
+.clock          mov     c_got, #0
+                rolnib  c_got, c_g3, #0
+                rolnib  c_got, c_g2, #0
+                rolnib  c_got, c_g1, #0
+                rolnib  c_got, c_g0, #0
+                shr     c_g3, #4
+                shr     c_g2, #4
+                shr     c_g1, #4
+                shr     c_g0, #4
+                cmp     c_c, c_o1               wc
+        if_nc   jmp     #.judge
+
+' before position 2; the rate's first row finds the first clock not low, and position 2 straight after position 1
+                cmp     c_o0, c_none            wz
+        if_nz   jmp     #.lead                          ' already found
+                cmp     c_got, #0               wz
+        if_nz   mov     c_o0, c_c
+.lead           cmp     c_o1, c_none            wz
+        if_z    cmp     c_prev, t_old + 1       wz
+        if_z    cmp     c_got, t_old + 2        wz
+        if_z    mov     c_o1, c_c
+        if_z    jmp     #.judge
+                cmp     c_got, #0               wz
+        if_nz   cmp     c_got, t_old            wz
+        if_nz   cmp     c_got, t_old + 1        wz
+        if_nz   or      c_flt, #FL_PRE                  ' told, never judged: the value and its clock
+        if_nz   mov     c_w3, c_got
+        if_nz   setword c_w3, c_c, #1
+                jmp     #.next
+
+.judge          djnz    c_ph, #.same
+                mov     c_ph, c_n                       ' a new sample
+                mov     c_last, c_prev
+                incmod  c_pos, #PERIOD - 1
+                alts    c_pos, #t_old
+                mov     c_eo, 0-0
+                mov     c_ew, c_eo
+                xor     c_ew, c_age
+                mov     c_ax, c_eo
+                shr     c_ax, #4
+                and     c_ax, #$FF
+                mov     c_t, c_ax
+                sub     c_t, c_aw
+                cmp     c_t, c_cnt              wc      ' in the written range
+                wrc     c_inr
+                and     c_inr, c_on
+                sub     c_ax, #A_READ
+.same           testb   c_seen, c_ax            wc      ' this address has shown its new value
+                cmp     c_got, c_eo             wz
+   if_z_and_nc  jmp     #.right
+                testb   c_inr, #0               wc
+                cmp     c_got, c_ew             wz
+   if_nz_or_nc  jmp     #.wrong
+                cmp     c_land, #0              wz      ' with a write missing the old value may come back
+        if_z    bith    c_seen, c_ax
+                cmp     c_cn, c_none            wz
+        if_z    mov     c_cn, c_c
+.right          cmp     c_cmp, #2               wz
+        if_z    modc    _clr                    wc
+        if_z    jmp     #.against
+                cmp     c_cmp, #1               wz
+        if_z    mov     c_t, c_c
+        if_z    and     c_t, #31
+        if_z    altb    c_c, #c_near
+        if_z    bitl    0-0, c_t
+                jmp     #.next
+
+.wrong          cmp     c_c, #LAST_PASS         wc
+        if_nc   or      c_flt, #FL_STAY
+                testb   c_seen, c_ax            wc
+                cmp     c_c1, c_none            wz
+        if_z    mov     c_c1, c_c
+        if_z    mov     c_w3, c_got
+  if_z_and_nc   setword c_w3, c_eo, #1
+  if_z_and_c    setword c_w3, c_ew, #1
+                cmp     c_got, #0               wz
+        if_z    add     n_zero, #1
+        if_z    jmp     #.counted
+                cmp     c_got, c_last           wz
+        if_z    add     n_rep, #1
+        if_z    jmp     #.counted
+                mov     c_t, c_got                      ' the four nibbles' exclusive-or is $F in every code
+                shr     c_t, #8
+                xor     c_t, c_got
+                mov     c_u, c_t
+                shr     c_u, #4
+                xor     c_t, c_u
+                and     c_t, #$F
+                cmp     c_t, #$F                wz
+        if_z    test    c_got, ##$C000          wz
+        if_nz   add     n_none, #1
+        if_nz   jmp     #.counted
+                mov     c_t, c_got                      ' the address and the age it names
+                shr     c_t, #4
+                and     c_t, #$FF
+                testb   c_got, #12              wc
+                bitc    c_t, #8
+                sub     c_t, c_aw
+                cmp     c_t, c_cnt              wc
+                testb   c_got, #13              wz
+        if_nc   add     n_else, #1
+   if_c_and_z   add     n_wr, #1
+   if_c_and_nz  add     n_old, #1
+.counted        cmp     c_cmp, #1               wz
+        if_z    mov     c_t, c_c
+        if_z    and     c_t, #31
+        if_z    altb    c_c, #c_near
+        if_z    bith    0-0, c_t
+                cmp     c_cmp, #2               wz
+        if_nz   jmp     #.next
+                modc    _set                    wc
+
+' C = wrong here; the same clock of the row that wrote NEAR
+.against        mov     c_t, c_c
+                and     c_t, #31
+                altb    c_c, #c_near
+                testb   0-0, c_t                wz
+        if_c_eq_z jmp   #.next
+        if_c    add     n_moved, #1
+        if_c    jmp     #.next
+                testb   c_inr, #0               wc
+        if_c    add     n_hid, #1                       ' right here because its own address was being written
+        if_nc   add     n_moved, #1
+
+.next           mov     c_prev, c_got
+                add     c_c, #1
+                djnz    c_i, #.clock
+                add     c_li, #1
+                cmp     c_li, #CAP_LONGS        wz
+        if_nz   jmp     #.long
+
+                cmp     c_o1, c_none            wz      ' position 2 was never found
+        if_z    or      c_flt, #FL_LEAD
+                mov     c_u, #0                         ' the addresses the stream had to show with a new value
+                cmp     c_aw, #W_READ           wz
+        if_z    mov     c_t, c_want
+        if_z    sub     c_t, #1                 wc      ' C: nothing was written with sharing on
+   if_z_and_nc  bmask   c_u, c_t
+   if_z_and_nc  shl     c_u, #W_READ - A_READ
+                cmp     c_seen, c_u             wz
+        if_nz   or      c_flt, #FL_SEEN
+
+                mov     c_t, #n_rep
+                rep     @.r_top, #8
+                altd    c_t                             ' the eight counters
+                fle     0-0, #255
+                add     c_t, #1
+.r_top
+                setbyte n_zero, n_rep, #1               ' R_LOW
+                setbyte n_zero, n_wr, #2
+                setbyte n_zero, n_old, #3
+                setbyte n_else, n_none, #1              ' R_HIGH
+                setbyte n_else, n_moved, #2
+                setbyte n_else, n_hid, #3
+                mov     c_w2, c_flt
+                shl     c_w2, #10
+                or      c_w2, c_cn
+                shl     c_w2, #10
+                or      c_w2, c_c1
+                ret
+
+c_cmd           long    C_CAPTURE
+c_fill          long    FILL
+c_none          long    AT_NONE
+c_age           long    CD_AGE
+c_seq           long    0
+c_ref           long    0[6]                            ' stamps: capture, streamer, partner by form
+' what a loss of kind c_put - 1 shows, for a write to W_NEAR; the entry of REPEAT is not used
+t_put           long    0, 0, CD_NEAR ^ CD_AGE, CD_NEAR, CD_ELSE, FILL & $FFFF
+
+t_old          res     PERIOD                          ' the pass: old codes by position
+c_near          res     CAP / 32                        ' the clocks NEAR lost, one bit each
+c_res           res     1
+c_cap           res     1
+c_ri            res     1
+c_n             res     1
+c_kend          res     1
+c_k             res     1
+c_v             res     1
+c_ds            res     1
+c_put           res     1
+c_aw            res     1
+c_cnt           res     1
+c_want          res     1
+c_flt           res     1
+c_land          res     1
+c_vw            res     1
+c_cf            res     1
+c_bf            res     1
+c_wh            res     1
+c_tt            res     1
+c_st            res     1
+c_t             res     1
+c_u             res     1
+c_x             res     1
+c_a             res     1
+c_b             res     1
+c_i             res     1
+c_got           res     1
+c_o0            res     1
+c_o1            res     1
+c_on            res     1
+c_cmp           res     1
+c_c             res     1
+c_li            res     1
+c_g0            res     1
+c_g1            res     1
+c_g2            res     1
+c_g3            res     1
+c_ph            res     1
+c_pos           res     1
+c_prev          res     1
+c_last          res     1
+c_eo            res     1
+c_ew            res     1
+c_ax            res     1
+c_inr           res     1
+c_seen          res     1
+c_c1            res     1
+c_cn            res     1
+n_rep           res     1                               ' eight counters
+n_wr            res     1
+n_old           res     1
+n_none          res     1
+n_moved         res     1
+n_hid           res     1
+n_zero          res     1                               ' from here one result, in R_* order
+n_else          res     1
+c_w2            res     1
+c_w3            res     1
+                fit     $1F0
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}

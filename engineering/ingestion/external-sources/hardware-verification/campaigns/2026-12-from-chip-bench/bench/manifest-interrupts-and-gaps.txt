@@ -1,0 +1,26 @@
+# Interrupts and gaps: seven programs, seven loads, one unattended run on a bare board.
+#
+#   bash run-bench.sh manifest-interrupts-and-gaps.txt -p <serial>
+#
+# Sources are in that campaign's own folder, ../../2026-12-interrupts-and-gaps/tests/. Each was reviewed in its
+# rig-review/<BV>.md, and the seven together in its rig-review/WHOLE-SET-AUDIT.md.
+#
+# Each line is: <source> <timeout-s> <expect>. All are built with pnut-ts -d.
+#
+# No "# wire:" lines: no program here needs a wire, and none may be fitted. Pins in use are P4-P7, with nothing
+# attached: each load starts with a reset, and each program sets its own pins.
+#
+# Timeouts: each is the hang limit in that program's header, which also covers the download.
+#
+# Order: the programs that use no pin, then those on P4-P7. A stop can be resumed with --from.
+# A runner PASS means the program reached its end line, not that it measured; the verdict is read from the log.
+#
+# The programs that use no pin.
+../../2026-12-interrupts-and-gaps/tests/test-bv-40-nixint.spin2 90 END
+../../2026-12-interrupts-and-gaps/tests/test-bv-41-interrupt-return.spin2 60 END
+../../2026-12-interrupts-and-gaps/tests/test-bv-44-rep-and-branches.spin2 60 END
+../../2026-12-interrupts-and-gaps/tests/test-bv-45-math.spin2 90 END
+# The programs on P4 to P7.
+../../2026-12-interrupts-and-gaps/tests/test-bv-42-lut-share-streamer.spin2 40 END
+../../2026-12-interrupts-and-gaps/tests/test-bv-43-operand-rules.spin2 180 END
+../../2026-12-interrupts-and-gaps/tests/test-bv-46-smart-pins.spin2 60 END

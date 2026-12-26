@@ -1,0 +1,1831 @@
+'' =============================================================================
+''
+''   File....... test-bv-45-math.spin2
+''   Purpose.... Spin2 float results past the largest float and NAN(); the served GETCRC recipes against published
+''               check values; QROTATE and QVECTOR on vectors up to the corner X = Y = 7FFF_FFFF hex.  On SILICON, no
+''               pins.
+''   Authors.... Iron Sheep Productions, LLC
+''   E-mail..... stephen@ironsheep.biz
+''   Started.... Dec 2026
+''   Updated.... Dec 2026
+''
+'' =============================================================================
+
+{ WHY THIS TEST EXISTS
+
+  FLOATS (VO-J-227).  nan.yaml:41 says NAN() is FALSE for infinity, and floating_point.yaml:105 that a result too
+  large comes out "as a NaN or as an infinity"; both rest on reading the interpreter, and nothing has run.  The
+  concern (the row's "why"): code that tests only NAN() after a multiply can miss an overflow.
+  GETCRC (VO-J-228).  getcrc.yaml:22-29 is served as working code for the standard CRC-32, :38 and :42 describe two
+  16-bit CRCs, and :41 a Count of 0.  EF-119 measured CRCNIB, not the method.
+  LONG VECTORS (VO-J-231).  SD:3309-3310 give signed 32-bit X and Y in and out of a rotation and a 32-bit length out
+  of vectoring, and no largest length.  EF-418 saw both results 0 at x = 8000_0000 hex and did not test how near that
+  starts.  The concern: a rotation of two full-scale coordinates can come back wrong with no flag.
+
+  REGISTERS  (each versioned in this repository)
+    VO-J-227, VO-J-228, VO-J-231
+              engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md
+    EF-053, EF-057, EF-117, EF-119, EF-178, EF-184, EF-185, EF-217, EF-418
+              engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md
+    G-064, G-065, G-072   engineering/ingestion/KNOWLEDGE-GAPS.md
+    Documents: SD = engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt; V55 = engineering/ingestion/
+              sources/spin2-v55/spin2-v55-text-2026-11-27.txt; the yaml files are under deliverables/ai/P2/ (language/
+              spin2/methods/ and concepts/, architecture/).
+
+  ===== ARM A  VO-J-227: FLOATS =====
+    56 rows (fltTab), each with both signs.  Kinds: *. (15 rows), +. (8), -. (5), /. (13), unary -. (4), and products
+    built from FLOAT() of an integer (11), multiplied one factor at a time.  Each row has a zone, by its exact value v
+    (MAX = the largest float, 7F7F_FFFF hex; one step there is 2^104):
+      0 in range        |v| <= MAX                                               15 rows
+      1 above, by less than half a step                                           3
+      2 PAST THE TOP    |v| >= 2^128 - 2^103: IEEE-754's rounding gives Infinity 34
+      3 the divisor is 0.0 or -0.0                                                4
+    OPERANDS ARE NOT CONSTANTS.  Each operator stands once in the program, in f_op(), between two method parameters;
+    all rows, and both legs, go through that one expression, and the values come from hub longs picked by a run-time
+    index.  One folded constant could not give the legs' two different answers.
+    PER CASE, by the result's bits:
+      INFINITY   7F80_0000 or FF80_0000 hex
+      NAN        exponent field 255 and a mantissa that is not 0
+      LARGEST    7F7F_FFFF or FF7F_FFFF
+      OTHER      anything else; the bits are printed, as they are for every case
+    NAN()'s answer is printed beside the class and never used to choose it.  A verdict line per kind counts the zone-2
+    cases by class and says how many of them NAN() called FALSE; one more covers divisor zero.  Zones 0 and 1 are
+    printed against IEEE-754's rounding (nearest, ties to even) and gate nothing.  NAN() of eight fixed patterns is
+    printed too, so its answer for Infinity is known even if no operator returns one.
+      predicted (gating nothing) from the v55 interpreter listing, Spin2_interpreter.spin2 :2845-2872.  Past the top:
+                2^128 to below 2^129 is Infinity if the fraction rounds to 0, else a NaN of that fraction, sign kept;
+                2^129 and up is 7FFF_FFFF or FFFF_FFFF; divisor zero is FFFF_FFFF.  INFINITY / NAN: *. 8 / 14,
+                +. 6 / 4, -. 4 / 2, /. 6 / 6, unary 2 / 2, FLOAT products 4 / 10, divisor zero 0 / 8; LARGEST and
+                OTHER 0; NAN() FALSE for every INFINITY.  In range 32 of 36 are IEEE-754's: it rounds a tie up and
+                drops the low product bits, so rows 48 and 50, both signs, read 7EDE_65EB and 7E96_769C.
+      + leg     FSQRT(-1.0): NAN() TRUE.          - leg     1.5 *. 2.0 = 4040_0000 hex, NAN() FALSE.
+      not excluded  another interpreter version: this reads the one compiled in, not the silicon.
+
+  ===== ARM B  VO-J-228: GETCRC =====
+    Data "123456789".  Per case MATCHES or DOES NOT MATCH, with the value:
+      CRC-32          the served example, line for line, in crc_served(): CBF4_3926 hex
+      CRC-16/MODBUS   GETCRC(@reversed, $A001, size): 4B37      (getcrc.yaml:38: bytes reversed first)
+      CRC-16/CCITT-FALSE   GETCRC(@data, $8408, n) REV 15: 29B1      (getcrc.yaml:42)
+      COUNT 0         GETCRC itself with the three polynomials: the starting value, all ones across the polynomial's
+                      width (getcrc.yaml:39, :41): FFFF_FFFF, FFFF, FFFF
+    The three CRCs of the first n bytes, n = 0..9, are also printed beside the bitwise ones.
+      + leg     a bitwise CRC written here, a bit at a time with shifts, gives the three check values.
+      - leg     the same bitwise CRC-32 with each byte taken in the wrong bit order does not give CBF4_3926.
+                Neither leg uses GETCRC, so a GETCRC that takes a byte's bits in the other order reads DOES NOT MATCH.
+      printed   the CRC-32 line, GETCRC itself, on the bytes NOT reversed.  It gates nothing.
+    Where the passes differ, only that form's verdict is void: one CRC as served, or one polynomial's Count 0.
+
+  ===== ARM C  VO-J-231: LONG VECTORS =====
+    HOW THE TABLE AND THE POINTS ARE MADE.  Let c(i) = cos(i 22.5 deg): 1, sqrt(2 + sqrt 2)/2, sqrt(2)/2,
+    sqrt(2 - sqrt 2)/2, 0 for i = 0..4.  Each of the 37 lengths is fixed by one component: L = M / c(i), M in hex
+      i = 0:  7000_0000 7400_0000 7800_0000 7C00_0000 7E00_0000 7F00_0000 7F80_0000 7FF0_0000 7FFF_0000 7FFF_FF00
+              7FFF_FFF0 7FFF_FFFE 7FFF_FFFF 8000_0000 8000_0040 8000_0100 8001_0000 8010_0000 8100_0000 8200_0000
+              8400_0000 8800_0000
+      i = 1:  7FFF_0000 7FFF_FF00 7FFF_FFF0 7FFF_FFFE 7FFF_FFFF 8000_0000          (L about 8A8B_D3DE)
+      i = 0:  9000_0000 A000_0000 B000_0000
+      i = 2:  7FFF_0000 7FFF_FF00 7FFF_FFF0 7FFF_FFFE 7FFF_FFFF 8000_0000          (7FFF_FFFF: the corner)
+    magTab holds round(L c(0..3)) for each, as unsigned longs, from 60-digit square roots.  The component at direction
+    k (k 22.5 deg) is that size with the cosine's sign, Y being the cosine at k - 4.  A VECTOR is a length and one of
+    the 16 directions, wherever both components fit a signed long; -2^31 fits.  That gives 419 vectors, all signs, in
+    ascending length: 412 with no component 8000_0000, 4 with x = 8000_0000 and 3 with y = 8000_0000 only.
+      QROTATE   each vector by a = m 2^28, m = 0..15: 6,704 commands.  Exact X, Y = the components at direction k + m.
+      QVECTOR   each vector once: 419 commands.  Exact length L; exact angle k 2^28 (EF-185's unit).
+    A point's own rounding moves its exact X or Y by at most 0.69 LSB from the unrounded L c(i), and an angle by at
+    most 0.23.  The raw lines give x, y and both results, so exact values can be recomputed from the log alone; the
+    script that made the tables is printed in full in design/BV-45.md.
+    THE CLASS OF EACH RESULT r against its exact value e (TOL = 8 LSB; EF-418's largest error is 1.15):
+      RIGHT      e fits the result's 32 bits and r is within TOL of it, as numbers
+      WRAPS      e does not fit a signed long and r is e modulo 2^32 (within TOL): the sign has flipped.  For a
+                 length, which always fits 32 bits unsigned: r is L less 2^31, its top bit lost
+      ZERO       r = 0 and e is not 0 (within TOL).  (L = 8000_0000 less 2^31 is 0 too: it reads ZERO)
+      CLAMPS     e lies past the signed range and r is its end on e's side (7FFF_FFFF, 8000_0000, within TOL inside).
+                 For a length: 7FFF_FFFF or FFFF_FFFF with L above 7FFF_FFFF
+      AT-LIMIT   e is exactly one past that end and r is there: a clamp and a small error look alike.  Not wrong
+      CROSSED    QROTATE only: e fits, but lies within TOL of an end of the signed range, and r is within TOL of it
+                 modulo 2^32 on the far side of that end.  An error of a few LSB, not an effect of length: not wrong
+      OTHER      none of these; every raw value is printed
+    An angle can only be RIGHT, ZERO or OTHER.  A QROTATE result whose e does not fit cannot be RIGHT, whatever the
+    chip does: such results are counted apart ("does not fit"), so a wrong result that could have been right stands
+    out.  PER COMMAND: RIGHT-TO <L>, then WRAPS | ZERO | CLAMPS | OTHER | SEVERAL.  Over the vectors with no component
+                  8000_0000, L is the longest length below the first with a wrong result, and the word is the class
+                  of all the wrong ones.  Two more verdicts cover x = 8000_0000 and y = 8000_0000.  CROSSED and
+                  AT-LIMIT results are counted by name and set neither L nor the first wrong length.
+      expected  (gating nothing) by EF-418's largest errors, 1.14 for X and Y, 0.64 and 1.15 for length and angle,
+                with the points' rounding: greatest distance from the table 2 for QROTATE, 1 for QVECTOR.  Such an
+                error can make CROSSED at most 128 of the 12,120 results that fit in the 412 vectors: 24 at
+                L = 7FFF_FFFF, 24 at 8000_0000, 48 at 8A8B_D3DE, 16 at 8A8B_D3DF, 16 at B504_F333.  Correct rounding
+                makes none.
+      + leg     EF-185's exact cases: QROTATE 3, QVECTOR 7, all twenty results equal.
+      - leg     for X, Y, length and angle: one table entry made 1000 too great.  The point's distance must fall by
+                exactly 1000 and its class change from RIGHT to OTHER, and the count of wrong results at the shortest
+                length must rise from 0 to 64 (X and Y), 16 (length), 1 (angle).  The entry is put back.
+      classes   26 made-up results, at least one of each class for each kind of result that can have it, are judged by
+                the same three routines: all must come out as listed (synTab).
+      controls  no empty read (QMT, SD:3413) in either run, and an empty read made on purpose is seen (EF-117); the
+                hashes of the arguments, and of the table after the legs, are the off-chip ones.
+      not excluded  directions between the 16; another chip; overlapped commands; an interrupt between a command and
+                its reads; hub execution; other clocks.
+
+  FOR EVERY ARM  INCONCLUSIVE: two passes (A, B) or two runs in two cogs (C) gave different results.  NO VERDICT: a
+    leg or control failed, or an engine did not report; the rig is in question, not the chip.  LOG TAIL LOST: the line
+    "--- end of report: N lines above ---" is missing, or N is not the count of report lines from "=== BV-45" on.
+
+  GATE BASIS AND GOOD-CHIP VALUES  (a value no source states is printed, never gated)
+    gate                          rests on                                 a chip as its sources say reads
+    A + leg, NAN() TRUE           nan.yaml:37; V55:2491                    TRUE (bits FFFF_FFFF by nan.yaml:40)
+    A - leg, 4040_0000, FALSE     IEEE-754: 1.5 x 2 = 3; V55:2491          4040_0000, FALSE
+    B + leg, check values         the three standards; bitwise code        CBF4_3926, 4B37, 29B1
+    B - leg, not CBF4_3926        arithmetic: bitwise code, no GETCRC      1898_913F
+    C + leg                       EF-185                                   6 and 14 results equal
+    C - legs                      arithmetic on the program's own table    1000; 0 to 64, 16, 1
+    C classes                     the definitions above                    26 of 26
+    C empty reads                 SD:3413; EF-117                          0, and 1 on purpose
+    C hashes                      the rules above                          equal
+    Printed, not gated: every class of arms A and C, the matches of arm B, GETCRC on the bytes not reversed, NAN() of
+    the fixed patterns, and every predicted or expected reading.
+
+  COVERAGE  A: 56 rows x 2 signs x 2 passes.  B: 9 bytes, Counts 0..9, x 2 passes.  C: 6,707 QROTATE and 426 QVECTOR
+    commands x 2 runs.  Every verdict covers both, since they must be equal.
+
+  ARM TABLE  (where each leg, control and class is judged in this file)
+    arm  row       + leg line   - leg line   controls line           classes line
+    A    VO-J-227  480           481           589                     403, 578
+    B    VO-J-228  746           749           777                     780
+    C    VO-J-231  1278          1283-1287     1227, 1228, 1279-1289   937, 964, 987, 1368
+    the operators 339; the served example 622; the class routines 937, 964, 987; the engine 1764
+
+  RIG  (BARE BOARD: NO PIN IS USED, NOTHING ATTACHED)
+    No pin instruction, no lock, no streamer, no interrupt.  Arms A and B run in cog 0's interpreter.  Arm C's engine
+    runs in cog RAM, one command in the solver at a time (EF-053, EF-178), in cog 1 and then in cog 2, each freshly
+    started; it writes only its result list and its report block, the done flag last.  Every engine register declared
+    with RES is written before it is read (COGINIT loads 504 longs, EF-217).  Before each start cog 0 waits up to 1 ms
+    for the cog to be stopped, and does not start one that is not.  An engine that does not report in 200 ms is
+    stopped by cog 0, no other cog is, and that command's verdicts are NO VERDICT; the program goes on.
+
+  DEBUGGER (EF-057)
+    DEBUG_COGS = %0000_0001: the engine cogs have no debug interrupt.  Every printed line is built in a hub buffer and
+    sent by the ONE debug() record in ln_out().  Compile with pnut-ts -d.
+
+  HOW TO RUN
+    1. USB serial connected (DEBUG on P62/P63).  Compile: pnut-ts -d test-bv-45-math.spin2
+    2. Load to RAM with DEBUG (the campaign's bench runner, pnut-term-ts -r, naming the PropPlug).
+    3. Expected run time: about 5-20 s (an estimate), nearly all of it printing: 1,037 report lines, 838 of them raw
+       results, about 250 KB of log.  If every vector differed between the runs, 838 raw lines and about 190 KB more.
+       Hang limit 90 s: no "=== END ===" by then = a hang.
+       The program ends with the raw lines, then "--- end of report: N lines above ---", then after 100 ms
+       "=== END ===" as its last line; it then idles.
+    4. Clock: _clkfreq = 200_000_000 from the board's 20 MHz crystal; the program prints it.
+    5. Pins: NONE.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq        = 200_000_000
+  DEBUG_COGS      = %0000_0001          ' the debugger in cog 0 only
+
+  ENGINE_DONE     = 1
+  ENG_WAIT_MS     = 200                 ' cog 0 waits this long for a done flag (a run is about 1 million clocks)
+  POLL_US         = 10
+  FREE_WAIT_US    = 1000                ' cog 0 waits this long for a cog to be stopped
+  END_WAIT_MS     = 100                 ' pause before the last line
+  COG_RUN1        = 1
+  COG_RUN2        = 2
+  NPASS           = 2                   ' passes of arms A and B
+
+CON ' ---- Floats ----
+  #0, F_MUL, F_ADD, F_SUB, F_DIV, F_NEG, F_NEGMUL, F_CHAIN, F_SQRT
+  #0, FT_OP, FT_A, FT_B, FT_WANT, FT_ZONE, FT_LONGS     ' a row of fltTab
+  #0, KD_MUL, KD_ADD, KD_SUB, KD_DIV, KD_UNARY, KD_FLOAT, KD_N
+  #0, Z_IN, Z_HALF, Z_PAST, Z_DIV0
+  #0, FC_INF, FC_NAN, FC_LARGEST, FC_OTHER, FC_N
+  NFLT            = 56
+  NSIGN           = 2
+  NFCASE          = NFLT * NSIGN
+  SIGN_BIT        = $8000_0000
+  F_INF           = $7F80_0000
+  F_LARGEST       = $7F7F_FFFF
+  F_THREE         = $4040_0000
+  NPAT            = 8
+
+CON ' ---- CRC ----
+  NDATA           = 9
+  NCOUNT          = NDATA + 1           ' Counts 0..9
+  #0, CR_32, CR_MODBUS, CR_CCITT, CR_N
+  FORM_N          = 2 * CR_N            ' the served form of each, then each polynomial's Count 0
+  CRC32_CHECK     = $CBF4_3926
+  MODBUS_CHECK    = $4B37
+  CCITT_CHECK     = $29B1
+
+CON ' ---- Vectors ----
+  #0, OP_ROT, OP_VEC, OP_N
+  #0, CL_RIGHT, CL_WRAP, CL_ZERO, CL_CLAMP, CL_LIMIT, CL_CROSS, CL_OTHER, CL_N
+  #0, GR_NONE, GR_X, GR_Y, GR_N         ' no component $8000_0000; x is; only y is
+  ARG_N           = 3                   ' longs per point: x, y, a
+  RES_N           = 2                   ' longs per point: GETQX, GETQY
+  NLEN            = 37
+  NDIR            = 16
+  NVEC            = 419
+  NC_ROT          = 3                   ' EF-185's cases, ahead of the vectors
+  NC_VEC          = 7
+  SUB_ROT         = NDIR * RES_N        ' results per vector
+  SUB_VEC         = RES_N
+  PMAX            = NC_ROT + NVEC * NDIR
+  HASH_ROL        = 5
+  TOL             = 8
+  LIMIT           = $8000_0000          ' a negative size may reach it, a positive one may not
+  WRONG_BY        = 1000                ' the - leg's change
+  NSYN            = 26
+  SYN_LONGS       = 5
+
+CON ' ---- Engine Block (PTRA = the block) ----
+  #0, BK_DONE, BK_OP, BK_N, BK_ARG, BK_RES, BK_QMT, BK_SEEN, BK_LONGS
+  BK_PARAMS       = 4                   ' BK_OP .. BK_RES
+  QMT_WAIT        = 20                  ' clocks between the last read and the poll
+
+CON ' ---- Report Parameters ----
+  LINE_MAX        = 400
+  DIFF_MAX        = 8                   ' differing points printed whole
+  DEC_TOP         = 1_000_000_000
+  DEC_DIGITS      = 10
+  DEC_BASE        = 10
+  HEX_DIGITS      = 8
+  HEX_BITS        = 4
+  HEX_GROUP       = 4
+
+VAR ' ---- Rig State ----
+  long  argBuf[PMAX * ARG_N]            ' the arguments of the command being run: cases, then vectors
+  long  resRot[PMAX * RES_N]            ' run 1's QROTATE results
+  long  resVec[(NC_VEC + NVEC) * RES_N] ' run 1's QVECTOR results
+  long  rotTwo[PMAX * RES_N]            ' run 2's QROTATE results
+  long  vecTwo[(NC_VEC + NVEC) * RES_N] ' run 2's QVECTOR results
+  long  blk[BK_LONGS]
+  long  bRan[OP_N]                      ' a run reported: its results are there to print
+  long  runDiff[OP_N]                   ' points whose results differ, when both runs reported
+  long  vecX[NVEC], vecY[NVEC]          ' the vectors
+  long  vecCount                        ' how many the rule gave
+  byte  vecL[NVEC], vecD[NVEC]          ' their length's index and direction
+  byte  clsRot[NVEC * SUB_ROT]          ' the class of every result
+  byte  clsVec[NVEC * SUB_VEC]
+  long  fltRes[NPASS * NFCASE]          ' arm A's results, and NAN() of each
+  long  fltNan[NPASS * NFCASE]
+  long  crcGot[NPASS * NCOUNT * CR_N]   ' arm B's: the served forms, Counts 0..9
+  long  crcZero[NPASS * CR_N]           ' GETCRC alone, Count 0
+  long  crcPlain[NPASS]                 ' the bytes not reversed
+  byte  data[NDATA + 1], reversed[NDATA + 1]
+  byte  lineBuf[LINE_MAX + 1]
+  long  linePos
+  long  lineCount                       ' report lines sent so far (the closing line states it)
+
+PUB main()
+'' Run the three arms, print the raw vector results, then end.
+''
+
+  linePos := 0
+  lineCount := 0
+  ln_s(string("=== BV-45 math: VO-J-227 floats past the largest float and NAN(); VO-J-228 GETCRC against check "))
+  say(string("values; VO-J-231 QROTATE and QVECTOR on long vectors; + and - legs ==="))
+  ln_kd(string("no pins; NOTHING attached; clkfreq "), clkfreq)
+  ln_out()
+  print_predictions()
+  arm_a()
+  arm_b()
+  arm_c()
+  raw_results()
+  finish()
+
+PRI finish()
+' The one end path.  The runner keys on the "=== END ===" line, the last line the program prints: a closing line
+' with the count of report lines before it, a pause, then the marker.
+'
+
+  ln_s(string("--- end of report: "))
+  ln_u(lineCount)
+  say(string(" lines above ---"))
+  waitms(END_WAIT_MS)
+  say(string("=== END ==="))
+  repeat
+
+PRI wait_done(pFlag) : bOk | stepIdx
+' Wait for a done flag.
+'
+' @param pFlag - its hub address
+' @returns bOk - it was seen within ENG_WAIT_MS
+
+' Local Variables:
+' @local stepIdx - poll step
+
+  repeat stepIdx from 0 to ENG_WAIT_MS * (1000 / POLL_US)
+    if long[pFlag] == ENGINE_DONE
+      return TRUE
+    waitus(POLL_US)
+  bOk := FALSE
+
+PRI wait_free(cogN) : bOk | stepIdx
+' Wait for a cog to be stopped.
+'
+' @param cogN - the cog
+' @returns bOk - it is, within FREE_WAIT_US
+
+' Local Variables:
+' @local stepIdx - poll step
+
+  repeat stepIdx from 0 to FREE_WAIT_US / POLL_US
+    if not cogchk(cogN)
+      return TRUE
+    waitus(POLL_US)
+  bOk := FALSE
+
+' ---------------------------------------------------------------- arm A: floats
+
+PRI f_op(opIdx, opA, opB) : val | factor
+' One float operation on two values known only at run time.  Every float result of this program comes from here.
+'
+' @param opIdx - F_*
+' @param opA, opB - the operands' bits; F_CHAIN: an integer and how many times it is a factor
+' @returns val - the result's bits
+
+' Local Variables:
+' @local factor - F_CHAIN: the integer as a float
+
+  case opIdx
+    F_MUL:
+      val := opA *. opB
+    F_ADD:
+      val := opA +. opB
+    F_SUB:
+      val := opA -. opB
+    F_DIV:
+      val := opA /. opB
+    F_NEG:
+      val := -.opA
+    F_NEGMUL:
+      val := -.(opA *. opB)
+    F_CHAIN:
+      factor := float(opA)
+      val := factor
+      repeat opB - 1                                    ' every row has at least 5 factors
+        val := val *. factor
+    F_SQRT:
+      val := fsqrt(opA)
+
+PRI flt(rowIdx, colIdx) : val
+' @param rowIdx - row of fltTab
+' @param colIdx - FT_*
+' @returns val - that long
+
+  val := long[@fltTab][rowIdx * FT_LONGS + colIdx]
+
+PRI signed_ops(rowIdx, bMinus) : opA, opB, want | opIdx
+' A row's operands and its IEEE-754 result, with the signs of one of its two cases.
+'
+' @param rowIdx - row of fltTab
+' @param bMinus - 1: the case whose result has the other sign
+' @returns opA, opB - the operands
+' @returns want - the IEEE-754 result
+
+' Local Variables:
+' @local opIdx - F_*
+
+  opIdx := flt(rowIdx, FT_OP)
+  opA := flt(rowIdx, FT_A)
+  opB := flt(rowIdx, FT_B)
+  want := flt(rowIdx, FT_WANT)
+  if bMinus
+    if opIdx == F_CHAIN
+      opA := -opA
+      if opB & 1                                        ' an even count of negative factors is positive
+        want ^= SIGN_BIT
+    else
+      opA ^= SIGN_BIT
+      want ^= SIGN_BIT
+      if opIdx == F_ADD or opIdx == F_SUB
+        opB ^= SIGN_BIT
+
+PRI f_class(bits) : cls
+' The class of a float result, by its bits alone.
+'
+' @param bits - the result
+' @returns cls - FC_*
+
+  bits &= !SIGN_BIT
+  if bits == F_INF
+    cls := FC_INF
+  elseif bits +> F_INF
+    cls := FC_NAN
+  elseif bits == F_LARGEST
+    cls := FC_LARGEST
+  else
+    cls := FC_OTHER
+
+PRI f_kind(rowIdx) : kind
+' @param rowIdx - row of fltTab
+' @returns kind - KD_*
+
+  kind := lookupz(flt(rowIdx, FT_OP): KD_MUL, KD_ADD, KD_SUB, KD_DIV, KD_UNARY, KD_UNARY, KD_FLOAT)
+
+PRI kind_name(kind) : pName
+' @param kind - KD_*
+' @returns pName - its name
+
+  pName := lookupz(kind: string("*."), string("+."), string("-."), string("/."), string("unary -."), {
+}   string("products of FLOAT(integer)"))
+
+PRI fc_name(cls) : pName
+' @param cls - FC_*
+' @returns pName - its name
+
+  pName := lookupz(cls: string("INFINITY"), string("NAN"), string("LARGEST"), string("OTHER"))
+
+PRI ln_tf(bVal)
+' Append TRUE or FALSE; any other value as a number.
+'
+' @param bVal - the value
+
+  if bVal == TRUE
+    ln_s(string("TRUE"))
+  elseif bVal == FALSE
+    ln_s(string("FALSE"))
+  else
+    ln_d(bVal)
+
+PRI arm_a() | passIdx, caseIdx, opA, opB, want, bLegs, nMis, resPlus, nanPlus, resMinus, nanMinus, kind, patIdx, val
+' Every row with both signs, twice; the legs by the same expression; a verdict per kind.
+'
+
+' Local Variables:
+' @local passIdx - pass
+' @local caseIdx - row * 2 + sign
+' @local opA, opB, want - a case's operands and IEEE-754 result
+' @local bLegs - the legs held in both passes
+' @local nMis - cases where NAN() and the bits disagree
+' @local resPlus, nanPlus, resMinus, nanMinus - the legs' results
+' @local kind - KD_*
+' @local patIdx - fixed pattern
+' @local val - a result
+
+  say(string("--- arm A: VO-J-227, float results past the largest float ---"))
+  bLegs := TRUE
+  repeat passIdx from 0 to NPASS - 1
+    resPlus := f_op(long[@legTab][0], long[@legTab][1], long[@legTab][2])
+    nanPlus := nan(resPlus)
+    resMinus := f_op(long[@legTab][3], long[@legTab][4], long[@legTab][5])
+    nanMinus := nan(resMinus)
+    ln_kd(string("  pass "), passIdx + 1)
+    ln_kh(string(": FSQRT(-1.0) = "), resPlus)
+    ln_s(string(", NAN() "))
+    ln_tf(nanPlus)
+    ln_kh(string(" ; 1.5 *. 2.0 = "), resMinus)
+    ln_s(string(", NAN() "))
+    ln_tf(nanMinus)
+    ln_out()
+    bLegs &= nanPlus == TRUE
+    bLegs &= resMinus == F_THREE and nanMinus == FALSE
+    repeat caseIdx from 0 to NFCASE - 1
+      opA, opB, want := signed_ops(caseIdx / NSIGN, caseIdx // NSIGN)
+      val := f_op(flt(caseIdx / NSIGN, FT_OP), opA, opB)
+      fltRes[passIdx * NFCASE + caseIdx] := val
+      fltNan[passIdx * NFCASE + caseIdx] := nan(val)
+  repeat caseIdx from 0 to NFCASE - 1
+    print_float(caseIdx)
+    if (f_class(fltRes[caseIdx]) == FC_NAN) <> fltNan[caseIdx]
+      nMis++
+  ln_s(string("  NAN() of fixed patterns:"))
+  repeat patIdx from 0 to NPAT - 1
+    val := long[@patTab][patIdx]
+    ln_kh(string(" "), val)
+    ln_c(" ")
+    ln_tf(nan(val))
+    ln_c(";")
+  ln_out()
+  leg(bLegs, string("+ leg: NAN() TRUE for FSQRT(-1.0); - leg: 1.5 *. 2.0 is 3.0 and NAN() of it FALSE; both passes"))
+  repeat kind from 0 to KD_N - 1
+    verdict_a(kind, Z_PAST, bLegs)
+  verdict_a(KD_DIV, Z_DIV0, bLegs)
+  in_range(bLegs)
+  ln_kd(string("  results where NAN() is not what their bits say: "), nMis)
+  ln_kd(string(" of "), NFCASE)
+  ln_out()
+
+PRI print_float(caseIdx) | rowIdx, opIdx, opA, opB, want, val, zone
+' Print one case: operands, result, class, NAN(), and what the exact value is.
+'
+' @param caseIdx - row * 2 + sign
+
+' Local Variables:
+' @local rowIdx, opIdx - its row and operation
+' @local opA, opB, want - its operands and IEEE-754 result
+' @local val - the result of pass 1
+' @local zone - Z_*
+
+  rowIdx := caseIdx / NSIGN
+  opIdx := flt(rowIdx, FT_OP)
+  zone := flt(rowIdx, FT_ZONE)
+  opA, opB, want := signed_ops(rowIdx, caseIdx // NSIGN)
+  val := fltRes[caseIdx]
+  ln_kd(string("  row "), rowIdx)
+  ln_s(caseIdx // NSIGN ? string(" -: ") : string(" +: "))
+  case opIdx
+    F_NEG:
+      ln_kh(string("-. "), opA)
+    F_CHAIN:
+      ln_kd(string("FLOAT("), opA)
+      ln_kd(string(") as a factor, times "), opB)
+    other:
+      if opIdx == F_NEGMUL
+        ln_s(string("-. of "))
+      ln_h(opA)
+      ln_c(" ")
+      ln_s(opIdx == F_NEGMUL ? string("*.") : kind_name(f_kind(rowIdx)))
+      ln_kh(string(" "), opB)
+  ln_kh(string(" -> "), val)
+  ln_c(" ")
+  ln_s(fc_name(f_class(val)))
+  ln_s(string(" NAN() "))
+  ln_tf(fltNan[caseIdx])
+  case zone
+    Z_IN:
+      ln_kh(string(" ; in range, IEEE-754 "), want)
+    Z_HALF:
+      ln_kh(string(" ; above the largest by under half a step, IEEE-754 "), want)
+    Z_PAST:
+      ln_s(string(" ; PAST THE LARGEST"))
+    Z_DIV0:
+      ln_s(string(" ; divisor zero"))
+  if zone <= Z_HALF
+    ln_s(val == want ? string(" equal") : string(" NOT equal"))
+  if fltRes[NFCASE + caseIdx] <> val or fltNan[NFCASE + caseIdx] <> fltNan[caseIdx]
+    ln_kh(string(" ; PASS 2 DIFFERS: "), fltRes[NFCASE + caseIdx])
+    ln_kd(string(" NAN() "), fltNan[NFCASE + caseIdx])
+  ln_out()
+
+PRI verdict_a(kind, zone, bLegs) | caseIdx, cnt[FC_N], nCases, nDiff, nFalse, cls
+' Count one kind's cases of a zone by class and print the verdict.
+'
+' @param kind - KD_*
+' @param zone - Z_PAST or Z_DIV0
+' @param bLegs - the legs held
+
+' Local Variables:
+' @local caseIdx - case
+' @local cnt - cases by class
+' @local nCases - cases
+' @local nDiff - cases the two passes give differently
+' @local nFalse - cases NAN() calls FALSE
+' @local cls - class
+
+  repeat caseIdx from 0 to NFCASE - 1
+    if f_kind(caseIdx / NSIGN) == kind and flt(caseIdx / NSIGN, FT_ZONE) == zone
+      nCases++
+      cnt[f_class(fltRes[caseIdx])]++
+      if fltNan[caseIdx] == FALSE
+        nFalse++
+      if fltRes[caseIdx] <> fltRes[NFCASE + caseIdx] or fltNan[caseIdx] <> fltNan[NFCASE + caseIdx]
+        nDiff++
+  ln_s(string("VERDICT VO-J-227: "))
+  ln_s(kind_name(kind))
+  ln_s(zone == Z_PAST ? string(" past the largest float: ") : string(" with divisor zero: "))
+  if bLegs == FALSE
+    say(string("NO VERDICT - a leg failed (line above)"))
+    return
+  if nDiff
+    say(string("INCONCLUSIVE - the two passes differ (lines above)"))
+    return
+  repeat cls from 0 to FC_N - 1
+    ln_s(fc_name(cls))
+    ln_kd(string(" "), cnt[cls])
+    ln_s(cls < FC_N - 1 ? string(", ") : string(" "))
+  ln_kd(string("of "), nCases)
+  ln_kd(string(" ; NAN() FALSE for "), nFalse)
+  ln_out()
+
+PRI in_range(bLegs) | caseIdx, opA, opB, want, nCases, nEqual
+' Print how many results at or below the largest float are IEEE-754's.
+'
+' @param bLegs - the legs held
+
+' Local Variables:
+' @local caseIdx - case
+' @local opA, opB, want - its operands and IEEE-754 result
+' @local nCases, nEqual - cases, and those equal
+
+  repeat caseIdx from 0 to NFCASE - 1
+    if flt(caseIdx / NSIGN, FT_ZONE) <= Z_HALF
+      opA, opB, want := signed_ops(caseIdx / NSIGN, caseIdx // NSIGN)
+      nCases++
+      if fltRes[caseIdx] == want
+        nEqual++
+  ln_kd(string("  in range, or above by under half a step: equal to IEEE-754's rounding "), nEqual)
+  ln_kd(string(" of "), nCases)
+  say(bLegs ? string(" (printed, no verdict)") : string(" (a leg failed: not to be read)"))
+
+' ---------------------------------------------------------------- arm B: GETCRC
+
+PRI crc_served(size) : crc32 | i
+' The served CRC-32 example, line for line.  It leaves the reversed bytes in reversed[].
+'
+' @param size - bytes of data[]
+' @returns crc32 - the CRC
+
+' Local Variables:
+' @local i - byte
+
+  if size > 0                  ' REPEAT 0 TO -1 would count down
+    repeat i from 0 to size - 1
+      reversed[i] := data[i] REV 7
+  crc32 := !GETCRC(@reversed, $EDB88320, size)
+
+PRI crc_lsb(pBytes, nBytes, poly, crcStart) : crc
+' A CRC a bit at a time, each byte least-significant bit first.
+'
+' @param pBytes - hub address
+' @param nBytes - how many (0 or more)
+' @param poly - the polynomial, bit-reversed
+' @param crcStart - the start value
+' @returns crc - before any final XOR
+
+  crc := crcStart
+  repeat nBytes
+    crc ^= byte[pBytes++]
+    repeat 8
+      if crc & 1
+        crc := (crc >> 1) ^ poly
+      else
+        crc >>= 1
+
+PRI crc_msb(pBytes, nBytes) : crc
+' CRC-16/CCITT-FALSE a bit at a time: polynomial $1021, start $FFFF, most-significant bit first.
+'
+' @param pBytes - hub address
+' @param nBytes - how many (0 or more)
+' @returns crc - it
+
+  crc := $FFFF
+  repeat nBytes
+    crc ^= byte[pBytes++] << 8
+    repeat 8
+      crc <<= 1
+      if crc & $1_0000
+        crc ^= $1_1021
+
+PRI crc_bitwise(which, nBytes) : crc
+' One of the three CRCs of the first bytes of data[], by the bitwise code.
+'
+' @param which - CR_*
+' @param nBytes - how many
+' @returns crc - it
+
+  case which
+    CR_32:
+      crc := !crc_lsb(@data, nBytes, $EDB8_8320, $FFFF_FFFF)
+    CR_MODBUS:
+      crc := crc_lsb(@data, nBytes, $A001, $FFFF)
+    CR_CCITT:
+      crc := crc_msb(@data, nBytes)
+
+PRI crc_name(which) : pName
+' @param which - CR_*
+' @returns pName - its name
+
+  pName := lookupz(which: string("CRC-32"), string("CRC-16/MODBUS"), string("CRC-16/CCITT-FALSE"))
+
+PRI arm_b() | passIdx, size, which, place, bPlus, bMinus, nDiff[FORM_N], want, crcWrong
+' The served forms on Counts 0..9, twice; the bitwise code beside them; a verdict per form.
+'
+
+' Local Variables:
+' @local passIdx - pass
+' @local size - bytes, the served example's name for it
+' @local which - CR_*
+' @local place - place in crcGot
+' @local bPlus, bMinus - the legs held
+' @local nDiff - by form: values the two passes give differently
+' @local want - a check value
+' @local crcWrong - the bitwise CRC-32 with each byte taken in the wrong bit order
+
+  say(string("--- arm B: VO-J-228, GETCRC on 123456789 ---"))
+  repeat passIdx from 0 to NPASS - 1
+    bytemove(@data, @digits, NDATA)
+    bytefill(@reversed, 0, NDATA + 1)
+    repeat size from 0 to NDATA                         ' the last Count leaves all nine bytes reversed
+      place := (passIdx * NCOUNT + size) * CR_N
+      crcGot[place + CR_32] := crc_served(size)
+      crcGot[place + CR_MODBUS] := GETCRC(@reversed, $A001, size)
+      crcGot[place + CR_CCITT] := GETCRC(@data, $8408, size) REV 15
+    crcZero[passIdx * CR_N + CR_32] := GETCRC(@reversed, $EDB88320, 0)
+    crcZero[passIdx * CR_N + CR_MODBUS] := GETCRC(@reversed, $A001, 0)
+    crcZero[passIdx * CR_N + CR_CCITT] := GETCRC(@data, $8408, 0)
+    crcPlain[passIdx] := !GETCRC(@data, $EDB88320, NDATA)
+  repeat size from 0 to NDATA
+    ln_kd(string("  Count "), size)
+    ln_s(string(": GETCRC / bitwise"))
+    repeat which from 0 to CR_N - 1
+      ln_s(string(" ; "))
+      ln_s(crc_name(which))
+      ln_kh(string(" "), crcGot[size * CR_N + which])
+      ln_kh(string(" / "), crc_bitwise(which, size))
+    ln_out()
+  repeat place from 0 to NCOUNT * CR_N - 1
+    if crcGot[place] <> crcGot[NCOUNT * CR_N + place]
+      nDiff[place // CR_N]++
+      ln_s(string("  pass 2 differs, "))
+      ln_s(crc_name(place // CR_N))
+      ln_kd(string(", served form, Count "), place / CR_N)
+      ln_kh(string(": "), crcGot[NCOUNT * CR_N + place])
+      ln_out()
+  repeat which from 0 to CR_N - 1
+    if crcZero[which] <> crcZero[CR_N + which]
+      nDiff[CR_N + which]++
+      ln_s(string("  pass 2 differs, "))
+      ln_s(crc_name(which))
+      ln_kh(string(" polynomial, Count 0 alone: "), crcZero[CR_N + which])
+      ln_out()
+  if crcPlain[0] <> crcPlain[1]
+    ln_kh(string("  pass 2 differs, the CRC-32 line on the bytes not reversed: "), crcPlain[1])
+    ln_out()
+  bPlus := TRUE
+  repeat which from 0 to CR_N - 1
+    bPlus &= crc_bitwise(which, NDATA) == long[@crcCheck][which]
+  leg(bPlus, string("+ leg: the bitwise CRC gives the three check values"))
+  crcWrong := !crc_lsb(@reversed, NDATA, $EDB8_8320, $FFFF_FFFF)
+  bMinus := crcWrong <> CRC32_CHECK
+  ln_kh(string("  the bytes in the wrong bit order: bitwise CRC-32 "), crcWrong)
+  ln_kh(string(" ; the GETCRC CRC-32 line (printed, gates nothing) "), crcPlain[0])
+  ln_out()
+  leg(bMinus, string("- leg: the bitwise CRC-32 of the bytes in the wrong bit order is not the check value"))
+  bPlus &= bMinus
+  repeat which from 0 to CR_N - 1
+    want := long[@crcCheck][which]
+    verdict_b(crc_name(which), string(", served form"), crcGot[NDATA * CR_N + which], want, bPlus, nDiff[which])
+  repeat which from 0 to CR_N - 1
+    want := which == CR_32 ? $FFFF_FFFF : $FFFF
+    verdict_b(crc_name(which), string(" polynomial, COUNT 0"), crcZero[which], want, bPlus, nDiff[CR_N + which])
+
+PRI verdict_b(pName, pForm, val, want, bLegs, nFormDiff)
+' Print one GETCRC verdict.
+'
+' @param pName, pForm - the case
+' @param val - pass 1's value
+' @param want - the published or served value
+' @param bLegs - the legs held
+' @param nFormDiff - this form's values that differ between the passes
+
+  ln_s(string("VERDICT VO-J-228: "))
+  ln_s(pName)
+  ln_s(pForm)
+  ln_s(string(": "))
+  if bLegs == FALSE
+    say(string("NO VERDICT - a leg failed (lines above)"))
+  elseif nFormDiff
+    say(string("INCONCLUSIVE - the two passes differ in this form (lines above)"))
+  else
+    ln_s(val == want ? string("MATCHES") : string("DOES NOT MATCH"))
+    ln_kh(string(" - read "), val)
+    ln_kh(string(", expected "), want)
+    ln_out()
+
+' ---------------------------------------------------------------- arm C: the vectors
+
+PRI comp(lenIdx, dirK) : bNeg, size | dirIdx
+' The component of a length along direction dirK: the length times cos(dirK 22.5 degrees).
+'
+' @param lenIdx - length
+' @param dirK - direction, any integer (modulo 16)
+' @returns bNeg - it is negative
+' @returns size - its size, unsigned
+
+' Local Variables:
+' @local dirIdx - which of the five sizes
+
+  dirK &= NDIR - 1
+  dirIdx := byte[@cosIdx][dirK]
+  if dirIdx < 4
+    size := long[@magTab][lenIdx * 4 + dirIdx]
+  bNeg := dirK >= 5 and dirK <= 11
+
+PRI fits(bNeg, size) : bFit
+' @param bNeg, size - a component
+' @returns bFit - a signed long can hold it
+
+  bFit := bNeg ? size +<= LIMIT : size +< LIMIT
+
+PRI build_vectors() | lenIdx, dirK, bNegX, sizeX, bNegY, sizeY
+' Make the vectors by the rule in the header.
+'
+
+' Local Variables:
+' @local lenIdx, dirK - length and direction
+' @local bNegX, sizeX, bNegY, sizeY - the components
+
+  vecCount := 0
+  repeat lenIdx from 0 to NLEN - 1
+    repeat dirK from 0 to NDIR - 1
+      bNegX, sizeX := comp(lenIdx, dirK)
+      bNegY, sizeY := comp(lenIdx, dirK - 4)
+      if fits(bNegX, sizeX) and fits(bNegY, sizeY)
+        if vecCount < NVEC
+          vecL[vecCount] := lenIdx
+          vecD[vecCount] := dirK
+          vecX[vecCount] := bNegX ? -sizeX : sizeX
+          vecY[vecCount] := bNegY ? -sizeY : sizeY
+        vecCount++
+
+PRI put_arg(ptIdx, argX, argY, argA)
+' Store one point's arguments.
+'
+' @param ptIdx - its place in argBuf (cases first)
+' @param argX, argY, argA - x, y, a
+
+  ptIdx *= ARG_N
+  argBuf[ptIdx] := argX
+  argBuf[ptIdx + 1] := argY
+  argBuf[ptIdx + 2] := argA
+
+PRI build_args(opIdx) : nPts | vecIdx, angK
+' Make a command's arguments: EF-185's cases, then the vectors.
+'
+' @param opIdx - OP_*
+' @returns nPts - how many points
+
+' Local Variables:
+' @local vecIdx - vector
+' @local angK - rotation angle
+
+  nPts := case_n(opIdx)
+  longmove(@argBuf, opIdx == OP_ROT ? @caseRot : @caseVec, nPts * ARG_N)
+  repeat vecIdx from 0 to NVEC - 1
+    if opIdx == OP_ROT
+      repeat angK from 0 to NDIR - 1
+        put_arg(nPts++, vecX[vecIdx], vecY[vecIdx], angK << 28)
+    else
+      put_arg(nPts++, vecX[vecIdx], vecY[vecIdx], 0)
+
+PRI case_n(opIdx) : nCases
+' @param opIdx - OP_*
+' @returns nCases - its EF-185 cases
+
+  nCases := opIdx == OP_ROT ? NC_ROT : NC_VEC
+
+PRI sub_n(opIdx) : nSub
+' @param opIdx - OP_*
+' @returns nSub - results per vector
+
+  nSub := opIdx == OP_ROT ? SUB_ROT : SUB_VEC
+
+PRI op_name(opIdx) : pName
+' @param opIdx - OP_*
+' @returns pName - its name
+
+  pName := opIdx == OP_ROT ? string("QROTATE") : string("QVECTOR")
+
+PRI grp_of(vecIdx) : grp
+' @param vecIdx - vector
+' @returns grp - GR_*
+
+  if vecX[vecIdx] == LIMIT
+    grp := GR_X
+  elseif vecY[vecIdx] == LIMIT
+    grp := GR_Y
+  else
+    grp := GR_NONE
+
+PRI hash_longs(hashV, pList, nLongs) : hashOut
+' Fold a list of longs into a hash: h := (h ROL 5) ^ v.
+'
+' @param hashV - the hash so far
+' @param pList - hub address
+' @param nLongs - how many
+' @returns hashOut - the new hash
+
+  hashOut := hashV
+  repeat nLongs
+    hashOut := (hashOut rol HASH_ROL) ^ long[pList]
+    pList += 4
+
+PRI res_base(opIdx) : pRes
+' @param opIdx - OP_*
+' @returns pRes - hub address of its run 1 results (cases first)
+
+  pRes := opIdx == OP_ROT ? @resRot : @resVec
+
+PRI two_base(opIdx) : pRes
+' @param opIdx - OP_*
+' @returns pRes - hub address of its run 2 results (cases first)
+
+  pRes := opIdx == OP_ROT ? @rotTwo : @vecTwo
+
+PRI res_of(opIdx, vecIdx, subIdx) : val
+' @param opIdx - OP_*
+' @param vecIdx - vector
+' @param subIdx - its result: QROTATE angle * 2 + (0 X, 1 Y); QVECTOR 0 length, 1 angle
+' @returns val - run 1's result
+
+  val := long[res_base(opIdx)][case_n(opIdx) * RES_N + vecIdx * sub_n(opIdx) + subIdx]
+
+PRI exact_of(opIdx, vecIdx, subIdx) : bNeg, size
+' The table's exact value of a result.
+'
+' @param opIdx, vecIdx, subIdx - as res_of
+' @returns bNeg - it is negative
+' @returns size - its size (an angle or a length as it is)
+
+  if opIdx == OP_ROT
+    bNeg, size := comp(vecL[vecIdx], vecD[vecIdx] + (subIdx >> 1) - 4 * (subIdx & 1))
+  elseif subIdx == 0
+    size := long[@magTab][vecL[vecIdx] * 4]
+  else
+    size := long[@angTab][vecD[vecIdx]]
+
+PRI cls_rot(bNeg, size, val) : cls | expV, dist, inside
+' The class of a QROTATE result.
+'
+' @param bNeg, size - its exact value
+' @param val - the result
+' @returns cls - CL_*
+
+' Local Variables:
+' @local expV - the exact value modulo 2^32
+' @local dist - the result's distance from it, modulo 2^32
+' @local inside - how far the result is inside the end of the range
+
+  expV := bNeg ? -size : size
+  dist := abs(val - expV)
+  if fits(bNeg, size)
+    if dist +<= TOL
+      if (val ^ expV) < 0 and abs(expV) +> $4000_0000
+        return CL_CROSS                                 ' a few LSB past the end of the range: the sign flipped
+      return CL_RIGHT
+    return val == 0 ? CL_ZERO : CL_OTHER
+  if val == 0
+    return CL_ZERO
+  inside := bNeg ? val - LIMIT : $7FFF_FFFF - val
+  if inside +<= TOL
+    return (size - LIMIT) +< TOL ? CL_LIMIT : CL_CLAMP
+  cls := dist +<= TOL ? CL_WRAP : CL_OTHER
+
+PRI cls_len(size, val) : cls | bOver
+' The class of a QVECTOR length.
+'
+' @param size - the exact length
+' @param val - the result, read as unsigned
+' @returns cls - CL_*
+
+' Local Variables:
+' @local bOver - the exact length is above $7FFF_FFFF
+
+  bOver := size +>= LIMIT
+  if val == 0
+    return CL_ZERO
+  if bOver and ($7FFF_FFFF - val) +<= TOL
+    return (size - LIMIT) +< TOL ? CL_LIMIT : CL_CLAMP
+  if abs(val - size) +<= TOL
+    return CL_RIGHT
+  if bOver and (!val) +<= TOL
+    return CL_CLAMP
+  if bOver and abs(val - size + LIMIT) +<= TOL
+    return CL_WRAP
+  cls := CL_OTHER
+
+PRI cls_ang(size, val) : cls
+' The class of a QVECTOR angle.
+'
+' @param size - the exact angle
+' @param val - the result
+' @returns cls - CL_RIGHT, CL_ZERO or CL_OTHER
+
+  if abs(val - size) +<= TOL
+    cls := CL_RIGHT
+  elseif val == 0
+    cls := CL_ZERO
+  else
+    cls := CL_OTHER
+
+PRI cls_of(opIdx, subIdx, bNeg, size, val) : cls
+' The class of any result.
+'
+' @param opIdx, subIdx - which result
+' @param bNeg, size - its exact value
+' @param val - the result
+' @returns cls - CL_*
+
+  if opIdx == OP_ROT
+    cls := cls_rot(bNeg, size, val)
+  elseif subIdx == 0
+    cls := cls_len(size, val)
+  else
+    cls := cls_ang(size, val)
+
+PRI cls_at(opIdx, vecIdx, subIdx) : cls, dist | bNeg, size, val
+' The class of a stored result against the table as it now is.
+'
+' @param opIdx, vecIdx, subIdx - as res_of
+' @returns cls - CL_*
+' @returns dist - the result less the exact value, modulo 2^32, signed
+
+' Local Variables:
+' @local bNeg, size - the exact value
+' @local val - the result
+
+  bNeg, size := exact_of(opIdx, vecIdx, subIdx)
+  val := res_of(opIdx, vecIdx, subIdx)
+  cls := cls_of(opIdx, subIdx, bNeg, size, val)
+  dist := val - (bNeg ? -size : size)
+
+PRI is_wrong(cls) : bWrong
+' @param cls - CL_*
+' @returns bWrong - not right, and not to be explained by an error of a few LSB at the end of the range
+
+  bWrong := cls <> CL_RIGHT and cls <> CL_LIMIT and cls <> CL_CROSS
+
+PRI cl_name(cls) : pName
+' @param cls - CL_*
+' @returns pName - its name
+
+  pName := lookupz(cls: string("RIGHT"), string("WRAPS"), string("ZERO"), string("CLAMPS"), string("AT-LIMIT"), {
+}   string("CROSSED"), string("OTHER"))
+
+' ---------------------------------------------------------------- arm C: the engine runs
+
+PRI run_eng(opIdx, nPts, cogN, pRes) : bOk
+' One run: every point of a command in one fresh cog.
+'
+' @param opIdx - OP_*
+' @param nPts - points
+' @param cogN - the cog
+' @param pRes - where the results go
+' @returns bOk - the engine reported
+
+  if wait_free(cogN) == FALSE
+    ln_kd(string("  cog "), cogN)
+    say(string(" was already running: not started, not stopped"))
+    return FALSE
+  longfill(@blk, 0, BK_LONGS)
+  blk[BK_OP] := opIdx
+  blk[BK_N] := nPts
+  blk[BK_ARG] := @argBuf
+  blk[BK_RES] := pRes
+  coginit(cogN, @eng, @blk)
+  bOk := wait_done(@blk)
+  if bOk == FALSE
+    cogstop(cogN)
+    ln_kd(string("  cog "), cogN)
+    say(string(" did not report within its limit; cog 0 stopped it"))
+
+PRI count_diff(opIdx, nPts) : nDiff | ptIdx, pOne, pTwo
+' Compare the two runs; print the first differing points.  The raw lines give run 2 of every vector that differs.
+'
+' @param opIdx - OP_*
+' @param nPts - points
+' @returns nDiff - points that differ
+
+' Local Variables:
+' @local ptIdx - point
+' @local pOne, pTwo - its results in run 1 and run 2
+
+  repeat ptIdx from 0 to nPts - 1
+    pOne := res_base(opIdx) + ptIdx * RES_N * 4
+    pTwo := two_base(opIdx) + ptIdx * RES_N * 4
+    if long[pOne] <> long[pTwo] or long[pOne][1] <> long[pTwo][1]
+      nDiff++
+      if nDiff <= DIFF_MAX
+        ln_kd(string("  runs differ at point "), ptIdx)
+        ln_kh(string(" ("), argBuf[ptIdx * ARG_N])
+        ln_kh(string(" "), argBuf[ptIdx * ARG_N + 1])
+        ln_kh(string(" "), argBuf[ptIdx * ARG_N + 2])
+        ln_kh(string(") run 1 "), long[pOne])
+        ln_kh(string(" "), long[pOne][1])
+        ln_kh(string(" run 2 "), long[pTwo])
+        ln_kh(string(" "), long[pTwo][1])
+        ln_out()
+
+PRI classify(opIdx) | vecIdx, subIdx, pCls
+' Judge and store the class of every result of a command.
+'
+' @param opIdx - OP_*
+
+' Local Variables:
+' @local vecIdx, subIdx - vector and result
+' @local pCls - where its class goes
+
+  pCls := opIdx == OP_ROT ? @clsRot : @clsVec
+  repeat vecIdx from 0 to NVEC - 1
+    repeat subIdx from 0 to sub_n(opIdx) - 1
+      byte[pCls++], _ := cls_at(opIdx, vecIdx, subIdx)
+
+PRI cls_stored(opIdx, vecIdx, subIdx) : cls
+' @param opIdx, vecIdx, subIdx - as res_of
+' @returns cls - its stored class
+
+  cls := byte[opIdx == OP_ROT ? @clsRot : @clsVec][vecIdx * sub_n(opIdx) + subIdx]
+
+' ---------------------------------------------------------------- arm C: legs
+
+PRI plus_leg(opIdx) : bOk | idx, val, want
+' The + leg: EF-185's results exactly.
+'
+' @param opIdx - OP_*
+' @returns bOk - it held
+
+' Local Variables:
+' @local idx - result
+' @local val, want - the chip's and EF-185's
+
+  bOk := TRUE
+  ln_s(string("  EF-185's cases, read:"))
+  repeat idx from 0 to case_n(opIdx) * RES_N - 1
+    val := long[res_base(opIdx)][idx]
+    want := long[opIdx == OP_ROT ? @efRot : @efVec][idx]
+    ln_kh(string(" "), val)
+    bOk &= val == want
+  ln_out()
+
+PRI wrong_first(opIdx) : nWrong | vecIdx, subIdx, cls
+' Count the wrong results of the shortest length against the table as it now is.
+'
+' @param opIdx - OP_*
+' @returns nWrong - how many
+
+' Local Variables:
+' @local vecIdx, subIdx - vector and result
+' @local cls - its class
+
+  repeat vecIdx from 0 to NDIR - 1
+    repeat subIdx from 0 to sub_n(opIdx) - 1
+      cls, _ := cls_at(opIdx, vecIdx, subIdx)
+      if is_wrong(cls)
+        nWrong++
+
+PRI wrong_entry(pName, opIdx, vecIdx, subIdx, pEntry, nExpect) : bOk | cls1, dist1, cls2, dist2, nBefore, nAfter
+' The - leg: one table entry made WRONG_BY too great must be seen as an error of that size.
+'
+' @param pName - the result's name
+' @param opIdx, vecIdx, subIdx - a result that uses the entry
+' @param pEntry - the entry
+' @param nExpect - the shortest length's results that use it
+' @returns bOk - it was
+
+' Local Variables:
+' @local cls1, dist1, cls2, dist2 - the result with the right and with the wrong entry
+' @local nBefore, nAfter - wrong results at the shortest length, likewise
+
+  cls1, dist1 := cls_at(opIdx, vecIdx, subIdx)
+  nBefore := wrong_first(opIdx)
+  long[pEntry] += WRONG_BY
+  cls2, dist2 := cls_at(opIdx, vecIdx, subIdx)
+  nAfter := wrong_first(opIdx)
+  long[pEntry] -= WRONG_BY
+  ln_s(string("  "))
+  ln_s(pName)
+  ln_kd(string(": right entry, distance "), dist1)
+  ln_c(" ")
+  ln_s(cl_name(cls1))
+  ln_kd(string(" ; entry 1000 too great, distance "), dist2)
+  ln_c(" ")
+  ln_s(cl_name(cls2))
+  ln_kd(string(" ; wrong results at the shortest length "), nBefore)
+  ln_kd(string(" then "), nAfter)
+  ln_out()
+  bOk := dist1 - dist2 == WRONG_BY
+  if nBefore == 0
+    bOk &= cls1 == CL_RIGHT and cls2 == CL_OTHER and nAfter == nExpect
+  else
+    say(string("  (the class half is not judged: a result is already wrong at the shortest length)"))
+
+PRI class_leg() : bOk | synIdx, pSyn, cls
+' Judge made-up results with the routines that judge the chip's.
+'
+' @returns bOk - each came out as listed
+
+' Local Variables:
+' @local synIdx - made-up result
+' @local pSyn - its entry: kind, sign, size, result, class
+' @local cls - its class
+
+  bOk := TRUE
+  repeat synIdx from 0 to NSYN - 1
+    pSyn := @synTab + synIdx * SYN_LONGS * 4
+    cls := cls_of(long[pSyn] == 0 ? OP_ROT : OP_VEC, long[pSyn] - 1, long[pSyn][1], long[pSyn][2], long[pSyn][3])
+    if cls <> long[pSyn][4]
+      bOk := FALSE
+      ln_kd(string("  made-up result "), synIdx)
+      ln_s(string(" judged "))
+      ln_s(cl_name(cls))
+      ln_s(string(", listed as "))
+      say(cl_name(long[pSyn][4]))
+  leg(bOk, string("control: 26 made-up results are judged as listed, every class among them"))
+
+' ---------------------------------------------------------------- arm C
+
+PRI arm_c() | bClass, opIdx
+' The vectors, then each command.
+'
+
+' Local Variables:
+' @local bClass - the class routines judge the made-up results as listed
+' @local opIdx - OP_*
+
+  say(string("--- arm C: VO-J-231, QROTATE and QVECTOR on long vectors ---"))
+  build_vectors()
+  bClass := class_leg()
+  bClass &= leg(vecCount == NVEC, string("control: the rule gives 419 vectors"))
+  repeat opIdx from 0 to OP_N - 1
+    arm_op(opIdx, bClass)
+
+PRI arm_op(opIdx, bCom) | nPts, hashV, bOne, bTwo, nDiff, nEmpty, bSeen, grp
+' One command: two runs, legs and controls, a verdict per group of vectors.
+'
+' @param opIdx - OP_*
+' @param bCom - the class routines and the vectors are good
+
+' Local Variables:
+' @local nPts - points
+' @local hashV - a hash
+' @local bOne, bTwo - run 1 and run 2 reported
+' @local nDiff - points whose results differ between the runs
+' @local nEmpty - empty reads in the two runs
+' @local bSeen - the empty read made on purpose was seen in both runs
+' @local grp - GR_*
+
+  nPts := build_args(opIdx)
+  hashV := hash_longs(0, @argBuf, nPts * ARG_N)
+  bOne := run_eng(opIdx, nPts, COG_RUN1, res_base(opIdx))
+  nEmpty := blk[BK_QMT]
+  bSeen := blk[BK_SEEN] == 1
+  bTwo := run_eng(opIdx, nPts, COG_RUN2, two_base(opIdx))
+  nEmpty += blk[BK_QMT]
+  bSeen &= blk[BK_SEEN] == 1
+  bRan[opIdx] := bOne or bTwo
+  if bTwo and bOne == FALSE
+    longmove(res_base(opIdx), two_base(opIdx), nPts * RES_N)
+    ln_s(op_name(opIdx))
+    say(string(": run 1 did not report: every result printed for this command is run 2's"))
+  if bRan[opIdx]
+    classify(opIdx)
+  if bOne == FALSE or bTwo == FALSE
+    repeat grp from 0 to GR_N - 1
+      ln_verdict_c(opIdx, grp)
+      say(string("NO VERDICT - an engine did not report"))
+    return
+  nDiff := count_diff(opIdx, nPts)
+  runDiff[opIdx] := nDiff
+
+  ln_s(op_name(opIdx))
+  say(string(" LEGS AND CONTROLS:"))
+  ln_kd(string("  points in each run "), nPts)
+  ln_kd(string(" ; points where the runs differ "), nDiff)
+  ln_kd(string(" ; empty reads "), nEmpty)
+  ln_kh(string(" ; arguments' hash "), hashV)
+  ln_kh(string(", off-chip "), long[@argHash][opIdx])
+  ln_out()
+  bCom &= leg(plus_leg(opIdx), string("+ leg: EF-185's results are returned exactly"))
+  bCom &= leg(nEmpty == 0 and bSeen, {
+}   string("control: no result was an empty read, and an empty read made on purpose was seen (EF-117)"))
+  bCom &= leg(hashV == long[@argHash][opIdx], string("control: the arguments are the off-chip ones (hash)"))
+  if opIdx == OP_ROT
+    bCom &= leg(wrong_entry(string("X"), OP_ROT, 0, 0, @magTab, 64), string("- leg: a wrong X entry is seen"))
+    bCom &= leg(wrong_entry(string("Y"), OP_ROT, 0, 9, @magTab, 64), string("- leg: a wrong Y entry is seen"))
+  else
+    bCom &= leg(wrong_entry(string("length"), OP_VEC, 0, 0, @magTab, 16), string("- leg: a wrong length is seen"))
+    bCom &= leg(wrong_entry(string("angle"), OP_VEC, 1, 1, @angTab + 4, 1), string("- leg: a wrong angle is seen"))
+  hashV := hash_longs(0, @magTab, NLEN * 4 + NDIR)
+  bCom &= leg(hashV == long[@tabHash], string("control: the table, after the legs, is the off-chip one (hash)"))
+
+  repeat grp from 0 to GR_N - 1
+    verdict_c(opIdx, grp, bCom, nDiff)
+
+PRI ln_verdict_c(opIdx, grp)
+' Start a VERDICT line.
+'
+' @param opIdx - OP_*
+' @param grp - GR_*
+
+  ln_s(string("VERDICT VO-J-231: "))
+  ln_s(op_name(opIdx))
+  ln_s(lookupz(grp: string(", no component $8000_0000: "), string(", x = $8000_0000: "), {
+}   string(", y = $8000_0000: ")))
+
+PRI verdict_c(opIdx, grp, bCom, nDiff) | vecIdx, subIdx, cls, fitIdx, cnt[2 * CL_N], firstLen[2], bNeg, size, {
+}   mask, nVecs, nMost, lenIdx, lenTo, dist
+' Count one group's results by class, find the first wrong length, and print the verdict.
+'
+' @param opIdx - OP_*
+' @param grp - GR_*
+' @param bCom - legs and controls held
+' @param nDiff - points where the runs differ
+
+' Local Variables:
+' @local vecIdx, subIdx - vector and result
+' @local cls - its class
+' @local fitIdx - 1: its exact value fits the result; 0: it does not
+' @local cnt - results by fitIdx and class
+' @local firstLen - by fitIdx: the first length with a wrong result, or -1
+' @local bNeg, size - an exact value
+' @local mask - classes of the wrong results
+' @local nVecs - vectors in the group
+' @local nMost - the greatest distance of a RIGHT or CROSSED result, modulo 2^32
+' @local lenIdx - the first wrong length of the two
+' @local lenTo - the longest length below it, or -1
+' @local dist - a result's distance
+
+  ln_verdict_c(opIdx, grp)
+  if bCom == FALSE
+    say(string("NO VERDICT - a leg or a control failed (lines above)"))
+    return
+  if nDiff
+    say(string("INCONCLUSIVE - the two runs returned different results for the same arguments (lines above)"))
+    return
+  firstLen[0] := -1
+  firstLen[1] := -1
+  repeat vecIdx from 0 to NVEC - 1
+    if grp_of(vecIdx) <> grp
+      next
+    nVecs++
+    repeat subIdx from 0 to sub_n(opIdx) - 1
+      cls := cls_stored(opIdx, vecIdx, subIdx)
+      bNeg, size := exact_of(opIdx, vecIdx, subIdx)
+      fitIdx := (opIdx == OP_VEC or fits(bNeg, size)) ? 1 : 0
+      cnt[fitIdx * CL_N + cls]++
+      if is_wrong(cls)
+        mask |= 1 << cls
+        if firstLen[fitIdx] < 0
+          firstLen[fitIdx] := vecL[vecIdx]
+      elseif cls == CL_RIGHT or cls == CL_CROSS
+        dist := res_of(opIdx, vecIdx, subIdx) - (bNeg ? -size : size)
+        nMost #>= abs(dist)
+  lenIdx := firstLen[0]
+  if lenIdx < 0 or (firstLen[1] >= 0 and firstLen[1] < lenIdx)
+    lenIdx := firstLen[1]
+  lenTo := -1
+  repeat vecIdx from 0 to NVEC - 1
+    if grp_of(vecIdx) == grp and (lenIdx < 0 or vecL[vecIdx] < lenIdx)
+      lenTo := vecL[vecIdx]
+  if lenTo < 0
+    ln_s(string("RIGHT-TO none of the lengths run"))
+  else
+    ln_kh(string("RIGHT-TO "), long[@magTab][lenTo * 4])
+  if lenIdx < 0
+    ln_s(string(", the longest run"))
+  else
+    ln_s(string(", then "))
+    ln_s(ones mask == 1 ? cl_name(encod mask) : string("SEVERAL"))
+    ln_kh(string(", first at length "), long[@magTab][lenIdx * 4])
+  ln_kd(string(" ; CROSSED (an error of at most 8 LSB, not counted wrong) "), cnt[CL_N + CL_CROSS])
+  ln_kd(string(" ; vectors "), nVecs)
+  ln_kd(string(" ; greatest distance of a RIGHT or CROSSED result "), nMost)
+  ln_out()
+  ln_counts(string("    exact value fits: "), @cnt + CL_N * 4, firstLen[1])
+  if opIdx == OP_ROT
+    ln_counts(string("    exact value does not fit a signed long: "), @cnt, firstLen[0])
+
+PRI ln_counts(pHead, pCnt, lenIdx) | cls
+' Print the results of one half of a group by class.
+'
+' @param pHead - which half
+' @param pCnt - its counts
+' @param lenIdx - its first length with a wrong result, or -1
+
+' Local Variables:
+' @local cls - class
+
+  ln_s(pHead)
+  repeat cls from 0 to CL_N - 1
+    ln_s(cl_name(cls))
+    ln_kd(string(" "), long[pCnt][cls])
+    ln_s(string("  "))
+  if lenIdx < 0
+    ln_s(string("; none wrong"))
+  else
+    ln_kh(string("; first wrong at length "), long[@magTab][lenIdx * 4])
+  ln_out()
+
+PRI raw_results() | opIdx, vecIdx, subIdx, bDiffers, off
+' Print every result of one run, a vector a line, with the classes; run 2's beside them wherever it differs.
+'
+
+' Local Variables:
+' @local opIdx - OP_*
+' @local vecIdx, subIdx - vector and result
+' @local bDiffers - run 2 gave this vector another result
+' @local off - a result's place, in bytes
+
+  ln_s(string("--- raw results of one run, hex: length, direction k (decimal), x, y; then X Y for a = 0..15 times "))
+  say(string("$1000_0000 (ROT), or length and angle (VEC); s = the results' sum modulo 2^32; then the classes"))
+  ln_s(string("    classes: the X's, then the Y's (ROT), or both (VEC): R right, W wraps, Z zero, C clamps, "))
+  say(string("L at-limit, X crossed, O other; a line ROT2 or VEC2 is run 2 of the vector above, if it differs ---"))
+  repeat opIdx from 0 to OP_N - 1
+    if bRan[opIdx] == FALSE
+      next
+    repeat vecIdx from 0 to NVEC - 1
+      raw_line(opIdx, vecIdx, res_base(opIdx), FALSE)
+      if runDiff[opIdx]
+        bDiffers := FALSE
+        repeat subIdx from 0 to sub_n(opIdx) - 1
+          off := (case_n(opIdx) * RES_N + vecIdx * sub_n(opIdx) + subIdx) * 4
+          bDiffers |= long[res_base(opIdx) + off] <> long[two_base(opIdx) + off]
+        if bDiffers
+          raw_line(opIdx, vecIdx, two_base(opIdx), TRUE)
+
+PRI raw_line(opIdx, vecIdx, pRes, bTwo) | subIdx, val, sumV, xy
+' Print one vector's results in one run; the classes are run 1's, so a run 2 line has none.
+'
+' @param opIdx - OP_*
+' @param vecIdx - vector
+' @param pRes - the run's results (cases first)
+' @param bTwo - they are run 2's
+
+' Local Variables:
+' @local subIdx - result
+' @local val - it
+' @local sumV - the line's sum
+' @local xy - 0 X or length, 1 Y or angle
+
+  ln_s(opIdx == OP_ROT ? string("ROT") : string("VEC"))
+  ln_s(bTwo ? string("2 ") : string(" "))
+  ln_x8(long[@magTab][vecL[vecIdx] * 4], FALSE)
+  ln_kd(string(" "), vecD[vecIdx])
+  ln_c(" ")
+  ln_x8(vecX[vecIdx], FALSE)
+  ln_c(" ")
+  ln_x8(vecY[vecIdx], FALSE)
+  ln_c(":")
+  sumV := 0
+  repeat subIdx from 0 to sub_n(opIdx) - 1
+    val := long[pRes][case_n(opIdx) * RES_N + vecIdx * sub_n(opIdx) + subIdx]
+    sumV += val
+    ln_c(" ")
+    ln_x8(val, FALSE)
+  ln_s(string(" s "))
+  ln_x8(sumV, FALSE)
+  if bTwo == FALSE
+    repeat xy from 0 to 1
+      ln_c(" ")
+      repeat subIdx from xy to sub_n(opIdx) - 1 step RES_N
+        ln_c(byte[@clsChar][cls_stored(opIdx, vecIdx, subIdx)])
+  ln_out()
+
+' ---------------------------------------------------------------- pre-registered outcomes
+
+PRI print_predictions()
+' Print the outcomes fixed before the run.
+'
+
+  say(string("PRE-REGISTERED OUTCOMES (fixed before the run):"))
+  ln_s(string("  VO-J-227 per case: INFINITY | NAN | LARGEST | OTHER (bits printed); NAN() printed beside it. "))
+  say(string("+ leg FSQRT(-1.0) TRUE; - leg 1.5 *. 2.0 = $4040_0000 FALSE"))
+  ln_s(string("  VO-J-228 per case: MATCHES | DOES NOT MATCH (value printed). + leg a bitwise CRC gives the check "))
+  say(string("values; - leg the same bitwise CRC, the bytes in the wrong bit order, does not"))
+  ln_s(string("  VO-J-231 per command: RIGHT-TO length L, then WRAPS | ZERO | CLAMPS | OTHER | SEVERAL (raw values "))
+  say(string("printed). + leg EF-185's exact cases; - leg a wrong table entry seen as an error"))
+  ln_s(string("    CROSSED: the exact value fits a signed long, and an error of at most 8 LSB took the result past "))
+  ln_s(string("the end of the range, so its sign flipped. An error, not an effect of the length: counted apart, "))
+  say(string("not wrong, never the first at length"))
+  say(string("  any arm: INCONCLUSIVE (two passes or runs differ) | NO VERDICT (a leg or control failed)"))
+  say(string("PREDICTED READINGS (gating nothing):"))
+  ln_s(string("  arm A, by the Spin2 v55 interpreter listing, INFINITY / NAN past the largest: *. 8 / 14 ; "))
+  ln_s(string("+. 6 / 4 ; -. 4 / 2 ; /. 6 / 6 ; unary 2 / 2 ; FLOAT products 4 / 10 ; divisor zero 0 / 8 ; "))
+  ln_s(string("other classes 0. In range 32 of 36 equal: rows 48 and 50 read $7EDE_65EB and $7E96_769C"))
+  ln_out()
+  ln_s(string("  arm C, greatest distance, by the errors EF-418 saw and the points' own rounding: QROTATE up to 2, "))
+  ln_s(string("QVECTOR up to 1; CROSSED up to 128 of the 12,120 that fit, no component $8000_0000, only at lengths "))
+  say(string("$7FFF_FFFF, $8000_0000, $8A8B_D3DE, $8A8B_D3DF, $B504_F333"))
+
+' ---------------------------------------------------------------- line output
+' Text lives in hub (string(...)), not in DEBUG data: each line is built in lineBuf and sent by the single
+' debug() record in ln_out().
+
+PRI ln_c(ch)
+' Append one character to the line (cut at LINE_MAX).
+'
+' @param ch - the character
+
+  if linePos < LINE_MAX
+    lineBuf[linePos++] := ch
+
+PRI ln_s(pStr) | ch
+' Append a zero-terminated hub string to the line.
+'
+' @param pStr - hub address of the string
+
+' Local Variables:
+' @local ch - the character being copied
+
+  repeat
+    ch := byte[pStr++]
+    if ch == 0
+      quit
+    ln_c(ch)
+
+PRI ln_u(numVal) | divisor, digitVal, bStarted
+' Append an unsigned decimal to the line.
+'
+' @param numVal - the number, read as unsigned
+
+' Local Variables:
+' @local divisor - the decimal place being printed
+' @local digitVal - the digit at that place
+' @local bStarted - a non-zero digit has been printed
+
+  divisor := DEC_TOP
+  bStarted := FALSE
+  repeat DEC_DIGITS
+    digitVal := numVal +/ divisor
+    if digitVal <> 0 or bStarted or divisor == 1
+      ln_c("0" + digitVal)
+      bStarted := TRUE
+    numVal := numVal +// divisor
+    divisor /= DEC_BASE
+
+PRI ln_d(numVal)
+' Append a signed decimal to the line.
+'
+' @param numVal - the number, read as signed
+
+  if numVal < 0
+    ln_c("-")
+    numVal := -numVal
+  ln_u(numVal)
+
+PRI ln_x8(numVal, bGroup) | idx
+' Append a long as 8 hex digits.
+'
+' @param numVal - the number
+' @param bGroup - with an underscore in the middle
+
+' Local Variables:
+' @local idx - digit index, 7 (top) .. 0
+
+  repeat idx from HEX_DIGITS - 1 to 0
+    ln_c(byte[@hexDig][(numVal >> (idx * HEX_BITS)) & $F])
+    if bGroup and idx == HEX_GROUP
+      ln_c("_")
+
+PRI ln_h(numVal)
+' Append a long in hex as $XXXX_XXXX.
+'
+' @param numVal - the number
+
+  ln_c("$")
+  ln_x8(numVal, TRUE)
+
+PRI ln_kh(pKey, numVal)
+' Append a key and a hex long.
+'
+' @param pKey - the key text
+' @param numVal - the long
+
+  ln_s(pKey)
+  ln_h(numVal)
+
+PRI ln_kd(pKey, numVal)
+' Append a key and a signed decimal.
+'
+' @param pKey - the key text
+' @param numVal - the number
+
+  ln_s(pKey)
+  ln_d(numVal)
+
+PRI ln_out()
+' Send the line built so far as one debug() record and start a new line.
+'
+
+  lineBuf[linePos] := 0
+  debug(zstr_(@lineBuf))
+  linePos := 0
+  lineCount++
+
+PRI say(pStr)
+' Append a string and send the line.
+'
+' @param pStr - hub address of the string
+
+  ln_s(pStr)
+  ln_out()
+
+PRI leg(bOk, pText) : bRet
+' Print one leg or control with its result.
+'
+' @param bOk - it held
+' @param pText - its description
+' @returns bRet - bOk
+
+  ln_s(string("  "))
+  ln_s(pText)
+  if bOk
+    say(string(" -- held"))
+  else
+    say(string(" -- FAILED"))
+  bRet := bOk
+
+DAT ' ---- arm A: the legs, then the rows: operation, operands, IEEE-754 result (0 for a zero divisor), zone ----
+legTab          long    F_SQRT, $BF80_0000, 0                           ' FSQRT(-1.0)
+                long    F_MUL, $3FC0_0000, $4000_0000                   ' 1.5 *. 2.0
+fltTab          long    F_MUL, $7E80_0000, $4000_0000, $7F00_0000, Z_IN         ' 0: 2^126 * 2 = 2^127
+                long    F_MUL, $7EFF_FFFF, $4000_0000, $7F7F_FFFF, Z_IN         ' 1: MAX/2 * 2 = MAX
+                long    F_MUL, $7F7F_FFFF, $3F80_0000, $7F7F_FFFF, Z_IN         ' 2: MAX * 1
+                long    F_MUL, $5F10_0007, $5FE3_8E2D, $7F7F_FFFF, Z_HALF       ' 3: above MAX by under half a step
+                long    F_MUL, $5F10_0001, $5FE3_8E37, $7F80_0000, Z_PAST       ' 4: between that and 2^128
+                long    F_MUL, $7F7F_FFFF, $3F80_0001, $7F80_0000, Z_PAST       ' 5: MAX * (1 + 2^-23), past 2^128
+                long    F_MUL, $7F00_0000, $4000_0000, $7F80_0000, Z_PAST       ' 6: 2^127 * 2 = 2^128
+                long    F_MUL, $5F80_0000, $5F80_0000, $7F80_0000, Z_PAST       ' 7: 2^64 * 2^64 = 2^128
+                long    F_MUL, $7F40_0000, $3FC0_0000, $7F80_0000, Z_PAST       ' 8: 1.125 2^128
+                long    F_MUL, $7F40_0000, $4000_0000, $7F80_0000, Z_PAST       ' 9: 1.5 2^128
+                long    F_MUL, $7F7F_FFFF, $4000_0000, $7F80_0000, Z_PAST       ' 10: MAX * 2
+                long    F_MUL, $7F00_0000, $4080_0000, $7F80_0000, Z_PAST       ' 11: 2^129
+                long    F_MUL, $7180_0000, $7180_0000, $7F80_0000, Z_PAST       ' 12: 2^200
+                long    F_MUL, $7F00_0000, $7F00_0000, $7F80_0000, Z_PAST       ' 13: 2^254
+                long    F_MUL, $7F7F_FFFF, $7F7F_FFFF, $7F80_0000, Z_PAST       ' 14: MAX * MAX
+                long    F_ADD, $7E80_0000, $7E80_0000, $7F00_0000, Z_IN         ' 15: 2^126 + 2^126 = 2^127
+                long    F_ADD, $7F7F_FFFF, $0000_0000, $7F7F_FFFF, Z_IN         ' 16: MAX + 0
+                long    F_ADD, $7F7F_FFFF, $7280_0000, $7F7F_FFFF, Z_HALF       ' 17: MAX + a quarter step
+                long    F_ADD, $7F7F_FFFF, $7300_0000, $7F80_0000, Z_PAST       ' 18: MAX + half a step
+                long    F_ADD, $7F7F_FFFF, $7380_0000, $7F80_0000, Z_PAST       ' 19: MAX + one step = 2^128
+                long    F_ADD, $7F00_0000, $7F00_0000, $7F80_0000, Z_PAST       ' 20: 2^127 + 2^127 = 2^128
+                long    F_ADD, $7F40_0000, $7F00_0000, $7F80_0000, Z_PAST       ' 21: 1.25 2^128
+                long    F_ADD, $7F7F_FFFF, $7F7F_FFFF, $7F80_0000, Z_PAST       ' 22: MAX + MAX
+                long    F_SUB, $7F7F_FFFF, $7380_0000, $7F7F_FFFE, Z_IN         ' 23: MAX - one step
+                long    F_SUB, $7F7F_FFFF, $F280_0000, $7F7F_FFFF, Z_HALF       ' 24: MAX - -(a quarter step)
+                long    F_SUB, $7F7F_FFFF, $F380_0000, $7F80_0000, Z_PAST       ' 25: MAX - -(one step) = 2^128
+                long    F_SUB, $7F00_0000, $FF00_0000, $7F80_0000, Z_PAST       ' 26: 2^127 - -2^127 = 2^128
+                long    F_SUB, $7F7F_FFFF, $FF7F_FFFF, $7F80_0000, Z_PAST       ' 27: MAX - -MAX
+                long    F_DIV, $7E80_0000, $3F00_0000, $7F00_0000, Z_IN         ' 28: 2^126 / 0.5 = 2^127
+                long    F_DIV, $7F7F_FFFF, $3F80_0000, $7F7F_FFFF, Z_IN         ' 29: MAX / 1
+                long    F_DIV, $7F7F_FFFF, $3F7F_FFFF, $7F80_0000, Z_PAST       ' 30: MAX / (1 - 2^-24) = 2^128
+                long    F_DIV, $7F00_0000, $3F00_0000, $7F80_0000, Z_PAST       ' 31: 2^127 / 0.5 = 2^128
+                long    F_DIV, $7F7F_FFFF, $3F00_0000, $7F80_0000, Z_PAST       ' 32: MAX / 0.5
+                long    F_DIV, $7180_0000, $0D80_0000, $7F80_0000, Z_PAST       ' 33: 2^100 / 2^-100 = 2^200
+                long    F_DIV, $7F7F_FFFF, $0080_0000, $7F80_0000, Z_PAST       ' 34: MAX / 2^-126
+                long    F_DIV, $3F80_0000, $0040_0000, $7F00_0000, Z_IN         ' 35: 1 / 2^-127, a denormal divisor
+                long    F_DIV, $3F80_0000, $0020_0000, $7F80_0000, Z_PAST       ' 36: 1 / 2^-128, a denormal divisor
+                long    F_DIV, $3F80_0000, $0000_0000, $0000_0000, Z_DIV0       ' 37: 1 / 0.0
+                long    F_DIV, $7F7F_FFFF, $0000_0000, $0000_0000, Z_DIV0       ' 38: MAX / 0.0
+                long    F_DIV, $0000_0000, $0000_0000, $0000_0000, Z_DIV0       ' 39: 0.0 / 0.0
+                long    F_DIV, $3F80_0000, $8000_0000, $0000_0000, Z_DIV0       ' 40: 1 / -0.0
+                long    F_NEG, $7F7F_FFFF, $0000_0000, $FF7F_FFFF, Z_IN         ' 41: -.MAX
+                long    F_NEGMUL, $7E80_0000, $4000_0000, $FF00_0000, Z_IN      ' 42: -.(2^127)
+                long    F_NEGMUL, $7F00_0000, $4000_0000, $FF80_0000, Z_PAST    ' 43: -.(2^128)
+                long    F_NEGMUL, $7F7F_FFFF, $7F7F_FFFF, $FF80_0000, Z_PAST    ' 44: -.(MAX * MAX)
+                long    F_CHAIN, 2, 127, $7F00_0000, Z_IN                       ' 45: 2^127
+                long    F_CHAIN, 2, 128, $7F80_0000, Z_PAST                     ' 46: 2^128
+                long    F_CHAIN, 2, 129, $7F80_0000, Z_PAST                     ' 47: 2^129
+                long    F_CHAIN, 3, 80, $7EDE_65E2, Z_IN                        ' 48: 3^80, rounded at each step
+                long    F_CHAIN, 3, 81, $7F80_0000, Z_PAST                      ' 49: 3^81
+                long    F_CHAIN, 10, 38, $7E96_769A, Z_IN                       ' 50: 10^38, rounded at each step
+                long    F_CHAIN, 10, 39, $7F80_0000, Z_PAST                     ' 51: 10^39
+                long    F_CHAIN, 65536, 7, $7780_0000, Z_IN                     ' 52: 2^112
+                long    F_CHAIN, 65536, 8, $7F80_0000, Z_PAST                   ' 53: 2^128
+                long    F_CHAIN, 65536, 9, $7F80_0000, Z_PAST                   ' 54: 2^144
+                long    F_CHAIN, $4000_0000, 5, $7F80_0000, Z_PAST              ' 55: 2^150
+patTab          long    $0000_0000, $7F7F_FFFF, $7F80_0000, $FF80_0000          ' NAN() of these is printed
+                long    $7F80_0001, $FF80_0001, $7FC0_0000, $FFFF_FFFF
+
+DAT ' ---- arm B ----
+crcCheck        long    CRC32_CHECK, MODBUS_CHECK, CCITT_CHECK
+digits          byte    "123456789"
+
+DAT ' ---- arm C: EF-185's cases and results, and the hashes made off-chip ----
+                alignl
+caseRot         long    1000, 0, $4000_0000                             ' QROTATE: x, y, a
+                long    1000, 0, $2000_0000
+                long    500, 0, $25C8_0A3B
+caseVec         long    1000, 0, 0                                      ' QVECTOR: x, y, 0
+                long    0, 1000, 0
+                long    -1000, 0, 0
+                long    0, -1000, 0
+                long    1000, 1000, 0
+                long    -1000, -1000, 0
+                long    300, 400, 0
+efRot           long    0, 1000, 707, 707, 300, 400                     ' X, Y
+efVec           long    1000, $0000_0000, 1000, $4000_0000, 1000, $8000_0000, 1000, $C000_0000  ' length, angle
+                long    1414, $2000_0000, 1414, $A000_0000, 500, $25C8_0A3B
+argHash         long    $AE8E_8860, $59F2_C9A6                          ' of cases and vectors: x, y, a each
+tabHash         long    $FAE3_037E                                      ' of magTab, then angTab
+
+DAT ' ---- arm C: made-up results: kind (0 QROTATE, 1 length, 2 angle), sign, exact size, result, class ----
+synTab          long    0,  0, $7000_0000, $7000_0001, CL_RIGHT
+                long    0,  0, $0000_0000, $FFFF_FFFF, CL_RIGHT
+                long    0, -1, $8000_0000, $8000_0000, CL_RIGHT
+                long    0,  0, $7000_0000, $6FFF_FFF0, CL_OTHER
+                long    0,  0, $8000_0100, $1234_5678, CL_OTHER
+                long    0,  0, $7000_0000, $0000_0000, CL_ZERO
+                long    0,  0, $8000_0100, $0000_0000, CL_ZERO
+                long    0,  0, $8000_0100, $8000_0100, CL_WRAP
+                long    0, -1, $8000_0100, $7FFF_FF00, CL_WRAP
+                long    0,  0, $8000_0000, $8000_0000, CL_WRAP
+                long    0,  0, $7FFF_FFFF, $8000_0000, CL_CROSS
+                long    0, -1, $8000_0000, $7FFF_FFFF, CL_CROSS
+                long    0,  0, $8000_0100, $7FFF_FFFF, CL_CLAMP
+                long    0, -1, $8000_0100, $8000_0000, CL_CLAMP
+                long    0,  0, $8000_0000, $7FFF_FFFF, CL_LIMIT
+                long    1,  0, $9000_0000, $9000_0001, CL_RIGHT
+                long    1,  0, $9000_0000, $1000_0000, CL_WRAP
+                long    1,  0, $9000_0000, $7FFF_FFFF, CL_CLAMP
+                long    1,  0, $9000_0000, $FFFF_FFFF, CL_CLAMP
+                long    1,  0, $9000_0000, $0000_0000, CL_ZERO
+                long    1,  0, $8000_0000, $7FFF_FFFF, CL_LIMIT
+                long    1,  0, $9000_0000, $7000_0000, CL_OTHER
+                long    2,  0, $2000_0000, $2000_0002, CL_RIGHT
+                long    2,  0, $0000_0000, $FFFF_FFFF, CL_RIGHT
+                long    2,  0, $2000_0000, $0000_0000, CL_ZERO
+                long    2,  0, $2000_0000, $A000_0000, CL_OTHER
+
+DAT ' ---- arm C: round(L c(i)), i = 0..3, for the 37 lengths; then the 16 directions (hashed together) ----
+magTab          long    $70000000, $67797955, $4F322A67, $2ADC4CA4, $74000000, $6B2B86CF, $52063E34, $2C642ACE
+                long    $78000000, $6EDD9449, $54DA5200, $2DEC08F9, $7C000000, $728FA1C3, $57AE65CD, $2F73E723
+                long    $7E000000, $7468A880, $59186FB4, $3037D638, $7F000000, $75552BDE, $59CD74A7, $3099CDC3
+                long    $7F800000, $75CB6D8E, $5A27F720, $30CAC988, $7FF00000, $7632E707, $5A77294B, $30F5A5D5
+                long    $7FFF0000, $7640C2B9, $5A81C495, $30FB6356, $7FFFFF00, $7641AE50, $5A8278E5, $30FBC4EB
+                long    $7FFFFFF0, $7641AF2E, $5A82798F, $30FBC547, $7FFFFFFE, $7641AF3B, $5A827999, $30FBC54D
+                long    $7FFFFFFF, $7641AF3C, $5A827999, $30FBC54D, $80000000, $7641AF3D, $5A82799A, $30FBC54D
+                long    $80000040, $7641AF78, $5A8279C7, $30FBC566, $80000100, $7641B029, $5A827A4F, $30FBC5AF
+                long    $80010000, $76429BC0, $5A832E9F, $30FC2745, $80100000, $76507773, $5A8DC9E9, $3101E4C6
+                long    $81000000, $772E329B, $5B377E8D, $315DBCD8, $82000000, $781AB5FA, $5BEC8380, $31BFB463
+                long    $84000000, $79F3BCB7, $5D568D67, $3283A378, $88000000, $7DA5CA31, $602AA134, $340B81A2
+                long    $8A8ABEC7, $7FFF0000, $61F6C6AC, $3504892A, $8A8BD2CA, $7FFFFF00, $61F789D7, $3504F2CA
+                long    $8A8BD3CE, $7FFFFFF0, $61F78A8E, $3504F32D, $8A8BD3DD, $7FFFFFFE, $61F78A99, $3504F333
+                long    $8A8BD3DE, $7FFFFFFF, $61F78A9A, $3504F334, $8A8BD3DF, $80000000, $61F78A9B, $3504F334
+                long    $90000000, $8509E524, $65D2C8CD, $371B3DF7, $A0000000, $93D21B0C, $71231800, $3D3AB6A1
+                long    $B0000000, $A29A50F4, $7C736734, $435A2F4A, $B503892A, $A73C260F, $7FFF0000, $45455F64
+                long    $B504F1CA, $A73D733C, $7FFFFF00, $4545E965, $B504F31D, $A73D7475, $7FFFFFF0, $4545E9E7
+                long    $B504F331, $A73D7488, $7FFFFFFE, $4545E9EE, $B504F333, $A73D7489, $7FFFFFFF, $4545E9EF
+                long    $B504F334, $A73D748A, $80000000, $4545E9EF
+angTab          long    $00000000, $10000000, $20000000, $30000000, $40000000, $50000000, $60000000, $70000000
+                long    $80000000, $90000000, $A0000000, $B0000000, $C0000000, $D0000000, $E0000000, $F0000000
+cosIdx          byte    0, 1, 2, 3, 4, 3, 2, 1, 0, 1, 2, 3, 4, 3, 2, 1  ' which size is |cos| of direction 0..15
+clsChar         byte    "RWZCLXO"                                       ' in CL_* order
+hexDig          byte    "0123456789ABCDEF"
+
+{ ENGINE -- reads its parameters, then for each point: the arguments x, y, a; the command; GETQX, GETQY; after
+  QMT_WAIT clocks, a poll of the empty-read flag, counted; the results to its list.  After the last point one read is
+  made with nothing pending, and polled.  Then the count and that poll, then the done flag, always the last write.
+  No pin; no debug(); no hub FIFO; one command in the solver at a time.
+}
+DAT ' ---- Engine ----
+                alignl
+                org     0
+eng             mov     e_p, ptra
+                add     e_p, #4
+                setq    #BK_PARAMS - 1
+                rdlong  e_op, e_p               ' e_op, e_n, e_arg, e_res
+                mov     e_qmt, #0
+                pollqmt                 wc      ' clear the flag
+e_lp            setq    #ARG_N - 1
+                rdlong  e_x, e_arg              ' e_x, e_y, e_a
+                add     e_arg, #ARG_N * 4
+                cmp     e_op, #OP_ROT   wz
+        if_nz   qvector e_x, e_y
+        if_z    setq    e_y                     ' y, also when it is 0 (SD:3364-3367)
+        if_z    qrotate e_x, e_a
+                getqx   e_rx
+                getqy   e_ry
+                waitx   #QMT_WAIT
+                pollqmt                 wc
+        if_c    add     e_qmt, #1               ' a read found nothing pending
+                setq    #RES_N - 1
+                wrlong  e_rx, e_res             ' e_rx, e_ry
+                add     e_res, #RES_N * 4
+                djnz    e_n, #e_lp
+                qmul    #2, #3                  ' EF-117's empty read, made on purpose
+                getqx   e_x
+                getqx   e_x
+                waitx   #QMT_WAIT
+                pollqmt                 wc
+                wrc     e_seen
+                mov     e_p, ptra
+                add     e_p, #BK_QMT * 4
+                setq    #1
+                wrlong  e_qmt, e_p              ' e_qmt, e_seen
+                wrlong  #ENGINE_DONE, ptra
+                cogid   e_p
+                cogstop e_p
+
+e_p             res     1
+e_op            res     1                       ' the parameters, in BK_* order from BK_OP
+e_n             res     1
+e_arg           res     1
+e_res           res     1
+e_x             res     1                       ' the arguments
+e_y             res     1
+e_a             res     1
+e_rx            res     1                       ' the results
+e_ry            res     1
+e_qmt           res     1                       ' the report, in BK_* order from BK_QMT
+e_seen          res     1
+                fit     $1F0
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}

@@ -1,0 +1,1545 @@
+'' =============================================================================
+''
+''   File....... test-bv-41-interrupt-return.spin2
+''   Purpose.... What INT1 does, on SILICON, when its source is still or already asserted at RETI1 or at SETINT1, and
+''               where the branch comes when CT1 passes during a WAITX: entries, IRET1 and the instructions of the
+''               interrupted code that ran before each entry.
+''   Authors.... Iron Sheep Productions, LLC
+''   E-mail..... stephen@ironsheep.biz
+''   Started.... Dec 2026
+''   Updated.... Dec 2026
+''
+'' =============================================================================
+
+{ WHY THIS TEST EXISTS
+
+  SD:2361-2367 gives an interrupt three states, says events of its level are ignored in the last two, and that "When
+  state 1 is returned to, a new interrupt event will be waited for."  It does not say whether a flag still set at
+  RETI1, or already set at SETINT1, is a new event.  SD:2354 holds a branch while the cog is in a WAITx and does not
+  say which instruction after the wait comes first.  The concern (the rows' "why"): an ISR that overruns its next
+  target either loses its beat or leaves the main code almost no time; one critical instruction after a WAITX may or
+  may not run.
+
+  WHAT IS ALREADY HELD
+    EF-155, EF-383  the CT1 flag is set again as long as CT is past the target (by less than 2^31 clocks).
+    EF-125          an ISR on the attention event that left the ATN flag set was entered once in a 1,000-pass loop.
+                    One source, one placement, no count of instructions, no later event shown to interrupt again.
+    EF-158          TRGINT1 right before WAITX #200: the branch at the wait's end, IRET1 = the instruction after it.
+    (no entry)      an event that comes while a WAITX is running: open, and what VO-J-218 asks.
+
+  REGISTERS  (each versioned in this repository)
+    VO-J-217, VO-J-218  engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md
+    G-069     engineering/ingestion/KNOWLEDGE-GAPS.md
+    EF-057, EF-112, EF-125, EF-149, EF-153, EF-154, EF-155, EF-158, EF-204, EF-280, EF-284, EF-298, EF-375, EF-383,
+    EF-422
+              engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md
+    Documents: SD = engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt; CSV = engineering/ingestion/
+              sources/p2-instructions-csv/P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv (file line n).
+
+  THE TWO SOURCES
+    CT1   event 1, a level: set whenever CT is past the target (SD:2137; EF-155, EF-383).
+    XFI   event 11, the streamer ran out of commands: not a level.  EF-149's control and EF-375's second read found
+          the flag clear after one POLLXFI with the streamer still idle.  Chosen because its clock can be set one
+          clock at a time, by the command's count, on the same path as CT1's target; an XINIT clears the flag as an
+          ADDCT1 does (SD:2181, :2136).  Its command has no pin and no DAC.
+    Rows CAL show both in this program: a POLL takes the flag; about 4,300 clocks later CT1's is set, XFI's is not.
+    The flags are read as GETBRK D WC bits 1 and 11.  CT1 is D[01] by measurement (EF-280); SD:2581-2583 lists it at
+    D[03].
+
+  THE TRIAL.  One fresh start of one cog (cog RAM), one trial, INT1 only.  All clocks are CT.  T0 is set by cog 0.
+      T0 - 100   WAITCT2, GETCT, the event armed: ADDCT1 to a target, or XINIT with a count, or nothing
+      T0         WAITCT2, GETCT, then THE ROW: 194 instructions, each ADD m_acc,#1 (a marker) unless the kind puts its
+                 own at index 12 or 13.  Index i starts at T0 + 6 + 2i, and later by the WAITX's count behind it.
+      then       1,000 DJNZs (4,000 clocks), the flags read by GETBRK, which does not clear them (EF-383)
+      then       the liveness event: both flags cleared, a new event 60 clocks ahead, 250 DJNZs (1,000 clocks)
+    THE ISR stores its first GETCT g, IRET1 and the marker count, counts the entry, and then:
+      entries 1..K    the kind's action at g + 32, then 20 NOPs, GETCT at g + 74, RETI1 at R = g + 80
+      later entries   clear the source (ADDCT1 far ahead, POLLXFI), GETCT at g + 40, RETI1 at g + 46
+      entry 8         THE FORCED WAY OUT: INT1 off, both sources cleared, RETI1.  Three more entries are met the same
+                      way with INT1 off, and the fourth jumps to the engine's end without RETI1.
+    V, the event's clock: the first clock on which a POLLxxx that starts there reads the flag.  Nominal: CT1 target
+    + 2; XINIT's start + count + 4 (the waits of EF-284 and EF-422 less a wait's own 2).  Rows CAL measure it, one
+    clock at a time, and the measured V is what the cells below are sorted by.
+
+  KINDS  (each for CT1 and for XFI unless it says CT1)
+    CAL     INT1 off, POLLxxx at index 12.  x = the POLL's start less V, -16..15.
+    NONE    INT1 on, no event.                                     8 trials   (- leg)
+    CLEAR   one event, the ISR clears the source.                  8 places of the event, one clock apart   (- leg)
+    AHEAD   (b) entries 1 to 3 each set the next event 60 or 61 clocks after their RETI1.  8 places   (+ leg)
+    LEAVE   (a) the ISR leaves the flag set.                       8 places
+    LATE    (c) entry 1 sets the next event at V = R - d, d = -24..60 (XFI: to 43, a command has at least 1 rollover);
+            d >= 0: a POLL in RETI1's place would read it.  From d = 47 the ADDCT1 itself names a target already
+            passed (G-069).
+    NAMED   (d) INT1 off, the event, SETINT1 naming the source at index 12.  x = SETINT1's start less V, -24..60.
+    TRG     INT1's source off, TRGINT1 (EF-112), WAITX #20 or #200 (EF-158); trials 4 to 7 the wait one clock longer.
+            8 trials   (+ leg)
+    WOFF    INT1 off, CT1's target y clocks after the WAITX's start, y = -16 to 16 after its end.   (- leg)
+    WON     the same with INT1 on CT1.
+
+  A CELL is one place in one run; its value (printed by place, a/b/c/d where the 4 runs differ):
+      number  CAL: the POLL's C.  NONE, CLEAR, AHEAD, WOFF: entries.  LEAVE, LATE: n, the markers run between RETI1
+              and the next entry.  NAMED: n, the markers between SETINT1 and the entry.  TRG, WON: p, IRET1 less the
+              WAITX's index: 0 or less, the ISR ran before the wait; 1, the first instruction after it is next; 2,
+              one instruction after the wait ran first.
+      W  no such entry to the end of the window, the flag set there, and the liveness event then interrupted once
+      ?  no such entry, and the flag not set      L  the entry came after the row, in the DJNZs or at the GETCT
+      M  another number of entries, or (LEAVE) n not equal at all 8 entries
+      T  an entry's clock, marker count or ISR length is not what its IRET1 gives at 2 clocks an instruction, 4 a
+         branch, 2 + W the WAITX, or (WAITX rows) the row's length is not 390 + W
+      D  the liveness event did not interrupt once    !  the flag set at the end where the ISR had cleared it
+      X  the trial was off its place, or a flag was set at its start     H  the engine did not report    -  not run
+
+  POSSIBLE OUTCOMES AND WHAT EACH MEANS
+    VO-J-217, per source: (a) over all LEAVE cells; (c) over d >= 0; (d) over x >= 0 (0 as measured by CAL)
+      WAITS              every cell W: the asserted flag gives no entry; a new event does.
+      CLEARED            every cell ?: no such entry, and the flag is clear at the window's end though no POLL, ADDCT1
+                         or XINIT ran after its event.  A new event does interrupt.  For (a): the interrupt cleared
+                         it, at its branch or at RETI1, not told apart.  For (c) and (d): what cleared it (in (d)
+                         perhaps SETINT1), or whether it was set at all, is not shown.
+      REENTERS after n   every cell a number; n, or lo..hi with the map.  For (a) also equal between all 8 entries.
+                         For (d) it is the first entry.
+      OTHER              a mixture, or another letter: the map, the counts and the first raw line of each letter.
+      (c) is d >= 0 up to 44, and for CT1 a second reading: d = 47..60, the target already passed when the ADDCT1
+      ran (45 and 46 fall in the ADDCT1's own clocks and are in the map only).
+    VO-J-218, per wait: over the cells whose V falls after the WAITX's start and whose target + 4 is not after its
+      end: y = -1 to W - 2, that is -1..18 for #20 and -1..198 for #200.  All other places are in the map.
+      At y = -3 and -2 the event is there by the WAITX's start: V is one clock before it, or on it.  A TRGINT1 that
+      starts at y = -2 gives the same branch (EF-153, EF-154, EF-204), so those places repeat the TRG leg.  At
+      y = W - 1 the branch falls due one clock behind the wait's end (EF-154: the first boundary 4 clocks or more
+      after the target), so p = 2 there says nothing about the wait.
+      AT-END     p = 1 in every cell          ONE-LATER  p = 2 in every cell
+      OTHER      a mixture (then the map says which clocks give which) or another value
+    NO VERDICT   a leg or control the reading rests on failed, a cell X or -, or an engine silent (H, said as such).
+    LOG TAIL LOST  the line "--- end of report: N lines above ---" is missing or cut short, or N differs from the
+                 report lines above it (from the "=== BV-41" line on): no line of this report is trusted; run again.
+
+  LEGS (Stephen, 2026-12-02: every bench test has a positive and a negative leg)
+    VO-J-217  + AHEAD: 4 entries for 4 events, CT1's 8 or 9 clocks after each target (EF-154).
+              - NONE: 0 entries.   - CLEAR: 1 entry, so a second one in (a) follows from the flag left set.
+              LATE at d <= -6 and NAMED at x <= -6, an event still to come, must interrupt: (c) and (d) can see one.
+    VO-J-218  + TRG: p = 1, the branch at the wait's end + 4 (EF-158).
+              - WOFF: 0 entries, the flag set at the end, and the row's length = 390 + W: the WAITX took 2 + W.
+  CONTROLS    in every trial: the arming stamp is T0 - 96, the row's T0 + 4; both flags clear before arming; the
+              liveness event interrupts exactly once; each entry's clock, count and ISR length agree with its IRET1.
+              WON and WOFF: the whole row's length less the ISR's own time is 390 + W, so the wait was not cut short.
+              CAL: all 128 cells read, one knee, the same in every run.  (c) and (d), which count from it, also need
+              it within 3 clocks of the nominal V.
+              CAL, CT1: the flag is set at the window's end in every cell: a level.
+              CAL, XFI: a flag the POLL took is not set again at any x more than 3 clocks past the knee, and one it
+              did not take is set at every x more than 3 clocks before it.  Nearer the knee no source says what a POLL
+              does on the clocks the event sets the flag, so those cells are printed and not judged.
+                 a chip that sets XFI once      64 read 1; 0 set again, or 4 a place up to knee + 3    held
+                 a chip on which XFI is a level 64 read 1; 64 set again, the greatest x 15             FAILED
+  TWINS       the sweeps move the event one clock a place, the instructions unmoved: CAL's knee is the clock the
+              POLL's reading changes on.  The wait's length: twin, TRG's trials 4 to 7 (the entry and the row's end
+              must be one clock later); release twin, WOFF's next place (the target one clock later, the row's length
+              the same).
+  NOT EXCLUDED
+    a second entry later than the window (over 4,000 clocks behind RETI1).  For CT1 the flag's next rise after CT
+    comes round is 2^32 clocks away and is not waited for.  INT2 and INT3; other sources; an ISR or main code in LUT
+    or hub; RESI1; main instructions other than ADD, DJNZ and WAITX at the entry; a second event with the flag of the
+    first still set (an XINIT or ADDCT1 clears it); a flag set more than 60 clocks before SETINT1; WAITX of other
+    lengths, other WAITxxx.
+
+  GATE BASIS AND GOOD-CHIP VALUES  (a value no source states is printed, never gated)
+    gate                        rests on                                     a chip as its sources say reads
+    stamps T0 - 96, T0 + 4      EF-284 (+ 4), CSV:284                        every trial
+    flags clear before arming   SD:2136, :2181; EF-280, EF-149               bits 1 and 11 zero
+    instruction, branch clocks  CSV:34, :181, :188, :290; EF-153             T in no cell
+    CAL one knee, all read      the program itself                           128 cells, knee at x = 0
+    knee near V, (c), (d) only  EF-284, EF-422; within 3 (design window)     V = target + 2; start + count + 4
+    CT1 a level                 SD:2137, EF-383                              set at the end in 128 cells
+    XFI not a level             EF-149, EF-375; 3 at the knee (design)       clear at x = 4..15, set at x = -16..-4
+    NONE 0, CLEAR 1, AHEAD 4    SD:2363-2367; for XFI, SD:2287               0, 1, 4
+    AHEAD, CLEAR latency, CT1   EF-154                                       8..9 (XFI's is printed)
+    TRG p = 1                   EF-158                                       1
+    WOFF 0, length 390 + W      SD:2276 (source off); CSV:290                0; 410 and 590
+    classes                     no source: open                              (the rows ask this)
+
+  COVERAGE  20 rows, 1,047 places, 4 runs (cogs 1, 2, 3, 6; T0 mod 8 = 0, 3, 6, 5; LATE's first event one clock later
+    in runs 2 and 4) = 4,188 trials.  Every leg, control and class: all cells of all 4 runs.
+
+  ARM TABLE  (where each leg, control and class is judged in this file)
+    row       + leg line        - leg line        controls line              classes line
+    VO-J-217  1139, 1141-1145   1135, 1136        1117, 1118, 1130, 1133     851-857, 863 (verdicts 1150-1155)
+    VO-J-218  1192              1194              580 (every trial)          859, 863 (verdict 1196-1212)
+    a cell's value 646, an entry's times 580; the engine 1370, its row 1406, its ISR 1432
+
+  RIG  (BARE BOARD, NO WIRE, NO PIN USED)
+    One cog at a time beside cog 0, in cog RAM; no pin, no smart pin, no lock (a -d build holds lock 15, EF-298), no
+    hub FIFO; the streamer runs an immediate mode with no pin and no DAC.  The done flag is the engine's last write.
+    Before each start cog 0 waits up to 1 ms for that cog to be stopped, and starts none that is not.  A silent engine
+    is stopped after 5 ms and its cell reads H; after 3 in one run of a row the rest of that run is left out.  The
+    engine has no debug().
+
+  DEBUGGER (EF-057)
+    DEBUG_COGS = %0000_0001.  Every printed line is built in a hub buffer and sent by the ONE debug() record in
+    ln_out().  Compile with pnut-ts -d.
+
+  HOW TO RUN
+    1. USB serial connected (DEBUG on P62/P63).  Compile: pnut-ts -d test-bv-41-interrupt-return.spin2
+    2. Load to RAM with DEBUG (the campaign's bench runner, pnut-term-ts -r, naming the PropPlug).
+    3. Expected run time: about 2 to 6 s (4,188 trials of about 0.1 ms, and cog 0's reading of each, estimated, not
+       measured), about 110 to 170 lines.  Every engine silent: about 1.5 s in all.  The program ends by printing its
+       last VERDICT line, then "--- end of report: N lines above ---", then after 100 ms "=== END ===" as its last
+       line; it then idles.  Hang limit 60 s.
+    4. Clock: _clkfreq = 200_000_000 from the board's 20 MHz crystal; the program prints it.  All results are clocks.
+    5. Pins: none.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq        = 200_000_000
+  DEBUG_COGS      = %0000_0001          ' the debugger in cog 0 only
+
+  RUNS            = 4
+  PHASES          = 8
+  ENGINE_DONE     = 1
+  ENG_WAIT_US     = 5_000               ' cog 0 waits this long for a done flag (a trial is about 0.1 ms)
+  POLL_US         = 10
+  FREE_WAIT_US    = 1000
+  HANG_MAX        = 3                   ' silent engines in one run of a row before the rest is left out
+  END_WAIT_MS     = 100                 ' pause before the last line
+
+CON ' ---- The Trial, in clocks ----
+  LEAD            = 12_000              ' T0 is 60 us after cog 0 computes it: the engine is waiting by then
+  ARM_AT          = 100                 ' the event is armed at T0 - 100
+  STAMP           = 4                   ' the GETCT after a WAITCT2 reads its target + 4 (EF-284)
+  ROW_AT          = 6                   ' index 0 starts at T0 + 6
+  NR              = 194                 ' instructions in the row
+  IX_A            = 12                  ' the two indexes a kind may fill
+  IX_B            = 13
+  P_AT            = ROW_AT + 2 * IX_A   ' index 12 starts at T0 + 30
+  W_AT            = ROW_AT + 2 * IX_B   ' index 13, the WAITX, at T0 + 32
+  EV_AT           = 18                  ' the first event's V in the rows that hold it early in the row
+  V_CT            = 2                   ' CT1: V less the target
+  V_XF            = 4                   ' XFI: V less the XINIT's start and its count
+  XI_AT           = STAMP + 2 - ARM_AT  ' the arming XINIT's start less T0
+  TAIL_N          = 1000                ' DJNZs behind the row
+  LIVE_IN         = 60                  ' the liveness event: CT1 target or streamer count
+  LIVE_N          = 250                 ' DJNZs after it
+  FAR             = $4000_0000          ' a CT1 target that does not come
+
+CON ' ---- The ISR, in clocks from its first GETCT g ----
+  NE              = 8                   ' entries before the forced way out
+  NX              = 4                   ' entries past it before the engine ends without RETI1
+  IS_ACT          = 32                  ' the action starts
+  IS_Z            = 74                  ' the last GETCT, action path
+  IS_ZC           = 40                  ' the last GETCT, clearing path
+  Z_RET           = 6                   ' last GETCT to RETI1's start
+  BR              = 4                   ' the branch, and RETI1 (CSV:181, :188; EF-153)
+  R_AT            = IS_Z + Z_RET        ' RETI1's start, action path
+
+CON ' ---- Kinds, Rows, Engine Block, Record ----
+  #0, K_CAL, K_NONE, K_CLEAR, K_AHEAD, K_LEAVE, K_LATE, K_NAMED, K_TRG, K_WOFF, K_WON, KINDS
+  ROWS            = KINDS * 2           ' row = kind * 2 + (0 CT1, 1 XFI; or 0 WAITX #20, 1 WAITX #200)
+  D_LO            = -24                 ' LATE d, NAMED x: least place
+  D_HI            = 60
+  D_HI_XF         = R_AT - IS_ACT - V_XF - 1    ' 43: the next command then has one rollover
+  D_PAST          = 47                  ' from here the ADDCT1 names a target already passed
+  D_EARLY         = -6                  ' up to here the event is still to come, with this much room
+  CAL_LO          = -16
+  CAL_N           = 32
+  W_LO            = -16                 ' WAITX rows: least target less the WAITX's start
+  W_MORE          = 16                  ' and past its end
+  W_IN            = 1 - V_CT            ' the VO-J-218 reading: y from here, V one clock after the WAITX's start,
+  W_OUT           = 2 - BR              ' to the WAITX's count - 2, target + 4 at its end
+  NEXT_IN         = 60                  ' AHEAD: the next event after RETI1
+  EVEN_N          = 8                   ' places of the other kinds
+  MAXP            = 235
+  KNEE_MAX        = 3                   ' clocks: the knee from its nominal place; a cell that counts as at the knee
+  LAT_LO          = 8                  ' EF-154
+  LAT_HI          = 9
+  SRC_CT          = 1                   ' interrupt sources and event bits: CT1 (SD:2277; GETBRK bit 1, EF-280)
+  SRC_XF          = 11                  ' streamer finished (SD:2287, :2573)
+  FL_BOTH         = 1 << SRC_CT | 1 << SRC_XF
+  X_MODE          = $4000_0000          ' %0100, no DAC, no pin (SD:1327)
+  M20             = $F_FFFF
+  ' engine block (PTRA); BK_DONE is written last
+  #0, BK_DONE, VK_OUT, VK_TA, VK_T0, VK_T1, VK_C1, VK_SRC0, VK_SRC, VK_RON, VK_K, VK_D, VK_C2, VK_W, {
+}     VK_SARM, VK_SPRE, VK_SWT, VK_SACT, VK_SEVB, VK_LONGS
+  ' the record: stamps at arming, at the row, after it; flags before arming and at the window's end; markers; entries
+  ' in the window (-1: it was not reached), entries in all, entries past the limit; the POLL's C; then four tables
+  #0, R_A, R_S, R_E, R_EV0, R_EV, R_ACC, R_NA, R_N, R_X, R_F, RT_G
+  RT_N            = NE + 2              ' entries a table holds
+  RT_A            = RT_G + RT_N
+  RT_R            = RT_A + RT_N
+  RT_Z            = RT_R + RT_N
+  REC_N           = RT_Z + RT_N
+  REC_TA          = REC_N               ' added by cog 0 to its copies: T0 - 100, T0, run, place
+  REC_T0          = REC_N + 1
+  REC_RUN         = REC_N + 2
+  REC_PL          = REC_N + 3
+  REC_ALL         = REC_N + 4
+  ' instruction words of the slots, in the order of v_ins
+  #0, IN_NOP, IN_ADD, IN_A1CT, IN_A1XF, IN_PCT, IN_PXF, IN_RCL, IN_SINT, IN_TRG, IN_WX, IN_ACT, IN_AXF, IN_BCT, IN_BXF
+
+CON ' ---- Cell Values, Classes ----
+  #0, CV_NONE, CV_WAITS, CV_NOFL, CV_TAIL, CV_MANY, CV_TIME, CV_DEAD, CV_FLAG, CV_BAD, CV_HANG
+  CV_NUM          = 12                  ' from here on a number
+  CV_BASE         = 30                  ' the number 0
+  SLOTS           = 3                   ' readings kept per row
+  #0, CL_WAITS, CL_CLEARED, CL_NUM, CL_OTHER, CL_LOST, CL_HUNG
+
+CON ' ---- Report Parameters ----
+  LINE_MAX        = 400
+  LINE_WRAP       = 300                 ' a map goes on to a new line from here
+  DEC_TOP         = 1_000_000_000
+  DEC_DIGITS      = 10
+  DEC_BASE        = 10
+
+VAR ' ---- Rig State ----
+  long  vk[VK_LONGS]
+  long  rec[REC_ALL]
+  long  smpRec[REC_ALL]                 ' one record of the row, always printed
+  long  smpSet
+  long  letRec[CV_HANG * REC_ALL]       ' the row's first record of each letter, by CV_* (H leaves no record)
+  long  letSet[CV_HANG]
+  long  evRel                           ' this trial's first event: V less T0
+  long  rsCl[ROWS * SLOTS]              ' a row's readings: class, least, greatest number; cells W, ?, number, other
+  long  rsLo[ROWS * SLOTS]
+  long  rsHi[ROWS * SLOTS]
+  long  rsW[ROWS * SLOTS]
+  long  rsF[ROWS * SLOTS]
+  long  rsN[ROWS * SLOTS]
+  long  rsO[ROWS * SLOTS]
+  long  latLo[ROWS], latHi[ROWS]        ' first GETCT of the ISR less the event's target (XFI: less V - 2)
+  long  kneeLo[2], kneeHi[2]            ' CAL: least x read 1; greatest x read 0, + 1
+  long  lvTook[2], lvAgain[2]           ' CAL: POLLs that read 1; of those, flag set again at the window's end
+  long  lvMiss[2], lvCame[2]            ' CAL: POLLs that read 0; of those, flag set at the window's end
+  long  lvAgHi[2]                       ' CAL: greatest x that read 1 and whose flag was set again
+  long  lvGoLo[2]                       ' CAL: least x that read 0 and whose flag was not set at the window's end
+  byte  map[RUNS * MAXP]                ' one row's cells: run, place
+  byte  lineBuf[LINE_MAX + 1]
+  long  linePos
+  long  lineCount                       ' report lines sent so far (the closing line states it)
+
+PUB main() | row
+'' Run every row, judge the legs and controls, print the verdicts, end.
+''
+
+' Local Variables:
+' @local row - the row
+
+  linePos := 0
+  lineCount := 0
+  ln_s(string("=== BV-41 interrupt-return: VO-J-217 an INT1 source still or already asserted; VO-J-218 CT1 during "))
+  say(string("WAITX; + and - legs ==="))
+  ln_kd(string("bare board, NO pin used, NO wire; clkfreq "), clkfreq)
+  ln_out()
+  print_predictions()
+  repeat row from 0 to ROWS - 1
+    do_row(row)
+  arm_217()
+  arm_218()
+  finish()
+
+PRI finish()
+' The one end path.  The runner keys on the "=== END ===" line, the last line the program prints: a closing line
+' with the count of report lines before it, a pause, then the marker.
+'
+
+  ln_s(string("--- end of report: "))
+  ln_u(lineCount)
+  say(string(" lines above ---"))
+  waitms(END_WAIT_MS)
+  say(string("=== END ==="))
+  repeat
+
+PRI wait_done(pFlag) : bOk | stepIdx
+' Wait for a done flag.
+'
+' @param pFlag - its hub address
+' @returns bOk - it was seen within ENG_WAIT_US
+
+' Local Variables:
+' @local stepIdx - poll step
+
+  repeat stepIdx from 0 to ENG_WAIT_US / POLL_US
+    if long[pFlag] == ENGINE_DONE
+      return TRUE
+    waitus(POLL_US)
+  bOk := FALSE
+
+PRI wait_free(cogN) : bOk | stepIdx
+' Wait for a cog to be stopped.
+'
+' @param cogN - the cog
+' @returns bOk - it is, within FREE_WAIT_US
+
+' Local Variables:
+' @local stepIdx - poll step
+
+  repeat stepIdx from 0 to FREE_WAIT_US / POLL_US
+    if not cogchk(cogN)
+      return TRUE
+    waitus(POLL_US)
+  bOk := FALSE
+
+' ---------------------------------------------------------------- rows
+
+PRI is_wx(row) : bYes
+' @param row - the row
+' @returns bYes - a WAITX row (CT1 only; its low bit is the wait)
+
+  bYes := row >> 1 >= K_TRG
+
+PRI is_xf(row) : bYes
+' @param row - the row
+' @returns bYes - its source is XFI
+
+  bYes := row >> 1 < K_TRG and row & 1
+
+PRI wx_of(row) : n
+' @param row - the row
+' @returns n - its WAITX's count, 0 for a row with none
+
+  n := 0
+  if is_wx(row)
+    n := row & 1 ? 200 : 20
+
+PRI pl_lo(row) : lo
+' @param row - the row
+' @returns lo - what its place 0 stands for
+
+  lo := lookupz(row >> 1: CAL_LO, 0, 0, 0, 0, D_LO, D_LO, 0, W_LO, W_LO)
+
+PRI pl_n(row) : n
+' @param row - the row
+' @returns n - its places
+
+  case row >> 1
+    K_CAL:
+      n := CAL_N
+    K_LATE:
+      n := (is_xf(row) ? D_HI_XF : D_HI) - D_LO + 1
+    K_NAMED:
+      n := D_HI - D_LO + 1
+    K_WOFF, K_WON:
+      n := wx_of(row) + 2 + W_MORE - W_LO + 1
+    other:
+      n := EVEN_N
+
+PRI kd_name(row) : pName
+' @param row - the row
+' @returns pName - its kind
+
+  pName := lookupz(row >> 1: string("CAL   INT1 off, POLL swept; C by x = POLL's start less V"), {
+}   string("NONE  - leg, no event; entries by trial"), {
+}   string("CLEAR - leg, one event, the ISR clears its source; entries by the event's place"), {
+}   string("AHEAD + leg (b), three ISRs set the next event ahead; entries by the first event's place"), {
+}   string("LEAVE (a) the ISR leaves the flag set; n by the event's place"), {
+}   string("LATE  (c) the ISR's next event d clocks before RETI1; n by d"), {
+}   string("NAMED (d) SETINT1 names the source x clocks after its event; n by x"), {
+}   string("TRG   + leg, TRGINT1 then the WAITX; p by trial"), {
+}   string("WOFF  - leg, INT1 off; entries by y = target less the WAITX's start"), {
+}   string("WON   INT1 on CT1; p by y = target less the WAITX's start"))
+
+PRI ln_src(row)
+' Append a row's source, or its wait.
+'
+' @param row - the row
+
+  if is_wx(row)
+    ln_kd(string("WAITX #"), wx_of(row))
+  else
+    ln_s(is_xf(row) ? string("XFI") : string("CT1"))
+
+' ---------------------------------------------------------------- one trial
+
+PRI ins(idx) : word32
+' @param idx - IN_*
+' @returns word32 - the instruction word of that slot content
+
+  word32 := long[@v_ins][idx]
+
+PRI set_trial(row, pl, runIdx) | kind, bXf, bEvent, x
+' Fill the engine block for one trial, all but the clocks that hang on T0.
+'
+' @param row - the row
+' @param pl - the place
+' @param runIdx - the run
+
+' Local Variables:
+' @local kind - K_*
+' @local bXf - the source is XFI
+' @local bEvent - an event is armed
+' @local x - what the place stands for
+
+  kind := row >> 1
+  bXf := is_xf(row)
+  x := pl_lo(row) + pl
+  bEvent := TRUE
+  evRel := EV_AT + x                                    ' the kinds with 8 places
+  longfill(@vk, 0, VK_LONGS)
+  vk[VK_OUT] := @rec
+  vk[VK_SRC] := bXf ? SRC_XF : SRC_CT
+  vk[VK_SRC0] := vk[VK_SRC]
+  vk[VK_SPRE] := ins(IN_ADD)
+  vk[VK_SWT] := ins(IN_ADD)
+  vk[VK_SACT] := ins(IN_NOP)
+  vk[VK_SEVB] := ins(bXf ? IN_BXF : IN_BCT)
+  case kind
+    K_CAL:
+      vk[VK_SRC0] := 0
+      vk[VK_RON] := 1
+      vk[VK_SPRE] := ins(bXf ? IN_PXF : IN_PCT)
+      vk[VK_SWT] := ins(IN_RCL)
+      evRel := P_AT - x
+    K_NONE:
+      bEvent := FALSE
+    K_AHEAD:
+      vk[VK_K] := 3
+      set_next(bXf, -NEXT_IN - (pl & 1))
+    K_LEAVE:
+      vk[VK_K] := NE
+    K_LATE:
+      vk[VK_K] := 1
+      set_next(bXf, x)
+      evRel := EV_AT + (runIdx & 1)
+    K_NAMED:
+      vk[VK_SRC0] := 0
+      vk[VK_SPRE] := ins(IN_SINT)
+      evRel := P_AT - x
+    K_TRG, K_WOFF, K_WON:
+      vk[VK_W] := wx_of(row)
+      if kind == K_TRG and pl >= EVEN_N / 2             ' the twin: the wait one clock longer
+        vk[VK_W]++
+      vk[VK_SWT] := ins(IN_WX)
+      vk[VK_SPRE] := ins(kind == K_TRG ? IN_TRG : IN_NOP)
+      if kind <> K_WON
+        vk[VK_SRC0] := 0
+        vk[VK_RON] := 1
+      if kind == K_TRG
+        bEvent := FALSE
+      else
+        evRel := W_AT + x + V_CT
+  if bEvent
+    vk[VK_SARM] := ins(bXf ? IN_A1XF : IN_A1CT)
+  if bXf
+    vk[VK_C1] := X_MODE | (evRel - XI_AT - V_XF)        ' V = the XINIT's start + count + 4
+
+PRI set_next(bXf, d)
+' The ISR's own next event, d clocks before its RETI1.
+'
+' @param bXf - by XINIT, else by ADDCT1
+' @param d - RETI1's start less the event's V
+
+  vk[VK_SACT] := ins(bXf ? IN_AXF : IN_ACT)
+  vk[VK_D] := R_AT - d - V_CT                           ' the target, less the ISR's first GETCT
+  if bXf
+    vk[VK_C2] := X_MODE | (R_AT - d - IS_ACT - V_XF)
+
+PRI run_one(row, pl, runIdx) : bOk | cogN, t0
+' One trial in one fresh cog.
+'
+' @param row - the row
+' @param pl - the place
+' @param runIdx - the run
+' @returns bOk - the engine reported
+
+' Local Variables:
+' @local cogN - the run's cog
+' @local t0 - T0
+
+  cogN := runCog[runIdx]
+  if wait_free(cogN) == FALSE
+    return FALSE
+  set_trial(row, pl, runIdx)
+  t0 := (getct() + LEAD) & !(PHASES - 1) + runPhase[runIdx]
+  vk[VK_TA] := t0 - ARM_AT
+  vk[VK_T0] := t0
+  vk[VK_T1] := t0 + evRel - V_CT
+  coginit(cogN, @eng, @vk)
+  bOk := wait_done(@vk)
+  if bOk == FALSE
+    cogstop(cogN)
+  rec[REC_TA] := vk[VK_TA]
+  rec[REC_T0] := t0
+  rec[REC_RUN] := runIdx
+  rec[REC_PL] := pl
+
+' ---------------------------------------------------------------- one trial's cell
+
+PRI cnt_at(row, idx) : n
+' @param row - the row
+' @param idx - an index of its instruction row
+' @returns n - the markers in front of that index
+
+  n := idx
+  if row >> 1 >= K_NAMED and idx > IX_A                 ' index 12 is no marker
+    n--
+  if is_wx(row) and idx > IX_B                          ' nor is index 13
+    n--
+
+PRI idx_of(k) : idx
+' @param k - entry, from 0
+' @returns idx - its IRET1 as an index of the row
+
+  idx := (rec[RT_R + k] & M20) - ((@m_row - @eng) >> 2)
+
+PRI times_ok(row) : bOk | na, k, idx, prev, at, extra
+' Every entry's clock, marker count and ISR length are what its IRET1 gives.  In the WAITX rows also the row's length.
+'
+' @param row - the row
+' @returns bOk - they are; an entry behind the row ends the check
+
+' Local Variables:
+' @local na - entries in the window
+' @local k - entry
+' @local idx, prev - its index, the one before it
+' @local at - where that instruction would have started
+' @local extra - clocks the ISR took out of the row
+
+  na := rec[R_NA]
+  prev := 0
+  extra := 0
+  if na > 0
+    repeat k from 0 to na - 1
+      idx := idx_of(k)
+      if idx >= NR
+        return TRUE
+      if idx < prev
+        return FALSE
+      if rec[RT_A + k] <> cnt_at(row, idx)
+        return FALSE
+      if k == 0
+        at := rec[REC_T0] + ROW_AT + 2 * idx
+        if idx > IX_B
+          at += vk[VK_W]                                ' 0 in the rows with no WAITX
+      else
+        at := rec[RT_Z + k - 1] + Z_RET + BR + 2 * (idx - prev)
+      if rec[RT_G + k] <> at + BR
+        return FALSE
+      if k < NE - 1                                     ' the limit's entry keeps no last GETCT
+        if rec[RT_Z + k] - rec[RT_G + k] <> (k < vk[VK_K] ? IS_Z : IS_ZC)
+          return FALSE
+        extra := rec[RT_Z + k] - rec[RT_G + k] + Z_RET + 2 * BR
+      prev := idx
+  bOk := TRUE
+  if is_wx(row) and na <= 1
+    bOk := rec[R_E] - rec[R_S] == 2 + 2 * NR + vk[VK_W] + extra
+
+PRI gap_of(k) : v
+' @param k - entry, from 1
+' @returns v - the cell value of the markers between the entry before it and this one
+
+  if idx_of(k) >= NR
+    v := CV_TAIL
+  else
+    v := CV_BASE + rec[RT_A + k] - rec[RT_A + k - 1]
+
+PRI no_entry(bFlag) : v
+' @param bFlag - the source's flag was set at the window's end
+' @returns v - the cell value of an entry that did not come
+
+  v := bFlag ? CV_WAITS : CV_NOFL
+
+PRI keep_lat(row, lat)
+' Track the least and greatest latency of a row.
+'
+' @param row - the row
+' @param lat - an ISR's first GETCT less its event's target
+
+  latLo[row] <#= lat
+  latHi[row] #>= lat
+
+PRI cell_of(row) : v | kind, na, bFlag, k, s, x
+' The value of the trial just run.
+'
+' @param row - the row
+' @returns v - CV_*
+
+' Local Variables:
+' @local kind - K_*
+' @local na - entries in the window
+' @local bFlag - the source's flag at the window's end
+' @local k - entry
+' @local s - 0 CT1, 1 XFI
+' @local x - CAL: the POLL's start less V
+
+  if rec[R_A] <> rec[REC_TA] + STAMP or rec[R_S] <> rec[REC_T0] + STAMP or (rec[R_EV0] & FL_BOTH) <> 0
+    return CV_BAD
+  na := rec[R_NA]
+  if na < 0 or na > NE or rec[R_X] <> 0
+    return CV_MANY
+  if times_ok(row) == FALSE
+    return CV_TIME
+  if rec[R_N] - na <> 1
+    return CV_DEAD
+  kind := row >> 1
+  bFlag := (rec[R_EV] >> vk[VK_SRC]) & 1 == 1
+  if na > 0 and kind >= K_CLEAR and kind <= K_LATE
+    keep_lat(row, rec[RT_G] - rec[REC_T0] - evRel + V_CT)
+  case kind
+    K_CAL:
+      s := row & 1
+      if na <> 0
+        return CV_MANY
+      x := CAL_LO + rec[REC_PL]
+      if rec[R_F] & 1
+        lvTook[s]++
+        if bFlag
+          lvAgain[s]++
+          lvAgHi[s] #>= x
+      else
+        lvMiss[s]++
+        if bFlag
+          lvCame[s]++
+        else
+          lvGoLo[s] <#= x
+      v := CV_BASE + (rec[R_F] & 1)
+    K_NONE, K_CLEAR, K_AHEAD:
+      v := bFlag ? CV_FLAG : CV_BASE + na
+      if kind == K_AHEAD and na > 1
+        repeat k from 1 to na - 1
+          keep_lat(row, rec[RT_G + k] - rec[RT_G + k - 1] - vk[VK_D])
+    K_LEAVE:
+      if na == 1
+        v := no_entry(bFlag)
+      elseif na == NE
+        v := gap_of(1)
+        repeat k from 2 to NE - 1
+          if gap_of(k) <> v
+            v := CV_MANY
+      else
+        v := CV_MANY
+    K_LATE:
+      if na == 1
+        v := no_entry(bFlag)
+      elseif na == 2
+        v := gap_of(1)
+      else
+        v := CV_MANY
+    K_WOFF:
+      v := na == 0 and bFlag == FALSE ? CV_NOFL : CV_BASE + na
+    other:                                              ' NAMED, TRG, WON: one entry
+      if na == 0
+        v := no_entry(bFlag)
+      elseif na > 1
+        v := CV_MANY
+      elseif idx_of(0) >= NR
+        v := CV_TAIL
+      elseif kind == K_NAMED
+        v := CV_BASE + rec[RT_A] - IX_A
+      else
+        v := CV_BASE + idx_of(0) - IX_B
+
+' ---------------------------------------------------------------- one row
+
+PRI do_row(row) | runIdx, pl, nHang, v
+' Run a row's places in 4 runs, print it, keep its readings.
+'
+' @param row - the row
+
+' Local Variables:
+' @local runIdx - run
+' @local pl - place
+' @local nHang - silent engines in this run
+' @local v - the cell; then a letter
+
+  bytefill(@map, CV_NONE, RUNS * MAXP)
+  smpSet := FALSE
+  longfill(@letSet, FALSE, CV_HANG)
+  latLo[row] := POSX
+  latHi[row] := NEGX
+  if row >> 1 == K_CAL
+    lvAgHi[row & 1] := NEGX
+    lvGoLo[row & 1] := POSX
+  repeat runIdx from 0 to RUNS - 1
+    nHang := 0
+    repeat pl from 0 to pl_n(row) - 1
+      if run_one(row, pl, runIdx)
+        v := cell_of(row)
+        if smpSet == FALSE and pl == smp_place(row)
+          longmove(@smpRec, @rec, REC_ALL)
+          smpSet := TRUE
+        if v < CV_HANG
+          if letSet[v] == FALSE
+            longmove(@letRec[v * REC_ALL], @rec, REC_ALL)
+            letSet[v] := TRUE
+      else
+        v := CV_HANG
+        nHang++
+      map[runIdx * MAXP + pl] := v
+      if nHang == HANG_MAX
+        quit
+  if row >> 1 == K_CAL
+    find_knee(row)
+  readings(row)
+  ln_s(string("  "))
+  ln_src(row)
+  ln_s(string(" "))
+  ln_s(kd_name(row))
+  if latLo[row] <> POSX
+    ln_s(string(" ; ISR's first GETCT less the event's V - 2: "))
+    ln_range(latLo[row], latHi[row])
+  ln_out()
+  line_map(row)
+  if smpSet
+    line_raw(row, @smpRec, string("      raw, one trial: "))
+  repeat v from CV_WAITS to CV_HANG - 1
+    if letSet[v]
+      ln_s(string("      raw, the first cell "))
+      ln_v(v)
+      line_raw(row, @letRec[v * REC_ALL], string(": "))
+
+PRI smp_place(row) : pl
+' @param row - the row
+' @returns pl - the place whose record is always printed: d or x = 20, or a target in the middle of the wait
+
+  case row >> 1
+    K_LATE, K_NAMED:
+      pl := 20 - D_LO
+    K_WOFF, K_WON:
+      pl := wx_of(row) / 2 - W_LO
+    other:
+      pl := 0
+
+PRI find_knee(row) | s, runIdx, pl, v
+' CAL: the least x whose POLL read the flag, and one past the greatest whose POLL did not.
+'
+' @param row - the row
+
+' Local Variables:
+' @local s - 0 CT1, 1 XFI
+' @local runIdx, pl - the cell
+' @local v - its value
+
+  s := row & 1
+  kneeLo[s] := POSX
+  kneeHi[s] := NEGX
+  repeat runIdx from 0 to RUNS - 1
+    repeat pl from 0 to CAL_N - 1
+      v := map[runIdx * MAXP + pl]
+      if v == CV_BASE + 1
+        kneeLo[s] <#= pl + CAL_LO
+      elseif v == CV_BASE
+        kneeHi[s] #>= pl + CAL_LO + 1
+
+PRI cal_all(s) : bOk
+' @param s - 0 CT1, 1 XFI
+' @returns bOk - the POLL was read in every CAL cell of every run
+
+  bOk := lvTook[s] + lvMiss[s] == RUNS * CAL_N
+
+PRI knee_one(s) : bOk
+' @param s - 0 CT1, 1 XFI
+' @returns bOk - every CAL cell read, one knee in all runs, and on each side of it a place more than KNEE_MAX away
+
+  bOk := cal_all(s) and kneeLo[s] == kneeHi[s]
+  bOk := bOk and kneeLo[s] - KNEE_MAX > CAL_LO and kneeLo[s] + KNEE_MAX < CAL_LO + CAL_N - 1
+
+PRI knee_near(s) : bOk
+' @param s - 0 CT1, 1 XFI
+' @returns bOk - that knee is near its nominal place: it can serve as the zero of d and x
+
+  bOk := knee_one(s) and kneeLo[s] >= -KNEE_MAX and kneeLo[s] <= KNEE_MAX
+
+PRI readings(row) | kind, zero
+' Class the cells each reading rests on.
+'
+' @param row - the row
+
+' Local Variables:
+' @local kind - K_*
+' @local zero - the d or x at which the flag can first be read, by CAL
+
+  kind := row >> 1
+  zero := knee_near(row & 1) ? kneeLo[row & 1] : 0
+  case kind
+    K_LATE:
+      cls_rng(row, zero, is_xf(row) ? D_HI_XF : D_PAST - 3, 0)      ' 45 and 46 are the ADDCT1's own clocks
+      if not is_xf(row)
+        cls_rng(row, D_PAST, D_HI, 1)
+      cls_rng(row, D_LO, D_EARLY, 2)
+    K_NAMED:
+      cls_rng(row, zero, D_HI, 0)
+      cls_rng(row, D_LO, D_EARLY, 2)
+    K_WON:
+      cls_rng(row, W_IN, wx_of(row) + W_OUT, 0)
+    other:
+      cls_rng(row, pl_lo(row), pl_lo(row) + pl_n(row) - 1, 0)
+
+PRI cls_rng(row, lo, hi, slot) | runIdx, pl, v, k, nLost, nHang, nKind
+' Class one range of a row's places over all runs.
+'
+' @param row - the row
+' @param lo, hi - what its first and last place stand for
+' @param slot - where the reading is kept
+
+' Local Variables:
+' @local runIdx, pl - the cell
+' @local v - its value
+' @local k - the reading's place in the results
+' @local nLost, nHang - cells X or not run; cells H
+' @local nKind - how many of W, ? and numbers occur
+
+  k := row * SLOTS + slot
+  rsLo[k] := POSX
+  rsHi[k] := NEGX
+  rsW[k] := rsF[k] := rsN[k] := rsO[k] := nLost := nHang := 0
+  repeat runIdx from 0 to RUNS - 1
+    repeat pl from lo - pl_lo(row) to hi - pl_lo(row)
+      v := map[runIdx * MAXP + pl]
+      if v >= CV_NUM
+        rsN[k]++
+        rsLo[k] <#= v - CV_BASE
+        rsHi[k] #>= v - CV_BASE
+      elseif v == CV_WAITS
+        rsW[k]++
+      elseif v == CV_NOFL
+        rsF[k]++
+      elseif v == CV_HANG
+        nHang++
+      elseif v == CV_BAD or v == CV_NONE
+        nLost++
+      else
+        rsO[k]++
+  nKind := -(rsW[k] <> 0) - (rsF[k] <> 0) - (rsN[k] <> 0)
+  if nHang
+    rsCl[k] := CL_HUNG
+  elseif nLost
+    rsCl[k] := CL_LOST
+  elseif rsO[k] or nKind > 1
+    rsCl[k] := CL_OTHER
+  elseif rsW[k]
+    rsCl[k] := CL_WAITS
+  elseif rsF[k]
+    rsCl[k] := CL_CLEARED
+  else
+    rsCl[k] := CL_NUM
+
+PRI is_num(row, slot, val) : bOk | k
+' @param row - the row
+' @param slot - the reading
+' @param val - a number
+' @returns bOk - every cell of the reading is that number
+
+' Local Variables:
+' @local k - the reading's place in the results
+
+  k := row * SLOTS + slot
+  bOk := rsCl[k] == CL_NUM and rsLo[k] == val and rsHi[k] == val
+
+' ---------------------------------------------------------------- a row's lines
+
+PRI ln_range(lo, hi)
+' Append lo, or lo..hi, or "-" where there is none.
+'
+' @param lo, hi - the bounds
+
+  if lo == POSX or hi == NEGX
+    ln_c("-")
+  else
+    ln_d(lo)
+    if lo <> hi
+      ln_kd(string(".."), hi)
+
+PRI ln_v(v)
+' Append one cell value.
+'
+' @param v - CV_*
+
+  if v >= CV_NUM
+    ln_d(v - CV_BASE)
+  else
+    ln_c(lookupz(v: "-", "W", "?", "L", "M", "T", "D", "!", "X", "H"))
+
+PRI same_pl(plA, plB) : bSame | runIdx
+' @param plA, plB - two places
+' @returns bSame - their cells are equal, run by run
+
+' Local Variables:
+' @local runIdx - run
+
+  bSame := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    if map[runIdx * MAXP + plA] <> map[runIdx * MAXP + plB]
+      bSame := FALSE
+
+PRI ln_cell(pl) | runIdx, bSame
+' Append one place: its value, or the 4 runs' where they differ.
+'
+' @param pl - the place
+
+' Local Variables:
+' @local runIdx - run
+' @local bSame - the runs agree
+
+  bSame := TRUE
+  repeat runIdx from 1 to RUNS - 1
+    if map[runIdx * MAXP + pl] <> map[pl]
+      bSame := FALSE
+  ln_v(map[pl])
+  if bSame == FALSE
+    repeat runIdx from 1 to RUNS - 1
+      ln_c("/")
+      ln_v(map[runIdx * MAXP + pl])
+
+PRI line_map(row) | n, lo, pl, plSt, bEnd
+' Print a row's cells, equal neighbours together.
+'
+' @param row - the row
+
+' Local Variables:
+' @local n, lo - its places; what place 0 stands for
+' @local pl - place
+' @local plSt - the first of a group
+' @local bEnd - the group ends before pl
+
+  n := pl_n(row)
+  lo := pl_lo(row)
+  plSt := 0
+  ln_s(string("    "))
+  repeat pl from 1 to n
+    bEnd := pl == n
+    if bEnd == FALSE
+      bEnd := same_pl(pl, plSt) == FALSE
+    if bEnd
+      if linePos > LINE_WRAP
+        ln_out()
+        ln_s(string("    "))
+      ln_c(" ")
+      ln_range(lo + plSt, lo + pl - 1)
+      ln_c("=")
+      ln_cell(plSt)
+      plSt := pl
+  ln_out()
+
+PRI line_raw(row, pRec, pTag) | n, k
+' Print one record.
+'
+' @param row - the row
+' @param pRec - its hub address
+' @param pTag - the line's opening
+
+' Local Variables:
+' @local n - entries stored
+' @local k - entry
+
+  ln_s(pTag)
+  ln_kd(string("run "), long[pRec][REC_RUN] + 1)
+  ln_kd(string(" at "), pl_lo(row) + long[pRec][REC_PL])
+  ln_kd(string(" ; a "), long[pRec][R_A] - long[pRec][REC_T0])
+  ln_kd(string(" s "), long[pRec][R_S] - long[pRec][REC_T0])
+  ln_kd(string(" e "), long[pRec][R_E] - long[pRec][REC_T0])
+  ln_s(string(" f $"))
+  ln_h4(long[pRec][R_EV0])
+  ln_s(string(" $"))
+  ln_h4(long[pRec][R_EV])
+  ln_kd(string(" c "), long[pRec][R_F] & 1)
+  ln_kd(string(" m "), long[pRec][R_ACC])
+  ln_kd(string(" n "), long[pRec][R_NA])
+  ln_kd(string(" "), long[pRec][R_N])
+  ln_kd(string(" "), long[pRec][R_X])
+  n := 0 #> long[pRec][R_N] <# RT_N
+  if n > 0
+    ln_s(string(" ;"))
+    repeat k from 0 to n - 1
+      ln_kd(string(" "), (long[pRec][RT_R + k] & M20) - ((@m_row - @eng) >> 2))
+      ln_kd(string("/"), long[pRec][RT_A + k])
+      ln_kd(string("/"), long[pRec][RT_G + k] - long[pRec][REC_T0])
+      ln_c("/")
+      if k == NE - 1 and long[pRec][R_NA] == NE         ' the limit's entry keeps no last GETCT
+        ln_c("-")
+      else
+        ln_d(long[pRec][RT_Z + k] - long[pRec][RT_G + k])
+  ln_out()
+
+' ---------------------------------------------------------------- legs, controls, verdicts
+
+PRI say_reading(row, slot, pNum) | k
+' Append one reading: WAITS, CLEARED, the numbers under their name, or OTHER with its counts; and send the line.
+'
+' @param row - the row
+' @param slot - the reading
+' @param pNum - the name of a reading by numbers
+
+' Local Variables:
+' @local k - the reading's place in the results
+
+  k := row * SLOTS + slot
+  case rsCl[k]
+    CL_WAITS:
+      ln_s(string("WAITS - no entry until a new event"))
+    CL_CLEARED:
+      ln_s(string("CLEARED - no such entry, and the flag read clear at the window's end in every cell, "))
+      ln_s(string("though no POLL, ADDCT1 or XINIT ran after its event: "))
+      if row >> 1 == K_LEAVE
+        ln_s(string("the interrupt cleared it, at its branch or at RETI1 (with INT1 off, rows CAL, it stays set)"))
+      else
+        ln_s(string("what cleared it, or whether it was set at all, is not shown"))
+    CL_NUM:
+      ln_s(pNum)
+      ln_range(rsLo[k], rsHi[k])
+      ln_s(string(" instruction(s) of the interrupted code"))
+    CL_OTHER:
+      ln_other(k)
+    CL_LOST:
+      ln_s(string("NO VERDICT - a cell off its place or not run (X or - in the map)"))
+    CL_HUNG:
+      ln_s(string("NO VERDICT - the engine HUNG (H in the map; cog 0 stopped it)"))
+  ln_out()
+
+PRI ln_other(k)
+' Append the counts of a reading that is none of the named ones.
+'
+' @param k - its place in the results
+
+  ln_kd(string("OTHER - cells W (no such entry, flag set) "), rsW[k])
+  ln_kd(string(", ? (no such entry, flag clear) "), rsF[k])
+  ln_kd(string(", with a number "), rsN[k])
+  ln_s(string(" ("))
+  ln_range(rsLo[k], rsHi[k])
+  ln_kd(string("), with another letter "), rsO[k])
+  ln_s(string("; the map and the raw lines above hold the values"))
+
+PRI arm_217() | s, bBase, bNear, bLate, bNamed, k
+' VO-J-217: per source the legs, the controls, the verdicts.
+'
+
+' Local Variables:
+' @local s - 0 CT1, 1 XFI
+' @local bBase - the legs and controls every reading rests on held
+' @local bNear - CAL's knee can serve as the zero of (c) and (d)
+' @local bLate, bNamed - the (c) and (d) rows saw an event still to come
+' @local k - a row
+
+  repeat s from 0 to 1
+    ln_src(s)
+    say(string(" LEGS AND CONTROLS (VO-J-217):"))
+    ln_s(string("  V less its nominal place: least x that read 1 "))
+    ln_range(kneeLo[s], kneeLo[s])
+    ln_s(string(", past the greatest that read 0 "))
+    ln_range(kneeHi[s], kneeHi[s])
+    ln_kd(string(", cells read "), lvTook[s] + lvMiss[s])
+    ln_kd(string(" of "), RUNS * CAL_N)
+    bBase := leg(knee_one(s), string("  control: CAL, every cell read and one knee, the same in every run"))
+    bNear := leg(knee_near(s), {
+}     string("  control, for (c) and (d) only: the knee is within 3 clocks of the nominal V"))
+    ln_kd(string("  POLL read 1: "), lvTook[s])
+    ln_kd(string(", flag set again later "), lvAgain[s])
+    ln_s(string(" (greatest x "))
+    ln_range(lvAgHi[s], lvAgHi[s])
+    ln_kd(string(") ; POLL read 0: "), lvMiss[s])
+    ln_kd(string(", flag set later "), lvCame[s])
+    ln_s(string(" (least x not set "))
+    ln_range(lvGoLo[s], lvGoLo[s])
+    ln_s(string(")"))
+    if s == 0
+      bBase &= leg(cal_all(s) and lvTook[s] > 0 and lvAgain[s] == lvTook[s] and lvCame[s] == lvMiss[s], {
+}       string("  control: CT1 is a level (set again after every POLL that took it; EF-383)"))
+    else
+      bBase &= leg(knee_one(s) and lvAgHi[s] <= kneeLo[s] + KNEE_MAX and lvGoLo[s] >= kneeLo[s] - KNEE_MAX, {
+}       string("  control: XFI is not a level (more than 3 clocks from the knee, not set again; EF-149, EF-375)"))
+    bBase &= leg(is_num(K_NONE * 2 + s, 0, 0), string("- leg: NONE, no event, 0 entries in every trial"))
+    bBase &= leg(is_num(K_CLEAR * 2 + s, 0, 1), {
+}     string("- leg: CLEAR, the ISR clears its source, 1 entry in every cell"))
+    k := K_AHEAD * 2 + s
+    bBase &= leg(is_num(k, 0, 4), string("+ leg: AHEAD (b), 4 entries for 4 events in every cell"))
+    if s == 0
+      bBase &= leg(is_num(K_CLEAR * 2, 0, 1) and is_num(k, 0, 4) and lat_ok(K_CLEAR * 2) and lat_ok(k), {
+}       string("+ leg: AHEAD and CLEAR, every entry came, 8 or 9 clocks after its CT1 target (EF-154)"))
+    bLate := leg(rsCl[(K_LATE * 2 + s) * SLOTS + 2] == CL_NUM, {
+}     string("+ leg: LATE, d = -24..-6, the event still to come at RETI1 gives a second entry in every cell"))
+    bNamed := leg(rsCl[(K_NAMED * 2 + s) * SLOTS + 2] == CL_NUM, {
+}     string("+ leg: NAMED, x = -24..-6, the event still to come at SETINT1 gives an entry in every cell"))
+    bLate &= bNear
+    bNamed &= bNear
+
+    verdict_217(s, bBase, K_LEAVE, 0, string(" (a) the flag left set at RETI1: "))
+    verdict_217(s, bBase and bLate, K_LATE, 0, string(" (c) the ISR's next event came before RETI1 (d >= 0): "))
+    if s == 0
+      verdict_217(s, bBase and bLate, K_LATE, 1, {
+}       string(" (c) the ISR's ADDCT1 named a target already passed (d = 47..60): "))
+    verdict_217(s, bBase and bNamed, K_NAMED, 0, string(" (d) SETINT1 names a flag already set (first entry): "))
+
+PRI verdict_217(s, bGate, kind, slot, pArm)
+' One VERDICT line of VO-J-217.
+'
+' @param s - 0 CT1, 1 XFI
+' @param bGate - the legs and controls it rests on held
+' @param kind - K_*
+' @param slot - the reading
+' @param pArm - the arm's name
+
+  verdict_of(string("VO-J-217"))
+  ln_src(s)
+  ln_s(pArm)
+  if bGate
+    say_reading(kind * 2 + s, slot, string("REENTERS after "))
+  else
+    say(string("NO VERDICT - a leg or a control it rests on failed (lines above)"))
+
+PRI lat_ok(row) : bOk
+' @param row - a CT1 row
+' @returns bOk - every entry came 8 or 9 clocks after its target
+
+  bOk := latLo[row] >= LAT_LO and latHi[row] <= LAT_HI
+
+PRI arm_218() | w, bPlus, bMinus, k
+' VO-J-218: per wait the legs and the verdict.
+'
+
+' Local Variables:
+' @local w - 0 WAITX #20, 1 WAITX #200
+' @local bPlus, bMinus - the legs held
+' @local k - the reading's place in the results
+
+  repeat w from 0 to 1
+    ln_src(K_WON * 2 + w)
+    say(string(" LEGS (VO-J-218):"))
+    bPlus := leg(is_num(K_TRG * 2 + w, 0, 1), {
+}     string("+ leg: TRG, TRGINT1 before the wait: IRET1 = the first instruction after it, at its end (EF-158)"))
+    bMinus := leg(is_num(K_WOFF * 2 + w, 0, 0), {
+}     string("- leg: WOFF, INT1 off: no entry, the flag set, the wait 2 + its count clocks, at every target"))
+    verdict_of(string("VO-J-218"))
+    ln_src(K_WON * 2 + w)
+    ln_kd(string(", CT1 passing during it (y = "), W_IN)
+    ln_kd(string(".."), wx_of(K_WON * 2 + w) + W_OUT)
+    ln_s(string("): "))
+    k := (K_WON * 2 + w) * SLOTS
+    if not (bPlus and bMinus)
+      say(string("NO VERDICT - a leg it rests on failed (lines above)"))
+    elseif is_num(K_WON * 2 + w, 0, 1)
+      say(string("AT-END - IRET1 = the first instruction after the wait, 0 instructions after it ran first"))
+    elseif is_num(K_WON * 2 + w, 0, 2)
+      say(string("ONE-LATER - IRET1 = the second instruction after the wait, 1 instruction after it ran first"))
+    elseif rsCl[k] < CL_OTHER
+      ln_other(k)
+      say(string("; p differs with the target's place, or no entry came, or p is neither 1 nor 2"))
+    else
+      say_reading(K_WON * 2 + w, 0, string("p "))       ' OTHER with letters, or no verdict
+
+' ---------------------------------------------------------------- pre-registered outcomes
+
+PRI print_predictions()
+' Print the outcomes fixed before the run, and the key of the rows.
+'
+
+  say(string("PRE-REGISTERED OUTCOMES (fixed before the run):"))
+  ln_s(string("  VO-J-217, CT1 and XFI: (a) flag left set at RETI1, (c) next event passed before RETI1, "))
+  ln_s(string("(d) SETINT1 names a flag already set: WAITS (no entry until a new event) | "))
+  ln_s(string("CLEARED (no entry, the flag found clear) | "))
+  say(string("REENTERS after n instructions | OTHER (printed)"))
+  ln_s(string("    + leg (b): one entry per event set ahead; - legs: no event 0 entries, source cleared "))
+  say(string("1 entry; n is stated by no source and is printed"))
+  ln_s(string("  VO-J-218, WAITX #20 and #200: AT-END (IRET1 = the first instruction after the wait) | "))
+  ln_s(string("ONE-LATER | OTHER (printed); + leg EF-158's TRGINT1: AT-END; - leg INT1 off: no entry, "))
+  say(string("the wait's length unchanged"))
+  ln_s(string("KEY, cells: a number as the row's name says (p = IRET1 less the WAITX's index: 0 or less "))
+  ln_s(string("before the wait, 1 the first after it, 2 one later) ; W no entry, flag set ; "))
+  say(string("? no entry, flag clear ; L entry behind the row"))
+  ln_s(string("  M other entry count, or n not equal at all 8 entries of LEAVE ; "))
+  ln_s(string("T clock, count and IRET1 disagree ; D liveness event not taken once "))
+  ln_s(string("; ! flag set after a clear ; X trial off its place ; H engine silent ; - not run ; "))
+  say(string("a/b/c/d = runs 1 to 4"))
+  ln_s(string("KEY, raw (clocks less T0): a arming stamp, s row stamp, e row end, f flags before and at "))
+  ln_s(string("the window's end, c POLL's C, m markers, n entries in the window, in all, past the limit ; "))
+  say(string("per entry IRET1's index/markers/first GETCT/ISR length to its last GETCT"))
+
+' ---------------------------------------------------------------- line output
+' Text lives in hub (string(...)), not in DEBUG data: each line is built in lineBuf and sent by the single
+' debug() record in ln_out().
+
+PRI ln_c(ch)
+' Append one character to the line (cut at LINE_MAX).
+'
+' @param ch - the character
+
+  if linePos < LINE_MAX
+    lineBuf[linePos++] := ch
+
+PRI ln_s(pStr) | ch
+' Append a zero-terminated hub string to the line.
+'
+' @param pStr - hub address of the string
+
+' Local Variables:
+' @local ch - the character being copied
+
+  repeat
+    ch := byte[pStr++]
+    if ch == 0
+      quit
+    ln_c(ch)
+
+PRI ln_u(numVal) | divisor, digitVal, bStarted
+' Append an unsigned decimal to the line.
+'
+' @param numVal - the number, read as unsigned
+
+' Local Variables:
+' @local divisor - the decimal place being printed
+' @local digitVal - the digit at that place
+' @local bStarted - a non-zero digit has been printed
+
+  divisor := DEC_TOP
+  bStarted := FALSE
+  repeat DEC_DIGITS
+    digitVal := numVal +/ divisor
+    if digitVal <> 0 or bStarted or divisor == 1
+      ln_c("0" + digitVal)
+      bStarted := TRUE
+    numVal := numVal +// divisor
+    divisor /= DEC_BASE
+
+PRI ln_d(numVal)
+' Append a signed decimal to the line.
+'
+' @param numVal - the number, read as signed
+
+  if numVal < 0
+    ln_c("-")
+    numVal := -numVal
+  ln_u(numVal)
+
+PRI ln_h4(numVal) | shift
+' Append the low 16 bits in hex.
+'
+' @param numVal - the number
+
+' Local Variables:
+' @local shift - the digit's place
+
+  repeat shift from 12 to 0 step 4
+    ln_c(lookupz((numVal >> shift) & $F: "0".."9", "A".."F"))
+
+PRI ln_kd(pKey, numVal)
+' Append a key and a signed decimal.
+'
+' @param pKey - the key text
+' @param numVal - the number
+
+  ln_s(pKey)
+  ln_d(numVal)
+
+PRI ln_out()
+' Send the line built so far as one debug() record and start a new line.
+'
+
+  lineBuf[linePos] := 0
+  debug(zstr_(@lineBuf))
+  linePos := 0
+  lineCount++
+
+PRI say(pStr)
+' Append a string and send the line.
+'
+' @param pStr - hub address of the string
+
+  ln_s(pStr)
+  ln_out()
+
+PRI verdict_of(pId)
+' Start a VERDICT line.
+'
+' @param pId - the row id
+
+  ln_s(string("VERDICT "))
+  ln_s(pId)
+  ln_s(string(": "))
+
+PRI leg(bOk, pText) : bRet
+' Print one leg or control with its result (after whatever the line already holds).
+'
+' @param bOk - it held
+' @param pText - its description
+' @returns bRet - bOk
+
+  ln_s(string("  "))
+  ln_s(pText)
+  if bOk
+    say(string(" -- held"))
+  else
+    say(string(" -- FAILED"))
+  bRet := bOk
+
+DAT ' ---- the cog and the CT phase of each run ----
+runCog          byte    1, 2, 3, 6
+runPhase        byte    0, 3, 6, 5
+
+{ THE ENGINE -- one trial.  Reads its block, clears both sources, fills the row, then:
+    T0 - 100   WAITCT2, GETCT a, the arming slot
+    T0         WAITCT2, GETCT s, the row (index 0 at T0 + 6), GETCT e, 1,000 DJNZs, GETBRK WC
+    then       both sources cleared, INT1 on where the kind or the limit left it off, the liveness event, 250 DJNZs
+    then       INT1 off, the record written, the done flag, the cog stops
+  The ISR writes its tables with ALTD, by the entry's number.  No pin, no hub access between arming and the record.
+}
+DAT             org     0               ' ---- the engine ----
+eng             mov     i_t, ptra
+                add     i_t, #4
+                setq    #VK_LONGS - 2
+                rdlong  m_out, i_t              ' m_out .. m_sevb, in VK_* order
+                setint1 #0
+                getct   m_z
+                addct1  m_z, m_far              ' CT1's flag cleared, its target 2^30 clocks ahead
+                setxfrq m_frq
+                xinit   #0, #0
+                mov     i_t, #m_row
+                rep     #3, #NR
+                altd    i_t
+                mov     0-0, m_add
+                add     i_t, #1
+                mov     m_row + IX_A, m_spre
+                mov     m_row + IX_B, m_swt
+                mov     m_arm, m_sarm
+                mov     i_act, m_sact
+                mov     m_evb, m_sevb
+                mov     ijmp1, #isr
+                mov     m_n, #0
+                mov     m_x, #0
+                mov     m_acc, #0
+                mov     m_f, #0
+                mov     m_lim, #NE
+                neg     m_na, #1                ' -1 until the window's end is reached
+                pollxfi                         ' a flag an earlier trial left in this cog
+                getbrk  m_ev0           wc
+                setint1 m_src0
+                addct2  m_ta, #0
+                waitct2
+                getct   m_a                     ' T0 - 96
+m_arm           nop                             ' T0 - 94
+                addct2  m_t0, #0
+                waitct2
+                getct   m_s                     ' T0 + 4
+m_row           long    0[NR]                   ' T0 + 6
+                getct   m_e
+m_djn           djnz    m_tl, #m_djn
+                getbrk  m_ev            wc
+                mov     m_na, m_n
+                cmp     m_n, m_lim      wc      ' C: the limit was not reached
+                mov     m_k, #0                 ' from here on every entry clears its source
+                mov     m_lim, m_na
+                add     m_lim, #2
+                getct   m_z
+                addct1  m_z, m_far
+                pollxfi                         ' the streamer is idle here: nothing to stop
+        if_nc   mov     m_ron, #1
+                cmp     m_ron, #0       wz
+        if_nz   setint1 m_src
+                getct   m_z
+m_evb           nop                             ' the liveness event
+                mov     m_tl, #LIVE_N
+m_djl           djnz    m_tl, #m_djl
+m_end           setint1 #0
+                setq    #REC_N - 1
+                wrlong  m_a, m_out              ' m_a .. t_z, in R_* order
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   m_z
+                cogstop m_z
+
+isr             getct   i_g                     ' g
+                cmp     m_n, m_lim      wc
+        if_nc   jmp     #i_over
+                altd    m_n, #t_g
+                mov     0-0, i_g
+                altd    m_n, #t_a
+                mov     0-0, m_acc
+                altd    m_n, #t_r
+                mov     0-0, iret1
+                add     m_n, #1
+                cmp     m_n, m_lim      wc
+        if_nc   jmp     #i_off
+                cmp     m_k, m_n        wc      ' g + 24.  C: past the kind's own entries
+        if_c    jmp     #i_cln
+                mov     i_t, i_g
+                add     i_t, m_d
+i_act           nop                             ' g + 32: the kind's action
+                long    0[20]                   ' 20 NOPs
+i_fin           getct   i_z                     ' g + 74, or g + 40 by i_cln
+                altd    m_n, #t_z - 1
+                mov     0-0, i_z
+                reti1                           ' i_z + 6
+i_cln           getct   i_t                     ' g + 30
+                addct1  i_t, m_far
+                pollxfi
+                jmp     #i_fin
+i_over          add     m_x, #1                 ' an entry past the limit
+                cmp     m_x, #NX        wc
+        if_nc   jmp     #m_end
+i_off           setint1 #0
+                getct   i_t
+                addct1  i_t, m_far
+                pollxfi
+                reti1
+
+m_far           long    FAR
+m_frq           long    $8000_0000              ' one rollover a clock (SD:1296)
+m_cb            long    X_MODE | LIVE_IN
+m_tl            long    TAIL_N
+m_add           add     m_acc, #1               ' the marker
+
+m_out           res     1                       ' the parameters, in VK_* order from VK_OUT
+m_ta            res     1
+m_t0            res     1
+m_t1            res     1
+m_c1            res     1
+m_src0          res     1
+m_src           res     1
+m_ron           res     1
+m_k             res     1
+m_d             res     1
+m_c2            res     1
+m_w             res     1
+m_sarm          res     1
+m_spre          res     1
+m_swt           res     1
+m_sact          res     1
+m_sevb          res     1
+m_lim           res     1
+m_z             res     1
+i_g             res     1
+i_t             res     1
+i_z             res     1
+m_a             res     1                       ' the record, in R_* order
+m_s             res     1
+m_e             res     1
+m_ev0           res     1
+m_ev            res     1
+m_acc           res     1
+m_na            res     1
+m_n             res     1
+m_x             res     1
+m_f             res     1
+t_g             res     RT_N
+t_a             res     RT_N
+t_r             res     RT_N
+t_z             res     RT_N
+                fit     $1F0
+
+' the words the slots take, in IN_* order (read by cog 0, never executed here)
+DAT             org     0
+v_ins           nop
+                add     m_acc, #1
+                addct1  m_t1, #0
+                xinit   m_c1, #0
+                pollct1                 wc
+                pollxfi                 wc
+                rcl     m_f, #1
+                setint1 m_src
+                trgint1
+                waitx   m_w
+                addct1  i_t, #0
+                xinit   m_c2, #0
+                addct1  m_z, #LIVE_IN
+                xinit   m_cb, #0
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}
