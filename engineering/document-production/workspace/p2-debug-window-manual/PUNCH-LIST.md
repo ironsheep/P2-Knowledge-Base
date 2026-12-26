@@ -2,6 +2,10 @@
 
 Outstanding work items. Sweep completed items into a dated archive at closeout.
 
+- **RE-AUDIT AGAINST HEAD — KB v1.27.0 (pushed 2026-12-25)** — OPEN. 832 KB files changed, this
+  manual's declared sources among them: all nine files in `language/spin2/debug-displays/`. Flagged by
+  `release-yamls` §8; sites not yet located. The v1.26.0 flag below still applies.
+
 - **RE-AUDIT AGAINST HEAD — KB v1.26.0 (pushed 2026-11-10)** — OPEN. The contract-gaps release changed
   the LOGIC window's plot-area width and no-POS overlap (`opus-master/ch06-logic.md:88-90`, and the
   ch14 multi-window PASM example), and removed the "no protocol decoding" statement the KB had carried
