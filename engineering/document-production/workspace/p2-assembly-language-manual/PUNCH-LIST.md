@@ -117,6 +117,14 @@ Mnemonics in narrative prose render two ways: ~44 in Part I are backtick-wrapped
 
 ### Open, carried to the next Assembly release (named expiry)
 
+- [ ] **RE-AUDIT AGAINST HEAD — KB v1.27.1 (pushed 2026-12-26).** Sites located, by search and not by a full read:
+  `TRGINT1` to `TRGINT3` "regardless of STALLI mode" (`part-ii/instructions-t.md:448`,
+  `part-iii/appendix-c-categorical-index.md:443-445`): STALLI holds all three (EF-112, EF-435); `NIXINTx`
+  (`part-ii/instructions-n.md:138`) with no word on where it does not stop the branch (EF-433, EF-434); the
+  `DRVx`/`FLTx` note (`instructions-d.md:520,563,606,649,698,743`, `instructions-f.md:241,282,323,366,411`), which
+  is right for `DIRA`/`DIRB` used as registers but not for a pin instruction on another pin (EF-439). Also changed
+  in the KB: `ALTx` before `##`, `JMPREL`, `QROTATE`, `QVECTOR`, `REP`, `SETINTx`, `SETLUTS`, `SETSEn`, `WAITX`.
+
 - [ ] **RE-AUDIT AGAINST HEAD — KB v1.27.0 (pushed 2026-12-25).** 832 KB files changed, about two in
   five of them in `language/pasm2/`, this manual's main source; `architecture/` changed too. Flagged by
   `release-yamls` §8; sites not yet located. The v1.26.0 flag below still applies.
