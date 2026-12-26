@@ -6,13 +6,13 @@
 > service of a content head (Ingestion · YAML · Manual · OBEX · Quick Bytes), which is why the
 > Heads Board lists its Next actionable as *"(infrastructure)"*.
 >
-> Front door → [`../README.md`](../README.md) · _Last refreshed: 2026-12-25._
+> Front door → [`../README.md`](../README.md) · _Last refreshed: 2026-12-26._
 
 ## Registers — the standing to-do lists this head owns
 
 | Register | State | What it is |
 |---|---|---|
-| [`P2KB-CORRECTION-FINDINGS.md`](P2KB-CORRECTION-FINDINGS.md) | **27 live** · 819 archived IDs · 0 unaccounted · hygiene **CLEAN** · next ID **F-823** | Every *"this is wrong"* about the KB or a manual. **The only sanctioned route** — hand-carrying a correction drops half of it. |
+| [`P2KB-CORRECTION-FINDINGS.md`](P2KB-CORRECTION-FINDINGS.md) | **24 live** · 833 archived IDs · 0 unaccounted · hygiene **CLEAN** · next ID **F-835** | Every *"this is wrong"* about the KB or a manual. **The only sanctioned route** — hand-carrying a correction drops half of it. |
 | [`YAML-HEAD-DASHBOARD.md`](YAML-HEAD-DASHBOARD.md) | ledger current at **v1.27.1** (2026-12-26) | The YAML head's release ledger + served-hardware inventory. |
 | [`P1-CORRECTION-FINDINGS.md`](P1-CORRECTION-FINDINGS.md) | P1 register (parked with the P1 effort) | The P2KB register's P1 twin. |
 | [`lessons-learned/INDEX.md`](lessons-learned/INDEX.md) | 18 indexed | Rule → the incident that caused it. Read this before questioning a Sacred Rule. |
