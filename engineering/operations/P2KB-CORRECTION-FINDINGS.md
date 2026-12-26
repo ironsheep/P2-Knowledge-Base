@@ -71,6 +71,7 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 - closed 2026-11-10 after the v1.26.0 live read (F-643, F-640) → `correction-sweeps/2026-11-10-v1.26.0-P2KB-CORRECTION-FINDINGS-archive.md`
 - closed 2026-11-27 by the Hardware Manual and PASM2 Manual superscript re-extraction (F-332, F-341, F-719) → `correction-sweeps/2026-11-27-superscript-reextraction-P2KB-CORRECTION-FINDINGS-archive.md`
 - the whole register as it stood at the v1.27.0 release, 2026-12-25: every batch v1.27.0 finding closed by the release and its live read, and the full text of every entry below → `correction-sweeps/2026-12-25-v1.27.0-P2KB-CORRECTION-FINDINGS-archive.md`
+- closed 2026-12-25, the live OBEX listing confirmed by Stephen (F-562) → `correction-sweeps/2026-12-25-F-562-P2KB-CORRECTION-FINDINGS-archive.md`
 
 ---
 
@@ -81,12 +82,6 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 **Where:** `/usbdrivers` (`hardware/programming-prop-plug.yaml:77`), `/products/p2-to-mikrobus-click-adapter` (`hardware/addon-click-adapter.yaml:144`), and the bare home page in nine `hardware/` files.
 **Evidence:** `https://www.parallax.com/simple-analog-input/` returned 404. The 42 `community/quick-bytes/` entries were re-rooted to `obex.parallax.com/docs/quick-bytes/propeller-2/<slug>/`, each fetched (200), and are served.
 **Fix:** probe the rest once he agrees; re-root any that fail. The Quick Bytes download links were read from the pages, not fetched.
-
-### F-562 — whether OBEX 2850's live listing still carries the title and address served in `hardware/hub75_adapter.yaml` — `NEEDS-VERIFICATION` (found 2026-10-07)
-> **KB decision:** held (Stephen): the entry waits for him to open the live OBEX listing
-**Where:** `hardware/hub75_adapter.yaml` `resources.obex`: "ISP Hub75 Matrix Driver", `https://obex.parallax.com/obex/isp-hub75-matrix-driver/`.
-**Evidence:** `external-inputs/source-code/obex-projects/2850-ISP_Hub75_Matrix_Driver/2850_metadata.yaml:51,57` (downloaded 2025-09-13) and `community/obex/objects/2850.yaml` agree with it.
-**Fix:** none if the address resolves; otherwise use what the listing shows.
 
 ### F-354 — whether the #64013 RTC board carries its own SDA/SCL pull-ups is in no document we hold — `PARTIAL` (found 2026-08-25, «#307»)
 > **KB decision:** held (document): the #64013 RTC schematic
