@@ -195,8 +195,14 @@ BARE-CONST (D3 / S-389)
     a different class. It does not check that a `#` operand is the RIGHT constant or that the
     value fits 9 bits (the compiler does that).
 
+NO-ORG
+    A `program` block whose DAT section holds a PASM instruction with no ORG or ORGH before it
+    assembles in hub mode: its labels are hub addresses, so code a cog loads and runs from its
+    registers reads and jumps to the wrong place. The compiler accepts it. BLIND TO: fragments
+    (the wrap supplies the origin), and an ORG where ORGH was meant or the reverse.
+
 REGISTERED / UNREGISTERED (reporting only)
-    A failing block (FAIL / NEVER-COMPILES / NEVER-WRONG-REASON / BARE-CONST) whose entry carries
+    A failing block (FAIL / NEVER-COMPILES / NEVER-WRONG-REASON / BARE-CONST / NO-ORG) whose entry carries
     `finding:` is printed `REGISTERED(F-NNN)`; without one, `UNREGISTERED`. The summary
     line counts both, and `--json` carries `finding` and `registered` per problem.
     The exit code is 1 for ANY problem: a finding never changes the verdict (4.1).
@@ -1151,7 +1157,41 @@ def bare_const_sites(b, entry):
     return sites
 
 
+DAT_BLOCK_RE = re.compile(r"(?i)^(con|obj|var|pub|pri|dat)\b")
+CODE_ORIGIN_RE = re.compile(r"(?i)^\s*(?:%s\s+)?orgh?\b" % NAME_RE)
+
+
+def no_origin_sites(b, entry):
+    """Block lines of the first PASM instruction of a DAT section that no ORG or ORGH precedes.
+    -> [(block line, source line)], one per file at most: the mode carries on to later DAT blocks."""
+    if entry["compile"] != "program" or not re.search(r"(?im)^dat\b", b.text):
+        return []
+    toks, _out, ab = elementize(b.text, b.files)
+    if ab:
+        return []
+    inst = {t.line for t in toks if t.typ == "type_asm_inst"}
+    s0 = min(s for k, _l, s, _e in b.segs if k == "body")
+    section = None
+    for ln, text in enumerate(b.text.split("\n"), 1):
+        m = DAT_BLOCK_RE.match(text)
+        if m:
+            section = m.group(1).lower()
+            text = text[m.end():]
+        if section != "dat":
+            continue
+        if CODE_ORIGIN_RE.match(text):
+            return []
+        if ln in inst:
+            return [(ln - s0 + 1, text.strip())]
+    return []
+
+
 def bare_const_verdict(b, entry):
+    origin = no_origin_sites(b, entry)
+    if origin:
+        n, line = origin[0]
+        return Verdict("NO-ORG", "block line %d: PASM in DAT with no ORG or ORGH before it assembles as hub code; "
+                       "code that a cog loads and runs from its registers needs ORG" % n, line)
     sites = bare_const_sites(b, entry)
     if not sites:
         return None
@@ -1540,7 +1580,7 @@ def propose_one(cand):
 
 # ============================================================ evaluate (the gate)
 
-REGISTRABLE = ("FAIL", "NEVER-COMPILES", "NEVER-WRONG-REASON", "BARE-CONST")
+REGISTRABLE = ("FAIL", "NEVER-COMPILES", "NEVER-WRONG-REASON", "BARE-CONST", "NO-ORG")
 
 
 class Problem:
@@ -1663,7 +1703,7 @@ def print_report(rep, mode_label):
     if problems:
         kinds = Counter(p.kind.split(" ")[0] for p in problems)
         files = len({p.file for p in problems})
-        order = ["FAIL", "NEVER-COMPILES", "NEVER-WRONG-REASON", "BARE-CONST", "STALE", "UNCLASSIFIED", "ORPHAN"]
+        order = ["FAIL", "NEVER-COMPILES", "NEVER-WRONG-REASON", "BARE-CONST", "NO-ORG", "STALE", "UNCLASSIFIED", "ORPHAN"]
         parts = ["%d %s" % (kinds[k], k) for k in order if kinds.get(k)]
         nreg = sum(1 for p in problems if p.registered)
         nunreg = sum(1 for p in problems if p.kind in REGISTRABLE and not p.registered)
@@ -2508,6 +2548,14 @@ def run_negative_controls():
                               for c, x in zip(cs, ({}, {"assumes": ["flag"]}))])
     rec("24h", "the bare flag codes of MODC, MODZ and MODCZ pass; `mov flag, TRUE` after them does not",
         "one BARE-CONST", nc_summary(r24h), kinds_of(r24h) == ["BARE-CONST"])
+    # NC25 PASM in DAT with no origin directive
+    spin25 = "PUB main()\n  coginit(COGEXEC_NEW, @entry, 0)\n\nDAT\n%sentry   drvnot #0\n        jmp #entry\n"
+    r25a = nc_run([spin25 % ""], lambda cs: [ent(cs[0], compile="program")])
+    rec("25a", "a cog program in DAT with no ORG", "NO-ORG", nc_summary(r25a), kinds_of(r25a) == ["NO-ORG"])
+    r25b = nc_run([spin25 % "        org\n", spin25 % "        orgh\n", "PUB main()\n  repeat\n\nDAT\ntable   long 1, 2\n"],
+                  lambda cs: [ent(c, compile="program") for c in cs])
+    rec("25b", "the same with ORG, with ORGH, and a DAT block that holds data only", "PASS", nc_summary(r25b),
+        kinds_of(r25b) == [])
     ok = all(r[4] for r in results)
     for nid, desc, expected, observed, good in results:
         print("NC%-4s %-4s %s | expected %s | observed %s" % (nid, "ok" if good else "BAD", desc, expected, observed))

@@ -389,9 +389,10 @@ def points_away(value):
 # iron-sheep-compiler, quick-bytes-code (not Parallax documents); the TAQOZ Bit
 # Bashers Guide (Peter Jakacki). A chip maker's own DATASHEET is IN since Stephen's
 # ruling of 2026-10-10 (AUTHORITATIVE-SOURCES.md admission route 3), for facts about
-# THAT CHIP ONLY -- the AKM AK5704 and the NXP PCF8523 rows. They are third-party
-# documents: a citation of one must carry the printed title, the printed REVISION
-# (DATASHEET_REVISION below) and the page, and it never backs a claim about the
+# THAT CHIP ONLY -- the AKM AK5704, NXP PCF8523, TAOS TSL235R and AP Memory
+# APS6404L-3SQR rows. They are third-party documents: a citation of one must carry
+# the printed title, the printed REVISION (the TSL235R sheet prints a document
+# number instead; DATASHEET_REVISION below) and the page, and it never backs a claim about the
 # Parallax board or the P2 (that part no tool can check -- it is the author's rule).
 # The DESIGNER'S OWN HARDWARE is IN since Stephen's ruling of 2026-10-10: for a board
 # Stephen designed and sells (Iron Sheep; today only the #64032 HUB75 adapter), his
@@ -533,6 +534,27 @@ CANONICAL_TITLES = [
      "2026-10-10", False,
      "p2-hub75-adapter/p2-hub75-adapter-designer-statement-2026-10-10.md (its `Cite as:` line; "
      "the designer's verbatim words, dated)"),
+    # --- PARALLAX P1 DOCUMENTS, for facts about the P1 (its ROM font), never about the P2.
+    ("p1-propeller-manual",
+     ["Propeller Manual"],
+     "v1.2", True,
+     "p1-propeller-manual-v1.2/p1-propeller-manual-v1.2-layout-text.txt:1-2 (cover: `Propeller "
+     "Manual / Version 1.2`) and :129 (running footer `Propeller Manual v1.2 · Page 5`)"),
+    ("p1-pe-labs-fundamentals",
+     ["Propeller Education Kit Labs Fundamentals", "Propeller Education Kit Labs: Fundamentals"],
+     "v1.2", True,
+     "p1-PE-Kit-Labs/122-32305-PE-Labs-Fundamentals-Text-v1.2.pdf pdftotext p1 (cover: `Propeller "
+     "Education Kit Labs / Fundamentals / Version 1.2`)"),
+    ("p1-an001",
+     ["Propeller P8X32A Counters"],
+     "v2.0", True,
+     "P1-App-Notes/AN001-P8X32ACounters/AN001-P8X32ACounters-v2.0.pdf p1 (title) and p19 (Revision "
+     "History `Version 2.0`; footer `Propeller Counters v2.0`; the p1 footer still prints v1.0)"),
+    ("p1-an013",
+     ["Menus and Messaging with the Propeller Window Manager Framework"],
+     "v1.0", True,
+     "P1-App-Notes/AN013-WMF-Menus/AN013-WMF-Menus-v1.0.pdf p1 (title, and the footer `GUI & "
+     "Graphics Series — Menus and Messaging with the Propeller Window Manager Framework v1.0`)"),
     # --- CHIP MAKERS' DATASHEETS (Stephen, 2026-10-10; admission route 3). Third-party
     # documents admitted for facts about their OWN chip only; see DATASHEET_REVISION.
     ("pcf8523-datasheet",
@@ -547,6 +569,18 @@ CANONICAL_TITLES = [
      "P2-HD-Audio-Add-on/ak5704-datasheet-text.txt:6-7 (page 1: `AK5704 / Low-Power 4-ch 32-bit ADC "
      "with MIC-Amp`), :57 (footer `019000890-E-01  2022/01`), :6553-6555 (revision 01, 22/01/31) and "
      ":6619 (`Rev.1`, page 109). The PDF is ak5704en-en-datasheet.pdf (git-ignored)"),
+    ("tsl235r-datasheet",
+     ["TSL235R Light-to-Frequency Converter"],
+     "TAOS038E (September 2007)", True,
+     "tsl235r/tsl235r-datasheet-text.txt:1-4 (page 1: `TSL235R / LIGHT-TO-FREQUENCY CONVERTER`, "
+     "`TAOS038E -SEPTEMBER 2007`, repeated :70-72). It prints no `Rev.`; the document number is "
+     "the edition. The PDF is NO-COMMIT/TSL235R-LF.pdf (git-ignored)"),
+    ("aps6404l-datasheet",
+     ["APS6404L-3SQR QSPI PSRAM"],
+     "Rev. 2.3 (Apr 30, 2020)", True,
+     "aps6404l/aps6404l-datasheet-text.txt:1 (running title `APS6404L-3SQR QSPI PSRAM`) and :35 "
+     "(footer `Rev. 2.3 Apr 30, 2020   1 of 24`). The PDF is "
+     "NO-COMMIT/APS6404L_3SQR-rev2.3.pdf (git-ignored)"),
     # --- PUBLISHED SOURCE LISTINGS (Stephen, 2026-10-10). For these rows the edition
     # field is the CURRENTLY INGESTED edition, written as a citation writes it -- the
     # staleness check reads the current edition from HERE and nowhere else. When a
@@ -607,10 +641,17 @@ _LISTING_CURRENT = {row[0]: LISTING_EDITION_RE[row[0]].match(row[2].lower()).gro
 # revision. The citation must write the printed revision (`Rev. 7`, `Rev.1`); a different
 # one is STALE_EDITION. Value = the revision number of the ingested edition, read off the
 # row's own edition string (as _LISTING_CURRENT is), so a revision bump is one edit.
-DATASHEET_REV_RE = re.compile(r"\brev\.?\s*(\d+)\b")
-DATASHEET_REVISION = {row[0]: DATASHEET_REV_RE.search(row[2].lower()).group(1)
+# A sheet that prints no `Rev.` is pinned by the document number it does print.
+DATASHEET_REV_RE = re.compile(r"\brev\.?\s*(\d+(?:\.\d+)?)\b")
+DATASHEET_EDITION_RE = {
+    "pcf8523-datasheet": DATASHEET_REV_RE,
+    "ak5704-datasheet": DATASHEET_REV_RE,
+    "aps6404l-datasheet": DATASHEET_REV_RE,
+    "tsl235r-datasheet": re.compile(r"\btaos\s?(\d+[a-z]?)\b"),
+}
+DATASHEET_REVISION = {row[0]: DATASHEET_EDITION_RE[row[0]].search(row[2].lower()).group(1)
                       for row in CANONICAL_TITLES
-                      if row[0] in ("pcf8523-datasheet", "ak5704-datasheet")}
+                      if row[0] in DATASHEET_EDITION_RE}
 
 
 def listing_edition_class(key, nv, end):
@@ -732,7 +773,7 @@ def classify(value):
         if key in DATASHEET_REVISION:
             if not any(f in nv for f in forms):
                 continue
-            revs = DATASHEET_REV_RE.findall(nv)
+            revs = DATASHEET_EDITION_RE[key].findall(nv)
             if not revs:
                 cls = "NO_EDITION"
             elif any(r != DATASHEET_REVISION[key] for r in revs):
@@ -1400,6 +1441,15 @@ def negative_control():
          '  source: "ak5704-datasheet-reading.md, CAD pin"', "REGISTER_PATH"),
         ("the AK5704 datasheet by a bare word, no title (CONSTRUCTED)",
          '  source: "AK5704 datasheet, I2C address"', "NO_PARALLAX_DOC"),
+        ("TSL235R datasheet with a page but NO document number (CONSTRUCTED)",
+         '  source: "TAOS TSL235R Light-to-Frequency Converter, September 2007, p.2"', "NO_EDITION"),
+        ("TSL235R datasheet at an OLDER document revision (CONSTRUCTED)",
+         '  source: "TAOS TSL235R Light-to-Frequency Converter, TAOS038D, p.2"', "STALE_EDITION"),
+        ("APS6404L datasheet with a page but NO revision (CONSTRUCTED)",
+         '  source: "AP Memory APS6404L-3SQR QSPI PSRAM, 14.6 AC Characteristics, p.23"',
+         "NO_EDITION"),
+        ("APS6404L datasheet at an OLDER minor revision (CONSTRUCTED)",
+         '  source: "AP Memory APS6404L-3SQR QSPI PSRAM, Rev. 2.2, p.23"', "STALE_EDITION"),
         ("listing with NO edition (CONSTRUCTED)",
          '  source: "Parallax Spin2 Interpreter, PINHIGH routine"', "NO_EDITION"),
         ("listing edition written BEFORE the title, not after -- architecture/xbyte_engine.yaml:113",
@@ -1445,6 +1495,12 @@ def negative_control():
         ("the AK5704 datasheet in full, as addon-hd-audio.yaml cites it (route 3)",
          '  source: "AKM AK5704 Low-Power 4-ch 32-bit ADC with MIC-Amp, Rev.1 (019000890-E-01, '
          '2022/01), 9.16 I2C-bus Control Interface, pp.75-76"'),
+        ("the TSL235R datasheet in full, as p2an004 cites it (route 3)",
+         '  source: "TAOS TSL235R Light-to-Frequency Converter, TAOS038E (September 2007), '
+         'Operating Characteristics, p.2"'),
+        ("the APS6404L datasheet in full, as edge-32mb-module.yaml cites it (route 3)",
+         '  source: "AP Memory APS6404L-3SQR QSPI PSRAM, Rev. 2.3 (Apr 30, 2020), 14.6 AC '
+         'Characteristics, Table 10, p.23"'),
     ]
     # One positive per CANONICAL_TITLES document and per printed form: the form,
     # an edition, a section, and `p.N` where the document is paginated.

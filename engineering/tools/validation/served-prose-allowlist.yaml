@@ -28,7 +28,7 @@ entries:
   reason: 'duty arithmetic of the example: 8 of 16 clocks high, a property of the mode'
 - file: architecture/smart-pins/smart-pin-00111-nco-duty.yaml
   pattern: in N of N
-  text: nco_duty(PWM_PIN, 25)      ' Y = 25 / 100 of 2^32
+  text: nco_duty(DUTY_PIN, 25)     ' Y = 25 / 100 of 2^32
   reason: a fraction of the 32-bit NCO range, the mode's arithmetic
 - file: architecture/smart-pins/smart-pin-00111-nco-duty.yaml
   pattern: in N of N
@@ -84,8 +84,20 @@ entries:
   reason: '"measured as elapsed time" states what a timestamp is for'
 - file: language/spin2/concepts/timing_operations.yaml
   pattern: measured
-  text: '- "Use GETMS/GETSEC for timestamps and timeouts measured as elapsed time"'
-  reason: '"measured as elapsed time" states what a timestamp is for'
+  text: 'key_insight: "While the work fits in the period, each target is the previous target plus the period, not a time measured from the end of the work; after an overrun the code takes a new start from the counter"'
+  reason: where a loop's target time is counted from; not a test result
+- file: language/spin2/constructs/next.yaml
+  pattern: tested
+  text: '- "NEXT goes straight to the point where the loop decides again: an update of a tested variable written after it is skipped on that pass"'
+  reason: the variable a loop condition tests; not a test result
+- file: language/spin2/preprocessor/preprocessor-overview.yaml
+  pattern: tested
+  text: 'description: "Four nested flags in the first form; one flag symbol per build, tested in one #ELSEIFDEF chain, in the second"'
+  reason: the symbol a preprocessor chain tests; not a test result
+- file: language/spin2/preprocessor/preprocessor-overview.yaml
+  pattern: tested
+  text: ''' One flag symbol per build, tested in one chain'
+  reason: the symbol a preprocessor chain tests; not a test result
 - file: language/spin2/methods/getms.yaml
   pattern: measured
   text: 'description: "Multi-second timeout measured with GETMS"'
