@@ -14,6 +14,11 @@ Active-work register. Completed items are swept into a dated archive file under
   figure a sidebar uses comes from the P1 corpus (`P1-DOCUMENT-LINEAGE.md` edges) or a P2 formal capture, and the
   two planning lines name those instead. This waits for documentation work to resume (suspended 2026-10-15).
 
+- [ ] **RE-AUDIT AGAINST HEAD — KB v1.27.0 (pushed 2026-12-25).** 832 KB files changed, this guide's
+  declared sources among them: `architecture/` (cog, hub, locks, events, CORDIC, streamer, smart pins,
+  the decomposition set) and `language/`. Flagged by `release-yamls` §8; sites not yet located. The
+  v1.26.0 flag below still applies.
+
 - [ ] **RE-AUDIT AGAINST HEAD — KB v1.26.0 (pushed 2026-11-10).** The contract-gaps release changed
   three things this guide states: cog OUT is gated by the cog's own DIR (EF-114,
   `architect-guide-body.md:358-362`), the GALS and Transputer glosses (`:522,1610,1648,1664,1732`), and
