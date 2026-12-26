@@ -31,6 +31,7 @@
 | [`../procedures/`](../procedures/) | Step-by-step workflows (YAML, validation, release). |
 | [`claude-guidance/`](claude-guidance/) | How an agent should enter and run each work type. |
 | [`correction-sweeps/`](correction-sweeps/) | Dated archives of closed register findings. Never re-edited. |
+| [`COMMIT-ID-TABLE-2026-12-25.md`](COMMIT-ID-TABLE-2026-12-25.md) | A commit id cited in a record from 2026-11-12 to 2026-12-25 is not in the history: the table gives its current id. |
 
 ## What "operations work" looks like
 
