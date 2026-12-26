@@ -357,8 +357,6 @@ related_components:
   - architecture/hub.yaml
 
 see_also:
-  - description: "OBEX #2028 - Propeller Character Set Unicode Mapping by Alex Hajnal"
-    type: external_reference
   - description: "P8X32A ROM documentation"
     type: chip_reference
   - description: "VGA text driver objects using this font"

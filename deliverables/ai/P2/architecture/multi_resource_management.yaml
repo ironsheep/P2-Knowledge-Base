@@ -140,7 +140,7 @@ examples:
       PUB main() | port1, port2
         ' addPort(rxp, txp, mode, baudrate, txPullup): mode 0 is the object's MODE_NONE,
         ' pull-up 2 is the object's PU_3K3 -- both are constants of the object (serial.MODE_NONE, serial.PU_3K3)
-        ' isp_octoport_serial is not supplied here (OBEX 4257). addPort() returns a port handle
+        ' isp_octoport_serial is not supplied here. addPort() returns a port handle
         ' and is called before start(); start() returns cog+1 (less than 1: no cog);
         ' txStr(handle, pStr) sends a string.
         port1 := serial.addPort(RX1, TX1, 0, 115200, 2)

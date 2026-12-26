@@ -102,9 +102,6 @@ limitations:
 
 source: "P2 microSD Add-on Board (#64009) v1.0 22/02/2021, p.2; boot file names and placement: Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, MicroSD Boot Memory, p.9, and Parallax Propeller 2 ROM Booter v33_01j, SD Card (_readDIR, _searchDIR, _readFILE)"
 
-resources:
-  product_page: "www.parallax.com (search 64009) - latest guide, schematic, example code"
-
 see_also:
   - language/spin2/methods/wrpin.yaml
   - architecture/boot-rom/sd-card-boot.yaml

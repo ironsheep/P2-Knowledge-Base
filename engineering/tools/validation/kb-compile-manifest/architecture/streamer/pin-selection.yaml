@@ -15,7 +15,7 @@ blocks:
     compile: not-code
     reason: "bit-pattern template (`%pppa`, `%pp0a`, `%p00a`) or English note for the streamer D[19:16] field; notation, not source"
   - at: sub_pin_selection.bits_free_by_width[3].template
-    fp: "15ff6fae311f1677"
+    fp: "6a8f0558c305c0fa"
     compile: not-code
     reason: "bit-pattern template (`%pppa`, `%pp0a`, `%p00a`) or English note for the streamer D[19:16] field; notation, not source"
   - at: pin_base_encoding.example

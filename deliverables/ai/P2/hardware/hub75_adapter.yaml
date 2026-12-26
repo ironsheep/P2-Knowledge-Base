@@ -55,11 +55,8 @@ specifications:
 
 software_features:
   driver: >-
-    Drive this board with the ISP HUB75 Matrix Driver (OBEX 2850; see
-    resources). The driver is configured for the LED driver chipset of the panels
-    on each adapter; its API, configuration, supported chipsets, timing and
-    performance are the driver's, documented with it, and change with its
-    releases -- this entry does not restate them.
+    Using this board needs a HUB75 driver in your program, configured for the LED
+    driver chipset of the panels on each adapter.
 
 notes:
   source: "Supply: HUB75E Adapter for P2 Eval, H/W Rev 1.4, 2020-11-25, schematic (Iron Sheep Productions, LLC). Host 5V switching: Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 3. ACC HDR Male Header, p.5; P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, 10. ACC ON/OFF Header; P2 Edge Breakout Board (#64029) v1.0 03/01/2023, 5. Power Header, p.5; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, 6. I/O Pin Accessory Headers (with 5V output), p.5. Maximum clock: Stephen M Moraco (Iron Sheep Productions, LLC), designer's statement for the P2 Eval HUB75 Adapter (#64032), 2026-10-10"
@@ -103,25 +100,6 @@ signal_map:
   - {offset: 13, signal: "B2 (blue data, lower half)", direction: out}
   - {offset: 14, signal: "spare", notes: "No HUB75 signal. On through-holes J4 pin 2 and J5 pin 2 (see specifications.physical.spare_pin_holes)."}
   - {offset: 15, signal: "spare", notes: "No HUB75 signal. On through-holes J4 pin 3 and J5 pin 3 (see specifications.physical.spare_pin_holes)."}
-
-# RESOURCE REFERENCES (MANDATORY - with URLs)
-resources:
-  obex:
-    id: 2850
-    name: "ISP Hub75 Matrix Driver"
-    author: "Stephen M Moraco (Iron Sheep Productions)"
-    url: "https://obex.parallax.com/obex/isp-hub75-matrix-driver/"
-
-  github:
-    url: "https://github.com/ironsheep/P2-HUB75-LED-Matrix-Driver"
-    contents: "Comprehensive API and panel configuration write-ups"
-    examples: "Multiple demo applications included"
-
-  quick_bytes: []
-
-further_reading:
-  primary: "The driver's GitHub repository"
-  obex: "P2 Object Exchange (OBEX)"
 
 sources:
   - "HUB75E Adapter for P2 Eval, H/W Rev 1.4, 2020-11-25, schematic (Iron Sheep Productions, LLC): the board's wiring, level shifters, connectors and signal map"

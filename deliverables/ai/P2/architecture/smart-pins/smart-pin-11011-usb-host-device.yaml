@@ -11,7 +11,7 @@ detailed_description:
     - "Propeller 2 P2X8C4M64P Hardware Manual, Nov 1, 2022 Release, USB Host/Device (%11011), p.57: the sentence 'A new WRPIN can be done to effect such a change without resetting the smart pin'"
     - "EF-093 (live WRPIN drive/sniffer switch: full-speed host, one pair)"
     - "EF-102 (live WXPIN baud change)"
-    - "EF-236 (error bit [6] threshold), EF-237 (status bits [3..0]), EF-239, EF-240, EF-248, EF-251 (D[14] and the rate), EF-242 (state with DIR low), EF-249, EF-250 (upper pin IN after DIRH)"
+    - "EF-236 (error bit [6] threshold), EF-237 (status bits [3..0]), EF-239, EF-240, EF-248, EF-251 (D[14] and the rate), EF-242 (state with DIR low), EF-249, EF-250 (upper pin IN after DIRH), EF-452 (a WYPIN to the lower pin alone leaves the upper pin's IN high)"
     - "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (a smart pin is configured while DIR is low; a WRPIN while DIR is high gives unpredictable behavior in the newly selected mode)"
   pin_pairing: "This mode requires that two adjacent pins be configured together to form a USB pair, whose OUTs and %HHH_LLL drive modes will be overridden to control their output states. These pins must be an even/odd pair, having only the LSB of their pin numbers different. For example: pins 0 and 1, pins 2 and 3, and pins 4 and 5 can form USB pairs."
   which_pin_is_which:
@@ -36,14 +36,14 @@ detailed_description:
       after the WXPIN.
     worked_example: "For example, if the main clock is 80MHz and you want a 12MHz baud rate (full-speed), use 12,000,000 / 80,000,000 * $10000 = 9830, or $2666. To use this baud rate and select 'host' mode and 'full-speed', you could do 'WXPIN ##$E666,lowerpin'."
   start_sequence: "To start USB, clear the DIR bits of the intended two pins and configure them both using WRPIN #%1_11011_0,bothpins (one WRPIN covering both pins). Use WXPIN on the lower pin to set the mode and baud rate. Then, set the pins' DIR bits to enable them. You are now ready to read the receiver status via RDPIN/RQPIN and set output states and send packets via WYPIN."
-  send_sequence: "Write the first state or byte after DIRH without waiting: the upper pin's IN stays low until that write. For each later one, wait for the upper pin's IN to be high, indicating that the two-level FIFO buffer has room for another byte. Use WYPIN bytevalue,bothpins to write a byte value to the lower pin and, incidentally, acknowledge the upper pin to lower its IN signal. Both pins are the pin operand of the lower pin with an additional-pin count of 1 in bits 10..6."
+  send_sequence: "Write the first state or byte after DIRH without waiting: the upper pin's IN stays low until that write. For each later one, wait for the upper pin's IN to be high, indicating that the two-level FIFO buffer has room for another byte. Use WYPIN bytevalue,bothpins to write a byte value to the lower pin and, incidentally, acknowledge the upper pin to lower its IN signal. A WYPIN to the lower pin alone leaves the upper pin's IN high, so the next wait for IN passes at once whether or not there is room: write both pins. Both pins are the pin operand of the lower pin with an additional-pin count of 1 in bits 10..6."
   upper_pin_in_after_dirh: "After DIRH the upper pin's IN is low until the first write, so do not wait for it before the first J or SOP; wait for IN between the later bytes. Bytes may also be written at fixed clock deadlines without testing IN: the first data byte 4 bit periods after the SOP write, then one every 8 bit periods (as the PASM2 example does)."
   reset_state: "Do not count on a level on DP or DM while DIR is low: the two 15k pull-downs of host IDLE, or the 1.5k pull-up of device IDLE, belong to the enabled pair after DIRH."
   state_machines: "There are separate state machines for transmitting and receiving. Only the baud generator is common between them. Note that the receiver receives not just input from another host/device, but all local output, as well."
   fpga_note: "In Propeller 2 emulation on an FPGA, there are no built-in 1.5k and 15k resistors, like the ASIC smart pins have, so it is up to you to install these yourself on the DP and DM lines."
 
 registers:
-  # All WXPIN/WYPIN/RDPIN for USB are issued on the LOWER (even / DM) pin.
+  # WXPIN and RDPIN for USB are issued on the LOWER (even / DM) pin; WYPIN on both pins.
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), %11011 = USB host or device, full-speed (12Mbps) or low-speed (1.5Mbps): WXPIN data, WYPIN values, receiver status bits; D_14 (sniffer): EF-251"
   x_register:
     function: "USB mode + baud rate, set via WXPIN on the lower (even) pin"
@@ -52,7 +52,7 @@ registers:
     D_13_0: "baud = 16-bit fraction of sysclk (baud_hz / sysclk_hz * $10000); the two MSBs must be 0, so baud < sysclk/4"
     example: "WXPIN ##$E666, lowerpin  ' host + full-speed + 12 MHz baud @ 80 MHz sysclk"
   y_register:
-    function: "Line-state / packet command, set via WYPIN on the lower (even) pin"
+    function: "Line-state / packet command, taken by the lower (even) pin; write it with WYPIN to both pins, which also acknowledges the upper pin"
     D_values:
       - "0   = output IDLE (default state: two 15k pull-downs for 'host' or a 1.5k pull-up and a float for 'device')"
       - "1   = output SE0 (drive both DP and DM low)"

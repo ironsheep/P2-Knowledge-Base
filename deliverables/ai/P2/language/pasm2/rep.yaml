@@ -20,16 +20,17 @@ constraints:
   - "Any taken branch within the block, CALL and RET included, cancels the REP, even a JMP to the next instruction. A conditional JMP that is not taken does not"
   - "An interrupt event inside a REP block is held, not lost, until the block ends; the interrupt branch is then taken once the other branch conditions are met. Several triggers of the same interrupt inside the block give one interrupt"
   - "A REP block is automatically shielded from interrupts, including non-stallable debug interrupts; a long or endless REP holds off every interrupt until it ends"
+  - "Do not make NIXINT1, NIXINT2 or NIXINT3 the last instruction of a REP block: there it does not stop the held interrupt, and the ISR runs with its level marked idle, open to another interrupt of that level. Put at least one more instruction after it in the block (language/pasm2/nixint1.yaml)"
   - "End a SKIPF or EXECF pattern (all remaining bits 0) before a REP executes. In a REP block in cog/LUT code, use SKIPF only if every pattern executes the same number of instructions in the block, and give REP that count, not the length of the code (not an @label). A SKIP pattern started before a REP loses one bit per instruction on every pass, so it does not repeat with the block"
   - "In cog and LUT code REP adds no clocks per pass. In hub code it executes a hidden jump back to the top of the block: a pass over a 1-NOP block takes 16 clocks and over a 4-NOP block 24, the same as a DJNZ loop over that block"
 sources:
   - "constraints (instruction count, repeat count, branch cancel): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION REPEATING, p.20"
-  - "constraints (interrupts): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION REPEATING, p.20, SETQ CONSIDERATIONS, p.27, and INTERRUPTS, p.51; P2 hardware verification, EF-157 (held to the end of the block)"
-  - "constraints (count 0, JMP to the next instruction, conditional JMP not taken): P2 hardware verification, EF-163"
+  - "constraints (interrupts): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION REPEATING, p.20, SETQ CONSIDERATIONS, p.27, and INTERRUPTS, p.51; P2 hardware verification, EF-157 (held to the end of the block); EF-433 (NIXINTx as the last instruction of the block), EF-434 (an ISR whose level is marked idle was interrupted by its own level)"
+  - "constraints (count 0, JMP to the next instruction, conditional JMP not taken): P2 hardware verification, EF-163; (CALL, RET, CALLA, RETA and a taken DJNZ): EF-441"
   - "extended_counts (##reps emits an AUGS word before the REP word): Parallax Propeller 2 ROM Booter v33_01j, the hub ROM copy loop (rep #2,##$1000 assembles to the AUGS word $FF000008 followed by the REP word $FCDC0400); @label counting a ## operand as two words: CP-038"
   - "constraints (WC, WZ, WCZ refused): CP-055"
   - "constraints (REP inside REP): P2 hardware verification, EF-121 and EF-162 (cog, hub and LUT; inner block ending on the outer's last instruction; one-instruction inner block)"
-  - "constraints (skip patterns): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION SKIPPING; P2 hardware verification, EF-164"
+  - "constraints (skip patterns): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION SKIPPING; P2 hardware verification, EF-164, EF-440"
   - "constraints (clocks per pass): P2 hardware verification, EF-151"
   - "constraints (TJZ skips a zero count): P2 Instructions v35 - Rev B/C Silicon, Sheet1, TJZ row (Test D and jump to S if D is zero)"
 extended_counts:
@@ -52,4 +53,5 @@ related:
   - language/pasm2/djnf.yaml
   - language/pasm2/idioms/loop-control.yaml
   - language/pasm2/concepts/rep_instruction.yaml
+  - language/pasm2/nixint1.yaml
   - code-examples/flash-loader-case-study.yaml

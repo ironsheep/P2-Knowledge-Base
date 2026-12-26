@@ -238,7 +238,6 @@ source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, p.1"
     
 availability:
   vendor: "Parallax Inc."
-  website: "parallax.com"
   part_lookup: "Search for 64000 or P2 Eval Board"
   distributor_network: "Yes"
   

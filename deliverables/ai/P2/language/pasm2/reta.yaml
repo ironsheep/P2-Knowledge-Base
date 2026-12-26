@@ -22,7 +22,7 @@ related:
 - language/pasm2/calla.yaml
 sources:
   - "P2 Instructions v35 - Rev B/C Silicon, Sheet1, RETA row (read hub long at --PTRA; C = L[31], Z = L[30], PC = L[19:0]; 11...18 / 20...40, +1 if crosses hub long)"
-  - "notes: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION REPEATING"
+  - "notes: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION REPEATING; P2 hardware verification, EF-441 (RETA inside a REP block ends the repeat)"
   - "timing (a branch to a hub instruction that is not long-aligned): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB EXECUTION"
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.153"
 documentation_level: enhanced

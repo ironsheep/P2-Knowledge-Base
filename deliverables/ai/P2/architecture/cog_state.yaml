@@ -101,7 +101,7 @@ states:
   pending_alt:
     name: "Pending ALT"
     set_by: "ALTS, ALTD and ALTR compute an address that is substituted into the next instruction's S field, D field or result register address. ALTI substitutes the next instruction's I, R, D and S fields with fields from D, per S."
-    consumed_by: "The next instruction."
+    consumed_by: "The next instruction; if that one is skipped, see across_skipped_instruction. Before an instruction with a ## operand that is the AUGS or AUGD the assembler inserts, not the instruction: take the long value from a register instead (language/pasm2/altd.yaml, language/pasm2/alts.yaml and language/pasm2/altr.yaml give the form with a hand-written AUGS or AUGD)."
     ended_by: "The next instruction."
     interrupt_shield: "An interrupt branch cannot happen while an ALTxx instruction is executing."
     across_skipped_instruction: "In cog execution, when the instruction after an ALTR, ALTD, ALTS or ALTI is skipped: under SKIP the alteration is used up, and the next instruction that executes is unaltered; under SKIPF it applies to the next instruction that executes. An executed instruction between the ALT and the target takes the ALT."
@@ -113,7 +113,7 @@ states:
     source: >-
       Parallax Propeller 2 Documentation v35 (Rev B/C silicon), REGISTER INDIRECTION; INTERRUPTS (conditions for an interrupt branch).
       P2 Instructions v35 - Rev B/C Silicon, Sheet1 (the ALTS, ALTD, ALTR and ALTI rows).
-      EF-110, EF-283, EF-384.
+      EF-110, EF-283, EF-384; EF-066, EF-445 (an ALT and AUGS or AUGD, in either order).
 
   pending_augs:
     name: "Pending AUGS"
@@ -211,7 +211,7 @@ states:
   interrupt_mode:
     name: "Interrupt allow or stall mode"
     set_by: "ALLOWI and STALLI establish it."
-    consumed_by: "Interrupt branches: STALLI holds off INT1-INT3 from events and TRGINT1, ALLOWI allows any stalled and future interrupt branches. Do not rely on STALLI either way for TRGINT2 and TRGINT3 (language/pasm2/stalli.yaml)."
+    consumed_by: "Interrupt branches: STALLI holds off INT1-INT3, whether from events or from TRGINT1, TRGINT2 and TRGINT3; ALLOWI allows any stalled and future interrupt branches."
     ended_by: "ALLOWI ends STALLI mode; STALLI ends ALLOWI mode."
     coginit:
       running_cog: "ALLOWI mode in the new program, with D[5] = 0 or 1."
@@ -220,7 +220,7 @@ states:
         Parallax Propeller 2 Documentation v35 (Rev B/C silicon), INTERRUPTS (ALLOWI, default mode on cog start); EF-145.
     source: >-
       Parallax Propeller 2 Documentation v35 (Rev B/C silicon), INTERRUPTS; GETBRK D WCZ.
-      P2 Instructions v35 - Rev B/C Silicon, Sheet1 (ALLOWI, STALLI rows).
+      P2 Instructions v35 - Rev B/C Silicon, Sheet1 (ALLOWI, STALLI rows). EF-112, EF-435 (TRGINT1..TRGINT3 under STALLI).
 
   held_lock:
     name: "Lock held by the cog"

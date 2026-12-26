@@ -393,19 +393,19 @@ pin_control:
   - symbol: X_PINS_ON
     value: "$0080_0000"
     encoding: "%1 << 23"
-    description: "Enable pin output: the streamer supplies the output state, not the output enable, so set DIR high (DIRH) on every pin it drives. SAME BIT as X_WRITE_ON — D[23] is one enable whose meaning follows the mode: pin output in output modes, WRFAST in capture modes. They are not two independent controls, and setting 'both' sets one bit once. Do not use with X_DDS_GOERTZEL_*: there D[23] selects SINC2. See architecture/streamer/pin-selection.yaml enable_control"
+    description: "Enable pin output: the streamer supplies the output state, not the output enable, so set DIR high (DIRH) on every pin it drives. SAME BIT as X_WRITE_ON — D[23] is one enable whose meaning follows the mode: pin output in output modes, automatic WFBYTE/WFWORD/WFLONG writes in capture modes. They are not two independent controls, and setting 'both' sets one bit once. Do not use with X_DDS_GOERTZEL_*: there D[23] selects SINC2. See architecture/streamer/pin-selection.yaml enable_control"
 
 # Control symbols - Write enable
 write_control:
   - symbol: X_WRITE_OFF
     value: "$0000_0000"
     encoding: "%0 << 23"
-    description: "Disable WRFAST"
+    description: "Automatic WFBYTE/WFWORD/WFLONG writes to hub RAM off"
     
   - symbol: X_WRITE_ON
     value: "$0080_0000"
     encoding: "%1 << 23"
-    description: "Enable WRFAST. SAME BIT as X_PINS_ON — D[23] is one enable whose meaning follows the mode: WRFAST in capture modes, pin output in output modes. Do not use with X_DDS_GOERTZEL_*: there D[23] selects SINC2. See architecture/streamer/pin-selection.yaml enable_control"
+    description: "Automatic WFBYTE/WFWORD/WFLONG writes to hub RAM on; execute WRFAST beforehand. SAME BIT as X_PINS_ON — D[23] is one enable whose meaning follows the mode: these writes in capture modes, pin output in output modes. Do not use with X_DDS_GOERTZEL_*: there D[23] selects SINC2. See architecture/streamer/pin-selection.yaml enable_control"
 
 # Control symbols - Bit order
 bit_order:
@@ -417,7 +417,7 @@ bit_order:
   - symbol: X_ALT_ON
     value: "$0001_0000"
     encoding: "%1 << 16"
-    description: "Data sequence within each byte taken top-first (D[16], the %a bit). Use it only with the modes that have %a: the 1-, 2- and 4-pin modes (immediate, RDFAST and capture) and X_RFLONG_32X1_LUT, X_RFLONG_16X2_LUT and X_RFLONG_8X4_LUT. Do not use it with any other mode. Where the mode already has D[16] = 1 it changes nothing (X_IMM_4X8_2DAC4, X_IMM_2X16_4DAC4, X_IMM_1X32_4DAC8, X_RFBYTE_8P_2DAC4, X_RFWORD_16P_4DAC4, X_RFLONG_32P_4DAC8, X_RFBYTE_RGBI8, X_RFWORD_RGB16, X_8P_2DAC4_WFBYTE, X_16P_4DAC4_WFWORD, X_32P_4DAC8_WFLONG, X_1ADC8_8P_2DAC8_WFWORD, X_2ADC8_16P_4DAC8_WFLONG, X_DDS_GOERTZEL_SINC1, X_DDS_GOERTZEL_SINC2). In the four X_IMM_*_LUT modes it sets the low bit of the LUT base %bbbb, so the base moves and the mode stays. In the remaining modes the word is no longer that mode (X_RFBYTE_8P_1DAC8 | X_ALT_ON is X_RFWORD_16P_4DAC4)."
+    description: "Data sequence within each byte taken top-first (D[16], the %a bit). Use it only with the modes that have %a: the 1-, 2- and 4-pin modes (immediate, RDFAST and capture) and X_RFLONG_32X1_LUT, X_RFLONG_16X2_LUT and X_RFLONG_8X4_LUT. Do not use it with any other mode. Join it with `|`, never `+`: a `+` carries where D[16] is already 1. Where the mode already has D[16] = 1 it changes nothing (X_IMM_4X8_2DAC4, X_IMM_2X16_4DAC4, X_IMM_1X32_4DAC8, X_RFBYTE_8P_2DAC4, X_RFWORD_16P_4DAC4, X_RFLONG_32P_4DAC8, X_RFBYTE_RGBI8, X_RFWORD_RGB16, X_8P_2DAC4_WFBYTE, X_16P_4DAC4_WFWORD, X_32P_4DAC8_WFLONG, X_1ADC8_8P_2DAC8_WFWORD, X_2ADC8_16P_4DAC8_WFLONG, X_DDS_GOERTZEL_SINC1, X_DDS_GOERTZEL_SINC2). In the four X_IMM_*_LUT modes it sets the low bit of the LUT base %bbbb, so the base moves and the mode stays. In the remaining modes the word is no longer that mode (X_RFBYTE_8P_1DAC8 | X_ALT_ON is X_RFWORD_16P_4DAC4)."
 
 # DAC routing symbols
 dac_routing:

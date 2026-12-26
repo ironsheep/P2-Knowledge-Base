@@ -59,7 +59,7 @@ interrupt_system:
 
     STALLI:
       syntax: "STALLI"
-      operation: "Stall interrupt branches indefinitely until ALLOWI executes; do not rely on STALLI to hold TRGINT2 or TRGINT3"
+      operation: "Stall interrupt branches indefinitely until ALLOWI executes; TRGINT1, TRGINT2 and TRGINT3 are held too"
       use: "Critical sections"
       
     ALLOWI:
@@ -70,7 +70,7 @@ interrupt_system:
     NIXINT1_3:
       syntax: "NIXINT1/2/3"
       operation: "Cancel a triggered interrupt that is waiting to branch"
-      use: "Only useful in main code after STALLI executes, or in an ISR which needs to stop a lower-level interrupt from executing after the current ISR exits"
+      use: "Only useful in main code after STALLI executes, or in an ISR which needs to stop a lower-level interrupt from executing after the current ISR exits. In main code put it before ALLOWI, never as the last instruction to run before the branch (directly after TRGINTx or ALLOWI, or last in a REP block): there it does not stop the branch and leaves the ISR open to its own level. For a CT interrupt: SETINTx #0, one other instruction, then NIXINTx (language/pasm2/nixint1.yaml)"
 
   return_instructions:
     RETI0_3:
@@ -320,7 +320,7 @@ priority_and_nesting:
     - "INT1 has the highest program-visible priority and can interrupt INT2 and INT3"
     - "INT2 has the middle priority and can interrupt INT3"
     - "INT3 has the lowest priority and can interrupt only non-interrupt code"
-    - "Same level cannot interrupt itself: while an interrupt is waiting to branch and while its ISR executes, intervening interrupt events at the same priority level are ignored; a new event is waited for once the ISR returns (architecture/interrupts.yaml priority_preemption.interrupt_states)"
+    - "Same level cannot interrupt itself: while an interrupt is waiting to branch and while its ISR executes, intervening interrupt events at the same priority level are ignored; a new event is waited for once the ISR returns, and a CT1 target already passed counts as one: the interrupt is taken again after one instruction of the interrupted code (architecture/interrupts.yaml priority_preemption.interrupt_states)"
     - "The hidden debug interrupt (INT0) has priority over all three"
 
   nesting_depth:
@@ -339,12 +339,12 @@ priority_and_nesting:
     exit_overhead: "RETIx/RESIx are CALLD instructions: 4 clocks from cog or LUT code returning to cog or LUT RAM, 13...20 returning to hub RAM"
     deferral_conditions: "architecture/interrupts.yaml deferral_conditions"
     factors:
-      - "Deferral conditions: ALTxx / CRCNIB / SCA / SCAS / GETCT+WC / GETXACC / SETQ / SETQ2 / XORO32 / XBYTE must not be executing; AUGS and AUGD must not be executing or waiting for their operand instruction; REP and STALLI must not be executing or active (STALLI: do not rely on it either way for TRGINT2 and TRGINT3, language/pasm2/stalli.yaml); the cog must not be stalled in any WAITx instruction"
+      - "Deferral conditions: ALTxx / CRCNIB / SCA / SCAS / GETCT+WC / GETXACC / SETQ / SETQ2 / XORO32 / XBYTE must not be executing; AUGS and AUGD must not be executing or waiting for their operand instruction; REP and STALLI must not be executing or active; the cog must not be stalled in any WAITx instruction"
       - "Priority once the conditions are met: INT1, then INT2, then INT3"
 
 best_practices:
   interrupt_design:
-    - "Same-level events that arrive while an ISR waits to branch or runs are ignored"
+    - "Same-level events that arrive while an ISR waits to branch or runs are ignored. A CT1 ISR sets its next target with ADDCT1, and that target must still be ahead of CT at RETI1; otherwise the interrupt is taken again at once"
     - "The CALLD that realises the interrupt branch writes the return address and C/Z into IRETx; nothing else is saved (see interrupt_context)"
     - "The debug interrupt is the hidden INT0 and is enabled per cog via HUBSET"
 
@@ -371,7 +371,7 @@ sources:
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (the POLLxxx, WAITxxx and Jxxx/JNxxx instruction lists and the SETQ timeout)"
   - "Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE and CALLING PASM FROM SPIN2 (an interrupt routine stays in cog registers $000..$11F); Parallax Spin2 Interpreter v55 (bytecodes read through RDFAST, so the FIFO is in use; PA, PB, PTRA and PTRB in use)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), DEBUG INTERRUPT (JMP #$1FD executes the debug-ISR-exit routine; RETI0 or RESI0 ends a debug interrupt, RESI0 where the debugger code is permanently located in cog registers)"
-  - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (STALLI holds off INT1, INT2 and INT3 branches); P2 Instructions v35 - Rev B/C Silicon, Sheet1 (TRGINT1..3 rows: regardless of STALLI mode); EF-112 (TRGINT1 is held under STALLI; TRGINT2 and TRGINT3 not measured)"
+  - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (STALLI holds off INT1, INT2 and INT3 branches); EF-112, EF-435 (TRGINT1, TRGINT2 and TRGINT3 are held under STALLI); EF-433, EF-434 (where NIXINTx does not stop the branch); EF-436 (a CT1 target passed at RETI1)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (16 events numbered 0..15; ADDCT1 copies D + S into a dedicated CT1 target register and clears the CT-passed-CT1 event flag; PAT and ATN set and clear rules: the ATN flag is set whenever any cogs request attention; WAITINT stalls the cog to save power)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (priorities; IJMPx first, then SETINTx; RETIx and RESIx definitions; NIXINTx only useful in main code after STALLI or in an ISR stopping a lower-level interrupt; branch-deferral conditions; the three interrupt states with same-level events ignored during states 2 and 3)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), DEBUG INTERRUPT (RESI0 = CALLD INA,INB WCZ; GETBRK D WCZ in a debug ISR: C = 1 if from COGINIT; the debug ISR executes strictly in cog register space; the scheme operates without cooperation from the program being debugged)"

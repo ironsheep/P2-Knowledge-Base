@@ -251,7 +251,7 @@ uart_direction_caveat:
 
 related_concepts:
   - architecture/smart-pins/spi-implementation-guide.yaml                 # SPI protocol for Click modules
-  - community/quick-bytes/i2c-device-bus-scanner.yaml                     # I2C protocol for Click modules
+  - language/spin2/methods/pinfloat.yaml                                  # releasing the I2C lines
   - architecture/smart-pins/smart-pin-11110-async-serial-transmit.yaml    # UART for Click modules (transmit)
   - architecture/smart-pins/smart-pin-11111-async-serial-receive.yaml     # UART for Click modules (receive)
   - language/spin2/constructs/blocks.yaml                                 # enumerated constants in a CON block

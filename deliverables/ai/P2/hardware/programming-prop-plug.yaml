@@ -74,7 +74,7 @@ source: "Prop Plug (#32201) Rev E v3.0 2/03/2021, overview, p.1, and Interface t
 
 drivers:
   requirement: "FTDI USB drivers required"
-  source: "Prop Plug (#32201) Rev E v3.0 2/03/2021, PC Drivers Installation, p.2 (https://www.parallax.com/usbdrivers, Windows + Mac)"
+  source: "Prop Plug (#32201) Rev E v3.0 2/03/2021, PC Drivers Installation, p.2 (Windows and Mac)"
   macos: "macOS 10.15 Catalina and later: drivers included in the OS, no install needed"
   note: "Parallax software that relies on the FTDI drivers normally installs them automatically."
 
@@ -95,9 +95,6 @@ limitations:
   - "USB A->micro-B cable (#805-00016) not included"
   - "Requires the target to expose a 4-pin programming header (RX/TX/RES/VSS)"
   - "Requires FTDI drivers (auto-installed by most Parallax software; built in on macOS 10.15+)"
-
-resources:
-  product_page: "www.parallax.com (search 32201) - schematic, prior-version docs, resources"
 
 see_also:
   - hardware/addon-wx-wifi.yaml

@@ -102,7 +102,7 @@ special_results:
   "0.0 /. 0.0": "NaN"
   "x /. 0.0 (any x)": "NaN (a zero denominator gives NaN, not Infinity)"
   "fsqrt(-x)": "NaN"
-  "Overflow": "A result too large for single precision comes out as a NaN or as an infinity, so NAN() alone does not detect overflow"
+  "Overflow": "At run time, a +. -. *. or /. result too large for single precision is an infinity when it rounds to exactly 2^128 in size, and a NaN otherwise; it is never held at the largest float. NAN() is FALSE for infinity, so NAN() alone does not detect overflow"
   "Underflow": "Results below about 1.2e-38 lose precision, and the smallest become 0; EXP2, EXP10, EXP and POW instead return NaN, not 0.0, when the base-2 exponent of the result is -256.0 or below"
   nan_value: "Divide by zero, square root of a negative value and logarithm of a non-positive value give the long $FFFF_FFFF; any comparison with a NaN operand (<. >. <>. ==. <=. >=.) is false"
 
@@ -197,7 +197,7 @@ anti_patterns:
 
 sources:
   - "operators and float constants: Parallax Propeller 2 Spin2 Language Documentation v55, Operators and Math Methods (NAN); compile check (PNut-TS v1.55.13): a CON adding ten 0.1 with +. gives $3F80_0001, and 1.0 is $3F80_0000"
-  - "FLOAT, ROUND, TRUNC, comparisons, divide/square root/logarithm results, overflow and underflow: Parallax Spin2 Interpreter v55 (2026.05.07), float_, round_, frel_, fdiv_, fsqrt_, flog_, unpackf, packf"
+  - "FLOAT, ROUND, TRUNC, comparisons, divide/square root/logarithm results, overflow and underflow: Parallax Spin2 Interpreter v55 (2026.05.07), float_, round_, frel_, fdiv_, fsqrt_, flog_, unpackf, packf; overflow and divide by zero: EF-446"
   - "float operations performed in software, and EXP/POW of a vanishing result: Parallax Spin2 Interpreter v55 (2026.05.07), floating-point hub bytecodes (fadd_, fmul_, unpackf, packf), fpow_ and fexp_"
   - "logarithm, exponential and POW operators: Parallax Propeller 2 Spin2 Language Documentation v55, Spin2 Version History (v51); POW level: CP-006"
   - "timing: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), THE COG -to- HUB RAM INTERFACE; P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 Interpreter v55 (2026.05.07), hub bytecodes"

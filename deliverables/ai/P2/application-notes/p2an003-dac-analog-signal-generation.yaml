@@ -86,7 +86,7 @@ runnable_code:
     - {id: adc-dac-passthrough, file: dac-adc-passthrough.spin2,     note: "Recipe 4 — real-time sample pump: SINC2-filtering ADC read -> DAC write, period-matched"}
     - {id: mixing-panning,      file: dac-mixing-panning.spin2,      note: "Recipe 5 — three voices summed and panned to a stereo pair of DAC pins"}
   ceiling_reference:
-    note: "32-stream software audio mixer to 1-8 output pins (volume/pan/pitch/format) + MOD player — DESCRIBED/LINKED only; complete impl is OBEX #2861 reSound (Johannes Ahlebrand)"
+    note: "32-stream software audio mixer to 1-8 output pins (volume/pan/pitch/format) + MOD player — described only; the examples carry no code for it"
   toolchain: "pnut-ts, _clkfreq = 200_000_000; Recipes 1-5 compile plain, the Tier-0 verify snippet uses debug() so needs -d"
 
 prerequisites:
@@ -139,11 +139,6 @@ sources:
   - "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %00001/%00010/%00011 DAC modes: the 8-bit DAC and its dithering, the four output configs, the sample-period and IN-flag behavior (incl. the Fclock/256 @ -48 dB PWM-dither line)"
   - "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Modes (DAC 990 ohm / 600 ohm / 123.75 ohm / 75 ohm output configurations and their 3.3 V or 2.0 V full scale), p.24; Pin DIR/OUT Control (smart pin off, DAC_MODE: DIR enables the DAC, M[7:0] sets the level), p.25; EF-055 (P_OE on a level-driven DAC selects a cog DAC channel instead)"
   - "Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Methods (WRPIN/WXPIN/WYPIN, QSIN/QROTATE, MULDIV64, and the `frac` operator)"
-
-community_examples:
-  - "OBEX #2861 reSound (Johannes Ahlebrand) — the 32-stream, up-to-8-pin software audio mixer + MOD player behind The Ceiling"
-  - "OBEX #2860 EZ Sound (Jon McPhalen / jonnymac) — NCO-frequency square-wave tone player (a non-DAC contrast, not a recipe)"
-  - "Parallax 'Analog Frequency to DAC' and 'Digital Sample ADC to DAC' example code (Michael Mulholland, Chip Gracey) — waveform synthesis and ADC-to-DAC passthrough"
 
 companion_publication:
   - "P2 I/O & Smart Pins User Guide (Ch.10 DAC, Ch.16 ADC); P2 Streamer Programming Guide; application note P2AN001 (companion P2 Knowledge Base publications)"

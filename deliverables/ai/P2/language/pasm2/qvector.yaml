@@ -53,7 +53,7 @@ operand_details:
   D: X coordinate (32-bit signed)
   S: Y coordinate (32-bit signed)
 result_details:
-  GETQX: Length (32-bit)
+  GETQX: "Length (32-bit unsigned): with large X and Y it passes $7FFF_FFFF, which reads as negative in signed arithmetic"
   GETQY: "Angle (32-bit), in the QROTATE unit: $0000_0000..$FFFF_FFFF = 0..360 degrees, counter-clockwise from +X ($4000_0000 is +Y)"
 timing_notes: A cog waits for its hub slot, zero to (cogs-1) clocks away, to hand the
   command to the CORDIC solver. Fifty-five clocks later the results are available
@@ -61,9 +61,9 @@ timing_notes: A cog waits for its hub slot, zero to (cogs-1) clocks away, to han
   interrupt service routine can steal enough clocks that one or more results are
   overwritten before they are read; language/pasm2/concepts/cordic_solver.yaml
   (interrupt_protection) shows how to shield such a sequence from interrupts.
-usage_notes: "Do not use X = $8000_0000 (-2^31): both results can come back 0. The last bits of a result are not exact, so compare within a tolerance."
+usage_notes: "Do not use $8000_0000 (-2^31) for X or Y: it is taken as 0. The last bits of a result are not exact, so compare within a tolerance."
 result_collection: GETQX and GETQY each return only the latest result to arrive. With several CORDIC commands in flight, read a command's results before the next command's results arrive, or they are lost.
-documentation_source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet Release November 1, 2022 (2022/11/01), CORDIC Solver, p.20, and CORDIC Solver Instructions, p.45; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC SOLVER ((X,Y) VECTORING) and OVERLAPPING CORDIC COMMANDS (interrupts during overlapped commands); P2 Instructions v35 - Rev B/C Silicon, Sheet1; angle unit, direction and the (300, 400) example values: EF-185; one held result per channel: EF-178; X = $8000_0000 and result accuracy: EF-418"
+documentation_source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet Release November 1, 2022 (2022/11/01), CORDIC Solver, p.20, and CORDIC Solver Instructions, p.45; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC SOLVER ((X,Y) VECTORING) and OVERLAPPING CORDIC COMMANDS (interrupts during overlapped commands); P2 Instructions v35 - Rev B/C Silicon, Sheet1; angle unit, direction and the (300, 400) example values: EF-185; one held result per channel: EF-178; $8000_0000 for X or Y: EF-418, EF-451; unsigned length: EF-450; result accuracy: EF-418"
 documentation_level: comprehensive
 last_updated: '2025-09-19T16:04:17.069601'
 category: CORDIC Solver

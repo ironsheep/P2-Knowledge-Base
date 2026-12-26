@@ -423,11 +423,11 @@ configuration_format:
         dac_smart_pin_modes:
           condition: "%SSSSS = %00001..%00011"
           enable_bit: "x0=disabled regardless of DIR, x1=enabled regardless of DIR"
-          adc_control: "0x=OUT enables ADC, 1x=OTHER enables ADC (M[7:0] overridden)"
+          adc_control: "%01=OUT enables ADC, %11=OTHER enables ADC, x0=ADC does not run (M[7:0] overridden)"
           silicon_errata:
             out_needs_tt_bit0_to_run_adc:
-              description: "In %00001, %00010 and %00011 with TT = %00, OUT high reads as OUT low (pin read state and RQPIN): the ADC does not run. Set TT bit 0 (WRPIN word bit $40, P_OE / P_TT_01): OUT high then runs the ADC, and the DAC output is enabled, so the DAC drives the pin."
-              source: "EF-071, EF-219, EF-220; output enable by TT bit 0: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS, %TT table"
+              description: "In %00001, %00010 and %00011 with TT = %00, OUT high reads as OUT low (pin read state and RQPIN): the ADC does not run. Use TT = %01 ($40 in the WRPIN word, P_OE / P_TT_01): OUT high then runs the ADC, and the DAC output is enabled, so the DAC drives the pin. With TT = %10 the ADC does not run either; with TT = %11 OTHER enables it, whatever OUT is. On an even pin OTHER is a pseudo-random bit, so use TT = %01 there."
+              source: "EF-071, EF-219, EF-220, EF-448; output enable by TT bit 0: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS, %TT table"
       which_modes_need_p_oe:
         source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS, %TT table and mode list (* = OUT overridden); EF-241, EF-243, EF-397"
         required: "The output modes (%00100..%01010, %11011, %11100, %11110) and the DAC modes (%00001..%00011 with DAC_MODE) need TT bit 0 (P_OE) for their output to reach the pad; USB takes it as the 1 in %1_11011_0, and %0_11011_0 is a sniffer."
@@ -478,7 +478,7 @@ x_y_z_registers:
     source: "Parallax Propeller 2 Spin2 Language Documentation v55, smart pin methods (RDPIN (Pin) : Zval, Zval[31] = C flag from RDPIN, other bits are RDPIN data; RQPIN the same); Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES (%10000, %11010 armed state in C; %11011 error flag into C; %11110 busy flag into C); EF-381, EF-407, EF-426, EF-431"
     reset_preload:
       summary: "While DIR is low the smart pin is in reset and holds the state listed for its mode in during_reset_dir_low; the Z preload differs by mode. Reset does not necessarily clear the result: in a mode that reports by IN, read it only after IN has risen since the pin was enabled. A continuous count (X = 0) can be read at any time."
-      source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, the 'During reset (DIR=0)' line of each mode %00001 to %10111, the %00110 WXPIN text, and the %11100 and %11110 texts; EF-232, EF-241, EF-242, EF-243, EF-337, EF-368, EF-399, EF-403, EF-405, EF-410"
+      source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, the 'During reset (DIR=0)' line of each mode %00001 to %10111, the %00110 WXPIN text, and the %11100 and %11110 texts; EF-232, EF-241, EF-242, EF-243, EF-337, EF-368, EF-399, EF-403, EF-405, EF-410, EF-449"
       during_reset_dir_low:
         "%00001..%00011, not DAC_MODE (long repository)": "IN low. WXPIN instructions are ignored. A stored long, as RQPIN reads it, is still there after DIRL, WRPIN #0, or a cog stop and another cog's start."
         "%00001, DAC_MODE (DAC noise)": "IN low."
@@ -503,7 +503,7 @@ x_y_z_registers:
         "%10011 (for X periods, count time)": "IN low. Z set to $00000000."
         "%10100 (for X periods, count states)": "IN low. Z set to $00000000."
         "%10101, %10110, %10111 (for periods in X+ clock cycles)": "IN low. Z set to $00000000."
-        "%11000, %11001 (ADC sample/filter/capture)": "IN low, and Z holds no new result: read Z only after IN rises again. With TT = %01 (P_OE) the pad reads low whatever OUT is; with TT = %00 it is not driven. After every start, discard the reports before the filter is accurate, and in SINC2 sampling (%00) the first two. In %11000, DIRL, WRPIN #0 and a cog stop do not clear the filter integrators, so the next start continues from the count the last one left."
+        "%11000, %11001 (ADC sample/filter/capture)": "IN low, and Z holds no new result: read Z only after IN rises again. With TT = %01 (P_OE) the pad reads low whatever OUT is; with TT = %00 it is not driven. After every start, discard the reports before the filter is accurate, and in SINC2 sampling (%00) the first two (in %11000 at a 32-clock period, the first three). In %11000, DIRL, WRPIN #0 and a cog stop do not clear the filter integrators, so the next start continues from the count the last one left."
         "%11010 (ADC scope with trigger)": "IN low, and Z returns 0. With TT = %01 (P_OE) the pad reads low whatever OUT is; with TT = %00 it is not driven."
         "%11011 (USB)": "Do not count on a level on DP or DM while DIR is low: the two 15k pull-downs of host IDLE, or the 1.5k pull-up of device IDLE, belong to the enabled pair after DIRH."
         "%11100 (synchronous serial transmit)": "Output held low. In continuous mode (X[5]=0), a first word written with WYPIN during reset primes the shifter; during reset the buffer flows straight into the shifter. On release of reset the output reflects the LSB of the word written by any WYPIN during reset. A word written during reset survives WRPIN #0 and a new configuration made while DIR stays low."

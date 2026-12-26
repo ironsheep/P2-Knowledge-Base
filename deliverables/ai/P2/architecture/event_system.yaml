@@ -163,7 +163,7 @@ event_clearing:
       cleared_on_cog_start: "Cleared"
 
 event_selectors:
-  across_restart: "A SETSEn setting can survive COGSTOP and COGINIT: a program that uses an SE event writes its own SETSEn at start. SETSEn #0 is not off: it selects this cog's reads of LUT address $1FC."
+  across_restart: "A SETSE1 setting can survive COGSTOP and COGINIT: a program that uses any SE event writes its own SETSEn at start. SETSEn #0 is not off: it selects this cog's reads of LUT address $1FC."
   SE1:
     configuration: "SETSE1 instruction"
 
@@ -208,7 +208,10 @@ instructions:
       SETSE1  #%001_000010     ' Positive edge on pin 2 (9-bit: pin rises)
       SETSE1  #%010_000010     ' Negative edge on pin 2 (9-bit: pin falls)
       SETSE1  #%011_000010     ' Any edge on pin 2 (9-bit: pin changes)
-      SETSE1  #%000_01_0101    ' Lock 5 rises
+      ' A hub lock rises: lock_num holds a number from LOCKNEW
+      MOV     lock_cfg, #%000_01_0000
+      OR      lock_cfg, lock_num
+      SETSE1  lock_cfg
   
   - instruction: "SETSE2"
     encoding: "EEEE 1101011 00L DDDDDDDDD 000100001"
@@ -373,7 +376,12 @@ programming_patterns:
               SETSE1  #%001_000001     ' Pin 1 rises (positive edge)
               SETSE2  #%010_000010     ' Pin 2 falls (negative edge)
               SETSE3  #%011_000011     ' Pin 3 changes (any edge)
-              SETSE4  #%000_01_0000    ' Lock 0 rises
+              LOCKNEW lock_num WC      ' Allocate a lock; C = 1: none is free
+      IF_C    JMP     #no_lock
+              MOV     lock_cfg, #%000_01_0000
+              OR      lock_cfg, lock_num
+              SETSE4  lock_cfg         ' Lock lock_num rises
+      ' Give lock_num to the cogs that will LOCKTRY and LOCKREL it
 
       ' Also configure timer for timeout (1 ms at 160 MHz)
               GETCT   timeout
@@ -411,7 +419,11 @@ programming_patterns:
       handle_atn
               RET                      ' application code goes before the RET
 
-      timeout res     1
+      no_lock JMP     #no_lock         ' application code: all locks are allocated
+
+      timeout  res    1
+      lock_num res    1
+      lock_cfg res    1
   
   - pattern: "event_driven_state_machine"
     description: "State machine triggered by events"
@@ -511,7 +523,7 @@ event_interrupt_mapping:
     CON
       EVENT_CONFIG1 = %001_000000    ' pin 0 rises
       EVENT_CONFIG2 = %010_000001    ' pin 1 falls
-      EVENT_CONFIG3 = %000_01_0000   ' lock 0 rises
+      EVENT_CONFIG3 = %011_000010    ' pin 2 changes
 
     DAT     org
             MOV     IJMP1, #isr1
@@ -694,6 +706,7 @@ related:
   - "language/pasm2/addct1.yaml"
   - "language/pasm2/pollct1.yaml"
   - "language/pasm2/setpat.yaml"
+  - "language/pasm2/locknew.yaml"
   - "language/pasm2/setint1.yaml"
   - "architecture/interrupts.yaml"
   - "architecture/cog_attention.yaml"
@@ -714,7 +727,8 @@ related_topics:
 sources:
     - "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), EVENTS"
     - "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), Assembly Language (instruction encodings)"
-    - "P2 Instructions v35 Rev B/C Silicon, POLLxxx rows (2 clocks) and WAITxxx rows (2+ clocks)"
+    - "Lock examples: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), LOCKS (one cog must first allocate a lock with LOCKNEW; C = 1: all locks are allocated)"
+    - "P2 Instructions v35 Rev B/C Silicon, POLLxxx rows (2 clocks) and WAITxxx rows (2+ clocks), CALLD row (4 clocks to cog or LUT, 13...20 to hub)"
     - "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), INTERRUPTS (interrupt branch is a CALLD IRETx,IJMPx WCZ inserted into the instruction pipeline)"
     - "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF (SETPAT), p.43"
     - "EF-099, EF-125 (COGATN with the issuing cog's own bit raises that cog's attention event, event 14, and its attention interrupt)"

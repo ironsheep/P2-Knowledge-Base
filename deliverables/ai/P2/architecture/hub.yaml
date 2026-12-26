@@ -187,8 +187,8 @@ hub_operations:
   hub_execution:
     pc_range: "$400-$FFFFF"
     instruction_fetch: "Via FIFO"
-    performance: "A branch to a hub address takes a minimum of 13 clocks, and can take one more if the target is not long-aligned (put ALIGNL before each hub branch target where timing matters). Each instruction has its own hub-execution clock count: for example ADD takes 2 clocks in both modes, and RDLONG takes 9...16 clocks in cog or LUT execution (FIFO idle) and 9...26 in hub execution"
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COGS > INSTRUCTION MODES > HUB EXECUTION (minimum 13 clocks; +1 if not long-aligned); P2 Instructions v35 Rev B/C Silicon, Clock Cycles columns (Cog Exec Mode / Hub Exec Mode), ADD and RDLONG rows"
+    performance: "A branch to a hub address takes 13...20 clocks for a JMP, CALL, RET or CALLD, and can take one more if the target is not long-aligned (put ALIGNL before each hub branch target where timing matters). Each instruction has its own hub-execution clock count: for example ADD takes 2 clocks in both modes, and RDLONG takes 9...16 clocks in cog or LUT execution (FIFO idle) and 9...26 in hub execution"
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COGS > INSTRUCTION MODES > HUB EXECUTION (minimum 13 clocks; +1 if not long-aligned); P2 Instructions v35 Rev B/C Silicon, Clock Cycles columns (Cog Exec Mode / Hub Exec Mode), JMP, CALL, RET, CALLD, ADD and RDLONG rows"
 
   cordic_results:
     sharing: "The CORDIC solver is in the hub; a cog waits for its hub slot to hand a command to it, and reads the results with GETQX and GETQY"

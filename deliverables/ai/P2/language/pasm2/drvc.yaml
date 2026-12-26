@@ -54,11 +54,10 @@ flags_affected:
   C: Set to the original (pre-instruction) state of the base pin's OUT bit
   Z: Set to the original (pre-instruction) state of the base pin's OUT bit
 encoding_notes:
-- New DIRx state is not data-forwarded; the next pipelined instruction sees the old
-  state. Put any instruction that reads or modifies DIRx at least two instructions
-  after DRVC.
+- "New DIRx state is not data-forwarded: put an instruction that uses DIRA or DIRB as a register (OR DIRA,mask or MOV x,DIRA) at least two instructions after DRVC. A DRVx, FLTx or DIRx pin instruction for another pin may follow directly."
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, DRVC / DRVNC, p.75"
 sources:
+  - "encoding_notes (a pin instruction for another pin may follow directly): EF-439"
   - "cogs' DIR and OUT bits are OR'd: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS; P2 hardware verification, EF-105, EF-278"
   - "description (OUT bits of pins D[10:6]+D[5:0]..D[5:0] = C, DIR bits = 1; wraps within OUTA/OUTB; prior SETQ overrides D[10:6]; C,Z = OUT bit; write DIRx* + OUTx; 2 clocks): P2 Instructions v35 - Rev B/C Silicon, row 375; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), list of changes (DIRx/OUTx/FLTx/DRVx can now work on a span of pins, +D[10:6] pins; prior SETQ overrides D[10:6])"
   - "description (Dest[5:0], Dest[10:6], the 9-bit literal range of Dest[8:6], ##Dest and AUGD, the register value bits [10:0], the wrap within DIRA or DIRB and OUTA or OUTB, OUTC followed by DIRH) and encoding_notes (footnote 1): Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, DRVC / DRVNC, p.75"

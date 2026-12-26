@@ -120,15 +120,6 @@ compatibility:
   stacking:
     position: "Any 2x6 header position whose pins reach the P2 (see pin_group.edge_hosts_caution)"
 
-resources:
-  quick_bytes:
-    - title: "Goertzel Operation with Ultrasonic Transducers"
-      url: "https://obex.parallax.com/docs/quick-bytes/propeller-2/goertzel-operation-with-ultrasonic-transducers/"
-      description: >-
-        Goertzel correlation demonstration. Note: it drives external ultrasonic
-        transducers wired to the board - an application of the P2 Goertzel
-        circuit, NOT an on-board feature of this pad board.
-
 source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Goertzel Add-on Board (#64006G), p.8"
 
 see_also:

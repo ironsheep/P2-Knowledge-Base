@@ -62,9 +62,10 @@ encoding:  # [bits|write|c|z|clocks] See language/pasm2/concepts/instruction_enc
   z: Orig OUTx base bit
   clocks: '2'
 encoding_notes:
-- New DIRx state is not data-forwarded; the next pipelined instruction sees the old state. Put any instruction that reads or modifies DIRx at least two instructions after FLTNC.
+- "New DIRx state is not data-forwarded: put an instruction that uses DIRA or DIRB as a register (OR DIRA,mask or MOV x,DIRA) at least two instructions after FLTNC. A DRVx, FLTx or DIRx pin instruction for another pin may follow directly."
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, FLTC / FLTNC, p.83"
 sources:
+  - "encoding_notes (a pin instruction for another pin may follow directly): EF-439"
   - "cogs' DIR and OUT bits are OR'd: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS; P2 hardware verification, EF-105, EF-277, EF-278"
   - "P2 Instructions v35 - Rev B/C Silicon, row 368 (FLTNC {#}D {WCZ}: OUT bits of pins D[10:6]+D[5:0]..D[5:0] = !C, DIR bits = 0; wraps within OUTA/OUTB; prior SETQ overrides D[10:6]; C,Z = OUT bit; write DIRx* + OUTx; 2 clocks)"
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, FLTC / FLTNC, p.83 (encoding table and footnote 1; Dest[5:0], Dest[10:6], the 9-bit literal range of Dest[8:6], ##Dest, the wrap within DIRA or DIRB and OUTA or OUTB, DIRL followed by OUTNC, C and Z set to the original OUTx base bit, 2 clocks)"

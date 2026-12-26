@@ -20,6 +20,38 @@ published; per-document release history lives in the changelogs it links.
 
 ---
 
+## [1.27.1] - 2026-12-26
+
+**Interrupt control, shared LUT with the streamer, CORDIC limits and the ADC in DAC pin modes, settled on silicon.**
+
+### Added
+
+- **NIXINT1 to NIXINT3**: run them between STALLI and ALLOWI, never as the last instruction before the branch or the last in a REP block
+- **Stopping a CT interrupt**: SETINTx #0, one other instruction, then NIXINTx
+- **CT1 interrupts**: a target already passed at RETI1 interrupts again after one instruction; set the next target ahead of CT with ADDCT1
+- **WAITX and interrupts**: when a CT1 event arrives during a WAITX, the instruction after the WAITX runs before the ISR
+- **Shared LUT and the streamer**: keep SETLUTS #0 in the LUT modes; a paired cog's write, to any LUT address, can make the streamer repeat a sample
+- **ALTx and `##`**: do not write an ALTx before an instruction with a `##` operand; the ALTD, ALTS and ALTR pages give forms that work
+- **JMPREL**: the count starts at the instruction after it, so 0 goes on, 1 skips one and -1 is the JMPREL itself
+- **CORDIC results**: a QROTATE coordinate too large for a signed long wraps and its sign flips; the QVECTOR length is unsigned
+- **Large integer constants**: `/`, `//` and `<` are signed; above $7FFF_FFFF use `+/`, `+//` and `+<`
+- **Quick Bytes**: a search for "quick bytes" finds every article
+
+### Changed
+
+- **STALLI**: holds TRGINT1, TRGINT2 and TRGINT3 until ALLOWI
+- **CORDIC input limit**: do not use $8000_0000 for X or Y in QROTATE, QVECTOR, ROTXY or XYPOL; it is taken as 0
+- **ADC in the DAC smart pin modes**: use TT = %01; at %00 and %10 the ADC does not run, and %11 suits odd pins only
+- **SINC2 sampling**: discard the first two reports, three at a 32-clock period, and two after the input changes
+- **USB smart pins**: write states and bytes with WYPIN to both pins; a write to the lower pin alone leaves the upper pin's IN high
+- **DRVx and FLTx**: a pin instruction for another pin may follow directly; an instruction using DIRA or DIRB as a register waits two instructions
+- **Lock events**: the SETSE1, SETSE3 and SETSE4 examples take their lock from LOCKNEW
+- **X_ALT_ON**: join it with `|`, never `+`
+- **X_WRITE_ON**: turns on the automatic WFBYTE, WFWORD or WFLONG writes; execute WRFAST beforehand
+- **Float overflow**: at run time the result is infinity when it rounds to exactly 2^128 and a NaN otherwise
+- **Board, guide and application note pages**: carry their own facts, with no web links or catalog pointers
+- **OBEX one-liners**: Optimized JPEG Decoder, NeoYume and MegaYume each say that they include PSRAM drivers
+
 ## [1.27.0] - 2026-12-25
 
 **Firm answers for shared hub data, CORDIC loops, cog starts, locks, smart pins and streamer pins.**

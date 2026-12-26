@@ -56,6 +56,7 @@ interrupts:
   - "An interrupt event inside a REP block is held, not lost, until the block ends; the interrupt branch is then taken once the other branch conditions are met. Several triggers of the same interrupt inside the block give one interrupt"
   - "A long or endless REP therefore holds off every interrupt until it ends"
   - A REP block is automatically shielded from interrupts, including non-stallable debug interrupts
+  - "Do not make NIXINT1, NIXINT2 or NIXINT3 the last instruction of a REP block: there it does not stop the held interrupt, and the ISR runs with its level marked idle, open to another interrupt of that level. Put at least one more instruction after it in the block (language/pasm2/nixint1.yaml)"
 
 timing:
   - "In cog and LUT code REP adds nothing per pass: the block repeats without branching delays"
@@ -178,7 +179,8 @@ sources:
   - "A constant larger than 9 bits uses ##: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), Assembly Language notes (If a constant larger than 9 bits is desired in an instruction, use ## instead of # to invoke AUGS/AUGD); CP-048 (#511 accepted)"
   - "REP with WC, WZ or WCZ refused: CP-055 (pnut-ts refuses REP #1,#1 WC, WZ and WCZ; a plain REP and ADD WC assemble; JMP WC is refused)"
   - "REP inside a running REP block: P2 hardware verification, EF-121 (cog RAM; outer-only control counted 5 of each, inner-only control 1, 3, 3, 1; with both REPs pre 1, in1 3, in2 3, post 1) and EF-162 (the same in hub and LUT, when the inner block ends on the outer block's last instruction, and when the inner block is one instruction)"
-  - "Block size 0, count 0, a JMP to the next instruction and a conditional JMP not taken: P2 hardware verification, EF-163"
+  - "Block size 0, count 0, a JMP to the next instruction and a conditional JMP not taken: P2 hardware verification, EF-163; CALL, RET, CALLA, RETA and a taken DJNZ in the block: EF-441"
+  - "NIXINTx as the last instruction of the block: P2 hardware verification, EF-433; EF-434 (an ISR whose level is marked idle was interrupted by its own level)"
   - "Interrupts held to the end of the block: P2 hardware verification, EF-157; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (REP must not be executing or active before the interrupt branch can happen; once the conditions are met, any pending interrupt is allowed to branch)"
   - "Clocks per pass in hub execution and in cog execution: P2 hardware verification, EF-151"
   - "Local and global end labels: CP-061"
@@ -188,6 +190,7 @@ sources:
 
 related:
   - language/pasm2/rep.yaml
+  - language/pasm2/nixint1.yaml
   - language/pasm2/djnz.yaml
   - language/pasm2/concepts/instruction_skipping.yaml
   - language/pasm2/concepts/labels.yaml

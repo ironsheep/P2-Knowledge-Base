@@ -119,10 +119,5 @@ sources:
   - "summary (the sensor's typical output) and the TSL235R gotcha (supply, decoupling, dark output, output high level): TAOS TSL235R Light-to-Frequency Converter, TAOS038E (September 2007), Absolute Maximum Ratings, Recommended Operating Conditions, Electrical Characteristics and Operating Characteristics, p.2; APPLICATION INFORMATION, Power-supply considerations, p.5"
   - "the bounded event wait: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), EVENTS"
 
-community_examples:
-  - "OBEX #2831 P2_rctime (phonoclese) — an RC-decay reader, incl. a REGEXEC background-ISR pattern (org $1B0, RETI1)"
-  - "OBEX #2829 Quadrature Encoder (Jon McPhalen / jonnymac) — a full encoder object (range limiting, preset, det4x, debounced button)"
-  - "Parallax Quick Bytes 'Using Smart Pins to Measure Frequency Output of TSL235R' (Ken Gracey; code by Francis Bauer, Jon McPhalen, Chip Gracey) — frequency measurement of the TSL235R, incl. the F. Bauer fb_measfreq2P single-pin reciprocal routing"
-
 companion_publication:
   - "P2 I/O & Smart Pins User Guide (Ch.13 time, Ch.14 counting/quadrature, Ch.15 frequency/period); application note P2AN001 (companion P2 Knowledge Base publications)"

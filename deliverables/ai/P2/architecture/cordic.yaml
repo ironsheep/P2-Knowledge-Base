@@ -85,8 +85,8 @@ operations:
       SETQ Y
       QROTATE X, angle
     operands: "X from D operand, Y from SETQ value (0 if SETQ omitted), angle from S operand"
-    input_range: "X and Y are 32-bit signed. Do not use X = $8000_0000 (-2^31): both results can come back 0."
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC Solver ((X,Y) ROTATION: 32-bit signed X and Y in and out); X = $8000_0000: EF-418"
+    input_range: "X and Y are 32-bit signed. Do not use $8000_0000 (-2^31) for X or Y: it is taken as 0. A rotated coordinate that does not fit a signed long wraps modulo 2^32 and its sign flips: keep the length of (X, Y) a little below 2^31 and no result can wrap."
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC Solver ((X,Y) ROTATION: 32-bit signed X and Y in and out); $8000_0000: EF-418, EF-451; results that do not fit: EF-450"
     result: "Rotated X in X result (GETQX), rotated Y in Y result (GETQY)"
     angle_format: "32-bit binary angle (0=$00000000, 90°=$40000000)"
     
@@ -94,10 +94,11 @@ operations:
     instruction: "QVECTOR"
     operation: "Cartesian to polar conversion"
     setup: "QVECTOR X,Y"
-    input_range: "X and Y are 32-bit signed. Do not use X = $8000_0000 (-2^31): both results can come back 0."
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC Solver (vectoring: 32-bit signed X and Y to a 32-bit length and angle); X = $8000_0000: EF-418"
+    input_range: "X and Y are 32-bit signed. Do not use $8000_0000 (-2^31) for X or Y: it is taken as 0."
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC Solver (vectoring: 32-bit signed X and Y to a 32-bit length and angle); $8000_0000: EF-418, EF-451; unsigned length: EF-450"
     result: |
-      X result: Magnitude (length)
+      X result: Magnitude (length), an unsigned long: with large X and Y it passes
+      $7FFF_FFFF, which reads as negative in signed arithmetic
       Y result: Angle (theta)
     angle_format: "32-bit binary angle"
     
@@ -193,7 +194,7 @@ accuracy:
     Parallax Propeller 2 Documentation v35 (Rev B/C silicon), OVERVIEW (hub features: CORDIC solver summary), which states the solver and each operation's result format.
     Each operation is described in the QMUL, QDIV, QSQRT, QLOG, QEXP, QROTATE and QVECTOR entries listed under related; this block states only the result formats and does not restate them.
     The truncated (floor) square root: EF-104.
-    Precision in the last bits: EF-418.
+    Precision in the last bits: EF-418. $8000_0000 taken as 0: EF-451.
   solver: "32-bit, pipelined, with scale-factor correction"
   multiply: "32 x 32 unsigned, 64-bit result (see language/pasm2/qmul.yaml)"
   divide: "64 / 32 unsigned, 32-bit quotient and 32-bit remainder (see language/pasm2/qdiv.yaml)"
@@ -204,8 +205,8 @@ accuracy:
     QROTATE, QVECTOR, QLOG and QEXP results are not exact in the last bits: errors of
     about 1 to 2 LSB occur, and QEXP errors above 2 LSB occur for large results (for
     QVECTOR the angle unit is 2^-32 turn). Compare results within a tolerance, never for
-    equality with a computed value. Do not use X = $8000_0000 (-2^31) in QROTATE or
-    QVECTOR: both results can come back 0.
+    equality with a computed value. Do not use $8000_0000 (-2^31) for X or Y in QROTATE or
+    QVECTOR: it is taken as 0.
 
 special_features:
   parallel_operations: |

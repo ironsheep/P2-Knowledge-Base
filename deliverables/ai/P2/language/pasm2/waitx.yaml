@@ -15,10 +15,13 @@ description: >-
   (D masks the random value, so a D such as #255 allows every count in the range);
   the flag or flags the effect names are then 0 (WC: C, WZ: Z, WCZ: both). While
   the cog is stalled in a WAITx instruction, a pending interrupt does not branch.
+  An interrupt already pending when WAITX starts branches as the wait ends; one whose
+  CT1 event arrives as the wait starts, or during it, branches after the instruction
+  that follows WAITX has run. Do not make that instruction depend on the ISR having run or not.
 flags_affected:
   C: Set to 0 only when WC or WCZ is specified
   Z: Set to 0 only when WZ or WCZ is specified
-documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release (2022/11/01), Propeller 2 Assembly Language (PASM2) in Brief, p.159; Parallax PASM2 Manual p.30 (description: flag column applies only when its effect is given); P2 Instructions v35 - Rev B/C Silicon, Sheet1; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (the cog must not be stalled in any WAITx instruction for a pending interrupt to branch); Debounce Delay example (P_HIGH_15K): Parallax Propeller 2 Spin2 Language Documentation v55, built-in smart pin symbols"
+documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release (2022/11/01), Propeller 2 Assembly Language (PASM2) in Brief, p.159; Parallax PASM2 Manual p.30 (description: flag column applies only when its effect is given); P2 Instructions v35 - Rev B/C Silicon, Sheet1; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (the cog must not be stalled in any WAITx instruction for a pending interrupt to branch); interrupts across WAITX: EF-158, EF-437; Debounce Delay example (P_HIGH_15K): Parallax Propeller 2 Spin2 Language Documentation v55, built-in smart pin symbols"
 documentation_level: comprehensive
 examples:
 - name: Inline PASM2 Timing

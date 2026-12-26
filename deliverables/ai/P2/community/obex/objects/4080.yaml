@@ -6,8 +6,8 @@ object_metadata:
     category: Display
     tags:
     - JPEG
-    description_short: Modified version of the TJpgDec JPEG decoder for FlexC on P2,
-      decoding baseline JPEG images (no progressive).
+    description_short: Modified TJpgDec JPEG decoder for FlexC on P2, for baseline
+      JPEG images (no progressive). Includes PSRAM drivers.
     description_full: "Optimized/modified/bugfixed version of TJpgDec for FlexC on\
       \ P2.\n- Decodes baseline JPEG images (no progressive)\n- Neither source file\
       \ or destination bitmap need to be fully buffered in RAM\n- Very optimized\n\

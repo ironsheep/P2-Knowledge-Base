@@ -15,7 +15,7 @@ blocks:
     compile: fragment
     wrap: spin2-top
   - at: examples.serial_port_multiplexer.example
-    fp: "dd1275caff571ae8"
+    fp: "77d20305c3109c60"
     compile: fragment
     wrap: spin2-top
     assumes: [serial.addPort(5), serial.start(0), serial.txStr(2)]

@@ -31,17 +31,23 @@ flags_affected:
 examples:
   - code: "SETSE3  #%010_000100"
     description: "Configure SE3 for pin 4 falling edge"
-  - code: "SETSE3  #%000_10_0011"
-    description: "Configure SE3 for lock 3 falls"
+  - code: |
+      ' lock_num holds a number from LOCKNEW
+              MOV     lock_cfg, #%000_10_0000   ' hub lock falls
+              OR      lock_cfg, lock_num
+              SETSE3  lock_cfg
+    description: "Configure SE3 for an allocated lock falls. A lock must first be allocated with LOCKNEW"
 related:
   - language/pasm2/setse1.yaml
   - language/pasm2/waitse3.yaml
   - language/pasm2/pollse3.yaml
+  - language/pasm2/locknew.yaml
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.156; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (Selectable Events), p.48"
 sources:
   - "EF-149 (COGINIT of a cog that has run keeps the flag)"
   - "EF-289 (the later flag after a WRLUT, run on SE1)"
   - "description (cleared unless the sensor sets it again): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS"
+  - "lock example: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), LOCKS (one cog must first allocate a lock with LOCKNEW)"
 documentation_level: comprehensive
 syntax_variants:
 - SETSE3 {#}D

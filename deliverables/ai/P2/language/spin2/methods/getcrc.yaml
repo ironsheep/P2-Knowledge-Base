@@ -41,7 +41,7 @@ notes:
   - "A Count of 0 returns the starting value"
   - "For an MSB-first CRC that starts from all ones, pass the bit-reversed polynomial and reverse the result across the CRC width: CRC-16/CCITT-FALSE is GETCRC(@data, $8408, n) REV 15"
 sources:
-  - "bit order: Parallax Spin2 Interpreter v55 (2026.05.07), getcrc_ / getcrc_buff (byte shifted to Q[31:24], two CRCNIBs); EF-119 (CRCNIB takes Q[31] first); P2 Instructions v35 - Rev B/C Silicon, CRCBIT (right shift, XOR polynomial); start value and Count 0: getcrc_"
+  - "bit order: Parallax Spin2 Interpreter v55 (2026.05.07), getcrc_ / getcrc_buff (byte shifted to Q[31:24], two CRCNIBs); EF-119 (CRCNIB takes Q[31] first); P2 Instructions v35 - Rev B/C Silicon, CRCBIT (right shift, XOR polynomial); start value and Count 0: getcrc_; CRC-32, CRC-16/MODBUS and CRC-16/CCITT-FALSE forms, and Count 0: EF-447"
   - "timing: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), THE COG -to- HUB RAM INTERFACE (a hub access waits up to #cogs-1 clocks); P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 Interpreter v55 (2026.05.07), hub bytecodes"
   - "in-line PASM: Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG..END code is copied into cog registers and run there); clock counts: P2 Instructions v35 - Rev B/C Silicon"
 timing:

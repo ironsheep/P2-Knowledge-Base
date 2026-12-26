@@ -41,7 +41,11 @@ usage_notes: 'All instructions following AUGD are shielded from interrupt until 
   Do not write AUGD by hand between SETQ and a block RDLONG: RDLONG has no immediate
   Dest, so the AUGD stays pending: it augments a later immediate Dest, and a following
   WRLONG #value can then also write extra longs after its target. Put ## only on the
-  instruction that uses it.'
+  instruction that uses it.
+
+  Do not write an ALTx (ALTD, ALTS and ALTR among them) before an instruction with a ##
+  operand: it acts on the AUGD or AUGS that ## adds, and the instruction uses its own
+  fields. Take the long value from a register instead.'
 timing:
   cycles: 2
   type: fixed
@@ -70,7 +74,7 @@ sources:
   - "P2 Instructions v35 - Rev B/C Silicon, row 409 (AUGD #n: EEEE 11111nn nnn nnnnnnnnn nnnnnnnnn; queue #n as the upper 23 bits for the next #D occurrence; next instruction shielded from interrupt; 2 clocks)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), instruction encoding listing (EEEE 11111NN NNN NNNNNNNNN NNNNNNNNN AUGD #N)"
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, AUGD, p.50 (the encoding table writes the 23 bits as DD DDD DDDDDDDDD DDDDDDDDD)"
-  - "usage_notes (a second AUGD replaces the first; AUGD and AUGS independent): EF-173; a cancelled instruction leaves it pending: EF-123; a hand-written AUGD before a block RDLONG stays pending: EF-199, EF-135"
+  - "usage_notes (a second AUGD replaces the first; AUGD and AUGS independent): EF-173; a cancelled instruction leaves it pending: EF-123; a hand-written AUGD before a block RDLONG stays pending: EF-199, EF-135; an ALTx before a ## operand: EF-445"
 documentation_level: comprehensive
 last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'

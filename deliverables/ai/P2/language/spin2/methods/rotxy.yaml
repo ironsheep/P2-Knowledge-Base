@@ -41,12 +41,13 @@ notes:
   - "Uses P2's hardware CORDIC engine"
   - "Angle units: $0000_0000 = 0°, $4000_0000 = 90°, $8000_0000 = 180°, $C000_0000 = 270°"
   - "Results are 32-bit, but the last bit or so is not exact: compare within a tolerance, never for equality (see architecture/cordic.yaml)"
-  - "Do not use X = $8000_0000 (-2^31): both results can come back 0"
+  - "Do not use $8000_0000 (-2^31) for X or Y: it is taken as 0"
+  - "A rotated coordinate that does not fit a signed long wraps and its sign flips: keep the length of (X, Y) a little below 2^31"
   - "Results are not scaled by a CORDIC gain; do not divide by 1.646 (that gain belongs to the streamer's modulator)"
 sources:
   - "no gain: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SUMMARY (32-bit, pipelined CORDIC solver with scale-factor correction) and streamer modulator CORDIC (scaled by 1.646)"
   - "32-bit signed X and Y: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC Solver ((X,Y) ROTATION)"
-  - "accuracy and X = $8000_0000: EF-418"
+  - "accuracy: EF-418; $8000_0000 for X or Y: EF-418, EF-451; results that do not fit: EF-450 (all QROTATE, which ROTXY issues: Parallax Spin2 Interpreter v55 (2026.05.07), rotxy_)"
   - "timing: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), THE COG -to- HUB RAM INTERFACE (a hub access waits up to #cogs-1 clocks); P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 Interpreter v55 (2026.05.07), rotxy_"
   - "in-line PASM: Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG..END code is copied into cog registers and run there); clock counts: P2 Instructions v35 - Rev B/C Silicon"
 timing:

@@ -27,7 +27,7 @@ flags_affected:
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.153"
 sources:
   - "P2 Instructions v35 - Rev B/C Silicon, Sheet1 (JMP D and JMP #{\\}A rows: encodings, 4 / 13...20)"
-  - "timing: P2 hardware verification, EF-152 (JMP #\\ from hub to a cog or LUT target 4, hub to hub 13..20) and EF-198"
+  - "timing: P2 hardware verification, EF-152 (JMP #\\ from hub to a cog or LUT target 4, hub to hub 13..20), EF-198 and EF-442 (the extra clock for an unaligned hub target was not observed for JMP D and a forward JMP # from hub code); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB EXECUTION (one more clock for a target that is not long-aligned)"
   - "notes: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), BRANCH ADDRESSING, HUB EXECUTION, INSTRUCTION REPEATING and INSTRUCTION SKIPPING (Special SKIPF Branching Rules); Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks (Spin2+PASM hub-exec code must use relative addressing)"
 related:
   - language/pasm2/concepts/branch_addressing.yaml

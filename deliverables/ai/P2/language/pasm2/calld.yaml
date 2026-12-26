@@ -109,7 +109,7 @@ sources:
   - "CP-056 (in hub code, calld pa,#htop to a label 304 longs back assembles to one long $FE1F_FED0, the syntax 1 form with R = 1 and a 20-bit field; calld pa,#\\htop assembles with R = 0)"
   - "P2 hardware verification, EF-106 (calld pa,#a_land_d without a backslash to a far hub label assembled to the 20-bit relative word $FE1F_FC12)"
   - "CP-064 (in cog code the far relative CALLD PA/PB/PTRA/PTRB,#label holds the distance in instructions)"
-  - "timing and notes: P2 hardware verification, EF-153 (CALLD from hub to a cog target 4; to a hub target 13..20), EF-165 (CALLD PA does not suspend a skip pattern) and EF-198; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB EXECUTION and INSTRUCTION REPEATING"
+  - "timing and notes: P2 hardware verification, EF-153 (CALLD from hub to a cog target 4; to a hub target 13..20), EF-165 (CALLD PA does not suspend a skip pattern); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB EXECUTION (one more clock for a target that is not long-aligned) and INSTRUCTION REPEATING"
 documentation_level: comprehensive
 last_updated: '2025-11-26'
 manual_extraction_date: '2025-01-19'

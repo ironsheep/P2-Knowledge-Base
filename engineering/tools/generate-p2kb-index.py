@@ -565,6 +565,10 @@ def build_categories(files: Dict[str, Any], cat_defs: Optional[Dict]) -> Dict[st
                     if key and key.startswith('p2kbHw'):
                         categories[full_cat_name].append(key)
 
+    # Quick Bytes articles: the directory is the list, so a new article joins by itself
+    categories['quick_bytes'] = [key for key, info in files.items()
+                                 if '/community/quick-bytes/' in info['path']]
+
     # Remove empty categories
     categories = {k: v for k, v in categories.items() if v}
 
@@ -638,6 +642,14 @@ def generate_index(base_path: Path) -> Dict[str, Any]:
             # Only add if not already in the list (avoid duplicates)
             if target_key not in aliases[alias]:
                 aliases[alias].append(target_key)
+
+    # A search matches keys and aliases, never category names, so every Quick Bytes
+    # article answers to the collection's name as well as its own.
+    quick_bytes = [k for k, info in files.items()
+                   if '/community/quick-bytes/' in info['path']]
+    for alias in ('quick bytes', 'quickbytes', 'quick_bytes'):
+        targets = aliases.setdefault(alias, [])
+        targets.extend(k for k in quick_bytes if k not in targets)
 
     # Identify multi-target aliases (for reporting)
     for alias, targets in aliases.items():

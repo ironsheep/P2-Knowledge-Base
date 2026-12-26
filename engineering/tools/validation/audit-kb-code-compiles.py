@@ -1845,7 +1845,7 @@ def rewrite_sidecar(path, edits):
                     lines[i] = "%sassumes: %s" % (m.group(1), val)
                     break
             else:
-                ind = re.match(r"^(\s*)-", lines[s]).group(1) + "    "
+                ind = " " * lines[s].index("at:")  # the entry's own key column
                 lines.insert(e, "%sassumes: %s" % (ind, val))
                 starts = [i + (1 if i >= e else 0) for i in starts]
     with open(path, "w", encoding="utf-8", newline="") as fh:
@@ -2556,6 +2556,19 @@ def run_negative_controls():
                   lambda cs: [ent(c, compile="program") for c in cs])
     rec("25b", "the same with ORG, with ORGH, and a DAT block that holds data only", "PASS", nc_summary(r25b),
         kinds_of(r25b) == [])
+    # NC26 --refresh adding the first assumes to an entry leaves a sidecar that still parses
+    with tempfile.TemporaryDirectory() as td26:
+        p26 = os.path.join(td26, "s.yaml")
+        with open(p26, "w", encoding="utf-8") as fh:
+            fh.write('blocks:\n  - at: a\n    fp: "0"\n    wrap: pasm2-dat\n  - at: b\n    fp: "1"\n    wrap: pasm2-dat\n')
+        rewrite_sidecar(p26, {0: {"at": "a", "fp": "2", "assumes": ["x", "y"]}, 1: {"at": "b", "fp": "3", "assumes": ["z"]}})
+        try:
+            with open(p26, encoding="utf-8") as fh:
+                got26 = [(b["fp"], b.get("assumes")) for b in yaml.safe_load(fh)["blocks"]]
+        except yaml.YAMLError as ex:
+            got26 = type(ex).__name__
+    rec("26", "a refresh that adds the first assumes to two entries writes a sidecar that parses",
+        "both entries carry their names", str(got26), got26 == [("2", ["x", "y"]), ("3", ["z"])])
     ok = all(r[4] for r in results)
     for nid, desc, expected, observed, good in results:
         print("NC%-4s %-4s %s | expected %s | observed %s" % (nid, "ok" if good else "BAD", desc, expected, observed))

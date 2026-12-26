@@ -32,7 +32,7 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 
 **Served text carries no citation.** The fact goes in the served field, the citation in the file's `source:` field, which the delivery filter strips (`engineering/ingestion/AUTHORITATIVE-SOURCES.md` §1.7.1; `.claude/doctrine-overlay.md`, *Provenance is for us*). Where a scope limit matters to code, the served line gives the form that is right beyond it, never the limit as prose. A missing figure, rating, count or rule is not served at all (Stephen, 2026-12-23).
 
-**Next finding ID: `F-819`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter.
+**Next finding ID: `F-833`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter.
 
 **Archives** (local and git-ignored; this file's git history holds the same text) — search them before re-filing; a finding that reappears is usually a regression:
 - F-001…F-124 → `correction-sweeps/2026-06-13-P2KB-CORRECTION-FINDINGS-archive.md`
@@ -77,11 +77,95 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 
 ## Knowledge base — held
 
-### F-566 — some `www.parallax.com` links in the hardware files may be dead since the site moved to Shopify — `PENDING-VALIDATION` (found 2026-10-10, «#422»)
-> **KB decision:** held (Stephen): whether to probe the other www.parallax.com links, left unprobed at his request to keep traffic to Parallax light
-**Where:** `/usbdrivers` (`hardware/programming-prop-plug.yaml:77`), `/products/p2-to-mikrobus-click-adapter` (`hardware/addon-click-adapter.yaml:144`), and the bare home page in nine `hardware/` files.
-**Evidence:** `https://www.parallax.com/simple-analog-input/` returned 404. The 42 `community/quick-bytes/` entries were re-rooted to `obex.parallax.com/docs/quick-bytes/propeller-2/<slug>/`, each fetched (200), and are served.
-**Fix:** probe the rest once he agrees; re-root any that fail. The Quick Bytes download links were read from the pages, not fetched.
+### F-566 — our own `.yaml` files carry outside web links and OBEX / Quick Bytes pointer sections — `PENDING-VALIDATION` (found 2026-10-10, «#422»; widened 2026-12-25)
+> **KB decision:** in batch v1.27.1
+**Where:** 33 files: 25 in `hardware/` (among them `hardware/hub75_adapter.yaml`, `hardware/edge-32mb-module.yaml`), 4 in `application-notes/`, 2 in `architecture/`, `language/spin2/concepts/basic-io.yaml`, `guides/spin2-getting-started.yaml`. Owed before release: a whole re-read and new certification row for each file whose served wording changed, and a diff audit of the rest.
+**Evidence:** Stephen, 2026-12-25: "we are the information source"; no `.yaml` outside OBEX and Quick Bytes should point to them.
+**Fix:** applied in the working tree 2026-12-25; completed 2026-12-26 from the change-set audit, which found the bare `parallax.com` pointers left in eight hardware files, "DESCRIBED/LINKED only" in `application-notes/p2an001-single-pin-instrumentation-adc.yaml`, and the drivers link in a `source:` field of `hardware/programming-prop-plug.yaml`. Kept: the WiFi module's own address, `http://192.168.4.1`. No link needs probing.
+
+### F-819 — nine `.yaml` files outside `community/` name an OBEX object as their source — `WONTFIX` (found 2026-12-25)
+> **KB decision:** not KB: Stephen decided the five Jon McPhalen style files and the other source notes stay as they are
+**Where:** the five JonnyMac-derived files in `language/spin2/conventions/`, `language/pasm2/muxq.yaml`, `language/spin2/methods/pinstart.yaml`, `architecture/smart_pin_patterns.yaml`, `architecture/multi_resource_management.yaml`.
+**Evidence:** the same ruling as F-566.
+**Fix:** none; no file changed.
+
+### F-820 — six lock-event examples watch a fixed lock number, with no lock allocated — `PENDING-VALIDATION` (found 2026-12-25)
+> **KB decision:** in batch v1.27.1
+**Where:** `language/pasm2/setse1.yaml` (2, one of them on lock 15, the debugger's), `language/pasm2/setse3.yaml` (1), `architecture/event_system.yaml` (3). The class search over the KB found no others.
+**Evidence:** Silicon Doc, LOCKS (`silicon-doc-text.txt:3673-3674`): "In order to use a lock, one cog must first allocate a lock with LOCKNEW".
+**Fix:** applied 2026-12-25: five build the event from a `LOCKNEW` number; `EVENT_CONFIG3` now shows a pin event. All compile. Owed before release: whole re-read and certification rows.
+
+### F-821 — the streamer's LUT modes do not say that a paired cog's LUT write takes priority over a streamer read — `PENDING-VALIDATION` (found 2026-12-25)
+> **KB decision:** in batch v1.27.1
+**Where:** `architecture/streamer/modes-reference.yaml` (`immediate_lut`, `rdfast_lut`), `architecture/streamer/dds-goertzel.yaml` (`lut_read`).
+**Evidence:** Silicon Doc, LOOKUP RAM, RAM SHARING BETWEEN PAIRED COGS (`silicon-doc-text.txt:500`).
+**Fix:** applied 2026-12-25: each says to keep `SETLUTS #0` while the mode runs. What the streamer then outputs is VO-J-219. Owed before release: whole re-read and certification rows.
+
+### F-822 — `X_ALT_ON` is said to change nothing where D[16] is already 1, which holds only with `|`; and two over-wide lines beside it — `PENDING-VALIDATION` (found 2026-12-26, the whole re-read for F-820 and F-821)
+> **KB decision:** in batch v1.27.1
+**Where:** `architecture/streamer/modes-reference.yaml`, `architecture/streamer/pin-selection.yaml`, `language/spin2/symbols/streamer-symbols.yaml` (`X_ALT_ON`); `modes-reference.yaml` ("only 0 and 1 bits in D[19:16]" for every wide mode); `architecture/event_system.yaml` (`across_restart`, every SETSEn where EF-288 ran SETSE1 only).
+**Evidence:** `X_RFBYTE_8P_2DAC4 + X_ALT_ON` compiles to `$A008_0000`, the base being `$A007_0000`; Silicon Doc mode table (`silicon-doc-text.txt:1320-1345`: `bbbb`, `001a`); EF-288 Coverage.
+**Fix:** applied 2026-12-26: join with `|`, never `+`; the wide modes carry no `%p` bit; the restart line names SETSE1. No KB example adds `X_ALT_ON` with `+`. Also applied 2026-12-26, from the whole re-read of `pin-selection.yaml` and `streamer-symbols.yaml`: `%a` is in the RFLONG 1-, 2- and 4-bit LUT modes only (`silicon-doc-text.txt:1342-1345`); `%w` / `X_WRITE_ON` turns on the automatic WFBYTE/WFWORD/WFLONG writes, it does not execute WRFAST (`:1441`, `:1535`); a capture lane on a smart pin records its IN flag, which stays high until acknowledged, not "pulses" (`:3845`). The change-set audit found one more `%w` site, `architecture/streamer/overview.yaml` (`D_23`), fixed the same day. Owed before release: certification rows.
+
+### F-823 — interrupt lines: `NIXINTx` as the last instruction before the branch, `STALLI` against `TRGINT2`/`TRGINT3`, a CT1 target already passed at `RETI1`, an event during `WAITX` — `PENDING-VALIDATION` (found 2026-12-26, the interrupts-and-gaps bench)
+> **KB decision:** in batch v1.27.1
+**Where:** `architecture/interrupts.yaml`; `language/pasm2/`: `nixint1`-`3`, `stalli`, `allowi`, `trgint2`, `trgint3`, `setint1`-`3`, `waitx`, `rep`, `concepts/rep_instruction`, `concepts/event_interrupt_config`; `architecture/`: `cog`, `cog_state`; `application-notes/p2an002-…`.
+**Evidence:** EF-433, EF-434, EF-435, EF-436, EF-437 (with EF-112, EF-383).
+**Fix:** applied 2026-12-26: where `NIXINTx` may stand and how to stop a CT interrupt; the "do not rely on STALLI" caveat for `TRGINT2`/`TRGINT3` is out; the CT1 re-entry and the instruction after a `WAITX` are stated. The two `REP` files said "shielded" with no word on a `NIXINTx` at the block's end; found when the reports were checked item by item against the files, and added. `architecture/silicon_errata.yaml` has no entry for it, although EF-433 and EF-434 name that file: the Silicon Doc limits `NIXINTx` to use after `STALLI`, so this is not an erratum.
+
+### F-824 — a hub branch target that is not long-aligned is said to cost one more clock, with `ALIGNL` advised — `PENDING-VALIDATION` (found 2026-12-26, the interrupts-and-gaps bench)
+> **KB decision:** in batch v1.27.1
+**Where:** `language/pasm2/call.yaml`; also in `language/pasm2/`: `calla`, `callb`, `calld`, `jmp`, `reta`, `retb`, `alignl`, `hubexec`, `concepts/execution_modes`, `concepts/branch_addressing`, `concepts/cog_hub_execution`; `architecture/`: `hub`, `fifo`, `cog`; `language/spin2/`: `methods/coginit`, `constructs/inline_pasm`, `integration/spin2-pasm2-integration`; `guides/pasm2-getting-started`.
+**Evidence:** EF-442 (no extra clock, six forms, with a control that shows one clock), EF-198. The documents state the extra clock (`silicon-doc-text.txt:351`).
+**Fix:** settled 2026-12-26: the served wording of v1.27.0 stays. "Can take one more clock" is true whichever way a form behaves, and the bench did not run cog to hub, backward targets, `CALL D`, `CALLD`, `RETA`, `RETB`, `CALLA #` or `CALLB #`. A first fix took the line out, and its narrower replacements were each found too wide by the change-set audit. EF-442 is now cited in the `source` fields of `call`, `jmp`, `concepts/branch_addressing`, `concepts/cog_hub_execution` and `concepts/execution_modes`. The extra clock of a block READ from an unaligned address (EF-307) and of an unaligned stack long stay.
+
+### F-825 — `ALTx` before a `##` operand, the index register read right after `ALTx`, and where `JMPREL` counts from — `PENDING-VALIDATION` (found 2026-12-26, the interrupts-and-gaps bench)
+> **KB decision:** in batch v1.27.1
+**Where:** `language/pasm2/altd.yaml`; also in `language/pasm2/`: `alts`, `altr`, `altb`, `alti`, `augs`, `augd`, `jmprel`, `concepts/branch_addressing`; `architecture/cog_state`.
+**Evidence:** EF-443, EF-444, EF-445 (with EF-066).
+**Fix:** applied 2026-12-26. No KB example writes an `ALTx` before a `##` operand. The nibble, byte and word forms keep their advice, which is right either way.
+
+### F-826 — the `DRVx`/`FLTx` files warn off a second pin instruction directly after the first — `PENDING-VALIDATION` (found 2026-12-26, the interrupts-and-gaps bench)
+> **KB decision:** in batch v1.27.1
+**Where:** the 16 `DRVx` and `FLTx` files in `language/pasm2/`, `language/pasm2/drvl.yaml` among them.
+**Evidence:** EF-439 (36 of 36 ordered pairs, both changes took effect).
+**Fix:** applied 2026-12-26: a pin instruction for another pin may follow directly; an instruction that uses DIRA or DIRB as a register keeps the two-instruction rule of the PASM2 Manual.
+
+### F-827 — what the streamer puts out when a paired cog's LUT write lands on its read — `PENDING-VALIDATION` (found 2026-12-26, the interrupts-and-gaps bench; completes F-821)
+> **KB decision:** in batch v1.27.1
+**Where:** `architecture/lookup_ram.yaml`, `language/pasm2/setluts.yaml`, `architecture/streamer/modes-reference.yaml`.
+**Evidence:** EF-438.
+**Fix:** applied 2026-12-26: the previous sample can be output again, also when the write goes to another LUT address. `dds-goertzel.yaml` keeps F-821's sentence only (that mode was not run).
+
+### F-828 — CORDIC operand limits: `$8000_0000` in Y, results that do not fit, and the unsigned `QVECTOR` length — `PENDING-VALIDATION` (found 2026-12-26, the interrupts-and-gaps bench)
+> **KB decision:** in batch v1.27.1
+**Where:** `architecture/cordic.yaml`; `language/pasm2/qrotate.yaml`, `qvector.yaml`; `language/spin2/methods/rotxy.yaml`, `xypol.yaml`; `language/spin2/concepts/cordic_solver.yaml`; `application-notes/p2an002-…`.
+**Evidence:** EF-450, EF-451 (with EF-418).
+**Fix:** applied 2026-12-26. `polxy`, `qsin` and `qcos` were read: their line about a length of `$8000_0000` stays right.
+
+### F-829 — the ADC in the DAC smart-pin modes is said to be enabled by OTHER for every TT `%1x` — `PENDING-VALIDATION` (found 2026-12-26, the interrupts-and-gaps bench)
+> **KB decision:** in batch v1.27.1
+**Where:** `architecture/smart-pins/smart-pin-00001-…`, `-00010-…`, `-00011-…`; `architecture/smart_pins.yaml`; `architecture/silicon_errata.yaml` (E6); `language/spin2/methods/wrpin.yaml`.
+**Evidence:** EF-448 (with EF-071, EF-219, EF-220, EF-221).
+**Fix:** applied 2026-12-26: at `%10` it does not run; at `%11` OTHER runs it, usable on an odd pin only.
+
+### F-830 — how many SINC2 sampling reports to discard, and a USB `WYPIN` to the lower pin alone — `PENDING-VALIDATION` (found 2026-12-26, the interrupts-and-gaps bench)
+> **KB decision:** in batch v1.27.1
+**Where:** `architecture/smart-pins/smart-pin-11000-…`, `architecture/smart_pins.yaml`; `architecture/smart-pins/smart-pin-11011-…`, `language/spin2/methods/wypin.yaml`.
+**Evidence:** EF-449; EF-452.
+**Fix:** applied 2026-12-26: three at a 32-clock period, two after an input change; USB states and bytes are written to both pins.
+
+### F-831 — what a Spin2 float overflow returns — `PENDING-VALIDATION` (found 2026-12-26, the interrupts-and-gaps bench)
+> **KB decision:** in batch v1.27.1
+**Where:** `language/spin2/methods/nan.yaml`, `language/spin2/concepts/floating_point.yaml`.
+**Evidence:** EF-446.
+**Fix:** applied 2026-12-26: infinity where the result rounds to exactly 2^128, a NaN otherwise. Source lines only, the served text already right: EF-440 and EF-441 (`rep.yaml`, `concepts/rep_instruction.yaml`, `skipf.yaml`, `reta.yaml`), EF-447 (`methods/getcrc.yaml`).
+
+### F-832 — four small edits of the same batch: signed `/` on large constants, a missing example named, and PSRAM not findable in three catalog one-liners — `PENDING-VALIDATION` (found 2026-12-25)
+> **KB decision:** in batch v1.27.1
+**Where:** `language/spin2/keywords/CON.yaml`; `application-notes/p2an002-…` (`prerequisites`); `community/obex/objects/4080.yaml`, `4087.yaml`, `4162.yaml` (our one-liner only).
+**Evidence:** CP-087 and Spin2 v55's operator table; the published example set carries no code for the motor-control part; the three objects' archives carry PSRAM drivers.
+**Fix:** applied 2026-12-25 and 2026-12-26.
 
 ### F-354 — whether the #64013 RTC board carries its own SDA/SCL pull-ups is in no document we hold — `PARTIAL` (found 2026-08-25, «#307»)
 > **KB decision:** held (document): the #64013 RTC schematic

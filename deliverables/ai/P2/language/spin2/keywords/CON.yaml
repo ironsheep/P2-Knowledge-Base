@@ -7,10 +7,13 @@ description: |
   A CON block also declares enumerations (#0, A, B; # starts an enumeration),
   comma-separated lists, float constants, and constants that use a child
   object's constant (obj.CONST).
+  An integer constant holds 32 bits, and /, // and < read it as signed: with a
+  value above $7FFF_FFFF use +/, +// and +<. 4294967295 / 32 is 0, and
+  4294967295 +/ 32 is $07FF_FFFF.
 syntax: |
   CON
     identifier = expression
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, CON Blocks (direct and enumerated assignments) and OBJ Blocks (child-object constants); Spin2 Version Selection (STRUCT, v45)"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, CON Blocks (direct and enumerated assignments) and OBJ Blocks (child-object constants); Spin2 Version Selection (STRUCT, v45); operator table (signed and unsigned divide, remainder, compare); CP-087 (integer literals above $7FFF_FFFF)"
 related:
   - language/spin2/constructs/blocks.yaml
   - language/spin2/keywords/STRUCT.yaml

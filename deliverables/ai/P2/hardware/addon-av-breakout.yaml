@@ -169,21 +169,6 @@ compatibility:
     position: "Any 2x6 header position whose pins reach the P2 (see pin_group.edge_hosts_caution)"
     note: "Large board; check pin sharing with other add-ons."
 
-resources:
-  quick_bytes:
-    - title: "DVI/VGA Text Driver Demo"
-      url: "https://obex.parallax.com/docs/quick-bytes/propeller-2/dvi-vga-text-driver-demo/"
-      description: "Text mode video driver for DVI and VGA output"
-      source_package: "p2textdriver0_92b.zip"
-    - title: "Video Hardware Character Map"
-      url: "https://obex.parallax.com/docs/quick-bytes/propeller-2/video-hardware-with-character-map-demo-intro-to-using-video-1-of-3/"
-      description: "Hardware-accelerated character map for video displays"
-      source_package: "P2-Character-Map-Code-for-FlexProp.zip"
-    - title: "Simple Sound Engine Demo"
-      url: "https://obex.parallax.com/docs/quick-bytes/propeller-2/simple-sound-engine-demo/"
-      description: "Audio synthesis and playback engine"
-      note: "Requires a Parallax account for download"
-
 source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval A/V Breakout Add-on Board (#64006H), p.9"
 
 educational:

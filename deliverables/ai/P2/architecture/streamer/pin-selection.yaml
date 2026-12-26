@@ -95,7 +95,7 @@ sub_pin_selection:
       free_bits: "D[19]; D[18:17] are 00, 01 or 10 according to the template"
       base_alignment: "See pin_base_encoding.alignment_rule"
     - width: "8 pins and wider"
-      template: "In the 8-pin and wider pin and DAC modes, D[19:16] is fixed by the mode template. Other mode groups carry fields there: bbbb (the LUT base) in the immediate-to-LUT modes, %a in D[16] in the RFLONG-to-LUT modes, and a %p bit in D[19] in the DDS/Goertzel modes; each mode's template is in architecture/streamer/modes-reference.yaml (d_19_16)."
+      template: "In the 8-pin and wider pin and DAC modes, D[19:16] is fixed by the mode template. Other mode groups carry fields there: bbbb (the LUT base) in the immediate-to-LUT modes, %a in D[16] in the RFLONG 1-, 2- and 4-bit LUT modes, and a %p bit in D[19] in the DDS/Goertzel modes; each mode's template is in architecture/streamer/modes-reference.yaml (d_19_16)."
       free_bits: "none in the 8-pin and wider pin and DAC modes"
       base_alignment: "See pin_base_encoding.alignment_rule"
   one_pin_mapping:
@@ -153,8 +153,8 @@ enable_control:
 
   input_modes:
     bit_name: "%w"
-    value_0: "WRFAST disabled"
-    value_1: "WRFAST enabled"
+    value_0: "Automatic WFBYTE/WFWORD/WFLONG writes to hub RAM off"
+    value_1: "Automatic WFBYTE/WFWORD/WFLONG writes to hub RAM on; WRFAST must be executed first (see prerequisite)"
     symbol_0: X_WRITE_OFF
     symbol_1: X_WRITE_ON
     # Capture source: {INB, INA}
@@ -176,7 +176,7 @@ enable_control:
       the block count in 64-byte blocks (0 = no wrapping) and its S operand is the hub start address, which must be long-aligned when the block wraps."
     smart_pin_lane_content: "On a pin that is running a smart-pin
       mode, IN is the smart pin's event flag, so the capture records
-      ready/done pulses. The mechanism, and
+      that flag, not the pin's waveform. The mechanism, and
       the neighbour-routing composition that gets the waveform instead, are in
       architecture/streamer/pin-capture.yaml; the IN rule itself is in
       architecture/smart_pins.yaml in_signal_semantics."
@@ -205,7 +205,8 @@ alt_bit_order:
     The modes with a %a bit in D[16] are those whose D[19:16] template ends in an a:
     the 1-, 2- and 4-pin modes (output and capture) and the RFLONG 1-, 2- and 4-bit
     LUT modes. Each mode's template is in the d_19_16 column of
-    architecture/streamer/modes-reference.yaml. X_ALT_ON only sets D[16], which is %a
+    architecture/streamer/modes-reference.yaml. Join X_ALT_ON with `|`, never `+`: a `+`
+    carries where D[16] is already 1. X_ALT_ON only sets D[16], which is %a
     in those modes alone. Where the template already has D[16] = 1 it changes nothing; in the
     Immediate -> LUT modes it sets the low bit of the LUT base %bbbb; in the others it
     does not give the bit-order variant of the same mode (X_RFBYTE_8P_4DAC2 | X_ALT_ON is

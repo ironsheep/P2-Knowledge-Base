@@ -45,9 +45,9 @@ y_register:
   update: "Coordinate with IN flag going high"
 
 z_register:
-  function: "ADC accumulation (OUT high with TT bit 0 set, P_OE)"
+  function: "ADC accumulation (OUT high with TT = %01, P_OE)"
   usage: "16-bit ADC accumulation from the last sample period, read with RDPIN/RQPIN. The Spin2 RDPIN() method returns the C flag in bit 31, so the Spin2 example masks the result to its 16 bits"
-  enable: "OUT high runs the ADC only with TT bit 0 set (P_OE / P_TT_01); at TT = %00, OUT high reads as OUT low. TT bit 0 also enables the pin's output, so the DAC drives the pin while the ADC runs. While the ADC is not enabled, IN still rises each period and the value read is 0."
+  enable: "OUT high runs the ADC only with TT bit 0 set (P_OE / P_TT_01); at TT = %00, OUT high reads as OUT low. TT bit 0 also enables the pin's output, so the DAC drives the pin while the ADC runs. While the ADC is not enabled, IN still rises each period and the value read is 0. With TT = %10 the ADC does not run. With TT = %11 OTHER enables it instead of OUT: on an odd pin OTHER is NOT of the even pin's output; on an even pin it is a pseudo-random bit, so use TT = %01 there."
 
 in_flag: |
   Raised at end of each sample period
@@ -58,7 +58,7 @@ in_flag: |
 pin_behavior:
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %00011 and DAC_MODE = DAC 16-bit with PWM dither"
   reset_state: "During reset (DIR=0), IN is low and Y[15:0] is captured."
-  adc_feedback: "If OUT is high and TT bit 0 is set (P_OE), the ADC is enabled and RDPIN/RQPIN retrieve the 16-bit ADC accumulation from the last sample period; this can be used to measure loading on the DAC pin. At TT = %00, OUT high reads as OUT low."
+  adc_feedback: "If OUT is high with TT = %01 (P_OE), the ADC is enabled and RDPIN/RQPIN retrieve the 16-bit ADC accumulation from the last sample period; this can be used to measure loading on the DAC pin. At TT = %00, OUT high reads as OUT low."
   low_level_pin_requirement: "M[12:10] must be set to %101 to configure the low-level pin for DAC output."
 
 spin2_complete: |
@@ -204,7 +204,7 @@ synchronization: |
 sources:
   - "y_register.limit: Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, DAC 16-Bit With PWM dither (%00011 and DAC_MODE), p.46"
   - "spin2_complete (sine amplitude $7F7E): EF-418 (QROTATE errors of just over one count)"
-  - "z_register.enable, pin_behavior.adc_feedback: EF-219, EF-221; output enable by TT bit 0: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS, %TT table"
+  - "z_register.enable, pin_behavior.adc_feedback: EF-219, EF-221; TT = %10 and %11: EF-448; output enable by TT bit 0, and OTHER: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS, %TT table"
   - "dac_requirement, spin2_complete, pasm2_complete: constants per Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Symbols for Smart Pin Configuration"
   - "operation, x_register, y_register, z_register.usage, in_flag, pin_behavior, pwm_characteristics: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES (%00011 and DAC_MODE)"
   - "z_register.usage (Spin2 RDPIN() bit 31): Parallax Propeller 2 Spin2 Language Documentation v55, smart pin methods (RDPIN (Pin) : Zval, Zval[31] = C flag from RDPIN, other bits are RDPIN data)"

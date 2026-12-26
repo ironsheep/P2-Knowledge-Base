@@ -147,9 +147,7 @@ limitations:
 source: "P2 RTC Add-on (#64013) v1.0 11/29/2022, p.1"
 
 resources:
-  product_page: "www.parallax.com (search 64013) - latest guide, schematic, example code"
   rtc_datasheet: "NXP PCF8523 Real-Time Clock (RTC) and calendar, Rev. 7 (28 April 2015) - the authority for the chip's I2C address, register map and reset command (rtc_chip)"
-  battery_datasheet: "Seiko MS421R (https://www.sii.co.jp/en/)"
 
 physical_and_battery:
   source: "P2 RTC Add-on (#64013) v1.0 11/29/2022, Key Specifications, p.2; Lithium Battery, p.3"

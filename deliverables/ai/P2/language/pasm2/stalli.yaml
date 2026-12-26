@@ -8,9 +8,8 @@ description: >-
   protected from interruption by beginning with STALLI and ending with ALLOWI. ALLOWI
   is the default mode on cog start. An interrupt branch cannot happen while STALLI is
   executing or active: an event that arrives then stays pending and branches after
-  ALLOWI. A TRGINT1 executed under STALLI is held in the same way. Do not rely on
-  STALLI either way for TRGINT2 and TRGINT3: execute ALLOWI before relying on the ISR
-  having run, and do not rely on STALLI to stop it. The debug interrupt, a hidden
+  ALLOWI. A TRGINT1, TRGINT2 or TRGINT3 executed under STALLI is held in the same way.
+  The debug interrupt, a hidden
   interrupt with priority over INT1, INT2 and INT3, is not stalled. During normal
   program execution, GETBRK with WCZ returns C = 1 and D[1] = 1 if the cog is in
   STALLI mode, or 0 if in ALLOWI mode.
@@ -33,7 +32,7 @@ encoding:  # [bits|write|c|z|clocks] See language/pasm2/concepts/instruction_enc
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, STALLI, p.129"
 sources:
   - "description (ALLOWI allows any stalled and future interrupt branches; a REP block is shielded from interrupts, including non-stallable debug interrupts): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS and SETQ CONSIDERATIONS"
-  - "P2 hardware verification, EF-112 (TRGINT1 under STALLI: one board, cog execution, no branch in the 16 NOP longs sampled after the trigger, the branch after ALLOWI; INT2 and INT3 not run)"
+  - "P2 hardware verification, EF-112 (TRGINT1 under STALLI: one board, cog execution, no branch in the 16 NOP longs sampled after the trigger, the branch after ALLOWI) and EF-435 (the same for TRGINT2 and TRGINT3)"
   - "P2 Instructions v35 - Rev B/C Silicon, rows 304-306 (TRGINT1, TRGINT2, TRGINT3: regardless of STALLI mode)"
   - "P2 Instructions v35 - Rev B/C Silicon, row 303 (STALLI: stall interrupts; 2 clocks; no write)"
   - "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Interrupt Instructions, p.44 (STALLI: stall interrupts, 2 clocks)"

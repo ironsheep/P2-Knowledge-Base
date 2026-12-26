@@ -11,9 +11,10 @@ blocks:
     compile: not-code
     reason: "operation / usage notation (pseudo-code with `:=`, `D[n:m]` fields and English), not Spin2 or PASM2 source"
   - at: instructions[0].usage_example
-    fp: "336666099a5739ea"
+    fp: "d230670d973f4ddf"
     compile: fragment
     wrap: pasm2-dat
+    assumes: [lock_cfg, lock_num]
   - at: instructions[4].operation
     fp: "16d43bb9e73bf24f"
     compile: not-code
@@ -55,7 +56,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [timeout]
   - at: programming_patterns[0].code
-    fp: "caa81974416dad72"
+    fp: "b25f1e8901978ccc"
     compile: fragment
     wrap: pasm2-dat
   - at: programming_patterns[1].code
@@ -71,7 +72,7 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
   - at: event_interrupt_mapping.configuration
-    fp: "10dfb26312395254"
+    fp: "5be9cccda5214c1e"
     compile: fragment
     wrap: pasm2-dat
   - at: event_interrupt_mapping.event_to_interrupt_codes[0].code

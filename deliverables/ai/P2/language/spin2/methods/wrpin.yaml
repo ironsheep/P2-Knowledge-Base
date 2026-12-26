@@ -59,12 +59,11 @@ tt_field:
       3. smart pin ON, non-DAC modes  - x0/x1 = output disabled/enabled regardless of DIR;
                                         0x/1x = SMART/OUT or SMART/OTHER drives
       4. smart pin ON, DAC modes (%00001..%00011) - enable bit as above;
-                                        0x = OUT enables ADC, 1x = OTHER enables ADC
-                                        -- but with TT = %00, OUT high does not start the
-                                        ADC: set TT bit 0 (P_TT_01); see silicon_errata
-                                        below
+                                        %01 = OUT enables ADC, %11 = OTHER enables ADC;
+                                        with TT = %00 or %10 the ADC does not run: use
+                                        TT = %01 (P_TT_01); see silicon_errata below
     Full table: architecture/smart_pins.yaml (configuration_format.fields.tt.behavior_by_context).
-  source: "context_dependent: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (the %TT DIR/OUT control rules)"
+  source: "context_dependent: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (the %TT DIR/OUT control rules); the ADC in the DAC modes at each TT: EF-071, EF-219, EF-220, EF-448"
   when_smart_pin_on: "x0=output disabled, x1=output enabled (regardless of DIR)"
   source_selection: "0x=SMART/OUT drives, 1x=SMART/OTHER drives"
   p_oe_required_for: "SMART-PIN output modes only (NCO, PWM, Pulse, Transition, Serial TX, the smart-pin DAC modes %00001-%00011, USB). NOT the non-smart-pin (cog) DAC: with the smart pin off in DAC_MODE, the same bit is named P_CHANNEL and it SWITCHES THE DAC'S SOURCE from the pin's own level field to a cog DAC channel. Adding P_OE/P_CHANNEL to a level-driven DAC kills its output."
@@ -141,10 +140,10 @@ warnings:
 
 silicon_errata:
   dac_smart_pin_mode_out_needs_tt_bit_0:
-    condition: "A pin in a DAC smart-pin mode (%SSSSS = %00001 to %00011) configured with TT = %00, whose ADC the program switches on with OUT."
-    effect: "Raising OUT does not start the ADC; the pin reads exactly as with OUT low."
-    workaround: "Set TT bit 0 in the WRPIN word ($40, P_TT_01). The DAC then drives the pin while the ADC runs."
-    source: "EF-071, EF-219, EF-220; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS, %TT table (x1 = output enabled, so the DAC drives the pin; 0x = OUT enables ADC, the published rule the bench contradicts at TT = %00)"
+    condition: "A pin in a DAC smart-pin mode (%SSSSS = %00001 to %00011) configured with TT = %00, whose ADC the program switches on with OUT, or with TT = %10."
+    effect: "TT = %00: raising OUT does not start the ADC; the pin reads exactly as with OUT low. TT = %10: the ADC does not run."
+    workaround: "Use TT = %01 in the WRPIN word ($40, P_TT_01). OUT high then runs the ADC, and the DAC drives the pin."
+    source: "EF-071, EF-219, EF-220, EF-448; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS, %TT table (x1 = output enabled, so the DAC drives the pin; 0x = OUT enables ADC, the published rule the bench contradicts at TT = %00; 1x = OTHER enables ADC: contradicted at TT = %10)"
 
 related:
   - architecture/silicon_errata.yaml

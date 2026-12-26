@@ -152,7 +152,7 @@ command_format:
     20<<17 does in X_IMM_4X8_1DAC8.
   D_31_28: "Mode selector"
   D_27_24: "DAC routing (%dddd)"
-  D_23: "Enable pin output (%e) or WRFAST (%w)"
+  D_23: "Enable pin output (%e) or the automatic WFBYTE/WFWORD/WFLONG writes (%w; do the WRFAST beforehand)"
   D_22_20: "Pin group (%ppp)"
   D_19_16: "Mode-specific config"
   D_15_0: "Count (NCO rollovers)"

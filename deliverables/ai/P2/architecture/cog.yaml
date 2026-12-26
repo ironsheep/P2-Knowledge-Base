@@ -132,7 +132,7 @@ interrupts:
     events: "Interrupt sources 1 to 15 (the CT1/CT2/CT3, selectable-event, pin-pattern, FIFO-block-wrap, streamer, attention and CORDIC events); source 0 is off"
     software: "TRGINTx instructions"
     
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS; P2 Instructions v35 Rev B/C Silicon, CALLD, RESIx and RETIx rows; EF-153, EF-154 (branch clocks); EF-156, EF-157, EF-158 (held branches)"
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS; P2 Instructions v35 Rev B/C Silicon, CALLD, RESIx and RETIx rows; EF-153, EF-154 (branch clocks); EF-156, EF-157, EF-158, EF-437 (held branches)"
   dispatch_mechanism: |
     An interrupt branch is a 'CALLD IRETx,IJMPx WCZ' that the cog inserts
     into its own instruction pipeline while holding the program counter, so
@@ -140,7 +140,7 @@ interrupts:
 
   entry_timing:
     branch_clocks: "4 clocks to a cog or LUT ISR, 13...20 to a hub ISR, wherever the interrupted code runs. A CT1 event reaches a cog ISR 8 or 9 clocks after its target while the main code runs 2-clock instructions."
-    note: "A held branch is taken when the holding condition ends, not lost: with INT1 raised by TRGINT1 inside a REP block, a cog ISR starts 4 clocks after the block ends, and with TRGINT1 before WAITX, a cog ISR starts 4 clocks after the wait ends; a CT1 interrupt is not taken between SETQ, AUGS, ALTD or GETCT WC and the instruction after."
+    note: "A held branch is taken when the holding condition ends, not lost: with INT1 raised by TRGINT1 inside a REP block, a cog ISR starts 4 clocks after the block ends, and with TRGINT1 before WAITX, a cog ISR starts 4 clocks after the wait ends; when a CT1 event arrives during a WAITX, the instruction after the WAITX runs first; a CT1 interrupt is not taken between SETQ, AUGS, ALTD or GETCT WC and the instruction after."
 
   exit_timing:
     reti_resi: "RETI0/1/2/3 and RESI0/1/2/3 are aliases of CALLD (RETI1 = CALLD INB,IRET1 WCZ; RESI1 = CALLD IJMP1,IRET1 WCZ): 4 clocks from cog or LUT code returning to cog or LUT RAM, 13...20 returning to hub RAM"
@@ -152,7 +152,7 @@ interrupts:
       - "An AUGS is executing, or waiting for its S/# instruction"
       - "An AUGD is executing, or waiting for its D/# instruction"
       - "A REP is executing or its block is active"
-      - "A STALLI is executing, or STALLI mode is active (do not rely on STALLI either way for TRGINT2 and TRGINT3: language/pasm2/stalli.yaml)"
+      - "A STALLI is executing, or STALLI mode is active"
       - "The cog is stalled in a WAITx instruction"
     
   nesting:

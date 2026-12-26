@@ -65,10 +65,11 @@ y_register_usage_by_mode:
     %10011..%10111: Y[1:0] = A-input and B-input rise/edge sensitivity
 
   usb_mode: |
-    USB (%11011), written on the lower (even) pin: line state (0 idle, 1 SE0, 2 K,
+    USB (%11011), written to both pins of the pair (the lower, even pin takes the value; the
+    write acknowledges the upper pin and lowers its IN): line state (0 idle, 1 SE0, 2 K,
     3 J, 4 EOP), $80 = start of packet, then the packet bytes
     Before each packet byte wait for IN of the upper (odd) pin, which shows room for another
-    byte, and AKPIN that pin to lower it
+    byte. A write to the lower pin alone leaves that IN high
     (architecture/smart-pins/smart-pin-11011-usb-host-device.yaml)
 
 examples:
@@ -175,7 +176,7 @@ see_also:
   - "architecture/smart_pins.yaml"
 
 sources:
-  - "y_register_usage_by_mode (adc_modes, counting_and_timing_modes, usb_mode): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES; raw bitstream period: EF-355, EF-406"
+  - "y_register_usage_by_mode (adc_modes, counting_and_timing_modes, usb_mode): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES; raw bitstream period: EF-355, EF-406; usb_mode (write both pins): EF-452"
   - "DAC example (configure in reset, then enable): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%00010)"
   - "timing_notes and warnings (word replaced in buffer; init order per mode): EF-354, EF-261, EF-011, EF-090, EF-222; PINSTART order: Parallax Propeller 2 Spin2 Language Documentation v55, Pin Methods; smart_pin_data_flow.status: Silicon Documentation, SMART PIN MODES"
   - "mode_specific_y_values (P_ASYNC_RX): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%11111)"

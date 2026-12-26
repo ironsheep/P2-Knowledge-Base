@@ -129,9 +129,6 @@ limitations:
 
 source: "P2 WX Adapter Add-on Board (#64007) v1.0 11/12/2020 (Parallax), p.1"
 
-resources:
-  product_page: "www.parallax.com (search 64007) - latest guide, schematic, P2 firmware + example binary"
-
 see_also:
   - hardware/addon-wx-wifi.yaml
   - hardware/programming-prop-plug.yaml

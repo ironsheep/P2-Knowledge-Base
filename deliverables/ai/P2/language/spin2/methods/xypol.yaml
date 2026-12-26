@@ -37,12 +37,13 @@ notes:
   - "Angle units: $0000_0000 = 0°, $4000_0000 = 90°, $8000_0000 = 180°, $C000_0000 = 270°"
   - "Theta covers the full turn; read as a signed long it runs from -180° to +180° (angles from 180° up are negative)"
   - "Results are 32-bit, but the last bit or so is not exact: compare within a tolerance, never for equality (see architecture/cordic.yaml)"
-  - "Do not use X = $8000_0000 (-2^31): both results can come back 0"
+  - "Do not use $8000_0000 (-2^31) for X or Y: it is taken as 0"
+  - "Rho is unsigned: with large X and Y it passes $7FFF_FFFF, which reads as negative in signed arithmetic, so compare it with +> and +<"
   - "Results are not scaled by a CORDIC gain; do not divide by 1.646 (that gain belongs to the streamer's modulator)"
 sources:
   - "angle unit: EF-185; no gain: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SUMMARY (scale-factor correction) and streamer modulator CORDIC (scaled by 1.646)"
   - "32-bit signed X and Y: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC Solver (32-bit signed (X,Y) to 32-bit (length,angle))"
-  - "accuracy and X = $8000_0000: EF-418"
+  - "accuracy: EF-418; $8000_0000 for X or Y: EF-418, EF-451; unsigned length: EF-450"
   - "timing: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), THE COG -to- HUB RAM INTERFACE (a hub access waits up to #cogs-1 clocks); P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 Interpreter v55 (2026.05.07), polxy_"
   - "in-line PASM: Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG..END code is copied into cog registers and run there); clock counts: P2 Instructions v35 - Rev B/C Silicon"
 timing:

@@ -44,6 +44,12 @@ usage_notes: >-
   Under SKIP and SKIPF the AUGS that a ## operand emits takes its own skip-pattern bit.
   When the augmented instruction is skipped but its AUGS is not, the AUGS stays pending and
   augments the next instruction with an immediate.
+
+  Do not write an ALTx (ALTD, ALTS and ALTR among them) before an instruction with a ##
+  operand: it acts on the AUGS or AUGD that ## adds, and the instruction uses its own
+  fields. Take the long value from a register; or, with ALTD or ALTR, write the AUGS
+  yourself, then the ALTx with a register S, then the instruction with the value's low
+  9 bits as #S, not ##. ALTS replaces that #S, so this form does not work with ALTS.
 timing:
   cycles: 2
   type: fixed
@@ -87,7 +93,7 @@ documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 
 sources:
   - "P2 Instructions v35 - Rev B/C Silicon, row 408 (AUGS #n: EEEE 11110nn nnn nnnnnnnnn nnnnnnnnn; queue #n as the upper 23 bits for the next #S occurrence; next instruction shielded from interrupt; 2 clocks)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), instruction encoding listing (EEEE 11110NN NNN NNNNNNNNN NNNNNNNNN AUGS #N)"
-  - "EF-033 (AUGS survives intervening instructions); EF-091 (SKIP and SKIPF); EF-123 (an instruction cancelled by a false condition or by SKIP); EF-173 (a second AUGS replaces the first; AUGS and AUGD independent)"
+  - "EF-033 (AUGS survives intervening instructions); EF-091 (SKIP and SKIPF); EF-123 (an instruction cancelled by a false condition or by SKIP); EF-173 (a second AUGS replaces the first; AUGS and AUGD independent); EF-445, EF-066 (an ALTx before a ## operand, and between AUGS and its target)"
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, AUGS, p.51 (the encoding table writes the 23 bits as SS SSS SSSSSSSSS SSSSSSSSS; description, notes, tip, both examples)"
 documentation_level: comprehensive
 last_updated: '2025-11-26'

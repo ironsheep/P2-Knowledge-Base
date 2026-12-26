@@ -7,6 +7,7 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
   - at: examples[1].code
-    fp: "08aa7d485393496e"
+    fp: "1170edddf114f01a"
     compile: fragment
     wrap: pasm2-dat
+    assumes: [lock_cfg, lock_num]

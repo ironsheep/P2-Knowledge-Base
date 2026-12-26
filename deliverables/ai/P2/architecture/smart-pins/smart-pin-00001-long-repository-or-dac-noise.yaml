@@ -31,7 +31,7 @@ dac_noise_mode:
   x_register: "X[15:0] can be set to a sample period, in clock cycles, to mark time with IN raising at each period completion. If a sample period is not wanted, set X[15:0] to zero (65,536 clocks) to maximize the unused sample period, thereby reducing switching power"
   y_register: "No Y parameter: the mode uses X[15:0] (sample period) only. The mode overrides M[7:0] to feed the pin's 8-bit DAC pseudo-random data on every clock"
   z_register: "16-bit ADC accumulation from last sample period (RDPIN/RQPIN). While the ADC is not enabled, IN still rises each period and the value read is 0"
-  adc_enable: "OUT high runs the pin's ADC only with TT bit 0 set (TT = %01, P_OE / P_TT_01); with TT = %00, OUT high reads as OUT low. TT bit 0 also enables the pin's output, so the DAC drives the pin while the ADC runs. With TT = %1x the enable comes from OTHER instead of OUT."
+  adc_enable: "OUT high runs the pin's ADC only with TT bit 0 set (TT = %01, P_OE / P_TT_01); with TT = %00, OUT high reads as OUT low. TT bit 0 also enables the pin's output, so the DAC drives the pin while the ADC runs. With TT = %10 the ADC does not run. With TT = %11 OTHER enables it instead of OUT: on an odd pin OTHER is NOT of the even pin's output; on an even pin it is a pseudo-random bit, so use TT = %01 there."
   requires: "M[12:10]=%101 in WRPIN mode value"
   pattern: "Each pin in this mode receives a unique data pattern"
   reset: "During reset (DIR=0), IN is low"
@@ -153,7 +153,7 @@ related:
   - architecture/smart-pins/smart-pin-00011-dac-16bit-pwm-dither.yaml
 
 sources:
-  - "dac_noise_mode.adc_enable, z_register: EF-071, EF-220, EF-221; output enable by TT bit 0 and the TT = %1x row: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS, %TT table"
+  - "dac_noise_mode.adc_enable, z_register: EF-071, EF-220, EF-221; TT = %10 and %11: EF-448; output enable by TT bit 0, and OTHER: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS, %TT table"
   - "repository_mode.reset (value kept), z_register (C is bit 31): EF-399, EF-431"
   - "repository_mode.reset (PINSTART's Xval): Parallax Spin2 interpreter v55 (pinstart_ writes WXPIN before DIRH); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%00001..%00011 long repository, WXPIN ignored during reset)"
   - "operation, repository_mode, dac_noise_mode, multi_cog_access, examples: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (acknowledge instructions, multi-cog bus) and SMART PIN MODES (%00001..%00011 long repository; %00001 DAC noise)"

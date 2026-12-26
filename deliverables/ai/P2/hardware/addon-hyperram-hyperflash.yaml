@@ -71,7 +71,7 @@ devices:
   note: "Each device may be a RAM, Flash, or dual-memory; memory-type configuration resistors set CS# routing per device."
 
 specifications:
-  source: "P2-ES Eval HyperRAM/Flash Add-on (#64004-ES) 1.0 11/5/2019, Specifications, p.2; target board, p.1; acc_hdr_jumper note, p.2; datasheet part numbers and URLs, Resources and Downloads, p.7; boards_per_host: one board per side of the Eval Board, less the P48-P63 side (pin_group.p56_p63_caution)"
+  source: "P2-ES Eval HyperRAM/Flash Add-on (#64004-ES) 1.0 11/5/2019, Specifications, p.2; target board, p.1; acc_hdr_jumper note, p.2; datasheet part numbers, Resources and Downloads, p.7; boards_per_host: one board per side of the Eval Board, less the P48-P63 side (pin_group.p56_p63_caution)"
   ram: "16 MB / 128 Mb (16 Mb x 8) Parallel PSRAM"
   flash: "32 MB / 256 Mb (32 Mb x 8) Parallel NOR Flash"
   supply_voltage: "+3.3 VDC, supplied by the P2-ES Eval Board I/O LDO regulator"
@@ -142,9 +142,7 @@ quick_start:
 datasheets:
   source: "P2-ES Eval HyperRAM/Flash Add-on (#64004-ES) 1.0 11/5/2019, Resources and Downloads, p.7"
   hyperram: "ISSI IS66WVH16M8BLL-100B1LI"
-  hyperram_url: "http://www.issi.com/WW/pdf/66-67WVH16M8ALL-BLL.pdf"
   hyperflash: "ISSI IS26KL256S-DABLI00"
-  hyperflash_url: "http://www.issi.com/WW/pdf/26KS-KL128S-256S-512S.pdf"
 
 sources:
   - "P2-ES Eval HyperRAM/Flash Add-on (#64004-ES) 1.0 11/5/2019 (Original Release), Revision History, p.9; board Rev A, schematic last updated 21 Jul 2019"

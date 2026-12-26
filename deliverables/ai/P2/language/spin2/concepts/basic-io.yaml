@@ -339,9 +339,6 @@ application_examples:
           IF col <> $0F               ' Key pressed?
             RETURN row * 4 + ENCOD (col ^ $0F)   ' key 0..15
 
-  ws2812: "WAITUS() takes whole microseconds, and a Spin2 call's duration is not fixed. OBEX object 2857 is a driver for single-wire smart pixels (e.g., WS2812b); the WS2811/WS2812/WS2812B/WS2813/SK6812X NeoPixel object YAML file is at community/quick-bytes/ws2811-ws2812-ws2812b-ws2813-sk6812x-neopixel-object.yaml. OBEX object 2852 drives the APA102C two-wire smart pixel."
-  source: "ws2812: Parallax Propeller 2 Spin2 Language Documentation v55, WAITUS(Microseconds); OBEX objects 2857 and 2852, descriptions"
-
 multi_cog_pin_coordination:
   source: "Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, COGS (PROCESSORS) (each cog contains an I/O Output Register and an I/O Direction Register), p.14; HUB (common shared resources such as I/O pins are simultaneously accessible by every cog), p.24. Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Cog RAM and Special-purpose Registers, pp.13-14. Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (each smart pin OR's all incoming 34-bit buses from the cogs 'in the same way DIR and OUT bits are OR'd before going to the pins'; the different-times rule and RQPIN) and LOCKS. P2 hardware verification, EF-114 (one board, P0 with no smart pin mode, cog 0 and one worker cog: cog 0 DIR 1 OUT 0 with the worker DIR 0 OUT 1 reads 0, and cog 0 DIR 0 OUT 1 with the worker DIR 1 OUT 0 reads 0). P2 hardware verification, EF-105 (one board, plain pin at P_LOW_15K, cog 0 DIR 1 OUT 0 and a worker cog DIR 1 OUT 1 reads 1). P2 hardware verification, EF-277, EF-278 (the own-OUT selector reads DIR AND OUT; with two cogs, each cog's DIR AND OUT, ORed, model fitted after the reading)"
   architecture:

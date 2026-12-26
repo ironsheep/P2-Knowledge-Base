@@ -110,12 +110,12 @@ blocks:
     wrap: spin2-method
     assumes: [ptr, buffer]
   - at: object_usage.calling_methods.example
-    fp: "e14443dc424a5402"
+    fp: "00164bea1e31ceb7"
     compile: fragment
     wrap: spin2-top
     assumes: [serial.start(4), sensor.read(0)]
   - at: object_usage.object_arrays.example
-    fp: "591c3a451b8d616f"
+    fp: "9cb86955f3c9aa5e"
     compile: fragment
     wrap: spin2-top
     assumes: [led.start(4)]

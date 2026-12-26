@@ -21,6 +21,7 @@ usage_notes: |
   SETQ / SETQ2 does not affect ALTx instructions: the Q value passes through to the next instruction.
   An ALTx between SETQ/SETQ2 and a block RDLONG/WRLONG/WMLONG with PTRx: every long moves, but PTRx steps only by the plain expression (+4 for ptra++), not past the block. With ptra++ there, an ADD of (n-1)*4 to the pointer after the transfer leaves it at the end of the n-long block; with plain ptra the ADD is n*4.
   An ALTx with an immediate #S (including the one-operand form, which assembles as #0) between an AUGS and the instruction the AUGS is for also uses the AUGS value, and the AUGS still applies to its target: give that ALTx a register S.
+  Do not write ALTD before an instruction with a ## operand: ALTD then acts on the AUGS or AUGD the assembler puts there, which changes the long value, and the instruction uses its own D field. Take the long value from a register, or write the AUGS yourself, then ALTD with a register S, then the instruction with the value's low 9 bits as #S.
 timing:
   cycles: 2
   type: fixed
@@ -40,12 +41,12 @@ encoding_notes:
   syntax 2, the auto-indexer value is 0.
 - Src[17:9] is sign-extended before it is added into Dest.
 - "To auto-index, take Src from a register or a ## value; a 9-bit #Src has Src[17:9] = 0 and leaves Dest unchanged."
-- "If the next instruction also reads the index register (as BITC 0,idx after ALTB idx does), do not auto-increment: step the index with a separate ADD after it."
+- "The next instruction reads the index register already stepped. If it needs the unstepped index (as BITC 0,idx after ALTB idx does), do not auto-increment: step the index with a separate ADD after it."
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, ALTD, p.39"
 sources:
   - "P2 Instructions v35 - Rev B/C Silicon, rows 116-117 (ALTD: next D field = (D + S) & $1FF, or D[8:0]; D += sign-extended S[17:9]; next instruction shielded from interrupt; 2 clocks)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), REGISTER INDIRECTION (S[17:9] is always sign-extended and added to D for index updating; ALTD sums D[8:0] and S/#[8:0])"
-  - "usage_notes: skipped target EF-110, EF-384; block PTRx step EF-067; immediate #S after AUGS: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), KNOWN SILICON BUGS"
+  - "usage_notes: skipped target EF-110, EF-384; block PTRx step EF-067; before a ## operand EF-445, EF-066; encoding_notes: index read after the step EF-443; usage_notes, immediate #S after AUGS: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), KNOWN SILICON BUGS"
 documentation_level: comprehensive
 last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'

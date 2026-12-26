@@ -38,9 +38,9 @@ notes:
   - "Every float comparison is false when either operand is NaN, including <>."
   - "Float arithmetic (+. -. *. /.) with a NaN operand produces NaN"
   - "Dividing by zero, or the square root or logarithm of an invalid value, gives $FFFF_FFFF"
-  - "NAN() is FALSE for infinity, so do not use it as the only overflow test: range-check the operands"
+  - "NAN() is not an overflow test: at run time, a +. -. *. or /. result too large for a float is infinity ($7F80_0000 or $FF80_0000, NAN() FALSE) when it rounds to exactly 2^128, and a NaN otherwise; it is never held at the largest float. Range-check the operands"
 sources:
-  - "result and method: Parallax Propeller 2 Spin2 Language Documentation v55, Math Methods (NAN); NaN tests and results: Parallax Spin2 Interpreter v55 (2026.05.07), nan_, frel_, fdiv_, flog_, fsqrt_, packf, unpackf"
+  - "result and method: Parallax Propeller 2 Spin2 Language Documentation v55, Math Methods (NAN); NaN tests and results: Parallax Spin2 Interpreter v55 (2026.05.07), nan_, frel_, fdiv_, flog_, fsqrt_, packf, unpackf; overflow and divide by zero: EF-446"
   - "timing: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), THE COG -to- HUB RAM INTERFACE (a hub access waits up to #cogs-1 clocks); P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 Interpreter v55 (2026.05.07), hub bytecodes"
   - "in-line PASM: Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG..END code is copied into cog registers and run there); clock counts: P2 Instructions v35 - Rev B/C Silicon"
 timing:

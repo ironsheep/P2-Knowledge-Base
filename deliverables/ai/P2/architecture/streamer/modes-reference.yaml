@@ -29,14 +29,15 @@ encoding:
       a pin-select bit, part of the base-pin number ("For modes which involve less
       than 8 pins, lower-order %p bit(s) in D[19:19..17] are used to further resolve
       the pin number(s)"). The templates show %pppa in the 1-pin modes, %pp0a and %pp1a
-      in the 2-pin modes, %p00a, %p01a and %p10a in the 4-pin modes; the 8-pin and wider
-      modes carry only 0 and 1 bits in D[19:16].
+      in the 2-pin modes, %p00a, %p01a and %p10a in the 4-pin modes, and %p111 in
+      the DDS/Goertzel modes; the 8-pin and wider modes carry no %p bit in D[19:16].
     "a": >-
       the alternate-bit-order flag, D[16]: modes which shift data use bits
       bottom-first by default, and some of these modes have the %a bit in D[16] to
       reorder the data sequence within the individual bytes to top-first when %a = 1.
       The modes with an %a bit are those whose d_19_16 template ends in a: the 1-, 2-
       and 4-pin modes (output and capture) and the RFLONG 1-, 2- and 4-bit LUT modes.
+      Join X_ALT_ON with `|`, never `+`: a `+` carries where D[16] is already 1.
       X_ALT_ON only sets D[16], which is %a in those modes alone. Where the template already has
       D[16] = 1 it changes nothing; in the Immediate -> LUT modes it sets the low bit
       of the LUT base %bbbb; in the others it does not give the bit-order variant of the
@@ -73,7 +74,10 @@ categories:
       repeating. Each value gets used as an offset address into lookup RAM, with the
       %bbbb bits in D[19:16] furnishing the base address of %bbbb00000. The resulting
       32 bits of data read from lookup RAM (at %bbbb00000 + 1/2/4/8-bit value) are
-      output.
+      output. Keep SETLUTS #0 (the default) while this mode runs: with SETLUTS #1, a LUT
+      write by the paired cog on the same clock as a streamer read takes priority, and the
+      previous sample can be output again in place of the one to be read. A write elsewhere
+      in the LUT can cost the sample too.
 
   immediate_direct:
     range: "%0100-%0111 (%0111 with D[19:16] %0000-%0001)"
@@ -93,6 +97,10 @@ categories:
       RFLONG. Each value gets used as an offset address into lookup RAM, with the
       %bbbb bits in S[3:0] furnishing the base address of %bbbb00000. The resultant 32
       bits of data read from lookup RAM (at %bbbb00000 + 1/2/4/8-bit value) are output.
+      Keep SETLUTS #0 (the default) while this mode runs: with SETLUTS #1, a LUT write by
+      the paired cog on the same clock as a streamer read takes priority, and the previous
+      sample can be output again in place of the one to be read. A write elsewhere in the
+      LUT can cost the sample too.
 
   rdfast_direct:
     range: "%1000-%1011 (%1011 with D[19:16] %0000-%0001)"
@@ -131,7 +139,8 @@ categories:
   source: >-
     Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER (the mode table group
     headings, and the Immediate -> LUT -> Pins/DACs, Immediate -> Pins/DACs, RDFAST -> LUT ->
-    Pins/DACs, RDFAST -> Pins/DACs and Pins -> DACs/WRFAST paragraphs).
+    Pins/DACs, RDFAST -> Pins/DACs and Pins -> DACs/WRFAST paragraphs); LOOKUP RAM, RAM SHARING
+    BETWEEN PAIRED COGS (the external write gets priority; not intended with the streamer in DDS/LUT mode).
 
 # How to read a mode row
 row_notation:
@@ -617,6 +626,7 @@ sources:
     table: mode nibble, D[19:16], S/#, description, pins and the DAC Channels $X3_X2_X1_X0 column,
     row by row); symbol names: Parallax Propeller 2 Spin2 Language Documentation v55, Built-In
     Symbols for Streamer Modes.
+  - "categories immediate_lut and rdfast_lut (SETLUTS #0): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), LOOKUP RAM, RAM SHARING BETWEEN PAIRED COGS; EF-438 (previous sample repeated)"
 
 # RDFAST → RGB → Pins/DACs: how pixels become X3..X0
 rgb_modes:

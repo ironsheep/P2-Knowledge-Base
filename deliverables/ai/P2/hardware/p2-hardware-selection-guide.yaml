@@ -14,7 +14,7 @@ source: >-
   Pins left free by the PSRAM: P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10.
 
 description: "How to choose P2 hardware by project requirements."
-pricing: "For current pricing, see the Parallax store (parallax.com)."
+pricing: "For current pricing, see the Parallax store."
 
 decision_tree:
   primary_question: "What is your primary use case?"
@@ -85,7 +85,7 @@ application_specific_guides:
     capabilities:
       - "USB host for connecting peripherals (two USB-type A sockets on the Serial Host board)"
       - "USB device emulation (up to two USB devices on the Serial Device board)"
-    requirements: "The Serial Host needs 5 V: move the ACC HDR jumper across both pins and connect a supply to the AUX USB socket. The P24-P31 and P56-P63 headers have no 5 V pin on Eval Board Rev C (Rev B has one on each)."
+    requirements: "The Serial Host needs 5 V: move the ACC HDR jumper across both pins. Connect a supply to the AUX USB socket (2000 mA limit): the board may need more than the PC USB socket's 500 mA. The P24-P31 and P56-P63 headers have no 5 V pin on Eval Board Rev C (Rev B has one on each)."
 
   industrial_iot_development:
     production_phase:

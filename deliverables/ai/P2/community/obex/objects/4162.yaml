@@ -9,8 +9,8 @@ object_metadata:
     tags:
     - emulation
     - gaming
-    description_short: SEGA Mega Drive / Genesis emulator for the Parallax P2, needing
-      HyperRAM or PSRAM, USB inputs and video output.
+    description_short: SEGA Mega Drive / Genesis emulator for P2, needing HyperRAM
+      or PSRAM, USB inputs and video. Includes PSRAM drivers.
     description_full: 'SEGA Mega Drive / Genesis emulator for Parallax P2 + memory
       expansion.
 

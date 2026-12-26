@@ -13,6 +13,7 @@ description: Jump ahead or back by D whole instructions. In cog and LUT executio
   PC += D[19:0]. In hub execution, PC += D[17:0] << 2.
 notes:
 - "D counts instructions, not bytes, in cog and in hub. A register D can jump back (a negative count); #D is a positive 9-bit count and only jumps forward."
+- "The count starts at the instruction after the JMPREL: 0 goes on to that instruction, 1 skips one, and -1 is the JMPREL itself."
 - "This is the relative jump by a register value. It works unchanged in relocatable code."
 - "JMP D also runs a jump table: with D holding the table's address plus the index, the table can be anywhere in cog RAM, as in the Jump Table In Cog Code example."
 - "A taken JMPREL inside a REP block cancels the REP."
@@ -40,6 +41,7 @@ documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 
 sources:
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), BRANCH ADDRESSING (JMPREL steps whole instructions; cog D[19:0], hub D[17:0] << 2; #D is a positive 9-bit value) and INSTRUCTION REPEATING"
   - "P2 Instructions v35 - Rev B/C Silicon, Sheet1 (JMPREL row: 4 / 13...20)"
+  - "notes (where the count starts): EF-444"
 documentation_level: enhanced
 syntax_variants:
 - JMPREL {#}D

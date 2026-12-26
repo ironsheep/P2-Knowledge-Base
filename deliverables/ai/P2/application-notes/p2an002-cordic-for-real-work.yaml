@@ -52,7 +52,7 @@ cross_references:
     - language/pasm2/qexp.yaml                     # 5.27 fixed-point -> integer (antilog)
     - language/pasm2/getqx.yaml                    # read X / length / quotient
     - language/pasm2/getqy.yaml                    # read Y / angle / remainder
-    - language/pasm2/rep.yaml                      # closes the fill and read loops; shields from interrupts within one REP block only: put STALLI before the first loop, ALLOWI after the second (ALLOWI allows any stalled and future interrupt branches; STALLI does not stall the debug interrupt, and do not rely on it to hold off TRGINT2 or TRGINT3)
+    - language/pasm2/rep.yaml                      # closes the fill and read loops; shields from interrupts within one REP block only: put STALLI before the first loop, ALLOWI after the second (ALLOWI allows any stalled and future interrupt branches; STALLI does not stall the debug interrupt)
     - language/spin2/methods/rotxy.yaml            # Spin2 rotate
     - language/spin2/methods/polxy.yaml            # Spin2 polar -> cartesian
     - language/spin2/methods/xypol.yaml            # Spin2 cartesian -> polar
@@ -74,7 +74,7 @@ runnable_code:
     - {id: fixed-point,      file: cordic-fixed-point.spin2,      note: "Recipe 5 — MULDIV64 + QVECTOR + QLOG/QEXP: 64-bit-safe scale/magnitude/log"}
     - {id: pipeline-throughput, file: cordic-pipeline-throughput.spin2, note: "Recipe 6 — pipelining: issue a batch, then read it back, one result every 8 clocks. Do not copy the program's middle loop, which reads a result and issues a command in each pass: it takes 16 clocks a pass and can lose results, raising no fault"}
   ceiling_reference:
-    note: "Three-phase field-oriented motor control (Park transform = QROTATE ops) — DESCRIBED/LINKED only; see OBEX #2811 (ManAtWork), a code snippet showing how the P2 CORDIC does the Park transform"
+    note: "Three-phase field-oriented motor control (Park transform = QROTATE ops) — described only; the examples carry no code for it"
   toolchain: "pnut-ts, _clkfreq = 200_000_000, compiled with -d (uses debug())"
 
 key_parameters:
@@ -92,10 +92,10 @@ key_parameters:
     - "QVECTOR (X,Y) -> (length, angle) (X and Y signed)"
     - "QLOG integer -> 5.27 fixed-point log2"
     - "QEXP 5.27 fixed-point -> integer"
-  precision: "integer ops (mul/div/sqrt) exact -- the square root is the exact truncated (floor) root, not rounded to nearest; rotate, vector, log and exp are not exact in the last bits: errors of about 1 LSB occur (vector angle in units of 2^-32 turn), and QEXP errors above 2 LSB occur for large results. Compare within a tolerance, never for equality with a computed value. Do not use X = $8000_0000 (-2^31) in QROTATE or QVECTOR: both results can come back 0"
+  precision: "integer ops (mul/div/sqrt) exact -- the square root is the exact truncated (floor) root, not rounded to nearest; rotate, vector, log and exp are not exact in the last bits: errors of about 1 LSB occur (vector angle in units of 2^-32 turn), and QEXP errors above 2 LSB occur for large results. Compare within a tolerance, never for equality with a computed value. Do not use $8000_0000 (-2^31) for X or Y in QROTATE or QVECTOR: it is taken as 0. A QROTATE coordinate that does not fit a signed long wraps and its sign flips; the QVECTOR length is unsigned"
 
 prerequisites:
-  - "Spin2 read/write, PASM2 read (throughput recipe + capstone are assembly)"
+  - "Spin2 read/write, PASM2 read (the throughput and log/exp recipes use assembly)"
   - "Starting code in another cog with COGINIT (pipelining recipe)"
   - "P2 32-bit signed integer / fixed-point model (no floating-point hardware)"
 
@@ -105,7 +105,7 @@ gotchas:
     - flag: pitfall
       text: "QMUL/QDIV/QFRAC/QSQRT are UNSIGNED -- a negative operand becomes a huge positive one. For signed data take magnitude and sign separately. QVECTOR/QROTATE ARE signed, being built for coordinates."
     - flag: pitfall
-      text: "Read each result before the next overwrites it. A GETQX or GETQY with no result available or in progress sets the QMT event flag (event 15; poll it with POLLQMT) and returns at once. Interrupts must not be enabled while CORDIC commands are overlapped: the interrupt service routine can steal enough clocks that one or more results are overwritten before they are read. If interrupts are enabled, put STALLI before the first loop and ALLOWI after the second. ALLOWI allows any stalled and future interrupt branches. STALLI does not stall the debug interrupt, and do not rely on it to hold off TRGINT2 or TRGINT3."
+      text: "Read each result before the next overwrites it. A GETQX or GETQY with no result available or in progress sets the QMT event flag (event 15; poll it with POLLQMT) and returns at once. Interrupts must not be enabled while CORDIC commands are overlapped: the interrupt service routine can steal enough clocks that one or more results are overwritten before they are read. If interrupts are enabled, put STALLI before the first loop and ALLOWI after the second. ALLOWI allows any stalled and future interrupt branches. STALLI does not stall the debug interrupt."
     - flag: pitfall
       text: "Keep hub access OUT of both CORDIC loops -- correctness, not optimization. A hub operation in either loop costs time and can lose results from a fill of 2 or 3 commands on. The failure is SILENT -- plausible-looking numbers and no fault. Block-read the inputs before the fill, index a cog-RAM buffer with ALTS/ALTD in the loops, and block-write the results after the drain. The rule is time: once results are arriving, each read must come within 8 clocks of the last. A loop that both reads a result and issues a command may have at most 8 instruction clocks per pass, counting the CORDIC command as 2. Seven 2-clock instructions do not fit: the pass becomes 16 clocks, and results of commands given 8 clocks apart can be lost, raising no fault. Use batches there (ops_in_flight_per_cog)."
     - flag: tip
@@ -120,15 +120,8 @@ sources:
   - "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, CORDIC Solver (functions and throughput), p.20"
   - "Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Methods (CORDIC methods)"
   - "Loop timing (ops_in_flight_per_cog and the loop gotchas): Parallax Propeller 2 Documentation v35 (Rev B/C silicon), OVERLAPPING CORDIC COMMANDS (the listing's clock counts) and INTERRUPTS (STALLI, ALLOWI); P2 Instructions v35 - Rev B/C Silicon (QMUL 2...9 clocks, DJNZ 2 or 4); EF-053; EF-182 (six results queued: a read loop of 8 clocks lost none, every loop of 10 to 30 clocks lost some)"
-  - "EF-104: the square root is the truncated (floor) root; EF-418: the largest errors seen in QROTATE, QVECTOR, QLOG and QEXP"
-  - "STALLI caveats: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), INTERRUPTS (ALLOWI allows stalled and future branches) and DEBUG INTERRUPT (priority over all others); P2 Instructions v35 - Rev B/C Silicon (TRGINT1..3: regardless of STALLI mode); EF-112 (TRGINT1 held under STALLI; TRGINT2 and TRGINT3 not measured)"
-  - "OBEX 2811 (Park transformation); OBEX 2812 (Binary Floating Point Routines (IEEE-32 subset)); OBEX 5278 (QMC5883L HMC5883 BMM150 compass drivers); OBEX 5361 (FFT IFFT) -- the community_examples descriptions"
-
-community_examples:
-  - "OBEX #2811 Park transformation (ManAtWork) — code snippet showing how the P2 CORDIC does the Park (d/q) transform and its inverse, for AC or brushless servo motors"
-  - "OBEX #2812 Binary Floating Point Routines (IEEE-32 subset) (Eric R. Smith) — Spin2 functions for binary floating point math (an IEEE-32 subset), used by including a BinFloat object"
-  - "OBEX #5278 QMC5883L HMC5883 BMM150 compass drivers (m.k. borri) — compass drivers for the QMC5883L, HMC5883 and BMM150 on the prop2, including fastatan2 for compass heading"
-  - "OBEX #5361 FFT IFFT (James Smith) — Spin2 FFT and IFFT libraries (32 to 16384 points in cog_fft_mixed), with Spin2 and C demo programs"
+  - "EF-104: the square root is the truncated (floor) root; EF-418: the largest errors seen in QROTATE, QVECTOR, QLOG and QEXP; EF-450: QROTATE results that do not fit, and the unsigned QVECTOR length; EF-451: $8000_0000 taken as 0"
+  - "STALLI caveats: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), INTERRUPTS (ALLOWI allows stalled and future branches) and DEBUG INTERRUPT (priority over all others)"
 
 companion_publication:
   - "P2 Assembly Language Reference Manual; P2 Streamer Programming Guide (companion P2 Knowledge Base publications)"

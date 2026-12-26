@@ -2,9 +2,9 @@ instruction: ALLOWI
 syntax: ALLOWI
 brief_description: Allow interrupt branches
 category: Interrupt
-description: ALLOWI allows any stalled and future interrupt branches to occur; this is the default mode on cog start. ALLOWI is the complement of the STALLI instruction; critical blocks of code can be protected from interruption by beginning with STALLI and ending with ALLOWI. A REP block is automatically shielded from interrupts. Do not rely on STALLI to hold TRGINT2 or TRGINT3.
+description: "ALLOWI allows any stalled and future interrupt branches to occur; this is the default mode on cog start. ALLOWI is the complement of the STALLI instruction; critical blocks of code can be protected from interruption by beginning with STALLI and ending with ALLOWI. A REP block is automatically shielded from interrupts. Do not put a NIXINT1, NIXINT2 or NIXINT3 directly after ALLOWI: it does not stop a held interrupt there; put it before ALLOWI. For a CT interrupt, turn the source off first: SETINTx #0, one other instruction, then NIXINTx."
 sources:
-  - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SETQ CONSIDERATIONS (a REP block is shielded from interrupts); P2 Instructions v35 - Rev B/C Silicon, rows 304-306 (TRGINT1-3: regardless of STALLI mode); P2 hardware verification, EF-112 (only TRGINT1 run under STALLI)"
+  - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SETQ CONSIDERATIONS (a REP block is shielded from interrupts); P2 hardware verification, EF-433 (NIXINTx directly after ALLOWI and directly before it)"
 result: Any stalled and future interrupt branches are allowed.
 flags_affected:
   C: No effect
@@ -25,4 +25,5 @@ manual_extraction_date: '2025-01-19'
 oneliner: Allow interrupt branches
 related:
 - language/pasm2/stalli.yaml
+- language/pasm2/nixint1.yaml
 - architecture/interrupts.yaml

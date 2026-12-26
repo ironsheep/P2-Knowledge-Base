@@ -78,7 +78,9 @@ operation:
       Read the LUT entry indexed by the NCO bits the loop-size selector chooses --
       NCO[30:22] for the %000 (512-entry) setting, NCO[30:29] at the other extreme.
       See lut_setup.lut_window. The read is bounded by the %A bits and offset by the
-      %T bits of S[11:0].
+      %T bits of S[11:0]. Keep SETLUTS #0 (the default) while this mode runs: with
+      SETLUTS #1, a LUT write by the paired cog on the same clock as a streamer read
+      takes priority.
     nco_advance: "phase = (phase & $7FFF_FFFF) + frequency"
     dac_output: "The four LUT bytes are output to X3, X2, X1 and X0 with their MSBs inverted, so that they may drive the unsigned DACs"
     multiply: "The sine (byte 3) and cosine (byte 2) values are multiplied by the bitstream sum"
@@ -109,7 +111,7 @@ operation:
       COS_MUL += bitstream_sum * lookup_cos
       SIN_ACC += SIN_MUL
       COS_ACC += COS_MUL
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER, DDS/Goertzel (the mode paragraph, the LUT-output paragraph, the bitstream-sum and 32-bit accumulator sentence, and the D[23] SINC1/SINC2 accumulation table); NCO: STREAMER (the phase formula)"
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER, DDS/Goertzel (the mode paragraph, the LUT-output paragraph, the bitstream-sum and 32-bit accumulator sentence, and the D[23] SINC1/SINC2 accumulation table); NCO: STREAMER (the phase formula); SETLUTS: LOOKUP RAM, RAM SHARING BETWEEN PAIRED COGS (the external write gets priority; not intended with the streamer in DDS/LUT mode)"
 
 # LUT setup requirements
 lut_setup:

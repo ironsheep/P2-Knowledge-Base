@@ -19,7 +19,7 @@ comparison_categories:
   - "form_factors"
   - "expansion_options"
 
-pricing: "For current pricing, see the Parallax store (parallax.com)."
+pricing: "For current pricing, see the Parallax store."
 
 edge_modules:
   source: >-
@@ -184,7 +184,7 @@ addon_boards:
     signal_type: "Differential digital -- offsets 0/1 = CLK-/CLK+, 2/3 = D0-/D0+, 4/5 = D1-/D1+, 6/7 = D2-/D2+"
     pins_required: 8
     unused_pads: "CEC, RSVD, SCL, SDA, 5V-out, HPD on an unpopulated 0.1 in row of 6 pads, plus an 'ACC 5V' pad beside the 5V-out pad for monitors that need 5 V"
-    special_features: "Differential signaling driven by the P2 streamer"
+    special_features: "Four differential signal pairs, one clock and three data"
     educational_concepts: ["Digital video", "Differential signals", "Protocols"]
     primary_applications: ["video_output", "display_interface", "experimentation"]
     

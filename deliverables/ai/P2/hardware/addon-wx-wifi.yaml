@@ -137,9 +137,6 @@ limitations:
 
 source: "ESP8266 Wi-Fi Module (#32420) v1.0 05/12/2016 (Parallax), p.1"
 
-resources:
-  product_page: "www.parallax.com (search 32420)"
-
 see_also:
   - hardware/addon-wx-adapter.yaml
   - hardware/programming-prop-plug.yaml

@@ -10,11 +10,11 @@ timing:
   cycles: 2
   type: fixed
 description: >-
-  Trigger INT2 from software. The INT2 ISR runs at the address in IJMP2. Do not
-  rely on STALLI either way: execute ALLOWI before relying on the ISR having run, and
-  do not rely on STALLI to stop it.
+  Trigger INT2 from software. The INT2 ISR runs at the address in IJMP2. With STALLI
+  active, TRGINT2 does not branch until ALLOWI.
 notes:
 - "Set IJMP2 to the ISR before TRGINT2."
+- "In main code the instruction after TRGINT2 runs before the ISR starts: do not expect the ISR at the very next instruction."
 - "In a cog running Spin2, an interrupt routine stays in cog registers $000..$11F. The interpreter uses PA, PB, PTRA and PTRB and reads its bytecodes through the hub FIFO, and an interrupt saves none of them: a routine that leaves PA, PB, PTRA or PTRB changed, or that uses the FIFO, changes what the interpreter is working with."
 flags_affected:
   C: No effect
@@ -23,14 +23,14 @@ documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 
 sources:
   - "P2 Instructions v35 - Rev B/C Silicon, row 305 (Trigger INT2, regardless of STALLI mode)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (STALLI must not be executing or active before an interrupt branch can happen)"
-  - "P2 hardware verification, EF-112 (TRGINT1 only, one board, cog execution: after STALLI then TRGINT1 no branch during the 16 NOPs that followed, and the branch occurred after ALLOWI; INT2 was not run)"
+  - "P2 hardware verification, EF-435 (TRGINT2 under STALLI: no branch until ALLOWI) and EF-433 (one more instruction runs before the ISR)"
   - "notes (interrupt routine in a Spin2 cog): Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE and CALLING PASM FROM SPIN2 (interrupt code in $000..$11F); Parallax Spin2 Interpreter v55 (bytecodes read through the FIFO with RDFAST; PA, PB, PTRA and PTRB in use)"
 documentation_level: enhanced
 syntax_variants:
 - TRGINT2
 last_updated: '2025-09-19T16:04:17.492800'
 category: Interrupt
-oneliner: Trigger INT2
+oneliner: Trigger INT2; with STALLI active the branch waits for ALLOWI
 related:
   - architecture/interrupts.yaml
   - language/pasm2/trgint1.yaml

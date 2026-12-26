@@ -342,7 +342,7 @@ object_usage:
     syntax: "objectName.methodName(params)"
     note: "The object must be declared in an OBJ block, and the call must match the object's own method signature (jm_fullduplexserial.start takes rxpin, txpin, mode, baud). If your copy is refused at a local variable named field, rename that variable: FIELD is a Spin2 keyword."
     example: |
-      ' jm_fullduplexserial is an OBEX object you add; my_sensor and its read() are your own
+      ' jm_fullduplexserial is a driver object you add; my_sensor and its read() are your own
       CON
         _clkfreq = 200_000_000    ' crystal+PLL, assumes a 20 MHz crystal; an oscillator board declares _xinfreq (see the module's hardware file)
 
@@ -359,7 +359,7 @@ object_usage:
     syntax: "objectName[index].methodName(params)"
     note: "jm_pwm.start takes pin, dc (duty cycle 0 to 255), hz and mode (0 sawtooth, 1 triangle)."
     example: |
-      ' jm_pwm is an OBEX object you add
+      ' jm_pwm is a driver object you add
       OBJ
         led[2] : "jm_pwm"
 

@@ -12,8 +12,8 @@
 
 | Register | State | What it is |
 |---|---|---|
-| [`P2KB-CORRECTION-FINDINGS.md`](P2KB-CORRECTION-FINDINGS.md) | **23 live** · 819 archived IDs · 0 unaccounted · hygiene **CLEAN** · next ID **F-819** | Every *"this is wrong"* about the KB or a manual. **The only sanctioned route** — hand-carrying a correction drops half of it. |
-| [`YAML-HEAD-DASHBOARD.md`](YAML-HEAD-DASHBOARD.md) | ledger current at **v1.27.0** (2026-12-25) | The YAML head's release ledger + served-hardware inventory. |
+| [`P2KB-CORRECTION-FINDINGS.md`](P2KB-CORRECTION-FINDINGS.md) | **27 live** · 819 archived IDs · 0 unaccounted · hygiene **CLEAN** · next ID **F-823** | Every *"this is wrong"* about the KB or a manual. **The only sanctioned route** — hand-carrying a correction drops half of it. |
+| [`YAML-HEAD-DASHBOARD.md`](YAML-HEAD-DASHBOARD.md) | ledger current at **v1.27.1** (2026-12-26) | The YAML head's release ledger + served-hardware inventory. |
 | [`P1-CORRECTION-FINDINGS.md`](P1-CORRECTION-FINDINGS.md) | P1 register (parked with the P1 effort) | The P2KB register's P1 twin. |
 | [`lessons-learned/INDEX.md`](lessons-learned/INDEX.md) | 18 indexed | Rule → the incident that caused it. Read this before questioning a Sacred Rule. |
 | [`../document-production/PUNCH-LIST.md`](../document-production/PUNCH-LIST.md) | **25 OPEN · 1 HALF** | Manual-head punch list (owned there, listed here because closeout sweeps it). |

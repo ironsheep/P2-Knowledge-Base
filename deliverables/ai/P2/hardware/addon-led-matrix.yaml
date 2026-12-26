@@ -100,7 +100,7 @@ protocol_constraints:
 code_patterns:
   spin2:
     manual_led_control: |
-      ' Light a single LED without the driver (for simple tests)
+      ' Light a single LED (for simple tests)
       PUB light_led(basepin, high_offset, low_offset)
         PINFLOAT(basepin ADDPINS 7)      ' Float all 8 pins first
         PINHIGH(basepin + high_offset)   ' Anode high
@@ -108,19 +108,6 @@ code_patterns:
 
       PUB led_off(basepin)
         PINFLOAT(basepin ADDPINS 7)      ' Float all = all off
-
-resources:
-  obex:
-    id: 2856
-    name: "P2ES Matrix"
-    author: "Jon 'JonnyMac' McPhalen"
-    url: "https://obex.parallax.com/obex/p2es-matrix/"
-    driver_file: "jm_p2-es_matrix.spin2"
-    note: "The driver's API and features are documented by the OBEX object itself."
-  quick_bytes:
-    - title: "LED Matrix used as an I/O Test Utility"
-      url: "https://obex.parallax.com/docs/quick-bytes/propeller-2/led-matrix-used-as-an-i-o-test-utility/"
-      description: "Charlieplex lookup table implementation, persistence of vision."
 
 use_cases:
   primary:
@@ -135,7 +122,6 @@ use_cases:
 advantages:
   - "56 LEDs from only 8 I/O pins (Charlieplexing)"
   - "Low instantaneous current — one LED lit at a time (figure stated under `description`)"
-  - "An OBEX driver exists for the board (see resources.obex)"
 
 limitations:
   - "Only one LED truly lit at a time (relies on persistence of vision)"

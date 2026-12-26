@@ -15,6 +15,9 @@ description: >-
   code after STALLI executes, or in the ISR of a higher-level interrupt (INT1,
   INT2 or the debug interrupt) that must stop INT3 from executing after that ISR
   exits.
+notes:
+- "In main code, execute NIXINT3 between STALLI and ALLOWI. Never let it be the last instruction to run before the branch: not directly after TRGINT3 or ALLOWI, and not as the last instruction of a REP block. There the branch still happens, and the ISR runs with INT3 marked idle, so another INT3 event can interrupt the ISR itself and overwrite IRET3: the way back to the interrupted code is lost."
+- "A CT event stays asserted while CT is past its target, so after NIXINT3 alone the interrupt is raised again. To stop a CT interrupt, turn its source off first: SETINT3 #0, then one other instruction (a NOP will do), then NIXINT3."
 flags_affected:
   C: No effect
   Z: No effect
@@ -22,8 +25,11 @@ documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 
 sources:
   - "P2 Instructions v35 - Rev B/C Silicon, row 309 (NIXINT3, EEEE 1101011 000 000100111 000100100, Cancel INT3., 2 clocks)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (interrupts that have been triggered and are waiting to branch may be nixed by NIXINTx; these instructions are only useful in main code after STALLI executes or in an ISR which needs to stop a lower-level interrupt from executing after the current ISR exits; INT1 and INT2 can interrupt INT3) and DEBUG INTERRUPT (the debug interrupt has priority over all the others)"
+  - "notes: P2 hardware verification, EF-433 (the last instruction before the branch), EF-434 (a CT1 event)"
 related:
   - architecture/interrupts.yaml
+  - language/pasm2/setint3.yaml
+  - language/pasm2/trgint3.yaml
   - language/pasm2/stalli.yaml
   - language/pasm2/nixint1.yaml
   - language/pasm2/nixint2.yaml

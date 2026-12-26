@@ -104,10 +104,9 @@ errata:
 
   E6:
     title: "In the DAC Smart-Pin Modes, OUT Needs TT Bit 0 to Run the ADC"
-    condition: "A pin in a DAC smart-pin mode (%SSSSS = %00001, %00010 or %00011 with DAC_MODE, M[12:10] = %101) configured with TT = %00, whose ADC the program switches on with OUT."
-    effect: "OUT high reads as OUT low: the pin's read state does not change and RQPIN returns 0 for each completed sample period, while IN still rises."
-    workaround: "Set TT bit 0 in the WRPIN word ($40, P_OE / P_TT_01): OUT high then runs the ADC, and the DAC output is enabled, so the DAC drives the pin."
-    untested: "TT = %10 and %11, where OTHER enables the ADC."
+    condition: "A pin in a DAC smart-pin mode (%SSSSS = %00001, %00010 or %00011 with DAC_MODE, M[12:10] = %101) configured with TT = %00, whose ADC the program switches on with OUT, or with TT = %10, where OTHER should switch it on."
+    effect: "TT = %00: OUT high reads as OUT low: the pin's read state does not change and RQPIN returns 0 for each completed sample period, while IN still rises. TT = %10: the ADC does not run, and RQPIN returns 0."
+    workaround: "Use TT = %01 in the WRPIN word ($40, P_OE / P_TT_01): OUT high then runs the ADC, and the DAC output is enabled, so the DAC drives the pin. TT = %11 also runs the ADC, switched by OTHER instead of OUT: use it only on an odd pin, where OTHER is NOT of the even pin's output (on an even pin it is a pseudo-random bit)."
     related:
       - architecture/smart_pins.yaml
       - architecture/smart-pins/smart-pin-00001-long-repository-or-dac-noise.yaml
@@ -115,8 +114,8 @@ errata:
       - architecture/smart-pins/smart-pin-00011-dac-16bit-pwm-dither.yaml
       - language/spin2/methods/wrpin.yaml
     sources:
-      - "EF-071, EF-219, EF-220, EF-221"
-      - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS, %TT table, p.75 (x1 = output enabled; 0x = OUT enables ADC in DAC_MODE, for %00001..%00011: the published rule the bench contradicts at TT = %00)"
+      - "EF-071, EF-219, EF-220, EF-221; TT = %10 and %11: EF-448"
+      - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS, %TT table, p.75 (x1 = output enabled; 0x = OUT enables ADC in DAC_MODE, for %00001..%00011: the published rule the bench contradicts at TT = %00; 1x = OTHER enables ADC: contradicted at TT = %10)"
 
   E7:
     title: "After a No-Wait RDFAST, the Next Hub Instruction Can Complete Early"

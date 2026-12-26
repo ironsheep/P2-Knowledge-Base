@@ -171,9 +171,6 @@ limitations:
 
 source: "Universal Motor Driver P2 Add-on Board (#64010) v2.0 5/5/2022 (Parallax, Rev B), p.1"
 
-resources:
-  product_page: "www.parallax.com (search 64010) - latest guide, free software, example programs, schematic"
-
 see_also:
   - language/spin2/methods/wrpin.yaml
 

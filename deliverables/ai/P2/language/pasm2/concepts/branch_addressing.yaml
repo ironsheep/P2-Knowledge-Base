@@ -42,7 +42,7 @@ addressing_modes:
   register_relative:
     syntax: "JMPREL {#}D"
     encoding: "Cog and LUT execution: PC += D[19:0]; hub execution: PC += D[17:0] << 2"
-    notes: "D counts whole instructions. JMPREL is the only relative jump by a register value; #D jumps forward only"
+    notes: "D counts whole instructions from the one after the JMPREL: 0 goes to the next instruction, 1 skips one, -1 is the JMPREL itself. JMPREL is the only relative jump by a register value; #D jumps forward only"
 
   stack_return:
     syntax: "RET"
@@ -249,8 +249,8 @@ sources:
   - "P2 hardware verification, EF-106 (far CALLD PA,#label in hub: the field is read as a byte offset; compiler word $FE1F_FC12 lands 1006 bytes back; hand-encoded $FE1F_FFC0 lands on its label)"
   - "P2 hardware verification, EF-107 (backward DJNZ x,##label, field $0003_FED1: misses in cog, landing in hub at PC plus the field; lands on its label in hub; forward ## and near controls passed), EF-136 and EF-200 (the other 46 S-branches in cog: the same miss) and EF-137 and EF-201 (the other 46 in hub: land on the label)"
   - "P2 hardware verification, EF-281 (LOC PA,#label in cog execution: the relative field counts longs)"
-  - "P2 hardware verification, EF-152 (JMP #\\ from hub to a cog or LUT target 4 clocks, hub to hub 13..20), EF-153 (CALLD from hub to a cog target 4), EF-313 (RET into hub from a cog routine called from hub code took 18 and 20, inside 13..20) and EF-198 (the extra clock for a target that is not long-aligned was not observed for JMP D, CALLA D and CALLB D)"
-  - "P2 Instructions v35 - Rev B/C Silicon, Sheet1 (JMPREL {#}D: for cogex PC += D[19:0], for hubex PC += D[17:0] << 2)"
+  - "P2 hardware verification, EF-152 (JMP #\\ from hub to a cog or LUT target 4 clocks, hub to hub 13..20), EF-153 (CALLD from hub to a cog target 4), EF-313 (RET into hub from a cog routine called from hub code took 18 and 20, inside 13..20), EF-198 and EF-442 (the extra clock for a target that is not long-aligned was not observed from hub code for JMP D, CALLA D, CALLB D and a forward JMP #, CALL #, RET and DJNZ); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB EXECUTION (one more clock for a target that is not long-aligned)"
+  - "P2 Instructions v35 - Rev B/C Silicon, Sheet1 (JMPREL {#}D: for cogex PC += D[19:0], for hubex PC += D[17:0] << 2); the count starts at the instruction after the JMPREL: EF-444"
   - "s_field_9_bit crossing: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), BRANCH ADDRESSING (an immediate S is a relative address; absolute addressing is forced when crossing between cog and hub domains)"
   - "augmented_s_branch rule: P2 Instructions v35 - Rev B/C Silicon, Sheet1 (DJZ/DJNZ, TJZ/TJNZ and the other inverse pairs; TJV has no inverse row; CALLPA and CALLPB push {C, Z, 10'b0, PC[19:0]} onto the stack, JMP does not)"
   - "Clocks of a conditional branch, not taken or taken: Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, p.31, instruction-table legend (left figure not branching, right figure branching)"

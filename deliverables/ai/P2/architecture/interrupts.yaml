@@ -168,14 +168,13 @@ instructions:
     description: "Stall INT1/INT2/INT3 interrupt BRANCHES indefinitely, until ALLOWI"
     source: >-
       Parallax Propeller 2 Documentation v35 (Rev B/C silicon), INTERRUPTS; encoding:
-      Assembly Language (instruction encodings).
+      Assembly Language (instruction encodings); TRGINT1, TRGINT2 and TRGINT3 held: EF-112, EF-435.
     operation: |
       Hold off the interrupt branch for all three levels indefinitely.
       Events still occur and interrupts still become pending; what is stalled is
       the branch. STALLI being active is itself one of the conditions that defers
       an interrupt branch.
-      Do not rely on STALLI to hold TRGINT2 or TRGINT3
-      (language/pasm2/stalli.yaml).
+      TRGINT1, TRGINT2 and TRGINT3 are held in the same way.
     usage_example: |
       STALLI                   ' Stall interrupt branches
       ' ... critical section ...
@@ -239,11 +238,21 @@ instructions:
     description: "Cancel INT1: nix an INT1 interrupt that has been triggered and is waiting to branch"
     source: >-
       Parallax Propeller 2 Documentation v35 (Rev B/C silicon), INTERRUPTS (NIXINTx); encoding:
-      P2 Instructions v35 - Rev B/C Silicon, rows 307-309.
+      P2 Instructions v35 - Rev B/C Silicon, rows 307-309; the last instruction before the branch, and
+      the CT1 sequence: EF-433, EF-434.
     operation: |
       An interrupt that has been triggered and is waiting to branch does not branch.
       NIXINTx is only useful in main code after STALLI executes, or in an ISR that
       needs to stop a lower-level interrupt from executing after the current ISR exits.
+      In main code, execute it between STALLI and ALLOWI. Never let it be the last
+      instruction to run before the branch: not directly after TRGINTx or ALLOWI, and
+      not as the last instruction of a REP block. There the branch still happens, and
+      the ISR runs with its level marked idle, so another event of that level can
+      interrupt the ISR itself and overwrite IRETx: the way back to the interrupted
+      code is lost.
+      A CT event stays asserted while CT is past its target, so after NIXINTx alone the
+      interrupt is raised again. To stop a CT interrupt, turn its source off first:
+      SETINTx #0, then one other instruction (a NOP will do), then NIXINTx.
 
   - instruction: "NIXINT2"
     encoding: "EEEE 1101011 000 000100110 000100100"
@@ -465,17 +474,20 @@ programming_patterns:
               ' Modify shared data structures
               ' Access hardware resources
               ALLOWI                      ' Allow stalled and future interrupt branches
-      ' A REP block is shielded from interrupts too. Do not rely on
-      ' STALLI to hold TRGINT2 or TRGINT3.
+      ' A REP block is shielded from interrupts too.
 
 best_practices:
   - practice: "same_level_events_ignored"
     description: >-
       While an interrupt is waiting to branch and while its ISR executes, every
       further event at the same priority level is ignored, not held: an ISR that
-      runs past its level's next event misses that event. INT1 can interrupt INT2 and
+      runs past its level's next event misses that event. A CT1 interrupt is different,
+      because its event stays asserted while CT is past the target: if the target the ISR
+      set has already passed at RETI1, or the ISR set none, the interrupt is taken again
+      after one instruction of the interrupted code. An ISR that takes longer than its
+      period leaves the main code almost no time. INT1 can interrupt INT2 and
       INT3, INT2 can interrupt INT3, and INT3 can only interrupt non-interrupt code.
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), INTERRUPTS (the three interrupt states; during states 2 and 3 intervening events at the same priority level are ignored; the INT1/INT2/INT3 priority rules)"
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), INTERRUPTS (the three interrupt states; during states 2 and 3 intervening events at the same priority level are ignored; the INT1/INT2/INT3 priority rules); the CT1 case: EF-383, EF-436"
 
   - practice: "isr_end_and_event_flags"
     description: >-
@@ -518,7 +530,7 @@ performance_characteristics:
   entry_overhead:
     cogexec: "4 clocks to a cog or LUT ISR, whether the interrupted code runs from cog or hub. A CT1 event reaches a cog ISR 8 or 9 clocks after its target (main code running 2-clock instructions)"
     hubexec: "13...20 clocks to a hub ISR. A hub ISR takes the cog's hub FIFO for its instructions: keep the ISR in cog or LUT RAM when the interrupted code uses RDFAST, WRFAST or a streamer transfer that uses the FIFO."
-    note: "The interrupt branch is an inserted CALLD. Time spent waiting for the deferral conditions to clear comes before the branch: a held branch is taken when the holding condition ends."
+    note: "The interrupt branch is an inserted CALLD. Time spent waiting for the deferral conditions to clear comes before the branch: a held branch is taken when the holding condition ends. For a WAITX, an interrupt already pending when the wait starts branches as the wait ends; one whose CT1 event arrives as the wait starts, or during it, branches after the instruction that follows the WAITX has run. Do not make that instruction depend on the ISR having run or not."
 
   exit_overhead:
     description: "RETIx / RESIx are themselves CALLD instructions and follow CALLD's timing. RETIx (CALLD INB,IRETx WCZ) returns to the interrupted code, restores C and Z and leaves IJMPx unchanged, so the next interrupt starts the ISR at the same place. RESIx (CALLD IJMPx,IRETx WCZ) does the same return and also writes the ISR's next address into IJMPx, so the next interrupt continues after the RESIx."
@@ -535,7 +547,7 @@ performance_characteristics:
       - "ALTxx / CRCNIB / SCA / SCAS / GETCT+WC / GETXACC / SETQ / SETQ2 / XORO32 / XBYTE"
       - "AUGS or AUGD pending"
       - "REP active"
-      - "STALLI..ALLOWI window (do not rely on it either way for TRGINT2 and TRGINT3)"
+      - "STALLI..ALLOWI window"
       - "WAITx stall"
   
   context_switch_overhead: "4 clocks to a cog or LUT ISR, 13...20 to a hub ISR. IJMPx/IRETx are dedicated registers; the dispatched CALLD captures C/Z and PC into IRETx"
@@ -546,7 +558,7 @@ performance_characteristics:
       cog ISR, 13..20 to a hub ISR), the ISR body and the return (RETIx 4 cog/LUT,
       13...20 hub); same-level events that arrive before the ISR returns are ignored,
       so the ISR's run time sets the level's highest sustainable rate.
-    sustained: "Limited by the ISR's run time and the branch and return; same-level events during that time are lost"
+    sustained: "Limited by the ISR's run time and the branch and return; same-level events during that time are lost, except that a CT1 target already passed at RETI1 interrupts again at once (best_practices, same_level_events_ignored)"
 
   priority_preemption:
     description: "Higher priority interrupts preempt lower: INT1 can interrupt INT2 and INT3, INT2 can interrupt INT3, INT3 can only interrupt non-interrupt code"
@@ -557,7 +569,7 @@ performance_characteristics:
         event; 2. waiting for the interrupt branch; 3. executing the interrupt
         service routine. During states 2 and 3, any intervening interrupt events
         at the same priority level are ignored. When state 1 is returned to, a new interrupt
-        event is waited for. The ISR returns to state 1 with a CALLD whose S is
+        event is waited for; a CT1 target already passed counts as one. The ISR returns to state 1 with a CALLD whose S is
         IRETx and which carries WCZ (RETIx or RESIx): the cog clears its
         interrupt-busy flag for that interrupt, so that another one can occur.
       states:
@@ -607,7 +619,7 @@ sources:
     - "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF (SETINTx), p.44"
     - "P2 Instructions v35 - Rev B/C Silicon, rows 157-165 (CALLD, RESIx, RETIx: 4 cog/LUT, 13...20 hub) and rows 303-309 (STALLI, TRGINTx, NIXINTx)"
     - "EF-099, EF-125 (COGATN with the issuing cog's own bit raises that cog's attention event flag and triggers its attention interrupt)"
-    - "EF-153, EF-154 (interrupt branch clocks); EF-155, EF-159, EF-160 (what a branch saves; the event flag stays set); EF-157, EF-158 (held branches)"
+    - "EF-153, EF-154 (interrupt branch clocks); EF-155, EF-159, EF-160 (what a branch saves; the event flag stays set); EF-157, EF-158, EF-437 (held branches); EF-436 (CT1 past its target at RETI1)"
     - "Streamer event flags: EF-195, EF-196, EF-328 (XMT); EF-327, EF-375 (XFI)"
     - "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SETQ CONSIDERATIONS (CRCNIB sequences protected from interrupts by STALLI/ALLOWI or by a REP block, which is automatically shielded from interrupts, including non-stallable debug interrupts)"
 

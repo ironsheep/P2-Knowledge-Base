@@ -87,6 +87,7 @@ sources:
   - "src_operand syntax_2 and the second example: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), ALTI (ALTI register = ALTI register,#%101_100_100); Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, ALTI, p.45 (syntax 2 and the examples); P2 Instructions v35 - Rev B/C Silicon, ALTI D"
   - "usage_notes (Q persists across ALTI): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SETQ CONSIDERATIONS (the events that change Q; ALTx is not among them); Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, ALTI, p.45 (Notes)"
   - "usage_notes (skipped target): EF-384"
+  - "encoding_notes (the ALTI Dest register read after the step): EF-443"
   - "src_operand template_fields indirect_i (%RRR = %000 and %100 keep the next instruction's I): EF-172"
 timing:
   cycles: 2
@@ -104,7 +105,7 @@ encoding:  # [bits|write|c|z|clocks] See language/pasm2/concepts/instruction_enc
   clocks: '2'
 encoding_notes:
 - "ALTI D (the second row) leaves D unchanged."
-- "If the next instruction also reads the ALTI Dest register, do not have ALTI step it: step its field with a separate instruction after that one."
+- "The next instruction reads the ALTI Dest register already stepped. If it needs the unstepped value, do not have ALTI step it: step its field with a separate instruction after that one."
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, ALTI, pp.43-45"
 documentation_level: comprehensive
 last_updated: '2025-09-19'

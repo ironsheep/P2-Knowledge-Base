@@ -19,10 +19,12 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
   - at: examples[4].code
-    fp: "f46f00b168c8b163"
+    fp: "51dc172176ef335f"
     compile: fragment
     wrap: pasm2-dat
+    assumes: [lock_cfg, lock_num]
   - at: examples[5].code
-    fp: "178cbf303fc57484"
+    fp: "64dc61b3595cfe12"
     compile: fragment
     wrap: pasm2-dat
+    assumes: [lock_cfg, lock_num]

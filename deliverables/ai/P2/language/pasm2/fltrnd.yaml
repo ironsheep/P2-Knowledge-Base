@@ -68,9 +68,10 @@ encoding:
   z: Orig OUTx base bit
   clocks: '2'
 encoding_notes:
-- New DIRx state is not data-forwarded; the next pipelined instruction sees the old state. Put any instruction that reads or modifies DIRx at least two instructions after FLTRND.
+- "New DIRx state is not data-forwarded: put an instruction that uses DIRA or DIRB as a register (OR DIRA,mask or MOV x,DIRA) at least two instructions after FLTRND. A DRVx, FLTx or DIRx pin instruction for another pin may follow directly."
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, FLTRND, p.85"
 sources:
+  - "encoding_notes (a pin instruction for another pin may follow directly): EF-439"
   - "cogs' DIR and OUT bits are OR'd: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS; P2 hardware verification, EF-105, EF-277, EF-278"
   - "description (prior SETQ overrides D[10:6]): P2 Instructions v35 - Rev B/C Silicon, row 371 (FLTRND: OUT bits of pins D[10:6]+D[5:0]..D[5:0] = RNDs; DIR bits = 0; wraps within OUTA/OUTB; prior SETQ overrides D[10:6]; C,Z = OUT bit; write DIRx* + OUTx; 2 clocks); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), list of changes (DIRx/OUTx/FLTx/DRVx span of pins, +D[10:6]; prior SETQ overrides D[10:6])"
   - "description (an ALTx between the SETQ and the instruction keeps the override): Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, ALTB, p.38 and ALTD, p.39 (SETQ / SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction); the immediately-preceding rule and the separated, cancelled and skipped cases (immediate operand, cog execution): EF-138; AUGD keeps the Q value: Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, AUGD; DIR and output enable in smart pin modes: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS; three-clock latency: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), I/O PIN TIMING"

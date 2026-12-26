@@ -52,7 +52,7 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
   - at: programming_patterns[3].code
-    fp: "8293b6cab3d9f0a3"
+    fp: "460463ecc97673f6"
     compile: fragment
     wrap: pasm2-dat
   - at: debugging_considerations[0].code

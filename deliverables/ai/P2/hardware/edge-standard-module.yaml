@@ -393,7 +393,6 @@ programming:
 # =============================================================================
 availability:
   vendor: "Parallax Inc."
-  website: "https://www.parallax.com"
   part_lookup: "Search for P2-EC"
   distributor_network: true
 

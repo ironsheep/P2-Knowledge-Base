@@ -235,8 +235,7 @@ development_workflow:
     - "Set the mode-selection DIP switches for the desired boot source (see boot_modes); the microSD-boot settings are also printed on the back of the module."
     - "Propeller Tool is the recommended tool for programming in SPIN and PASM; other languages (C, BASIC, Forth) are possible using third-party tools."
   psram_driver_note: >-
-    Using the on-module PSRAM needs a driver in your program; resources.obex
-    names an OBEX object that carries one.
+    Using the on-module PSRAM needs a driver in your program.
 
 # =============================================================================
 # PROTOCOL CONSTRAINTS
@@ -265,16 +264,6 @@ protocol_constraints:
 # RESOURCES AND REFERENCES
 # =============================================================================
 resources:
-  obex:
-    id: 4162
-    name: "MegaYume - Mega Drive Emulator (contains PSRAM drivers)"
-    author: "Roger Loh (rogloh)"
-    url: "https://obex.parallax.com/obex/megayume-mega-drive-emulator/"
-    driver_files:
-      - "psram.spin2"
-      - "psram16drv.spin2"
-    note: "The driver's API, settings and error codes are documented by the OBEX object itself."
-
   source: "P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022 (Rev B), pp.1-13; PSRAM timing: AP Memory APS6404L-3SQR QSPI PSRAM, Rev. 2.3 (Apr 30, 2020), Input/Output Timing and AC Characteristics"
 
   edge_connectors:
@@ -311,7 +300,7 @@ compatibility:
 use_cases:
   primary:
     - "Graphics applications requiring large framebuffers (VGA, HDMI)"
-    - "Video game emulators (the MegaYume Mega Drive emulator, OBEX 4162)"
+    - "Video game emulators"
     - "Audio applications with extensive sample libraries"
     - "Video playback and buffering"
     - "Large data structure storage beyond 512KB Hub RAM"
@@ -323,7 +312,7 @@ use_cases:
 
 target_applications:
   video:
-    - "Video game emulators (the MegaYume Mega Drive emulator, OBEX 4162)"
+    - "Video game emulators"
     - "VGA/HDMI framebuffers"
     - "Video playback from storage"
   audio:
@@ -375,7 +364,6 @@ programming:
 # =============================================================================
 availability:
   vendor: "Parallax Inc."
-  website: "https://www.parallax.com"
   part_lookup: "Search for P2-EC32MB"
   distributor_network: true
 

@@ -102,9 +102,10 @@ usage_notes: >-
   Write SETQ directly before QROTATE to specify the Y coordinate (the AUGS or AUGD
   that a ## operand adds may stand between; the Q value passes through it).
   If SETQ is not used, Y defaults to 0, and QROTATE sets Q to zero (see language/pasm2/concepts/special_registers.yaml q_register).
-  Can be used for polar to cartesian conversion. Do not use X = $8000_0000 (-2^31): both results can
-  come back 0. The last bits of a result are not exact, so compare within a tolerance.
-documentation_source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet Release November 1, 2022 (2022/11/01), CORDIC Solver, p.20, and CORDIC Solver Instructions, p.45; Parallax Propeller 2 Documentation v35 (Rev B/C silicon), CORDIC Solver (angle units, (X,Y) rotation); SETQ CONSIDERATIONS (COGINIT/QDIV/QFRAC/QROTATE without a preceding SETQ set Q to zero); P2 Instructions v35 - Rev B/C Silicon, Sheet1; counter-clockwise direction: EF-185; one held result per channel: EF-178; AUGS/AUGD pass the Q value: Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, AUGD and AUGS, pp.50-51; X = $8000_0000 and result accuracy: EF-418; interrupts during overlapped commands: EF-178, OVERLAPPING CORDIC COMMANDS"
+  Can be used for polar to cartesian conversion. Do not use $8000_0000 (-2^31) for X or Y: it
+  is taken as 0. A rotated coordinate that does not fit a signed long wraps modulo 2^32 and its sign flips:
+  keep the length of (X, Y) a little below 2^31 and no result can wrap. The last bits of a result are not exact, so compare within a tolerance.
+documentation_source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet Release November 1, 2022 (2022/11/01), CORDIC Solver, p.20, and CORDIC Solver Instructions, p.45; Parallax Propeller 2 Documentation v35 (Rev B/C silicon), CORDIC Solver (angle units, (X,Y) rotation); SETQ CONSIDERATIONS (COGINIT/QDIV/QFRAC/QROTATE without a preceding SETQ set Q to zero); P2 Instructions v35 - Rev B/C Silicon, Sheet1; counter-clockwise direction: EF-185; one held result per channel: EF-178; AUGS/AUGD pass the Q value: Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, AUGD and AUGS, pp.50-51; $8000_0000 for X or Y: EF-418, EF-451; results that do not fit: EF-450; result accuracy: EF-418; interrupts during overlapped commands: EF-178, OVERLAPPING CORDIC COMMANDS"
 documentation_level: comprehensive
 last_updated: '2025-09-19T16:04:17.469590'
 category: CORDIC Solver

@@ -68,22 +68,32 @@ examples:
     description: "Configure SE1 for pin 63 any edge"
   - code: "SETSE1  #%110_000000"
     description: "Configure SE1 for pin 0 high"
-  - code: "SETSE1  #%000_01_0101"
-    description: "Configure SE1 for lock 5 rises"
-  - code: "SETSE1  #%000_11_1111"
-    description: "Configure SE1 for lock 15 changes"
+  - code: |
+      ' lock_num holds a number from LOCKNEW
+              MOV     lock_cfg, #%000_01_0000   ' hub lock rises
+              OR      lock_cfg, lock_num
+              SETSE1  lock_cfg
+    description: "Configure SE1 for an allocated lock rises. A lock must first be allocated with LOCKNEW"
+  - code: |
+      ' lock_num holds a number from LOCKNEW
+              MOV     lock_cfg, #%000_11_0000   ' hub lock changes
+              OR      lock_cfg, lock_num
+              SETSE1  lock_cfg
+    description: "Configure SE1 for an allocated lock changes"
 related:
   - language/pasm2/setse2.yaml
   - language/pasm2/setse3.yaml
   - language/pasm2/setse4.yaml
   - language/pasm2/waitse1.yaml
   - language/pasm2/pollse1.yaml
+  - language/pasm2/locknew.yaml
   - architecture/event_system.yaml
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.156; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (Selectable Events), p.48"
 sources:
   - "EF-149 (COGINIT of a cog that has run keeps the flag)"
   - "description (cleared unless the sensor sets it again): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS; (the setting survives COGINIT): EF-288 (run on SE1)"
   - "EF-289, EF-385 (SE1 lag after RDLUT and WRLUT, counted in instructions)"
+  - "lock examples: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), LOCKS (one cog must first allocate a lock with LOCKNEW)"
 documentation_level: comprehensive
 syntax_variants:
 - SETSE1 {#}D

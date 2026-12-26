@@ -73,7 +73,7 @@ runnable_code:                     # reference to the validated artifact — NOT
     - id: mains-averaging
       note: "Recipe 5 — integrate exactly one mains cycle (CON-delta on base)"
   ceiling_reference:
-    note: "8-pin bytecode-interpreter ADC (Chip Gracey, EightPinADC.spin2) — DESCRIBED/LINKED only, not rebuilt in-note"
+    note: "8-pin bytecode-interpreter ADC (Chip Gracey, EightPinADC.spin2) — described only; the examples carry no code for it"
   toolchain: "pnut-ts, _clkfreq = 200_000_000, compiled with -d (uses debug())"
 
 key_parameters:

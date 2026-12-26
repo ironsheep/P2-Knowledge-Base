@@ -98,7 +98,7 @@ performance_comparison:
     cog_to_hub: "13...20 clocks for JMP, CALL, RET or CALLD to a hub address, such as the RET of a cog routine that hub code called"
     hub_to_cog: "4 clocks for JMP #\\ or CALLD to a cog address, and for JMP #\\ to a LUT address"
     alignment: "Where hub-execution timing matters, put ALIGNL ahead of each hub routine so that its branch targets are long-aligned; a branch to a hub address that is not long-aligned can take one more clock"
-    source: "P2 Instructions v35 Rev B/C Silicon, JMP/CALL/RET/CALLD rows (4 cog / 13...20 hub); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB EXECUTION (minimum of 13 clock cycles, one more for a target that is not long-aligned); P2 hardware verification, EF-152 (JMP #\\ from hub to a cog or LUT target: 4), EF-153 (CALLD from hub to a cog target: 4; to a hub target from cog or hub: 13..20), EF-313 (RET into hub from a cog routine called from hub code: 18 and 20, inside 13..20) and EF-198 (the extra clock was not observed for JMP D, CALLA D and CALLB D)"
+    source: "P2 Instructions v35 Rev B/C Silicon, JMP/CALL/RET/CALLD rows (4 cog / 13...20 hub); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB EXECUTION (minimum of 13 clock cycles, one more for a target that is not long-aligned); P2 hardware verification, EF-152 (JMP #\\ from hub to a cog or LUT target: 4), EF-153 (CALLD from hub to a cog target: 4; to a hub target from cog or hub: 13..20), EF-313 (RET into hub from a cog routine called from hub code: 18 and 20, inside 13..20), EF-198 and EF-442 (the extra clock was not observed from hub code for JMP D, CALLA D, CALLB D and a forward JMP #, CALL #, RET and DJNZ)"
 
 memory_organization:
   address_space:

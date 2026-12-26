@@ -129,23 +129,6 @@ code_patterns:
       PUB read_all_buttons(base_pin) : buttons
         buttons := PINREAD(base_pin+4 ADDPINS 3) & $F
 
-resources:
-  obex:
-    id: 2869
-    name: "P2ES Control"
-    author: "Jon 'JonnyMac' McPhalen"
-    url: "https://obex.parallax.com/obex/p2es-control/"
-    driver_file: "jm_p2-es_control.spin2"
-  quick_bytes:
-    - title: "LEDs - Beyond the Basics"
-      url: "https://obex.parallax.com/docs/quick-bytes/propeller-2/leds-beyond-the-basics/"
-      description: "PWM brightness control, gamma correction, Smart Pin configuration"
-  related_obex:
-    - id: 2867
-      name: "Accessory Board Buttons"
-      url: "https://obex.parallax.com/obex/accessory-board-buttons/"
-      author: "Bryan Thomas"
-
 use_cases:
   primary:
     - "User interface control for embedded applications"

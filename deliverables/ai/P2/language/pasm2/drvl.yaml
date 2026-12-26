@@ -59,11 +59,10 @@ encoding:  # [bits|write|c|z|clocks] See language/pasm2/concepts/instruction_enc
   z: Orig OUTx base bit
   clocks: '2'
 encoding_notes:
-- New DIRx state is not data-forwarded; the next pipelined instruction sees the old
-  state. Put any instruction that reads or modifies DIRx at least two instructions
-  after DRVL.
+- "New DIRx state is not data-forwarded: put an instruction that uses DIRA or DIRB as a register (OR DIRA,mask or MOV x,DIRA) at least two instructions after DRVL. A DRVx, FLTx or DIRx pin instruction for another pin may follow directly."
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, DRVH / DRVL, p.76"
 sources:
+  - "encoding_notes (a pin instruction for another pin may follow directly): EF-439"
   - "cogs' DIR and OUT bits are OR'd: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS; P2 hardware verification, EF-105, EF-278"
   - "description (a prior SETQ overrides D[10:6]): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), list of changes (DIRx/OUTx/FLTx/DRVx can now work on a span of pins, +D[10:6] pins; prior SETQ overrides D[10:6])"
   - "description (an ALTx between the SETQ and DRVL keeps the override): Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, ALTB, pp.38-39 (SETQ / SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction); the immediately-preceding rule and the separated, cancelled and skipped cases (immediate operand, cog execution): EF-138; AUGD keeps the Q value: Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, AUGD; DIR and output enable in smart pin modes: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS; three-clock latency: the same, I/O PIN TIMING (\"When a DIRx/OUTx bit is changed by any instruction, it takes THREE additional clocks after the instruction before the pin starts transitioning to the new state.\"), corroborated by Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, I/O Pin Timing, p.42"

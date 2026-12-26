@@ -66,9 +66,9 @@ architecture:
 
     - mode: "streamer"
       description: "In DDS/LUT modes the streamer uses the LUT's 2nd port"
-      timing: "The 2nd port also carries adjacent-cog writes; an external write on the same clock as a streamer read gets priority"
+      timing: "The 2nd port also carries adjacent-cog writes; an external write on the same clock as a streamer read gets priority, and in a LUT mode the streamer can then output its previous sample again in place of the one it was to read. The write need not be to the address being read: a write elsewhere in the LUT can cost the sample too"
       source: >-
-        Parallax Propeller 2 Documentation v35 (Rev B/C silicon), LOOKUP RAM.
+        Parallax Propeller 2 Documentation v35 (Rev B/C silicon), LOOKUP RAM; EF-438 (previous sample repeated, whichever address was written).
   
   special_features:
     - feature: "LUT_to_DAC_streaming"
@@ -81,8 +81,8 @@ architecture:
         Adjacent cogs whose IDs differ only in the LSB can each allow their lookup RAM to
         be WRITTEN by the other cog, via that cog's own local lookup-RAM writes. SETLUTS
         enables receiving those writes. Adjacent-cog writes land on the LUT's 2nd port,
-        which the streamer also uses in DDS/LUT modes; an external write wins a same-clock
-        collision, and the two are not intended to be used together. A received write
+        which the streamer also uses in DDS/LUT modes; an external write wins when both
+        use that port on the same clock, and the two are not intended to be used together. A received write
         lands at the address the sender wrote (access_modes, shared).
       pairs: [[0,1], [2,3], [4,5], [6,7]]
       source: >-
