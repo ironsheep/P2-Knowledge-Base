@@ -160,7 +160,7 @@ measure window width. *Result:* `s255`=269px vs `s256`=270px (**exactly 1px apar
 (Stephen). *Grounds:* C-R7 — v55 text "255" INVERTS; `scope.yaml` "256×256" + manual stand.
 *Source:* `.../conflict-testF-scope-size.spin2`.
 
-### EF-031 · In PNut, PLOT TEXTSTYLE %10 puts the text right of (XX) and above (YY) the current position, and %11 left of and below it; the first reading, taken from the other viewer's captures, was the reverse — `CORRECTED`
+### EF-031 · In PNut, PLOT TEXTSTYLE %10 puts the text right of (XX) and above (YY) the current position, and %11 left of and below it; the first reading, taken from the other viewer's captures, was the reverse (corrected 2026-12-23) — `CONFIRMED`
 *KB:* `language/spin2/debug-displays/plot.yaml`
 
 > **CORRECTED 2026-12-23. This block replaces everything below it, the 2026-07-14 note included.** Both earlier

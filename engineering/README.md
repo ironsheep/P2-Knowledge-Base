@@ -10,7 +10,7 @@
 > resumes your thread, and routes you into the right head. This README is what you
 > read to see the *whole board* and decide where to push next.
 >
-> _Last refreshed: 2026-12-25 (YAML; Ingestion as of 2026-12-23, the other rows as of 2026-11-09)_
+> _Last refreshed: 2026-12-25 (YAML, Ingestion, Operations; the other rows as of 2026-11-09)_
 
 ## The heads — status & next action
 
@@ -18,7 +18,7 @@ Glance only — one line per head; each head's own dashboard (Dashboard column) 
 
 | Head | Dashboard | Status at a glance | Next actionable |
 |------|-----------|--------------------|-----------------|
-| **Ingestion** | [`ingestion/README.md`](ingestion/README.md) | **37 logical sources** (🏆 26) · gap ledger 3 OPEN + 3 PARTIAL · expert queue 10 open | Formal Parallax documents only (Stephen, 2026-11-25; p2-debug-techniques not ingested further); the next source is Stephen's call |
+| **Ingestion** | [`ingestion/README.md`](ingestion/README.md) | **37 logical sources** (🏆 28) · gap ledger 31 OPEN + 8 PARTIAL + 4 STILL-UNKNOWN · expert queue 8 open + 3 PARTIAL | Formal Parallax documents only (Stephen, 2026-11-25; p2-debug-techniques not ingested further); the next source is Stephen's call |
 | **YAML (P2KB)** | [dashboard](operations/YAML-HEAD-DASHBOARD.md) · [register](operations/P2KB-CORRECTION-FINDINGS.md) | **v1.27.0** 2026-12-25 — firm answers for shared hub data, CORDIC loops, cog starts, locks, smart pins and streamer pins; 832 files | «#553», «#555», debug toolbox «#435»..«#437»; p2kb-mcp 1.5.1 OBEX summary (F-571) |
 | **Manual** | [`document-production/README.md`](document-production/README.md) · [roster](document-production/PUBLICATION-ROSTER.md) | **18 published** · 9 manuals · 7 app-notes · 1 guide · 1 tool-guide — latest **P2AN001 v1.0.6**, **P2AN002 v1.0.5**, **P2AN003 v1.0.3**, **P2AN004 v1.0.4**, **P2AN007 v1.0.4**, **Single-Step v1.0.2**, **PNut-Term-TS v1.0.1**, **Streamer v1.1.4**, **XBYTE v1.1.2**, **Debug Window v1.1.5**, **deSilva v3.0.10** (2026-11-06); **I/O & Smart Pins v1.0.12**, **Assembly v3.1.12** (11-07); **P2AN006 v1.0.2** (10-12) | The 2026-11-06 document pass is fully released; P2 Errata's design-reason paragraphs parked on its punch list until the amended P2 Documentation publishes; Parallax review |
 | **OBEX** | [`obex-integration/README.md`](obex-integration/README.md) | ✅ **130 P2 objects**, a pure catalog mirror (KB v1.24.4) · one-liners · MCP-served · listing re-scanned 2026-10-12, 0 new | p2kb-mcp 1.5.1 (F-571); next re-scan vs the **2026-10-12** baseline |

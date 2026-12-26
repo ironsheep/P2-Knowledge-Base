@@ -1,8 +1,9 @@
 # P2KB evidence-trust sprint — plan
 
-**Head:** yaml:p2kb. **Status:** SPLIT (revision 2026-11-10, below). **Phase 1 tasked, NOT READY to
-start** — the split's re-gate through `sprint-plan` §5 holds Open Questions 7–9 and sprint-start's two
-decisions; Task 1 waits for their answers and Stephen's go. **Phase 2 HELD** with the YAML head. (Planning Gate
+**Head:** yaml:p2kb. **Status (2026-12-25):** SPLIT (revision 2026-11-10, below). **Phase 1's work landed 2026-11-11
+to 11-13** (bench EF-124 … EF-251, records, gates). **The YAML hold was lifted 2026-12-22**, and Phase 2's register
+batch, bench results and served-prose gate were **released in KB v1.27.0 on 2026-12-25** («#593»), without the re-cut
+this plan called for. **Not done:** the toolbox work «#435»–«#437», and a closeout audit of this plan. (Planning Gate
 met on audit round 3, 2026-11-10, for the plan before the split; the split had its own gate audit — see the
 end of the Planning Gate. Phase 2 is re-gated when it is re-cut.)
 

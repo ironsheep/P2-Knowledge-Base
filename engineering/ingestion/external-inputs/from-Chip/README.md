@@ -74,8 +74,8 @@ and entry (`engineering/ingestion/external-sources/hardware-verification/campaig
 and `…/2026-12-from-chip-follow-on/README.md`).
 
 The table per hint is in the study's `bench-crosscheck.md` ("Outcome per hint"). What the results change in the
-served KB is filed as corrections F-742 … F-771 and F-775 … F-791 in the held batch v1.26.1
-(`engineering/operations/P2KB-CORRECTION-FINDINGS.md`). The bench needs both campaigns raised (VO-J-176 … VO-J-179,
+served KB was filed as corrections F-742 … F-771 and F-775 … F-791, released in KB v1.27.0 on 2026-12-25
+(archive named in `engineering/operations/P2KB-CORRECTION-FINDINGS.md`). The bench needs both campaigns raised (VO-J-176 … VO-J-179,
 VO-J-183 … VO-J-195, VO-J-197 … VO-J-215) are answered, and no bench run is owed. A hint stays a hint:
 each correction rests on the EF entry, not on the hint.
 

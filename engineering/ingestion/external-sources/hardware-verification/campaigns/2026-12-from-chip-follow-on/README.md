@@ -51,8 +51,8 @@ EF-409 partly supersedes EF-395, and EF-428 limits one sentence of EF-415: read 
 | `rig-review/` | the review of each program before its run |
 | `../2026-12-from-chip-bench/bench/` | the runner, the manifests, and the untracked logs |
 
-What the results change in the served KB is F-775 … F-791 and the older entries updated with them in
-`engineering/operations/P2KB-CORRECTION-FINDINGS.md`, all in the held batch v1.26.1. The gaps G-047, G-053 and G-054 are
+What the results change in the served KB is F-775 … F-791 and the older entries updated with them, all released in
+KB v1.27.0 on 2026-12-25 (archive named in `engineering/operations/P2KB-CORRECTION-FINDINGS.md`). The gaps G-047, G-053 and G-054 are
 answered. Three source errata (E-102 … E-104) were filed.
 
 The records here and in `../2026-12-from-chip-bench/` cite three sprint plans under `engineering/planning/FROM-CHIP-*`.
