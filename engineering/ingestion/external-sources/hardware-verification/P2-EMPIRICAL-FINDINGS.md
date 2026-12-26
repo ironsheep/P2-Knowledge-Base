@@ -6780,6 +6780,270 @@ Common to this section: one Rev C board (P2 Edge), 200 MHz, no pins used; built 
 *How proven:* the `%01011` rows of `test-bv-37-rdpin-c.spin2`; log `headless_261222-160021` L51-L75.
 *Result:* `0, 1, 2, 3, 4, 5, 5, 4 … 0, −1 … −7` and its mirror image; "after 5 steps with A rising first and 12 back, the count is $FFFF_FFF9: A rising first counts up"; Z as computed in 252 of 252 reads of each continuous row and 1,176 of 1,176 of each periodic row.
 
+## 2026-12 interrupts and open gaps — BV-40 to BV-46 (silicon, 2026-12-26, VO-J-216 to VO-J-232)
+
+Common to this section: one Rev C board (P2 Edge), PropPlug P6yh4spg, 200 MHz, nothing attached; built `pnut-ts -d` v1.55.13, run with pnut-term-ts v1.1.4 on 2026-12-26 as RAM loads, one load each. Sources in `campaigns/2026-12-interrupts-and-gaps/tests/` at commit `b0fa7acf`; logs in `campaigns/2026-12-from-chip-bench/bench/logs/`; `BV-NN.md` (first reader) and `BV-NN-second-read.md` in the campaign's `analysis/`. The binaries run were byte-identical to the audited ones: `test-bv-40-nixint` (23,959 bytes, SHA-256 `efc11d3c1af2be7f3ffa1a44b99affb12410aeff5685b582b7bbdc243ad63a0a`, log `headless_261226-112755`); `test-bv-41-interrupt-return` (20,095 bytes, `38e88eec9d98967a16191df08d105ffd335f174012557751198733aa95d872e8`, `headless_261226-112759`); `test-bv-42-lut-share-streamer` (22,987 bytes, `ce8f482ed45fd578531e6e779d325b2ee6b6b0601311197024cef6aaf9904237`, `headless_261226-112809`); `test-bv-43-operand-rules` (23,875 bytes, `ed35a70e6cd97a58a81f9ae80a6c60f2e12b76a53deb17c534229d75c6c75a53`, `headless_261226-112818`); `test-bv-44-rep-and-branches` (21,991 bytes, `389b0cd7aef679f158bd7ca636209fb62415fc2c9a91bcc164a7844b7007f558`, `headless_261226-112801`); `test-bv-45-math` (23,211 bytes, `1acca6c5885081f55e7352199fcae26f043e0bcab5c553c21c216c2ffe3fd37d`, `headless_261226-112804`); `test-bv-46-smart-pins` (20,023 bytes, `116996db1afad4170c31f835bed8945b9e02fc9c6bcfcb6fcd8dfb1e3f933b7d`, `headless_261226-112823`). All seven logs are complete by their own line counts; every leg and control held.
+
+### EF-433 · `NIXINTx` cancelled a triggered interrupt when at least one more instruction ran between it and the branch; as the last instruction before the branch it did not stop the branch, and the ISR ran with its level reading idle — `CONFIRMED`
+*KB:* `language/pasm2/nixint1.yaml`; `language/pasm2/nixint2.yaml`; `language/pasm2/nixint3.yaml`; `architecture/interrupts.yaml`; `architecture/silicon_errata.yaml`.
+*Kind:* characterization · boundary-map
+*Relation to the documents:* agrees with SD:2334 (useful "in main code after STALLI executes"); silent on the last instruction before the branch. The frame is EF-153 (one instruction runs between the trigger and the branch) and EF-157 (`REP` holds the branch to its end).
+*Applicability:* section note; BV-40 arm A; INT1, INT2 and INT3 alike; source `TRGINTx`; main code and ISR in cog RAM.
+*Coverage:* **not stopped** (4 windows, 1 entry each, `GETBRK D WCZ` in the ISR showing the level idle): directly after a lone `TRGINTx`; last in `REP #4,#1` and in `REP #4,#4` with the trigger inside; directly after `ALLOWI` with the interrupt held. **Cancelled** (10 windows, 0 entries): last but one in either `REP`; everywhere tried between `STALLI` and `ALLOWI`, directly before `ALLOWI` included. One or two instructions later than directly after `TRGINTx` the branch had already gone. **not tested:** `NIXINTx` in another level's ISR; other sources (CT1 is EF-434); hub or LUT execution; two levels pending together.
+*Controls:* a `NOP` in the `NIXINTx` slot gave 1 entry in every window, level busy (+ leg); no trigger gave 0 (− leg).
+*Support:* repeated (4 runs, identical); re-derived by two readers separately, verdicts agree.
+*Verdicts:* execution completed · observation CANCELLED ×10, TAKEN-UNPROTECTED ×4, TAKEN-NORMALLY ×2 · conformance satisfies SD:2334 for the `STALLI` use
+*Status:* accepted
+*How proven:* `BV-40.md` §1; `BV-40-second-read.md`; log L249-L264.
+*Result:* `TRGINT, NIXINT: INT1 TAKEN-UNPROTECTED (NOP row: branch at +1)`; `REP #4,#1 TRGINT, NIXINT last but one: INT1 CANCELLED (NOP row: branch at +2)`.
+
+### EF-434 · With CT1 as the source, a `NIXINTx` landing just before the branch let the still-asserted event interrupt the ISR itself and overwrote IRETx; with `SETINTx #0` and one other instruction before it there was no bad position — `CONFIRMED`
+*KB:* `language/pasm2/nixint1.yaml`; `language/pasm2/nixint2.yaml`; `language/pasm2/nixint3.yaml`; `architecture/interrupts.yaml`; `architecture/silicon_errata.yaml`.
+*Kind:* characterization · boundary-map
+*Relation to the documents:* silent. Same window as EF-433; the source stays asserted as EF-383 reads it.
+*Applicability:* section note; BV-40 arm B; INT1, INT2, INT3 alike; the CT1 target swept one clock at a time, x = start of the `NIXINTx` slot less the target, −8 to 15.
+*Coverage:* `NIXINTx` alone: REENTERED at x 2..3, IRETx pointing into the ISR, the interrupted code's return address lost; taken 2 clocks later at x 0..1. `SETINTx #0` then `NIXINTx`: entered unprotected at x 2..3. `SETINTx #0`, `NOP`, `NIXINTx`: at every x the same as with a `NOP` for the `NIXINTx`: no entry for x −8..3, one protected entry from 4 up. Between `STALLI` and `ALLOWI` CT1 was taken after `ALLOWI` at every x, with or without `NIXINTx`: the event is still asserted and raises the interrupt again, so there `NIXINTx` alone does not get rid of a CT1 interrupt. The program's count of 8 at REENTERED counts returns into the ISR's start, not interrupts. **not tested:** events other than CT1.
+*Controls:* each row beside its `NOP` twin; no event, 0 entries.
+*Support:* repeated (4 runs, identical); re-derived by two readers separately, verdicts agree.
+*Verdicts:* execution completed · observation REENTERED (x 2..3), TAKEN-UNPROTECTED (after `SETINTx #0`, x 2..3) · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-40.md` §2; `BV-40-second-read.md`; log L265-L282.
+*Result:* `INT1 CT1, NIXINT alone …: x 2..3 REENTERED (later by 4)`; `INT1 CT1, SETINT #0, NOP, NIXINT: x -8..3 CANCELLED; x 4..15 TAKEN-NORMALLY`.
+
+### EF-435 · `STALLI` held `TRGINT2` and `TRGINT3` as it holds `TRGINT1`: no branch until `ALLOWI`, then one — `CONFIRMED`
+*KB:* `language/pasm2/stalli.yaml`; `language/pasm2/allowi.yaml`; `architecture/interrupts.yaml`; `architecture/cog_state.yaml`.
+*Kind:* characterization
+*Relation to the documents:* the instruction table's "regardless of STALLI mode" on `TRGINTx` holds for the trigger being registered, not for the branch, as EF-112 found for INT1. Completes EF-112 and EF-167.
+*Applicability:* section note; BV-40's last arm; one level at a time.
+*Coverage:* `STALLI`, `TRGINTx`, 16 `NOP`s: 0 entries, `GETBRK` showing the level pending; `ALLOWI`: 1. **not tested:** `TRGINTx` before `STALLI`; two levels at once; longer holds.
+*Controls:* the same trigger under `ALLOWI` gave 1 (+ leg); no trigger 0 (− leg); `TRGINT1` reproduced EF-112.
+*Support:* repeated (4 runs, identical); re-derived by two readers separately, verdicts agree.
+*Verdicts:* execution completed · observation HELD ×3 · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-40.md` §3; `BV-40-second-read.md`; log L283-L285.
+*Result:* `VERDICT VO-J-220: STALLI, TRGINT2: HELD`; `… TRGINT3: HELD`.
+
+### EF-436 · At `RETI1` a CT1 interrupt whose event was still or already asserted was taken again after one instruction of the interrupted code; an XFI interrupt in the same places waited for a new event — `CONFIRMED`
+*KB:* `architecture/interrupts.yaml`.
+*Kind:* characterization
+*Relation to the documents:* SD:2363-2367 ignores same-level events while the ISR runs and waits for a new one afterwards; XFI does that. CT1 is raised again while CT is past the target (EF-383), so it is taken again at once.
+*Applicability:* section note; BV-41; INT1; main code and ISR in cog RAM.
+*Coverage:* CT1, one instruction of the interrupted code between entries: the flag left set; the ISR's next target passed before `RETI1`; `ADDCT1` naming a target already 1 to 14 clocks past. `SETINT1` naming CT1 with its flag set: first entry after 2 instructions. XFI in the same cases: no entry until a new event, the flag still set, the event lost to the interrupt; the new event was run only with the flag cleared first. A target still ahead gave one entry for each event. **not tested:** INT2, INT3; events other than CT1 and XFI; a new XFI event while the old flag is still set.
+*Controls:* targets ahead, 4 entries for 4 (+ leg); no event, 0 (− leg).
+*Support:* repeated (4 runs); re-derived by two readers separately, verdicts agree.
+*Verdicts:* execution completed · observation CT1 REENTERS (1; 2 after `SETINT1`), XFI WAITS · conformance satisfies SD:2363-2367 for XFI
+*Status:* accepted
+*How proven:* `BV-41.md` §1; `BV-41-second-read.md`; log L103-L118.
+*Result:* `CT1 (c) the ISR's next event came before RETI1 (d >= 0): REENTERS after 1 instruction(s) of the interrupted code`; `XFI (a) …: WAITS - no entry until a new event`.
+
+### EF-437 · When CT1 passed during a `WAITX`, the interrupt branched one instruction later than the wait's end: the instruction after the `WAITX` ran first — `CONFIRMED`
+*KB:* `architecture/interrupts.yaml`; `language/pasm2/waitx.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent. Completes EF-158, which has an interrupt already pending when the wait starts: that one is taken at the wait's end, before the next instruction. Same shape as EF-285 (`WAITINT`).
+*Applicability:* section note; BV-41; INT1; `WAITX` of 20 and 200, the count in a register; the instruction after it 2 clocks.
+*Coverage:* the CT1 target at every clock of both waits, 80 and 800 cells: one instruction ran and IRET1 was the second instruction after the wait, every time. **not tested:** INT2, INT3; events other than CT1; other waiting instructions; a longer instruction after the wait.
+*Controls:* `TRGINT1` before the wait: IRET1 the first instruction after it (EF-158 reproduced); INT1 off: no entry, the wait's length unchanged.
+*Support:* repeated (4 runs); re-derived by two readers separately, verdicts agree. Reproduces an unexplained reading held since the evidence-trust campaign.
+*Verdicts:* execution completed · observation ONE-LATER · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-41.md` §2; `BV-41-second-read.md`; log L119-L126.
+*Result:* `WAITX #200, CT1 passing during it (y = -1..198): ONE-LATER - IRET1 = the second instruction after the wait`.
+
+### EF-438 · With `SETLUTS #1`, a partner cog's LUT write landing on the clock of the streamer's LUT read made the streamer output its previous sample again for that whole sample period, whichever address was written; the write itself always landed — `CONFIRMED`
+*KB:* `architecture/lookup_ram.yaml`; `language/pasm2/setluts.yaml`; `architecture/streamer/modes-reference.yaml`; `architecture/streamer/dds-goertzel.yaml`.
+*Kind:* characterization · boundary-map
+*Relation to the documents:* agrees with SD:500 (the write has priority) and adds what the streamer puts out, on which it is silent.
+*Applicability:* section note; BV-42; an odd cog streaming a 4 × 8-bit LUT mode to P4..P7, its even partner writing, a third cog reading the pads each clock.
+*Coverage:* one LUT read each 1, 2 and 4 clocks. At one a clock every written long cost a sample (single write 1, eight `WRLUT`s 8, a `SETQ2` block of 16, 16); at one in 2 half the start positions of a single write lost one, at one in 4 a quarter; the block lost 8 and 4. The stream did not slip. Addresses $062-$071, $19A-$1A9 and $042-$051 lost the same clocks. **not tested:** an even streaming cog; other LUT modes, DDS and Goertzel among them; other rates; a rule keyed on address bits 6 and 7 alone is not excluded.
+*Controls:* no partner write: the table whole (+ leg); the same writes with `SETLUTS #0`: the table whole (− leg); six kinds of loss put in were each seen.
+*Support:* repeated (3 runs); re-derived by two readers separately, verdicts agree.
+*Verdicts:* execution completed · observation REPEATS-LAST; address NOT · conformance satisfies SD:500
+*Status:* accepted
+*How proven:* `BV-42.md`; `BV-42-second-read.md`; log L44-L132.
+*Result:* `VERDICT VO-J-219 LOST SAMPLE: REPEATS-LAST, every form and place ; rates covered 3 of 3`; writes missing 0 of 32,175.
+
+### EF-439 · Two instructions in a row that change DIR on two pins of one port both took effect, for all 36 ordered pairs of `DRVL`, `DRVH`, `DRVC`, `FLTL`, `DIRH` and `DIRL` — `CONFIRMED`
+*KB:* `language/pasm2/drvl.yaml`; `language/pasm2/drvh.yaml`; `language/pasm2/fltl.yaml`.
+*Kind:* characterization
+*Relation to the documents:* the PASM2 Manual's footnote (`pasm2-manual-text.txt:2223`) says the new DIRx is not data-forwarded and that an instruction that reads or modifies DIRx must be two or more later. For an instruction that modifies DIR the loss it warns of was not seen; for one that reads `DIRA` it was not tested.
+*Applicability:* section note; BV-43; cog execution, P4 to P7, pin number immediate.
+*Coverage:* adjacent, 1 and 2 `NOP`s apart; 864 of 864 trials at each distance with both changes in DIRA and OUTA as the table. **not tested:** reading `DIRA` straight after; port B; hub and LUT execution; `MOV`/`OR` to `DIRA`; two changes to one pin.
+*Controls:* the pair four instructions apart: both (+ leg); either instruction left out: only the other pin changed, and seen (− legs).
+*Support:* repeated (3 runs); re-derived by two readers separately, verdicts agree.
+*Verdicts:* execution completed · observation BOTH, 36 of 36 pairs at three distances · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-43.md` §1; `BV-43-second-read.md`; log L44-L78.
+*Result:* `adjacent (0 NOPs between): BOTH, all 36 pairs … trials with OUTA not as the table 0`.
+
+### EF-440 · A `SKIPF` pattern running into a `REP` block acted as `SKIP` does in hub code (skipped slots still count toward the block); in cog code the order fitted none of three fixed rules, and instructions beyond the block ran inside the loop — `CONFIRMED`
+*KB:* `language/pasm2/rep.yaml`; `language/pasm2/concepts/rep_instruction.yaml`; `language/pasm2/skipf.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent. Extends EF-164 (`SKIP` across `REP`) to `SKIPF`.
+*Applicability:* section note; BV-44 arm R; five patterns ($148, $2AA, $04C, $018, $0F0) before `REP #2,#4` and `REP #3,#4`.
+*Coverage:* hub: 10 of 10 cases follow the rule by addresses. Cog: with `A`, `B`, `C` … the instructions after the `REP`, pattern $148 before `REP #2,#4` ran `ABABACAB` then `C` on; $2AA ran `BDBDBCBC` then `D` on. No one fixed model gave all ten. The number of passes and the instructions in them therefore cannot be stated for cog code. **not tested:** LUT execution; `EXECF`; other counts and patterns.
+*Controls:* no pattern: four whole passes (− leg); `SKIP` $148 reproduced EF-164 (+ leg); an endless `REP` was reported as such.
+*Support:* repeated (3 runs, identical); re-derived by two readers separately, verdicts agree. Reproduces an unexplained reading held since the evidence-trust campaign (4, 3, 2).
+*Verdicts:* execution completed · observation hub ADDRESSES; cog NONE-OF-THE-THREE · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-44.md` §1; `BV-44-second-read.md`; log L54-L63, L81-L90, L213-L214.
+*Result:* `SKIPF before REP, cog code: NONE-OF-THE-THREE`; `SKIPF before REP, hub code: ADDRESSES`.
+
+### EF-441 · `CALL`, `RET`, `CALLA`, `RETA` and a taken `DJNZ` inside a `REP` block each ended the repeat, in cog and hub code, also when the call returned into the block; an untaken `DJNZ` did not — `CONFIRMED`
+*KB:* `language/pasm2/rep.yaml`; `language/pasm2/concepts/rep_instruction.yaml`.
+*Kind:* conformance
+*Relation to the documents:* agrees with SD:775 (any branch within the block cancels the repeat). Extends EF-163 (`JMP`).
+*Applicability:* section note; BV-44 arm B; `REP #4,#5`, the branch the second of the four.
+*Coverage:* the seven forms above, 3 of 3 runs each: one pass only, then on past the block. **not tested:** `CALLB`, `CALLPA`, `CALLPB`, `CALLD`, the `TJxx` forms, `_RET_`; LUT execution; the branch first or last in the block.
+*Controls:* `JMP` reproduced EF-163 (+ leg); no branch: five whole passes (− leg).
+*Support:* repeated (3 runs, identical); re-derived by two readers separately, verdicts agree.
+*Verdicts:* execution completed · observation ENDS ×7, CONTINUES (untaken `DJNZ`) · conformance satisfies SD:775 for the cases run
+*Status:* accepted
+*How proven:* `BV-44.md` §2; `BV-44-second-read.md`; log L215-L230.
+*Result:* sixteen verdict lines, L215-L230.
+
+### EF-442 · Hub branches by `JMP #`, `CALL #`, `RET`, taken `DJNZ` and `JMP D` cost no extra clock for a target 1, 2 or 3 bytes past a long — `NOT-OBSERVED`
+*KB:* `language/spin2/methods/coginit.yaml`; `language/spin2/integration/spin2-pasm2-integration.yaml`.
+*Kind:* conformance
+*Relation to the documents:* SD:351, the Hardware Manual (`p2-hardware-manual-text-2026-11-27.txt:459`) and the Datasheet (`p2-datasheet-text.txt:656-657`) state one additional clock for a target that is not long-aligned; it was not seen in any case run. Widens EF-198 (three register forms, two phases, no positive control) to five forms with one.
+*Applicability:* section note; BV-44 arm T; hub to hub, forward, the source on hub slice 0, a `MOV` first at the target, FIFO otherwise idle.
+*Coverage:* six forms (`JMP #` at two places) × 8 slices × 8 start phases × offsets 1 to 3: difference 0 in 192 of 192 cells each. The branch alone took 13 to 20 clocks, by slice and phase. **not tested:** cog-to-hub branches; backward targets; `CALLA #`, `CALLB #`; data transfers just before the branch; a multi-clock first instruction.
+*Controls:* a target one long further on moved the cost by the slice, so one clock is seen (+ leg); a twin one clock longer read +1; one rotation later read 0 (− leg).
+*Support:* repeated (3 runs); run 1 re-derived from raw values by two readers separately, verdicts agree.
+*Verdicts:* execution completed · observation NO-COST ×6 · conformance contradicts the stated extra clock for the cases run
+*Status:* accepted
+*How proven:* `BV-44.md` §3; `BV-44-second-read.md`; log L239-L370.
+*Result:* `VERDICT VO-J-223 JMP #: NO-COST` and five more, L365-L370.
+
+### EF-443 · The instruction right after an `ALTx` that steps its index register read the stepped value, as S and as D — `CONFIRMED`
+*KB:* `language/pasm2/altb.yaml`; `language/pasm2/altd.yaml`; `language/pasm2/alts.yaml`; `language/pasm2/altr.yaml`; `language/pasm2/alti.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent. Extends EF-066, which read the index after the pair.
+*Applicability:* section note; BV-43.
+*Coverage:* `ALTB`, `ALTD`, `ALTS`, `ALTR` and `ALTI` (its S and D fields), steps +1 and −1, in cog, LUT and hub execution, the readers `MOV`, `WRLUT` and `ADD`: 216 of 216. **not tested:** the nibble, byte and word ALTs; `BITx` as the reader; steps other than ±1.
+*Controls:* the same read one instruction later: stepped (+ leg); a step of 0: unchanged (− leg).
+*Support:* repeated (3 runs); re-derived by two readers separately, verdicts agree.
+*Verdicts:* execution completed · observation STEPPED · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-43.md` §2; `BV-43-second-read.md`; log L82-L178.
+*Result:* `ALTB: read as S: STEPPED ; read as D: STEPPED` and five more, L173-L178.
+
+### EF-444 · `JMPREL` counted from the instruction after it: D = 0 went on to the next instruction, 1 skipped one, −1 was the `JMPREL` itself; the same in cog, LUT and hub code — `CONFIRMED`
+*KB:* `language/pasm2/jmprel.yaml`; `language/pasm2/concepts/branch_addressing.yaml`.
+*Kind:* characterization
+*Relation to the documents:* the instruction table gives `PC += D` (cog) and `PC += D << 2` (hub) and does not say which PC.
+*Applicability:* section note; BV-43.
+*Coverage:* D of `#0`, `#1`, `#2` and a register holding −2 to 2, counted in instructions in all three memories. **not tested:** larger D; hub code not long-aligned; a `JMPREL` in a `REP` or a skip pattern.
+*Controls:* `JMP #` to a known marker reached it (+ leg); a `NOP` in its place reached the first marker (− leg).
+*Support:* repeated (3 runs); re-derived by two readers separately, verdicts agree.
+*Verdicts:* execution completed · observation FROM-NEXT ×3 · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-43.md` §3; `BV-43-second-read.md`; log L189-L228, L326-L329.
+*Result:* `landings for #0 #1 #2 and reg -2 -1 0 1 2: 1 2 3 -1 0 1 2 3`, counted from the `JMPREL`.
+
+### EF-445 · An `ALTx` written before an instruction with a `##` operand acted on the assembler's inserted `AUGS` or `AUGD`: `ALTD` and `ALTS` corrupted the long value, `ALTR` was lost, and the instruction used its own field — `CONFIRMED`
+*KB:* `language/pasm2/altd.yaml`; `language/pasm2/alts.yaml`; `language/pasm2/altr.yaml`; `language/pasm2/augs.yaml`; `language/pasm2/augd.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent. The other order, `AUGS`, `ALTx`, target, applies (EF-066).
+*Applicability:* section note; BV-43; cog and hub alike.
+*Coverage:* before `MOV 0-0,##$5A3C_96C7`: `ALTD` wrote `$588C_96C7` to register 0, `ALTS` wrote `$5A3C_46C7` to register 0, `ALTR` wrote the whole value to register 0. `ALTD` before `WRLUT ##value,#addr` wrote `$588C_96C7`. **not tested:** `ALTI`, `ALTB` and the nibble, byte and word ALTs; D and S both `##`; LUT execution.
+*Controls:* `ALTx` between an explicit `AUGS` and the instruction applied (+ leg); no `ALTx`: the value whole, in the instruction's own register (− leg).
+*Support:* repeated (3 runs); re-derived by two readers separately, verdicts agree.
+*Verdicts:* execution completed · observation VALUE-CHANGED (`ALTD`, `ALTS`), USED-UP (`ALTR`) · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-43.md` §4; `BV-43-second-read.md`; log L332-L460.
+*Result:* eight verdict lines, L453-L460.
+
+### EF-446 · Spin2 float results past the largest float: Infinity, for which `NAN()` is FALSE, where the result rounds to 2^128 exactly; a NaN for every other overflow and for division by zero — `CONFIRMED`
+*KB:* `language/spin2/methods/nan.yaml`; `language/spin2/concepts/floating_point.yaml`.
+*Kind:* characterization
+*Relation to the documents:* Spin2 v55 gives `NAN()`'s test and not what an overflow returns. The readings are what the v55 interpreter listing's packing routine gives (`Spin2_interpreter.spin2:2845-2872`), fixed as a prediction before the run.
+*Applicability:* section note; BV-45 arm A; the interpreter `pnut-ts` v1.55.13 compiles in, not the silicon.
+*Coverage:* `*.`, `+.`, `-.`, `/.`, unary `-.` and products of `FLOAT()`, both signs, 68 results past the largest float: 30 Infinity, 38 NaN; 8 divisions by zero, 0/0 among them, all `$FFFF_FFFF`. Exact size 2^128 after rounding: `$7F80_0000` or `$FF80_0000`. Between that and 2^129: exponent 255 with the value's own fraction (`$7F40_0000 *. 1.5` = `$7F90_0000`). 2^129 and above: `$7FFF_FFFF` or `$FFFF_FFFF`. No result was clamped to the largest float. **not tested:** other operators and `POW`, `EXP` and the like; other interpreter versions.
+*Controls:* `NAN(FSQRT(-1.0))` TRUE (+ leg); 1.5 `*.` 2.0 = `$4040_0000`, FALSE (− leg); `NAN()` agreed with the bits in 112 of 112 results and 8 fixed patterns.
+*Support:* repeated (2 passes); re-derived by two readers separately, verdicts agree.
+*Verdicts:* execution completed · observation INFINITY 30, NAN 38, LARGEST 0, OTHER 0 · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-45.md` §1; `BV-45-second-read.md`; log L33-L157.
+*Result:* `row 6 +: $7F00_0000 *. $4000_0000 -> $7F80_0000 INFINITY NAN() FALSE`.
+
+### EF-447 · Spin2 `GETCRC` as the KB uses it gave the published check values for "123456789": CRC-32 `$CBF4_3926`, CRC-16/MODBUS `$4B37`, CRC-16/CCITT-FALSE `$29B1`; a count of 0 returned the initial value — `CONFIRMED`
+*KB:* `language/spin2/methods/getcrc.yaml`.
+*Kind:* characterization
+*Relation to the documents:* the expected values are the published check values of the three standards. EF-119 has the bit order of `CRCNIB`.
+*Applicability:* section note; BV-45 arm B; the interpreter compiled in.
+*Coverage:* the forms served, counts 0 to 9 of the one string; every prefix equalled a bitwise CRC. **not tested:** other data (no byte used had bit 6 or 7 set); other polynomials and widths.
+*Controls:* a bitwise CRC gave the three check values (+ leg); with the bytes in the wrong bit order it did not (− leg).
+*Support:* repeated (2 passes); re-derived by two readers separately, verdicts agree.
+*Verdicts:* execution completed · observation MATCHES ×6 · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-45.md` §2; `BV-45-second-read.md`; log L159-L177.
+*Result:* `CRC-32, served form: MATCHES - read $CBF4_3926, expected $CBF4_3926`.
+
+### EF-448 · In the DAC smart-pin modes `%00001`, `%00010` and `%00011` the pin's ADC did not run at TT = `%10`, whatever OUT was; at TT = `%11` on P7 it ran where OTHER was 1, whatever OUT was — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-00001-long-repository-or-dac-noise.yaml`; `architecture/smart-pins/smart-pin-00010-dac-16bit-pseudo-random-dither.yaml`; `architecture/smart-pins/smart-pin-00011-dac-16bit-pwm-dither.yaml`; `architecture/smart_pins.yaml`; `architecture/silicon_errata.yaml`.
+*Kind:* characterization · erratum-reproduction
+*Relation to the documents:* bears on erratum E6. Completes EF-071, EF-219, EF-220 and EF-221, which ran TT `%00` and `%01`.
+*Applicability:* section note; BV-46 arm D; 990 ohm DAC, X = 256, Y = `$8080`; P4 (even) and P7 (odd).
+*Coverage:* TT `%10`: 0 of 4,096 in every round, `RQPIN` 0, OUT 0 and 1, both pins. TT `%11`: P7 converted with OTHER 1 and not with OTHER 0, OUT 0 and 1 alike. P4's OTHER is a pseudo-random bit; its IN toggled in every TT `%11` cell and scattered like a random bit, so it shows no usable conversion. TT `%01`: converted with OUT 1 and not with OUT 0. TT `%00` with OUT 1: 0, now on an odd pin too. **not tested:** other DAC impedances and pins; other X.
+*Controls:* TT `%01`, OUT high: runs (+ leg); TT `%00`, OUT high, and OUT low: 0 (− legs); OTHER read back at the pad in plain mode; the pin read right driven, both ways.
+*Support:* repeated (5 rounds); re-derived by two readers separately, verdicts agree. P4's level at TT `%01` was 126 to 128 of 256 in two modes where EF-221 has 129 to 133: unexplained, used by no verdict.
+*Verdicts:* execution completed · observation TT `%10` NO-ADC ×6; TT `%11` ON-WHERE-OTHER-IS-1 (P7), ON (P4) · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-46.md` §1; `BV-46-second-read.md`; log L30-L128.
+*Result:* `%00001 TT %10 on P7: NO-ADC`; `%00001 TT %11 on P7: other: ON WHERE OTHER IS 1, WHATEVER OUT IS`.
+
+### EF-449 · In ADC SINC2 sampling the third report after a start was the first settled one at sample periods of 128, 1,024 and 8,192 clocks; at 32 clocks after a fresh `WRPIN` it was the third or the fourth — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-11000-adc-internal-clock.yaml`.
+*Kind:* characterization · boundary-map
+*Relation to the documents:* silent for SINC2 sampling; SD:4394 gives the third sample for SINC2 filtering, which held here too.
+*Applicability:* section note; BV-46 arm A; mode `%11000`, X[5:4] = `%00`; P4 on its own references: OUT high, OUT low, GIO, VIO.
+*Coverage:* ten starts in each cell. Fresh `WRPIN`: 3, except GIO (3 or 4) and VIO (4) at 32. `DIRL` then `DIRH`: 3 at all four periods. The input changed with the pin running: 3 when half a period after a report, at all four; when within about 20 clocks after a report, 3 at 32 and 128 and 2 at 1,024 and 8,192. Reports 1 and 2 after a start were large wrong numbers. "Settled" is within the later reports' own spread. **not tested:** outside signals and their source impedance; other periods, clocks, pins and gains.
+*Controls:* SINC2 filtering settled at the third computed sample (+ leg); reports 6 to 8 agreed with late ones (− leg); each start one period apart, none missed.
+*Support:* repeated (10 starts a cell); all 68 cells recomputed from raw reports by two readers with separate scripts, no difference.
+*Verdicts:* execution completed · observation FIRST-SETTLED = 3 (starts, 128 up; `DIRH`, all), VARIES 3 to 4 (32, `WRPIN`), 2 (change just after a report, 1,024 up) · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-46.md` §2; `BV-46-second-read.md`; `analysis/scripts/recheck_bv4546.py`; log L129-L373.
+*Result:* `period 128, fresh WRPIN: FIRST-SETTLED = 3`; `period 32, fresh WRPIN: VARIES ; first settled report, lowest 3, highest 4`.
+
+### EF-450 · `QROTATE` returned every coordinate that fits a signed long right and every one that does not modulo 2^32, its sign flipped; `QVECTOR` returned lengths right as an unsigned long up to the longest run, `$B504_F333` — `CONFIRMED`
+*KB:* `architecture/cordic.yaml`; `language/pasm2/qrotate.yaml`; `language/pasm2/qvector.yaml`.
+*Kind:* characterization · boundary-map
+*Relation to the documents:* SD:3309-3310 gives 32-bit signed X and Y and a 32-bit length and states no largest length. Extends EF-184, EF-185 and EF-418.
+*Applicability:* section note; BV-45 arm C; no component `$8000_0000`; one command in the solver at a time.
+*Coverage:* 412 vectors, lengths from `$7000_0000` up, 16 directions (fewer above `$7FFF_FFFF`, 4 at the longest), 16 rotations each. `QROTATE`: 12,120 of 12,120 results that fit were right, at lengths past `$7FFF_FFFF` too; 1,064 of 1,064 that do not fit wrapped. The limit is on each result, not on the length. `QVECTOR`: 412 of 412 right, `$8000_0000` to `$B504_F332` among them. Largest errors 1.12 LSB (`QROTATE`), 0.94 (length), 1.13 (angle). **not tested:** overlapped commands; other angles.
+*Controls:* EF-185's cases reproduced exactly (+ leg); a table entry 1,000 off was seen (− leg); no empty read; argument hashes as worked out off-chip.
+*Support:* repeated (2 runs in two cogs, no point different); all raw lines recomputed by two readers with separate arithmetic, verdicts agree.
+*Verdicts:* execution completed · observation `QROTATE` RIGHT-TO `$7FFF_FFFF` then WRAPS; `QVECTOR` RIGHT-TO `$B504_F333` · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-45.md` §3; `BV-45-second-read.md`; `analysis/scripts/recheck_bv4546.py`; log L178-L1057.
+*Result:* `exact value fits: RIGHT 12120 …`; `exact value does not fit a signed long: RIGHT 0 WRAPS 1064`.
+
+### EF-451 · `QROTATE` and `QVECTOR` took an X or Y of `$8000_0000` as 0: every result was that of the same vector with the component 0 — `CONFIRMED`
+*KB:* `architecture/cordic.yaml`; `language/pasm2/qrotate.yaml`; `language/pasm2/qvector.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent. Explains EF-418's zeros (its cases left nothing else in the vector) and answers its "how near this starts".
+*Applicability:* section note; BV-45 arm C; 4 vectors with x = `$8000_0000` and 4 with y, one of them with both.
+*Coverage:* 224 of 224 `QROTATE` results and 7 of 7 `QVECTOR` pairs. (`$8000_0000`, `$3504_F334`) gave length `$3504_F334`, angle `$4000_0000`. −`$7FFF_FFFF`, one step away, was right in both commands. **not tested:** `$8000_0000` in other commands' operands; other second components.
+*Controls:* as EF-450; the same table and code judged the other 412 vectors right.
+*Support:* repeated (2 runs in two cogs, no point different); the verdict SEVERAL (ZERO and OTHER) was pre-registered, the reading "taken as 0" is post hoc, made separately by both readers with the same count.
+*Verdicts:* execution completed · observation SEVERAL; every result as with 0 in that place (post hoc) · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-45.md` §3; `BV-45-second-read.md`; log L195-L217, L434, L438, L600-L604, L638, L853, L857, L1019-L1023, L1057.
+*Result:* `VEC 8A8BD3DF 7 80000000 3504F334: 3504F334 40000000`; `VEC 8A8BD3DF 13 3504F334 80000000: 3504F334 00000000`.
+
+### EF-452 · On a USB host pair a `WYPIN` to the lower pin alone put the state on the line and never lowered the upper pin's IN; the same write to both pins lowered it every time — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-11011-usb-host-device.yaml`.
+*Kind:* characterization
+*Relation to the documents:* settles the case the Hardware Manual (writes to the lower pin only, `:1491`) and the Silicon Doc (writes to both, SD:4589) leave apart: agrees with the Silicon Doc and with the rule that a pin's own acknowledge lowers its IN (SD:3845). E-079.
+*Applicability:* section note; BV-46 arm U; P4 (lower) and P5 (upper), full speed, X `$CF5C`; states K, J and SE0 with IN already high.
+*Coverage:* 30 writes to the lower pin: IN fell 0 times, each state reached the line. 30 to both: fell 30 times and was high again 20 clocks after the write in 28 of them, 24 clocks after it in the other two. **not tested:** low speed; a device attached; packet bytes.
+*Controls:* the writes to both pins (+ leg); no write: IN and the line unchanged (− leg).
+*Support:* repeated (5 runs of 6 writes); re-derived by two readers separately, verdicts agree.
+*Verdicts:* execution completed · observation STAYS-HIGH · conformance satisfies SD:4589 for the acknowledge
+*Status:* accepted
+*How proven:* `BV-46.md` §3; `BV-46-second-read.md`; log L375-L394.
+*Result:* `the upper pin's IN: STAYS-HIGH (every state reached the line) ; falls in 30 writes: LOWER 0, BOTH 30, NONE 0`.
+
 ## Open / pending empirical questions
 
 - **SINC2 XZS-S2 start-up sample moved with the restyled cog-0 code (2026-09-26).** In

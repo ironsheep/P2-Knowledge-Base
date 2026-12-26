@@ -1,0 +1,23 @@
+' Decimal and hex literals above $7FFF_FFFF in constant expressions; read the longs in the listing.
+CON
+  DEC_MAX     = 4294967295
+  DEC_HIGH    = 2147483648
+  DEC_DIV     = 4294967295 / 32
+  HEX_DIV     = $FFFF_FFFF / 32
+  NEG_DIV     = -1 / 32
+  DEC_UDIV    = 4294967295 +/ 32
+  HIGH_DIV    = 2147483648 / 32
+  HIGH_UDIV   = 2147483648 +/ 32
+  DEC_LESS    = 4294967295 < 0
+  DEC_ULESS   = 4294967295 +< 0
+  DEC_REM     = 4294967295 // 32
+  DEC_UREM    = 4294967295 +// 32
+
+PUB main()
+
+DAT
+              orgh
+values        long    DEC_MAX, DEC_HIGH
+              long    DEC_DIV, HEX_DIV, NEG_DIV, DEC_UDIV
+              long    HIGH_DIV, HIGH_UDIV
+              long    DEC_LESS, DEC_ULESS

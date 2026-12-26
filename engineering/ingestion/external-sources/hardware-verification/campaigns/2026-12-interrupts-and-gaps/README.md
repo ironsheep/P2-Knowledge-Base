@@ -4,8 +4,9 @@
 (four raised by the latest from-Chip findings, which are indicators only, and the open half of EF-112), and twelve from
 `engineering/ingestion/KNOWLEDGE-GAPS.md`.
 
-**Status:** ready to run. Seven programs written and each reviewed, and the whole set audited: READY
-(`rig-review/WHOLE-SET-AUDIT.md`). Nothing has run.
+**Status:** complete. Run 2026-12-26, seven of seven to their end lines, every leg and control held. Each log was read
+twice, separately (`analysis/`), and the results are accepted as EF-433 to EF-452; VO-J-216 to VO-J-232 are DONE.
+G-067 (the Edge module's revision) is still open: it needs what is printed on the module.
 
 **Rig:** one P2 Edge board (Rev C), bare: no wire, nothing attached to P4 to P7. Pins are the fewest, from P4 up, and shared:
 every load starts with a reset, and each program sets its own pins. The runner is `../2026-12-from-chip-bench/bench/`.

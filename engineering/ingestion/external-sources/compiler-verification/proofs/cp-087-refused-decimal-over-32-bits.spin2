@@ -1,0 +1,6 @@
+' A decimal literal one above the largest 32-bit value.
+CON
+  DEC_OVER    = 4294967296
+
+PUB main() : x
+  x := DEC_OVER

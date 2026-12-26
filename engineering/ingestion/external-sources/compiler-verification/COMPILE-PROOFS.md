@@ -18,7 +18,7 @@ assembled word; stays CP) · `BEHAVIOUR` (what
 compiled code does; the compile does not prove it) · `BEHAVIOUR → EF-NNN` (a P2 run has since
 proved it; the KB cites the EF).
 
-**Next record ID: `CP-087`** — take the number from this line and advance it in the same edit
+**Next record ID: `CP-088`** — take the number from this line and advance it in the same edit
 that files the record.
 
 **Commands** are run from the repository root with the repository-relative path, so each output
@@ -2790,3 +2790,21 @@ them; the served forms work in both. *→ EF:* none.
 | `cp-086-constant-base-variable-exponent.spin2` | `x := -2.0 POW y` and `x := 0.0 POW y` | exit 0 |
 
 *Limits:* PNut-TS only; PNut was not run. The run-time result (NaN) is from the interpreter listing, not from a run. *→ EF:* none.
+
+### CP-087 · A decimal literal above `$7FFF_FFFF` in a `CON` expression is kept as its 32-bit pattern: `/`, `//` and `<` then read it as signed, `+/`, `+//` and `+<` as unsigned; a literal of 2^32 is refused — `LAYOUT` + `LEGALITY`
+*KB:* `language/spin2/keywords/CON.yaml`
+*Class:* layout (the constant values the compiler lists) and legality. Run 2026-12-25. *Compiler:* `pnut-ts` v1.55.13, build date 12/4/2026.
+*Command:* `pnut-ts -l engineering/ingestion/external-sources/compiler-verification/proofs/cp-087-decimal-literal-above-posx.spin2` (exit 0; values from the `CON_INT` lines of the `.lst`); `cp-087-refused-decimal-over-32-bits.spin2` without `-l`.
+
+| Expression | Value |
+|---|---|
+| `4294967295` | `$FFFF_FFFF` |
+| `2147483648` | `$8000_0000` |
+| `4294967295 / 32`; `$FFFF_FFFF / 32`; `-1 / 32` | `$0000_0000` each |
+| `4294967295 +/ 32` | `$07FF_FFFF` |
+| `2147483648 / 32`; `2147483648 +/ 32` | `$FC00_0000`; `$0400_0000` |
+| `4294967295 // 32`; `4294967295 +// 32` | `$FFFF_FFFF`; `$0000_001F` |
+| `4294967295 < 0`; `4294967295 +< 0` | `$FFFF_FFFF` (true); `$0000_0000` |
+| `4294967296` | refused, exit 1: `:3:error:Constant exceeds 32 bits` |
+
+*Limits:* PNut-TS only; PNut was not run. Integer literals in `CON` only. *→ EF:* none.
