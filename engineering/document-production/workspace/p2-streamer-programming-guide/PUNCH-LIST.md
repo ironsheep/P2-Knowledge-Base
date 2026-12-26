@@ -57,6 +57,12 @@ technical correctness):
   disagrees with the body and `:188` carries the retired "Designer-authoritative" label. For the next
   documentation pass (documentation work suspended 2026-10-15).
 
+- [ ] **RE-AUDIT AGAINST HEAD — KB v1.27.1 (pushed 2026-12-26).** Sites located, by search and not by a full read:
+  `X_WRITE_ON` and D[23] said to enable WRFAST (`opus-master/streamer-body.md:632`, `:1153`, `:1157`), where the
+  bit turns on the automatic WFBYTE/WFWORD/WFLONG writes and the program executes WRFAST beforehand; and no
+  word on `SETLUTS`: with LUT sharing on, a paired cog's write can make the streamer repeat a sample in the LUT
+  modes (EF-438). Also changed in the KB: join `X_ALT_ON` with `|`, never `+`.
+
 - [ ] **RE-AUDIT AGAINST HEAD — KB v1.27.0 (pushed 2026-12-25).** 832 KB files changed, this guide's
   declared sources among them: nine files in `architecture/streamer/`. Flagged by `release-yamls` §8;
   sites not yet located. The v1.26.0 flag below still applies.
