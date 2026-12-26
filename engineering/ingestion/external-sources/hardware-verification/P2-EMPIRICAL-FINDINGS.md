@@ -18,7 +18,7 @@ disproved the claim) · `NOT-OBSERVED` (could not reproduce; not asserted) ·
 
 **Never allocated:** EF-005 … EF-009 — no entry in the ledger's history carries these ids; the numbering ran EF-004 → EF-010.
 
-**Next EF ID: `EF-432`** — take the number from this line and advance it in the same edit that files
+**Next EF ID: `EF-433`** — take the number from this line and advance it in the same edit that files
 the entry. Each accepted entry's record fields, and any later status, are in
 [`EF-INDEX.md`](EF-INDEX.md).
 
@@ -6766,6 +6766,19 @@ Common to this section: one Rev C board (P2 Edge), 200 MHz, no pins used; built 
 *Status:* accepted
 *How proven:* `BV-09-rerun2-second-read.md` §6; logs `headless_261215-181210` L145-L149 and `headless_261215-160340` L144.
 *Result:* `repository, NCO's + leg …: r1..r5 $1234_5678 $1234_5678 $9ABC_DEF0 $9ABC_DEF0 $9ABC_DEF0; C1..C5 00111`.
+
+### EF-432 · A quadrature pin (`%01011`) counted one for each change of A or B, four to a full A/B cycle, up when A rose first and down when B rose first — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-01011-quadrature-encoder.yaml` (`registers.z_register`).
+*Kind:* characterization
+*Relation to the documents:* the Silicon Doc is silent: its `%01011` text speaks of "quadrature steps" and gives neither what one step is nor which order of A and B counts up.
+*Applicability:* as EF-426 (BV-37); P6 the smart pin, A = P5, B = P7, both driven by the program, no wire; 200 MHz.
+*Coverage:* continuous (X = 0): 5 steps one way then 12 back, begun in each direction, one edge a step, A and B going 00 10 11 01 (A the first digit) for up. Periodic (X = 16,000): net counts −4, 3, −1, 1, −3, 4, 0. **not tested:** a real encoder; A and B changing together; input filters; the fastest edge rate; inverted inputs.
+*Controls:* the reverse order counted the other way from the same start; the count came back through 0 and past it.
+*Support:* repeated (3 runs a row, runs alike). The direction was printed by the program as learned, not as a pre-registered class; the step table was read against the program's `one edge a step` routine and the printed counts at filing (2026-12-24), and re-derived from the log and the program by a second reader the same day (`engineering/operations/correction-details/2026-12-23-v1.27.0-identify/K9.md`).
+*Verdicts:* execution completed · observation ONE COUNT PER EDGE, A RISING FIRST COUNTS UP (post hoc) · conformance not applicable
+*Status:* accepted
+*How proven:* the `%01011` rows of `test-bv-37-rdpin-c.spin2`; log `headless_261222-160021` L51-L75.
+*Result:* `0, 1, 2, 3, 4, 5, 5, 4 … 0, −1 … −7` and its mirror image; "after 5 steps with A rising first and 12 back, the count is $FFFF_FFF9: A rising first counts up"; Z as computed in 252 of 252 reads of each continuous row and 1,176 of 1,176 of each periodic row.
 
 ## Open / pending empirical questions
 
