@@ -73,16 +73,11 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 - the whole register as it stood at the v1.27.0 release, 2026-12-25: every batch v1.27.0 finding closed by the release and its live read, and the full text of every entry below → `correction-sweeps/2026-12-25-v1.27.0-P2KB-CORRECTION-FINDINGS-archive.md`
 - closed 2026-12-25, the live OBEX listing confirmed by Stephen (F-562) → `correction-sweeps/2026-12-25-F-562-P2KB-CORRECTION-FINDINGS-archive.md`
 - closed 2026-12-26 at the v1.27.1 release and its live read (F-566, F-819 `WONTFIX`, F-820 … F-832) → `correction-sweeps/2026-12-26-v1.27.1-P2KB-CORRECTION-FINDINGS-archive.md`
+- closed 2026-12-26 at the v1.27.2 release and its live read (F-834) → `correction-sweeps/2026-12-26-v1.27.2-P2KB-CORRECTION-FINDINGS-archive.md`
 
 ---
 
 ## Knowledge base — held
-
-### F-834 — the `WAITMS` ceiling formula, typed as Spin2 code, gives a negative number — `PENDING-VALIDATION` (found 2026-12-26, the v1.27.1 impact survey)
-> **KB decision:** in batch v1.27.2
-**Where:** `language/spin2/methods/waitms.yaml:101` (`ceiling_formula`). The class search over the KB found no other wrong code. Three streamer formulas (`dds-goertzel.yaml:192`, `nco-timing.yaml:32`, `colorspace-and-dvi.yaml:109`) are the Silicon Doc's arithmetic, not code, and stay.
-**Evidence:** CP-087: `/` reads `$8000_0000` as signed. `CLKFREQ / 1000` also drops the remainder: at 20_312_500 Hz even `+/` gives 105_724 ms, 35_102 clocks past the bound. The interpreter multiplies before it divides.
-**Fix:** applied 2026-12-26: `max Milliseconds = MULDIV64($8000_0000, 1000, CLKFREQ)` (Spin2 v55, Math Methods: unsigned).
 
 ### F-354 — whether the #64013 RTC board carries its own SDA/SCL pull-ups is in no document we hold — `PARTIAL` (found 2026-08-25, «#307»)
 > **KB decision:** held (document): the #64013 RTC schematic
@@ -272,6 +267,8 @@ P2 Errata (in progress, not live) takes the reach file's one row with its own bu
 | P2AN002 | F-833 |
 | P2 Errata (not live) | E6: TT = `%10` and `%11` are now run (EF-448); `e6-dac-mode-adc-enable.md:19`, `verification/e6-sources.md:109` |
 | Debug Window · PNut-Term-TS · AI Privacy | no impact from this release |
+
+**v1.27.2 (survey run 2026-12-26).** One file, `language/spin2/methods/waitms.yaml`. No published document repeats the old ceiling formula: no impact.
 
 ---
 
