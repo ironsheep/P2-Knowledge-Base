@@ -1,7 +1,7 @@
 {
   "meta": {
     "release_date": "2026-12-26",
-    "last_updated": "2026-12-26T15:00:05.841949",
+    "last_updated": "2026-12-26T21:41:48.490761",
     "completeness": 0.95,
     "sources": {
       "pasm2": "deliverables/ai/P2/language/pasm2/",
@@ -11,7 +11,7 @@
   "instructions": {
     "total_count": 359,
     "source": "deliverables/ai/P2/language/pasm2/",
-    "extraction_date": "2026-12-26T15:00:05.841949",
+    "extraction_date": "2026-12-26T21:41:48.490761",
     "categories": {
       "Math and Logic": {
         "count": 109,
@@ -14038,7 +14038,7 @@
   "spin2": {
     "version": "1.51.5",
     "source": "deliverables/ai/P2/language/spin2/",
-    "extraction_date": "2026-12-26T15:00:05.841949",
+    "extraction_date": "2026-12-26T21:41:48.490761",
     "categories": {
       "keywords": {
         "count": 37,
@@ -18884,9 +18884,9 @@
               "blocking": "The cog polls the system counter in a loop for the duration of the wait, and does not yield to other tasks: in a multi-task cog, time with GETMS() and call TASKNEXT() instead."
             },
             "limitations": {
-              "source": "Parallax Spin2 Language Documentation v55, Timing Methods; Parallax Spin2 interpreter v55 (WAITMS/WAITUS compute an absolute target and wait in the WAITCT loop); past the bound: EF-414; hub-slice timing in timing.execution_model: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon) and interpreter v55",
+              "source": "Parallax Spin2 Language Documentation v55, Timing Methods; Parallax Spin2 interpreter v55 (WAITMS/WAITUS compute an absolute target and wait in the WAITCT loop); past the bound: EF-414; ceiling_formula: the same document, Math Methods (MULDIV64, unsigned operation); hub-slice timing in timing.execution_model: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon) and interpreter v55",
               "hard_bound": "duration must not exceed $8000_0000 clocks",
-              "ceiling_formula": "max Milliseconds = $8000_0000 / (CLKFREQ / 1000)",
+              "ceiling_formula": "max Milliseconds = MULDIV64($8000_0000, 1000, CLKFREQ)",
               "past_the_bound": "Past the bound the call does not wait the time asked: WAITMS(15_000) at 200 MHz\nreturns at once. For a longer delay loop over shorter calls, for example\nREPEAT 15 around WAITMS(1_000).\n",
               "resolution": "1 ms -- the argument's unit"
             },

@@ -1,7 +1,7 @@
 {
   "system": {
     "version": "3.6.0",
-    "generated": "2026-12-26T15:00:05.739996",
+    "generated": "2026-12-26T21:41:48.364293",
     "total_entries": 1142,
     "total_categories": 61,
     "total_aliases": 3987,
@@ -17815,8 +17815,8 @@
     },
     "p2kbSpin2Waitms": {
       "path": "deliverables/ai/P2/language/spin2/methods/waitms.yaml",
-      "mtime": 1798250968,
-      "sha256": "98cba5b70e8f966dc9ef856600e17806fbcdb354a458cd5e4cf36778d0d3c560"
+      "mtime": 1798346467,
+      "sha256": "f4be2c7368824cce339082752d2f0016cc3f7d12067edae0c719d5d5f644c1ce"
     },
     "p2kbSpin2Waitus": {
       "path": "deliverables/ai/P2/language/spin2/methods/waitus.yaml",
