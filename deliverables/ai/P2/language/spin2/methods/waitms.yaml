@@ -96,9 +96,9 @@ notes:
   blocking: "The cog polls the system counter in a loop for the duration of the wait, and does not yield to other tasks: in a multi-task cog, time with GETMS() and call TASKNEXT() instead."
 
 limitations:
-  source: "Parallax Spin2 Language Documentation v55, Timing Methods; Parallax Spin2 interpreter v55 (WAITMS/WAITUS compute an absolute target and wait in the WAITCT loop); past the bound: EF-414; hub-slice timing in timing.execution_model: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon) and interpreter v55"
+  source: "Parallax Spin2 Language Documentation v55, Timing Methods; Parallax Spin2 interpreter v55 (WAITMS/WAITUS compute an absolute target and wait in the WAITCT loop); past the bound: EF-414; ceiling_formula: the same document, Math Methods (MULDIV64, unsigned operation); hub-slice timing in timing.execution_model: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon) and interpreter v55"
   hard_bound: "duration must not exceed $8000_0000 clocks"
-  ceiling_formula: "max Milliseconds = $8000_0000 / (CLKFREQ / 1000)"
+  ceiling_formula: "max Milliseconds = MULDIV64($8000_0000, 1000, CLKFREQ)"
   past_the_bound: |
     Past the bound the call does not wait the time asked: WAITMS(15_000) at 200 MHz
     returns at once. For a longer delay loop over shorter calls, for example

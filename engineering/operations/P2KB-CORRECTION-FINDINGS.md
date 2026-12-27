@@ -78,11 +78,11 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 
 ## Knowledge base — held
 
-### F-834 — the `WAITMS` ceiling formula, typed as Spin2 code, gives a negative number — `CONFIRMED` (found 2026-12-26, the v1.27.1 impact survey)
-> **KB decision:** held (Stephen): which release carries it
-**Where:** `language/spin2/methods/waitms.yaml:101` (`ceiling_formula`). The class search over the KB found no other formula a reader would type.
-**Evidence:** CP-087: `/` reads `$8000_0000` as signed. The formula is right as arithmetic.
-**Fix:** `max Milliseconds = $8000_0000 +/ (CLKFREQ / 1000)`.
+### F-834 — the `WAITMS` ceiling formula, typed as Spin2 code, gives a negative number — `PENDING-VALIDATION` (found 2026-12-26, the v1.27.1 impact survey)
+> **KB decision:** in batch v1.27.2
+**Where:** `language/spin2/methods/waitms.yaml:101` (`ceiling_formula`). The class search over the KB found no other wrong code. Three streamer formulas (`dds-goertzel.yaml:192`, `nco-timing.yaml:32`, `colorspace-and-dvi.yaml:109`) are the Silicon Doc's arithmetic, not code, and stay.
+**Evidence:** CP-087: `/` reads `$8000_0000` as signed. `CLKFREQ / 1000` also drops the remainder: at 20_312_500 Hz even `+/` gives 105_724 ms, 35_102 clocks past the bound. The interpreter multiplies before it divides.
+**Fix:** applied 2026-12-26: `max Milliseconds = MULDIV64($8000_0000, 1000, CLKFREQ)` (Spin2 v55, Math Methods: unsigned).
 
 ### F-354 — whether the #64013 RTC board carries its own SDA/SCL pull-ups is in no document we hold — `PARTIAL` (found 2026-08-25, «#307»)
 > **KB decision:** held (document): the #64013 RTC schematic

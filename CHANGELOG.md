@@ -20,6 +20,14 @@ published; per-document release history lives in the changelogs it links.
 
 ---
 
+## [1.27.2] - 2026-12-26
+
+**The WAITMS ceiling formula, ready to use as Spin2 code.**
+
+### Changed
+
+- **WAITMS**: the longest delay in milliseconds is `MULDIV64($8000_0000, 1000, CLKFREQ)`, at any clock frequency
+
 ## [1.27.1] - 2026-12-26
 
 **Interrupt control, shared LUT with the streamer, CORDIC limits and the ADC in DAC pin modes, settled on silicon.**
