@@ -73,7 +73,7 @@ character, and you make them before you write a line.
 
 ## Feasibility comes before design
 
-The first real one is rarely *how* — it's *is this even practical, and what will it cost me in
+The first real question is rarely *how* — it's *is this even practical, and what will it cost me in
 parts and pins?* Feasibility comes before design. Ask
 what the hardware can do before you build around it. On one imaging project the useful
 question wasn't "how do I display this data" but "how fast can I even *read* the sensor?" — and the
@@ -184,8 +184,8 @@ All of this is the raw material **Part II** works on.
 
 Part II takes exactly this — a wired-up, understood embedded application with a pin map, a set of
 parts that talk, and a feel for their rates and deadlines — and derives the software architecture
-from it: which cog owns what, how the pieces talk across the gaps, what adapts between cadences. You
-may have noticed a few of the hardest questions raised here went deliberately unanswered: two of the
+from it: which cog owns what, how the pieces talk across the gaps, what adapts between cadences. A few
+of the hardest questions this work brings up are deliberately left unanswered here: two of the
 same sensor sharing one bus, a fast producer feeding slow displays, a clutch of tiny sensors that
 don't each deserve a cog of their own. Those aren't front-of-project questions; they're
 *decomposition* questions, and they belong to Part II. Once the cut is made, **Part III** builds
@@ -214,7 +214,7 @@ is no single right answer that this part can hand you.** Every embedded applicat
 so every good decomposition is different. What you can learn — what generalizes — is the
 *method* for deriving one. So that's what we'll teach: the forces that do the cutting, the
 order to apply them in, and the way to judge the result. Late in this part we'll watch
-the whole method run on one example application, start to finish. Read that example to see the
+the whole method run on two very different example applications. Read them to see the
 moves, never to copy the answer — your application will give a different, equally sound shape.
 
 # Chapter 3: Computing in Space, Not Just in Time
@@ -243,7 +243,7 @@ turn while the other seven idle.
 
 P2 decomposition
 is the practice of keeping your design on the *spatial* side of that line — of
-spreading function across the fabric instead of funnelling it back through a single core
+spreading function across the fabric instead of funnelling it back through a single cog
 out of habit.
 
 ```{=latex}
@@ -255,7 +255,7 @@ Computing in time vs. in space. A single-core microcontroller runs one instructi
 :::
 
 ::: p1note
-**The idea is old, the room is new.** If you've built P1 designs, you've been
+**Changed in P2: the idea is old, the room is new.** If you've built P1 designs, you've been
 thinking spatially all along: dedicating a cog to a job and letting it run is exactly this
 mindset, and the original Propeller pioneered it. What the P2 changes is how *much* fabric
 you have to lay function onto. Smart pins can now absorb an entire bit-banged protocol that
@@ -385,7 +385,7 @@ shares a wire* has this failure built in from the start.
 **Same as P1, and just as strict.** Single ownership of a serialized resource was
 already the rule on the P1, for the same reason: its pins, too, gave you no hardware
 arbiter. If you internalized "one cog owns the bus" on the P1, that instinct is exactly
-right here — the P2 hasn't relaxed it. What the P2 adds (next force but one) is a way to
+right here — the P2 hasn't relaxed it. What the P2 adds, in its smart pins, is a way to
 move some of those resources off cogs entirely.
 :::
 
@@ -411,7 +411,7 @@ the wire — and picking the shape is part of the cut. Three shapes cover almost
 Don't confuse the *rule* (one owner) with the cheapest
 *encoding* of it (a single shared image). Keep the rule; let the sharing topology pick the shape.
 The P2 coordination mechanisms themselves (locks, atomic access, cog attention) are in the
-*P2 Assembly Language Reference*.
+*P2 Assembly Language Reference Manual*.
 
 ## Force 2 — What does each seam promise?
 
@@ -424,7 +424,7 @@ That promise is called the **contract** for the seam, and choosing it *is* a dec
 decision, because the coupling you can tolerate determines where the boundary goes. A few
 contracts you'll reach for: a *blocking call*, where the caller waits on the callee's
 worst-case latency (tight coupling); a *latest-wins mailbox*, a single slot holding only the
-newest command, where neither side waits: while the consumer has yet to copy the last command,
+newest command, where neither side waits, because while the consumer has yet to copy the last command,
 the producer keeps its newest one and offers it again on its next pass (a command that fits in one
 long can simply be overwritten);
 a *ring buffer*, which decouples the two rates while preserving every sample; *published
@@ -476,8 +476,8 @@ mechanism:
   tools are cog-attention signalling, the event system, or deliberate polling. Get it wrong
   and you *miss a deadline* — and that one stays silent until the field.
 
-They're ranked by the cost of getting them wrong, and you spend your design care in
-the inverse order: an event-plane mistake is the most expensive and the hardest to see, so
+They're listed from the cheapest mistake to the most expensive, and you spend your design care in
+the reverse order: an event-plane mistake is the most expensive and the hardest to see, so
 it deserves the most thought. The signature way to use the chip badly is to build all three
 planes on one mechanism — polling a hub flag (a control-plane tool) to deliver an urgent
 event (an event-plane need), or pushing bulk data through mailbox words (control-plane)
@@ -501,7 +501,7 @@ The failure modes Force 2 prevents are two: blocking calls between cogs that qui
 one cog and read mid-update by another, producing torn reads that look like glitches. Both
 fixes are structural — choose the contract deliberately, and publish atomically. The deep
 treatment of inter-cog contracts and the coordination primitives is in the *P2 Assembly
-Language Reference*.
+Language Reference Manual*.
 
 ## Force 3 — Where do two cadences meet?
 
@@ -518,7 +518,7 @@ that crossing to reconcile the rates?
 Because whenever data crosses a cadence boundary, *something must adapt the rate*, and that
 adapter is a distinct responsibility — so it's a distinct object. The P2 positively
 encourages you to put different time domains on different cogs and smart pins; that's what
-eight deterministic cores and sixty-four autonomous pins are *for*. But the instant you do,
+eight deterministic cogs and sixty-four autonomous pins are *for*. But the instant you do,
 you've created the software equivalent of a clock-domain crossing — the same problem
 hardware engineers handle deliberately at the boundary between two clocks — and, like its
 hardware namesake, it produces glitches if you don't handle it on purpose. (The literature
@@ -550,7 +550,7 @@ when you simply need to *watch* the decision at runtime. That second reason
 returns later as a judging tool: a cut can be correct and still be one
 you can't observe.
 
-In a third situation, this force collides with Force 1.
+In one situation, this force collides with Force 1.
 Suppose several devices share *one* bus but want *different* cadences —
 servos at fifty hertz, an IMU at a hundred, a battery at one. Force 3 says "different cadences
 want separating," but Force 1 flatly forbids splitting the bus across cogs. They can't both
@@ -568,7 +568,7 @@ position instead of moving, drawing current spikes and mechanical shock, because
 straight to the actuator with no ramp between intent and motion.
 
 ::: p1note
-**New room to cross into.** Rate adaptation was always a concern, but the P2 hands
+**Changed in P2: new room to cross into.** Rate adaptation was always a concern, but the P2 hands
 you far more places to put a time domain — sixty-four smart pins that each hold their own
 cadence autonomously, where the P1 had thirty-two plain pins and often a spare cog pressed
 into bit-banging. That also means *more cadence boundaries to cross*: every time
@@ -576,9 +576,9 @@ you push a job out to a smart pin, you've created a crossing back to the cog tha
 adapter.
 :::
 
-The implementation patterns for samplers, easing engines, and cooperative tasking live in the
-Spin2 pattern library; the smart-pin modes that let a pin hold its own time domain are in the
-*I/O & Smart Pins User Guide*.
+Working code for cooperative tasks is in application note P2AN005, *Run Several Cooperative Jobs in
+One P2 Cog*; the smart-pin modes that let a pin hold its own time domain are in the
+*P2 I/O & Smart Pins User Guide*.
 
 ## Force 4 — How high does each piece sit?
 
@@ -667,7 +667,7 @@ There's a reason several of these have to be *explicit* on the P2 specifically r
 emergent. Cogs are independent — which is wonderful, because a hung cog won't drag the others
 down, but also means a hung cog won't stop driving its pins on its own, and means init ordering
 *isn't* implied by the order of your calls the way it is in a single-threaded program, because cogs
-launch concurrently. The chip gives you deterministic, isolated cores; these cross-cutting
+launch concurrently. The chip gives you deterministic, isolated cogs; these cross-cutting
 objects are how you reimpose whole-application guarantees — safety, ordering, calibration — back on
 top of that isolation. You can't assume they'll fall out of the design. You place them on
 purpose, and you place them *after* the structural tree is drawn, because where each one goes
@@ -822,11 +822,11 @@ as-built audit in the next chapter.)
 ## The first-contact procedure
 
 We now have the forces, the cross-cutting objects, the budget, and the way to judge a result. The last
-thing you need is the *order* to apply them in — because the forces are orthogonal, but the work isn't:
+thing you need is the *order* to apply them in. Each force asks its own question, but the answers depend on one another:
 some choices depend on earlier ones (you can't pick a seam's contract before you know where the cog
 boundaries are). Here is the routine to run the first time you meet a hardware mix, before you write a
 single object. Think of it as a method you *adapt*, not a script you obey — the spine steps always run,
-and the others state when you can skip them.
+and the others state when you can skip or trim them.
 
 The procedure deliberately *inverts* the classic top-down approach. You don't start from the data model.
 You start from the **hardware edge and the timing budget**, and let the structure fall out of them:
@@ -863,7 +863,7 @@ very same routine *inside* a cog that owns a bus — it has its own internal cad
 cooperative tasks, its own layers. Apply it at whatever altitude you're working.
 
 When you're done, you hold two things: the object-and-cog set, and the resource budget that proves it
-fits. Judge it with the four tools from the last section before you commit a line of code.
+fits. Judge it with the four tools from Chapter 6 before you commit a line of code.
 
 One more practice belongs to the method even though it runs *after* the code ships.
 Once the application is running, go back and compare the decomposition you
@@ -897,7 +897,7 @@ Here's the only input we start from — the hardware, nothing else:
 Nothing about the object set is given. We *derive* it, by walking the procedure.
 
 **Steps 1–2 — enumerate, then triage.** The serialized resources are the two I²C buses and the three
-discrete pins. Now triage against the smart pins: the WS2812 LED (precise serial framing), the buzzer (tone), and
+discrete signals. Now triage against the smart pins: the WS2812 LED (precise serial framing), the buzzer (tone), and
 the ultrasonic trig-and-echo (pulse out, pulse measure) each map onto a smart-pin mode that carries
 the *timing* — so no cog bit-bangs any of them. But timing isn't ownership: each still has to be
 *serviced* — the LED frame stepped, the tone set, the ping fired and its echo read — and because the
@@ -914,7 +914,8 @@ smart pins carry their timing.
 the battery ADC — behind one timing budget, so it gets one owning **body-control cog** with a
 *single shared transport* the three register-level drivers call into. Everything low-work goes onto a
 second, **I/O cog**: the three smart-pin-timed discretes *and* the voice module, which sits by itself
-on the second I²C bus. That one cog multiplexes them all non-blocking. Notice the same protocol — I²C
+on the second I²C bus. That one cog multiplexes them all non-blocking. The top-level
+orchestrator keeps the cog the program starts in, which makes three. Notice the same protocol — I²C
 — ends up on two different cogs with two different transport shapes, decided entirely by sharing
 topology and cadence.
 
@@ -926,8 +927,8 @@ cadence and yielding at bus-transaction boundaries. We also flag one discrete-to
 command has to become a smooth servo trajectory, so a slew engine is going to be needed.
 
 **Step 6 — draw the seams, per plane.** The orchestrator-to-motion seam is a *control-plane* link: a
-latest-wins command mailbox with a sequence/acknowledge handshake: arguments written first and the
-sequence counter bumped last, and the orchestrator posts again only after motion has copied the
+latest-wins command mailbox with a sequence/acknowledge handshake. The arguments are written first and the
+sequence counter is bumped last, and the orchestrator posts again only after motion has copied the
 command and acknowledged it. Until then it keeps its newest command and carries on. The bump-last order alone does not prevent a torn read; the
 acknowledgement is what keeps a second post from landing mid-copy. Motion-to-everyone is a
 *data/telemetry* link: lock-free published telemetry — attitude, battery, mode, leg angles — sitting in
@@ -992,7 +993,7 @@ robot's — not because we changed the method, but because the wiring is differe
 
 First, the producer — the sensor reader — gets its own cog, but *not* because it owns a contested bus.
 It gets one because any interruption mid-sample corrupts the read: here it's **determinism**, not resource
-ownership, that forces the cog. That's Force 1 in a shape the robot never showed. Second, the rate adapter
+ownership, that forces the cog. That reason is on Chapter 6's short list, and the robot never needed it. Second, the rate adapter
 is nothing like the robot's. The robot met three cadences on *one shared bus* and answered with cooperative
 tasks inside the one owning cog. Here the data path is a genuine pipeline: the sensor pours captured
 frames into a **FIFO**; a **decimator** pulls from that FIFO and *establishes the rate*, bringing the
@@ -1032,7 +1033,7 @@ You came into this part able to write a P2 program. You leave it able to *design
 embedded application you've never seen, start from its wires and its deadlines, and derive a sound set of cooperating
 objects across the fabric, then judge that set against a crisp objective rather than a feeling. That's the
 skill that keeps you on the spatial side of the line we drew at the start: function spread across the chip,
-not funnelled back through one core.
+not funnelled back through one cog.
 
 The forces, the procedure, and the judging tools are the
 method; the two worked applications — the robot dog and the streaming pipeline — were only the method
@@ -1042,8 +1043,8 @@ And, the way Part I did, this part leaves some of its hardest work deliberately 
 asked whether a smart pin could absorb a protocol outright — a question you can answer only as well
 as you know the full catalogue of pin modes. The reconciliation in Chapter 5 was given no formula,
 because there isn't one; you were told to hold the forces together and let them argue, which is
-straightforward advice and slow work the first several times you follow it. The as-built audit at
-the end of this chapter is a practice most projects leave out, not because it lacks value but because by
+straightforward advice and slow work the first several times you follow it. The as-built audit
+earlier in this chapter is a practice most projects leave out, not because it lacks value but because by
 the time the code ships there is rarely anyone left with time to run it. And the motion branch's
 third tier — foot position to joint angles — is inverse kinematics, the kind of tier that has
 stopped a real project at the edge of its author's mathematics rather than the chip's limits.
@@ -1366,7 +1367,7 @@ an afternoon, back where you left off. Force 4's escape hatch — fold two tiers
 on memory — gets easier to walk back for the same reason.
 
 And the third tier is the one Part II handed forward. Foot position to joint angles is inverse
-kinematics — the same mathematics that stopped the six-axis arm of the last chapter at its author's
+kinematics — the same mathematics that stopped the six-axis arm of Chapter 8 at its author's
 ceiling rather than the chip's. With an agent that tier is reachable, and so is the coordinated
 motion above it: a cut that was sound on paper and unbuildable in practice, made buildable without
 being redrawn.
@@ -1487,8 +1488,8 @@ you liked. But the audit stops being a practice you agree is valuable and never 
 Every phase you've just walked with an agent got cheaper.
 The larger change is the **reach**: work you *couldn't do at all* comes within it.
 
-That reach shows up as new ceilings lifted, one after another. The math ceiling — inverse
-kinematics, a vision system that finds an object and places it — we've already met. There is also a
+That reach shows up as new ceilings lifted, one after another. The math ceiling we've
+already met in inverse kinematics; a vision system that finds an object and places it meets the same one. There is also a
 *platform* ceiling: standing up the Raspberry-Pi and Linux side of a gateway — which packages to
 install, how to configure a web server, how to pull high-precision time, how to talk to external
 APIs — is second nature to someone with years of Linux and a wall to someone without. The agent
@@ -1670,11 +1671,11 @@ and the generative stance the whole approach takes.
 
 - **Evans, E. — *Domain-Driven Design: Tackling Complexity in the Heart of Software.* Addison-Wesley,
   2003.** *Bounded contexts* as subsystem boundaries with their own internal language — the
-  reasoning behind the external-interface translator (cross-cutting force C2).
+  reasoning behind the external-interface translator (cross-cutting concern C2).
 - **Liu, C.L. and Layland, J.W. — "Scheduling Algorithms for Multiprogramming in a Hard-Real-Time
   Environment." *Journal of the ACM*, vol. 20, no. 1, 1973, pp. 46–61.** Rate-monotonic scheduling —
   assigning urgency by cadence and reasoning about deadlines, the theory under the event plane's
-  latency tiers.
+  latency and priority.
 - **Alexander, C. — *A Pattern Language: Towns, Buildings, Construction.* Oxford University Press,
   1977.** The source of the idea that patterns should *compose into a grammar* rather than sit in a
   catalogue — exactly the stance Part II takes toward decomposition: a method that generates, not
@@ -1685,13 +1686,14 @@ and the generative stance the whole approach takes.
 Terms as this guide uses them, weighted toward the decomposition vocabulary of Part II. For the
 silicon parts themselves — cog, hub, smart pin, CORDIC, streamer — see *Getting Started*.
 
-**Altitude layering (Force 4).** The vertical decomposition force: within one ownership domain,
-stack objects so each tier does exactly one unit conversion and changes for exactly one reason —
-bits, then registers, then physical units, then behavior.
-
 **Back-pressure.** The resistance a seam imposes when a consumer cannot keep up with a producer;
 measured as the change-coupling crossing the seam times the cost of the channel that carries it. A good
 boundary minimizes it.
+
+**Change-coupling (connascence).** The relationship by which changing one element forces a change in another to stay
+correct. *Static* forms are visible in source (name, type, field order); *dynamic* forms are true
+only at run time (execution order, timing, value). On the P2, dynamic change-coupling crossing a cog
+boundary shows up as jitter and races.
 
 **Coarse-grained spatial fabric.** The P2 seen as a modest number of real parallel computing
 elements (8 cogs, 64 smart pins) you assign function to — spatial in allocation, but built from
@@ -1700,11 +1702,6 @@ whole processors rather than logic gates.
 **Cohesion.** How well the parts inside one object belong together. High cohesion within an object
 is the goal; it is the complement of coupling.
 
-**Change-coupling (connascence).** The relationship by which changing one element forces a change in another to stay
-correct. *Static* forms are visible in source (name, type, field order); *dynamic* forms are true
-only at run time (execution order, timing, value). On the P2, dynamic change-coupling crossing a cog
-boundary shows up as jitter and races.
-
 **Cooperative tasking (tasks-in-a-cog).** Several routines sharing one cog and one bus, each running
 at its own cadence and yielding at safe points — the resolution when one bus must serve several
 cadences (Force 1 against Force 3).
@@ -1712,7 +1709,7 @@ cadences (Force 1 against Force 3).
 **Coupling.** How much crosses between two objects — on the P2, a countable integer: longs per unit
 time, fields under a shared invariant, locks held across the cut. Minimize it.
 
-**Cross-cutting forces (C1–C5).** The concerns that place objects spanning or guarding the
+**Cross-cutting concerns (C1–C5).** The concerns that place objects spanning or guarding the
 structural tree rather than sitting in it: safety override, external-interface translation, per-unit
 configuration, testability seam, and lifecycle/init order.
 
@@ -1720,8 +1717,8 @@ configuration, testability seam, and lifecycle/init order.
 bulk movement (data), commands and state (control), signalling and urgency (event) — each wanting
 its own mechanism.
 
-**Data-flow contract (Force 2).** The promise a seam makes: a blocking wait, latest-wins mailbox, ring
-buffer, request/response, published telemetry, or fan-out publication. The contract sets the dependency direction and
+**Data-flow contract (Force 2).** The promise a seam makes: a blocking call, latest-wins mailbox, ring
+buffer, published telemetry, or fan-out publication. The contract sets the dependency direction and
 helps place the boundary.
 
 **Flat device list.** The failure mode Force 1 prevents: every chip a sibling driver under `main()`,
@@ -1737,6 +1734,10 @@ one system clock, and the reason cadence crossings need deliberate handling.
 
 **Latency-insensitive.** A channel designed so correctness depends on the order data arrives, not
 the time — making hub jitter harmless by construction.
+
+**Layering (Force 4).** The vertical decomposition force: within one ownership domain,
+stack objects so each tier does exactly one unit conversion and changes for exactly one reason —
+bits, then registers, then physical units, then behavior.
 
 **Min-cut.** The objective for a good boundary: draw it where the cohesion gained inside each piece
 exceeds the back-pressure across the cut.
@@ -1782,15 +1783,15 @@ of a device stack, the one that speaks bits on the wire.
 
 # Where to Next
 
-This guide is the orientation layer; the reference manuals are where you go for depth. Here is the
+This guide is the design layer; the reference manuals are where you go for depth. Here is the
 map.
 
 - **To write the high-level language** — the *Spin2 Language Documentation* (Parallax, v55): the
   full object model, every built-in method and operator, the language's syntax in complete detail.
-- **To write assembly** — the *P2 Assembly Language Reference*: the PASM2 instruction set, the
+- **To write assembly** — the *P2 Assembly Language Reference Manual*: the PASM2 instruction set, the
   execution pipeline, cog start/stop, and the inter-cog coordination primitives (locks, atomic
   access, cog attention) that Part II's seams are built from. For a gentler, tutorial-style on-ramp
-  to PASM2, the *DeSilva PASM2 Tutorial* teaches the assembly language from the ground up.
+  to PASM2, *P2 Assembly Programming* teaches the assembly language from the ground up.
 - **For I/O** — the *P2 I/O & Smart Pins User Guide*: every smart-pin mode, with
   examples — your first stop whenever a protocol might be absorbable at the pin (Part II's
   smart-pin triage).
@@ -1798,11 +1799,11 @@ map.
   video (VGA, HDMI, composite), audio, and capture modes.
 - **For debugging and bring-up** — the *P2 Debug Window Manual* and the *P2 Single-Step Debugger
   Manual*: the DEBUG windows that open on your computer and the single-step debugger, the tools behind Part
-  II's per-layer bring-up tests (cross-cutting force C4).
+  II's per-layer bring-up tests (cross-cutting concern C4).
 - **For the silicon itself** — the *Parallax Propeller 2 Documentation v35 - Rev B/C*: the foundational reference — CORDIC operations,
   the event system, boot sources, and the hardware-timing details the other manuals build on.
 - **For the decomposition theory in full** — Appendix A (the spatial/temporal framing) and Appendix B
-  (the reading list behind every force, plane, and judgment tool): the published canon Part II's
+  (the reading list behind the method): the published canon Part II's
   method rests on, in more depth than a single part can carry.
 
 Start where your current job points you, and let the picture, the language,

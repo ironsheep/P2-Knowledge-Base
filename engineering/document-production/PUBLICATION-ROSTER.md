@@ -48,7 +48,7 @@ The released set. The technical manuals here (all on the shared `p2kb-platform` 
 | DeSilva Tutorial | manual | 3.0.10 | ✅ | ✅ | ✅ | ⏳ | ✅ | ✅ |
 | Debug Window | manual | 1.1.5 | ✅ | ✅ | ✅ | — | ✅ | ✅ |
 | Streamer Guide | manual | 1.1.4 | ✅ | ✅ | ✅ | ⏳ | ✅ | ✅ |
-| Architect's Guide | manual | 1.1.2 | ✅ | ✅ | ✅ | ⏳ | ✅ | ✅ |
+| Architect's Guide | manual | 1.1.3 | ✅ | ✅ | ✅ | ⏳ | ✅ | ✅ |
 | Interpreters & Emulators (XBYTE) | manual | 1.1.2 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | P2AN001 — ADC Instrumentation | app-note | 1.0.6 | ✅ | ✅ | ✅ | — | ✅ | ✅ |
 | P2AN002 — CORDIC for Real Work | app-note | 1.0.5 | ✅ | ✅ | ✅ | — | ✅ | ✅ |
@@ -167,7 +167,8 @@ Prior **v1.0.6 released 2026-07-12** (75pp) — Silicon-Doc accuracy pass: the N
 Prior **v1.0.5 released 2026-07-07** (75pp) — correction wave: §12.2 sub-pin selection documents the silicon's per-pin-count field widths (1-pin uses D[19:17], 2-pin D[19:18]+DAC-config bit, 4-pin D[19]+DAC-config bits; higher pins via the group field D[22:20]). Prior **v1.0.4 (2026-07-04)** community-review edition — forum-provenance patch (HDMI-audio blanking budget sourced to the HDMI data-island spec §15.2 · DVI/HDMI blanking floors framed as display-specific observations · SINC2 measurement-period bound reframed §10.4); render-verified 75pp = prior, 0 glyph drops; `audit/forum-provenance-audit-2026-07-04.md`. Prior v1.0.3 (2026-07-03) Wave-3 designer-authoritative additions + cross-ref filter (82 links/0 dead). chip review outstanding.
 
 **The P2 Architect's Guide** · `p2-architect-guide` · manual
-**v1.1.2 released 2026-12-30** (59pp) — brought to KB v1.27.2: what `debug()` costs in the budget, the pins that care where they land, the latest-wins producer that never waits, atomic hub access by size, LUT sharing within cog pairs, and GALS as an analogy only; Figure 7.1 redrawn. Plainer wording throughout, which Stephen asked for; the method is unchanged.
+**v1.1.3 released 2026-12-30** (60pp) — corrections from two whole reads of the guide against itself: every pointer leads to the right chapter, its terms agree from the Conventions to the glossary, and other documents carry their published titles. The method is unchanged.
+Prior **v1.1.2 released 2026-12-30** (59pp) — brought to KB v1.27.2: what `debug()` costs in the budget, the pins that care where they land, the latest-wins producer that never waits, atomic hub access by size, LUT sharing within cog pairs, and GALS as an analogy only; Figure 7.1 redrawn. Plainer wording throughout, which Stephen asked for; the method is unchanged.
 Prior **v1.1.1 released 2026-10-04** (60pp) — the latest-wins mailbox and the publish-last discipline state the reader's hand-back as measured on silicon (F-524): the producer waits for the consumer's copy and acknowledgement; a one-long command needs no wait.
 **v1.1.0 released 2026-09-28** (60pp) — the book follows a project in the order it runs, in four parts: Part I decide and learn (Ch 1–2), Part II decompose (Ch 3–7), Part III build and ship (Ch 8–9), Part IV the same work with an agent (Ch 10–14, decomposition before building). The project spine (Figure 1.1) numbers all five steps with the Part that teaches each. A Preface says what the guide is for; Chapter 2 names the P2 as its own logic analyzer (a neighbour pin watching a bus pin, as on the microSD file-system project); every chapter carries a descriptive title.
 Prior **v1.0.3 released 2026-08-08** (52pp) — licensing patch, CC BY-SA 4.0 restored; zero technical content change.
@@ -358,7 +359,7 @@ that PDF was generated. This ledger is the detector.
 > migration on 2026-06-10 (v3.0.0) and now appears in the ledger like the others.
 
 ```
-2026-12-30 13:28  PUBLISH   p2-architect-guide               (v1.1.2, 59pp, prior 60; KB v1.27.2 update and the plainer-wording pass; 5.8% of the released words gone, 2 headings renamed, style as released, text identical to the approved render; pp1, 21, 28, 33, 53, 56 viewed; log clean, max overfull 19.19pt, a heading on p55; release gates green; cover December 2026 / Version 1.1.2.)
+2026-12-30 15:29  PUBLISH   p2-architect-guide               (v1.1.3, 60pp, prior 59, +1 because the reordered glossary's last entry falls on p59; corrections from the whole-document read; 0.5% of the released words gone, no heading changed, style as released; all 60 pages viewed, .tex and log read whole, 4117 source runs all in the PDF; log clean, max overfull 19.19pt, a heading on p55, as in v1.1.2; release gates green; cover December 2026 / Version 1.1.3.)
 2026-12-30 13:23  PUBLISH   ai-privacy-guide                 (v2.0.0, 12pp = prior v1.0, 98.6% of the released words gone: the approved rewrite; every statement about Claude Code rechecked 2026-12-30 against Anthropic's pages, all hold; four printed listings compile; pp1, 4, 6, 8, 12 viewed, full text read; 12pp log clean, max overfull 9.86pt on p12; release gates green; cover December 2026 / Version 2.0.0.)
 2026-12-29 14:56  PLATFORM  filters/p2kb-platform-mnemonic-bold.lua   (or/and/not before "instruction", "long data", and debug, call, push and skip as ordinary words no longer print in capitals; a named instruction and `debug()` still do. Fixture `platform/tests/mnemonic-english-test.md`. All 18 documents re-rendered from their staged text, old and new `.tex` compared word by word: capitals only, in Assembly 98 words, Debug Window 11, PNut-Term-TS 10, XBYTE 7, Single-Step Debugger 4, Streamer 3, Architect 2, Getting Started 1; the other ten identical. No page count changed. Time is the edit's, not a commit's: uncommitted until the releases.)
 2026-11-07 01:38  PUBLISH   p2-assembly-language-manual      (v3.1.12, 524pp, prior 522, +2 from the FVAR section and the §2.7.1 note; F-625, F-626, F-631, F-634, F-635, F-639, F-268: pp47, 56, 83, 100-101, 107, 284, 296, 330, 385-386, 466 read, word diff against v3.1.11 read and traced to the source diff; no false all-caps breaks by `pdftotext -layout`, prior had 23 hits; 524pp log, 0 serious signatures, max overfull 19.64pt; release gates green; cover November 2026 / Version 3.1.12; FVAR example and worked bytes compile and match the binary. `interrupt-free zone` on p101, F-642.)
@@ -469,7 +470,7 @@ lives in the Live-section detail above — not repeated here.)
 | `p2-getting-started-guide` | 1.0.4 | ⏳ behind 09-11 | rebuilt 09-11 03:01 (25pp); behind `foundation.sty` 09-11 20:38 and 09-26 |
 | `p2-xbyte-programming-guide` | 1.1.2 | ✅ current | rebuilt 11-06 23:49 (116pp) — above every platform line |
 | `p2-debug-window-manual` | 1.1.5 | ✅ current | rebuilt 11-06 23:52 (169pp) — above every platform line |
-| `p2-architect-guide` | 1.1.2 | ✅ current | rebuilt 12-30 13:28 (59pp) — above every platform line |
+| `p2-architect-guide` | 1.1.3 | ✅ current | rebuilt 12-30 15:29 (60pp) — above every platform line |
 | `P2AN002` | 1.0.5 | ✅ current | rebuilt 11-06 21:53 (16pp) — above every platform line |
 | `P2AN004` | 1.0.4 | ✅ current | rebuilt 11-06 21:56 (16pp) — above every platform line |
 | `P2AN001` | 1.0.6 | ✅ current | rebuilt 11-06 22:01 (20pp) — above every platform line |

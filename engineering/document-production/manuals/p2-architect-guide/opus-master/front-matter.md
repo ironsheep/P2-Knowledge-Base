@@ -145,14 +145,14 @@ This is a short, narrative guide, not a reference manual — it is meant to be *
 - **Building a real system?** Read straight through — the book follows a project's own order. **Part I** gets the project off the ground — choosing the hardware and buses, spending the pin budget, getting the parts to talk. **Part II** derives the software architecture — which cog owns what, how the pieces talk. **Part III** builds and ships the pieces. **Part IV** walks the whole process again with an AI agent at your side.
 - **Already have a hardware design and need the software architecture?** Go straight to **Part II** (Chapter 3) — the functional-decomposition method — and use Part I as reference.
 - **Curious how an AI agent changes the work?** **Part IV** (Chapters 10–14) revisits every step of the process with an agent in the loop — where it helps, and where judgment stays yours.
-- **Coming from the Propeller 1?** Follow the bronze **"P1 note"** sidebars wherever a design decision differs from the P1.
+- **Coming from the Propeller 1?** Follow the bronze **"P1 note"** sidebars, which say what carries over from the P1 and what changed.
 
 ## Conventions
 
 A few conventions run through the whole guide:
 
 - **"cog," never "CPU" or "core."** The P2 community treats a cog as *the computer*, and so do we.
-- **"P1 note" sidebars** (bronze boxes) are short asides for readers migrating from the Propeller 1, each labeled *same as P1*, *changed in P2*, or *new in P2*. A newcomer can skip every one of them without losing the thread.
+- **"P1 note" sidebars** (bronze boxes) are short asides for readers migrating from the Propeller 1, each labeled *same as P1* or *changed in P2*. A newcomer can skip every one of them without losing the thread.
 - **Inline markers are used sparingly** — **Tip** for a non-obvious orientation insight, **Watch out** for a genuine pitfall. This is a narrative guide, not a reference peppered with boxes.
 
 ```{=latex}

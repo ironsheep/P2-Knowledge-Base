@@ -29,7 +29,7 @@ prose), with all per-publication detail in the roster.*
 | DeSilva Tutorial | manual | 3.0.10 | 171 | ✅ |
 | Debug Window | manual | 1.1.5 | 169 | ✅ |
 | Streamer Guide | manual | 1.1.4 | 92 | ✅ |
-| Architect's Guide | manual | 1.1.2 | 59 | ✅ |
+| Architect's Guide | manual | 1.1.3 | 60 | ✅ |
 | Interpreters & Emulators (XBYTE) | manual | 1.1.2 | 116 | ✅ |
 | P2AN001 — ADC Instrumentation | app-note | 1.0.6 | 20 | ✅ |
 | P2AN002 — CORDIC for Real Work | app-note | 1.0.5 | 16 | ✅ |

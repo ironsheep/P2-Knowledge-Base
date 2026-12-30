@@ -10,19 +10,44 @@ to commits). Newest entry first.
 
 ---
 
+## v1.1.3 (2026-12-30)
+
+**Every pointer in the guide leads to the right place, and its terms agree from front to back.**
+
+### Changed
+
+- **P1 notes** each open with *same as P1* or *changed in P2*
+- **Part II's introduction** says the method runs on two example applications (Chapter 7)
+- **The robot's orchestrator** is assigned its cog in Step 3, which makes the three cogs of the budget (Chapter 7)
+- **Glossary**: Force 4 is under *Layering*, C1–C5 are cross-cutting *concerns*, and the data-flow contracts are the five Chapter 5 teaches
+- **Clearer sentences** in Chapters 1, 2, 5, 7, and 14, and in Appendix B
+
+### Fixed
+
+- **Pointers inside the guide**: the judging tools are in Chapter 6, the as-built audit in Chapter 7, and the six-axis arm in Chapter 8
+- **Smart pins** are named as the way to move a resource off a cog (Chapter 5, Force 1)
+- **The three planes** are listed from cheapest mistake to most expensive; design care goes in the reverse order (Chapter 5)
+- **The image sensor's cog** exists for determinism, a reason on Chapter 6's short list (Chapter 7)
+- **The robot's discrete signals** are counted as three signals (Chapter 7)
+- **"Cog"** is the word for a P2 processor throughout
+- **Other documents** are named by their published titles; application note P2AN005 has working code for cooperative tasks
+- **Where to Next** calls this guide the design layer
+
+---
+
 ## v1.1.2 (2026-12-30)
 
 **The budget counts what a debug build takes, and lock-free hand-offs name their one condition.**
 
 ### Added
 
-- **What `debug()` costs** (Chapter 6, observability): the cog that runs it waits, a debug build takes hub RAM, two pins and a lock, and a build without debug has none of it
-- **Signals that care which pin they get** (Chapter 1): the boot and serial pins, streamer pin groups, and streamer DAC channels
+- **What `debug()` costs** (Chapter 6): the cog that runs it waits; a debug build takes hub RAM, two pins, and a lock
+- **Signals that care which pin they get** (Chapter 2): the boot and serial pins, streamer pin groups, and streamer DAC channels
 
 ### Changed
 
 - **Latest-wins mailbox** (Chapters 5 and 7): the producer never waits; it keeps its newest command and offers it again on its next pass
-- **Plainer wording** throughout: shorter lead-ins and fewer figures of speech, with the same method
+- **Plainer wording** throughout, with the same method; three section headings now name their subject (Chapters 5, 8, and 9)
 
 ### Fixed
 
@@ -30,13 +55,14 @@ to commits). Newest entry first.
 - **Globally asynchronous, locally synchronous** is an analogy for the P2: all cogs and the hub share one clock
 - **LUT sharing** works within the pairs 0–1, 2–3, 4–5, and 6–7, by writes
 - **Memory in each cog** includes 512 longs of LUT
-- **The robot's I²C buses** are counted as pins, not as smart pins
-- **CORDIC**: each cog has its own turn, so cogs never contend for it
-- **The second application**: sharing or copying a frame is a choice about slots in hub RAM, not bandwidth
+- **The robot's I²C buses** are counted as pins, two for each bus
+- **CORDIC**: each cog has its own turn every 8 clocks
+- **The second application**: sharing or copying a frame decides how many slots its pool in hub RAM needs
+- **Glossary**: fan-out publication is listed with the data-flow contracts
 - **Figure 7.1**: every label and box is fully visible
-- **Ordinary words** such as "call" print in lower case; only named instructions are capitals
+- **Ordinary words** such as "call" and "skip" print in lower case
 - **Conventions**: lists only what the guide uses
-- **Where to Next** names the Spin2 language manual that is published
+- **Where to Next** names the published Spin2 manual, and says DEBUG windows open on your computer
 
 ---
 
