@@ -33,10 +33,12 @@ The three bits at positions 20-18 control flag behavior and operand mode:
 
 When WC is specified in source code, the assembler sets bit 20 to 1. When WZ is specified, bit 19 is set. When # prefixes the source operand, bit 18 is set.
 
+Some instructions also accept a literal destination operand. Their encoding marks one of these three positions L, which is 1 when D carries #; the position varies by instruction (§2.3.3).
+
 
 ## 2.2 Condition Codes (EEEE Field)
 
-The condition field enables conditional execution of any instruction. The instruction executes only if the specified condition is true based on the current C and Z flags.
+The condition field enables conditional execution of any instruction except NOP, which is the all-zero long. The instruction executes only if the specified condition is true based on the current C and Z flags.
 
 ### 2.2.1 Condition Code Summary
 
@@ -93,7 +95,7 @@ toggle_pin0                             ' Subroutine: toggle pin 0
 
 This is faster than a separate instruction followed by RET, which costs two additional clocks.
 
-**Timing:** The `_RET_` prefix triggers a RET (stack-pop) return: +2 cycles incremental return cost in cog/LUT mode. In hub-exec mode the embedded return costs more due to FIFO refill on the branch — the RET hub-exec range is 13...20 cycles.
+**Timing:** The `_RET_` prefix adds 2 clocks when it returns from cog or LUT code to cog or LUT RAM, and 11...18 clocks when it returns to hub RAM, including from a cog routine that hub code called.
 
 > **Complete Reference:** For advanced `_RET_` usage including branch behavior, XBYTE bytecode interpreter patterns, and SKIP/SKIPF combinations, see **Appendix B: Condition Code Reference**.
 
@@ -110,7 +112,7 @@ When comparing values with CMP, CMPS, SUB, or similar instructions, the resultin
 | Equal | Z == 1 | IF_E | IF_E |
 | Not equal | Z == 0 | IF_NE | IF_NE |
 
-Both styles encode to identical condition codes—the choice is purely stylistic. Either terminology reads equally well in the source.
+Both styles encode to identical condition codes. The alias does not make a test signed or unsigned: the instruction that wrote the flags does, CMPS for signed values and CMP for unsigned ones.
 
 **Magnitude terminology** (A = Above, B = Below) reads naturally with values like addresses, counts, and sizes:
 
@@ -217,11 +219,11 @@ The left five columns show the 32-bit instruction encoding:
 
 | Column | Content | Description |
 |:-------|:-------------|:---------------------------------------------------------------|
-| COND | EEEE | Condition field (4 bits, always EEEE for conditional instructions) |
-| INSTR | 7 bits | The instruction's unique opcode (positions 27-21) |
-| FX | CZI variant | Flag modification and immediate bits (positions 20-18) |
-| DEST | DDDDDDDDD | Destination field pattern (positions 17-9) |
-| SRC | SSSSSSSSS | Source field pattern (positions 8-0) |
+| EEEE | EEEE | Condition field (4 bits, positions 31-28) |
+| Opcode | 7 bits | The instruction's opcode (positions 27-21) |
+| CZI | CZI variant | Flag modification and immediate bits (positions 20-18) |
+| Dest | DDDDDDDDD | Destination field pattern (positions 17-9) |
+| Src | SSSSSSSSS | Source field pattern (positions 8-0) |
 
 ### 2.3.2 Result Columns (Right Four)
 
@@ -229,16 +231,16 @@ The right four columns describe instruction effects:
 
 | Column | Content | Description |
 |:-------|:---------------|:----------------------------------------------------|
-| Write | What's written | Which register(s) receive output (D, PC, etc.) |
-| C Flag | C behavior | How C flag is affected, or "---" for no change |
-| Z Flag | Z behavior | How Z flag is affected, or "---" for no change |
-| Clocks | Cycle count | Execution time in clock cycles |
+| C | C behavior | How C flag is affected, or "---" for no change |
+| Z | Z behavior | How Z flag is affected, or "---" for no change |
+| Result | What's written | Which register(s) receive output (D, PC, etc.) |
+| Clks | Cycle count | Execution time in clock cycles |
 
-### 2.3.3 The FX Field Variations
+### 2.3.3 The CZI Field Variations
 
-The FX column shows which flag and immediate options are available:
+The CZI column shows which flag and immediate options are available:
 
-| FX Pattern | Meaning |
+| CZI Pattern | Meaning |
 |:-----------|:----------------------------------------------------------------------------|
 | CZI | C modifiable (WC), Z modifiable (WZ), Immediate allowed (#) |
 | 0ZI | C not modifiable, Z modifiable, Immediate allowed |
@@ -246,13 +248,15 @@ The FX column shows which flag and immediate options are available:
 | 00I | Neither flag modifiable, Immediate allowed |
 | CZ0 | Flags modifiable, Immediate not allowed (register only) |
 | NNI | NN bits encode sub-function (e.g., byte number), Immediate allowed |
-| LLI | LL bits encode sub-function, Immediate allowed |
+| CZL, C0L, 00L, CLI, 1LI | L marks a literal destination (#D); its position varies |
+| RAA | R selects relative (1) or absolute (0) addressing; AA are the top two bits of the 20-bit address |
+| WW (in Opcode) | Selects the register written: 00 = PA, 01 = PB, 10 = PTRA, 11 = PTRB |
 
-When FX shows fixed bits (like `000` or `01I`), those bits have fixed values and the corresponding options are not available.
+When CZI shows fixed bits (like `000` or `01I`), those bits have fixed values and the corresponding options are not available.
 
 ### 2.3.4 Special Values in Columns
 
-**Write column:**
+**Result column:**
 
 | Value | Meaning |
 |-------|---------|
@@ -280,8 +284,8 @@ When FX shows fixed bits (like `000` or `01I`), those bits have fixed values and
 | `2` | Always 2 clock cycles |
 | `2+` | Minimum 2 cycles, may be more |
 | `2 or 4` | 2 if condition false/not taken, 4 if true/taken |
-| `2 / 8-23` | Cog mode cycles / Hub mode cycles |
-| `9..35` | Variable range depending on operands |
+| `4 / 13...20` | Cog or LUT execution count / hub count |
+| `9...16` | Range; for hub instructions it depends on hub phase |
 
 
 ## 2.4 Understanding Multiple Encoding Rows
@@ -297,8 +301,8 @@ When related instructions share an entry (e.g., DIRZ/DIRNZ), each instruction ge
 
 | EEEE | Opcode | CZI | D | S | C | Z | Result | Clks |
 |:----:|:------:|:---:|:-:|:-:|:-:|:-:|:------:|:----:|
-| EEEE | 1101011 | CZL | DDDDDDDDD | 001000100 | DIRx | DIRx | DIR bit | 2 |
-| EEEE | 1101011 | CZL | DDDDDDDDD | 001000101 | DIRx | DIRx | DIR bit | 2 |
+| EEEE | 1101011 | CZL | DDDDDDDDD | 001000100 | DIR bit | DIR bit | DIRx | 2 |
+| EEEE | 1101011 | CZL | DDDDDDDDD | 001000101 | DIR bit | DIR bit | DIRx | 2 |
 
 
 The first row is DIRZ (S = 001000100), the second is DIRNZ (S = 001000101). Both share the same opcode but differ in the SRC field.
@@ -339,8 +343,9 @@ The 9-bit D field (bits 17-9) addresses a cog register from $000 to $1FF:
 
 The D field can also specify:
 
-- Indirect cog/LUT register addresses (for ALTD-modified instructions, which rewrite the next instruction's 9-bit D field to a value masked to $1FF — a register address, not a 20-bit Hub address)
-- LUT addresses (for LUT instructions)
+- Indirect cog register addresses (for ALTD-modified instructions, which rewrite the next instruction's 9-bit D field to a value masked to $1FF — a register address, not a 20-bit Hub address)
+- The first LUT long of a block transfer (RDLONG, WRLONG or WMLONG after SETQ2)
+- A literal value (`#D`), in instructions whose encoding has an L bit, such as `WRLONG #0, addr`
 - Pin numbers (for certain I/O instructions)
 
 ### 2.5.2 The Source Field (S)
@@ -399,16 +404,19 @@ When `#` is used:
 
 For data instructions the 9-bit immediate field is always zero-extended; sign extension applies only to relative-branch instructions (see Section 6.2.2). Values outside this range require augmentation (see Section 2.7).
 
+Addresses have a smaller range. As the hub address of RDBYTE, RDWORD, RDLONG, WRBYTE, WRWORD, WRLONG or WMLONG, or the LUT address of RDLUT or WRLUT, a `#` literal reaches only 0 to 255; a higher address takes `##`, a register or a pointer.
+
 ### 2.6.3 The $ Prefix for Current Address
 
-The `$` symbol represents the current assembly address:
+The `$` symbol represents the current assembly address. Under ORG it is a cog register address, which steps by 1 per instruction; under ORGH it is a hub address, which steps by 4.
 
 ```pasm2
+' Cog code (ORG)
 loop    add     counter, #1
         djnz    count, #$-1             ' Jump back one instruction
 ```
 
-When used with `#`, it becomes an immediate representing the address.
+When used with `#`, it becomes an immediate representing the address. A label is the safer branch target, since an augmented instruction occupies two longs.
 
 
 ## 2.7 Augmented Immediates
@@ -453,7 +461,9 @@ The assembler emits the AUG instruction immediately before the instruction it au
 3. The combined 32-bit value is used for that one instruction only
 4. That instruction consumes (cancels) the augmentation (one-shot)
 
-An intervening instruction that has no matching immediate operand does not consume the queued value — the augmentation survives to the next instruction that does supply the matching immediate. (Caution: an intervening ALTx instruction that itself carries a matching immediate operand *will* pick up the augmented value early — corrupting the ALTx — even though it does not cancel the augment for the true target. Give such an ALTx a register operand, not an immediate, to avoid this.)
+An intervening instruction that has no matching immediate operand does not consume the queued value — the augmentation survives to the next instruction that does supply the matching immediate.
+
+**Pitfall:** An ALTx is not placed before an instruction with a `##` operand: it acts on the AUGS or AUGD that `##` adds, and the instruction keeps its own fields. Load the long value into a register and use that register as the operand. Similarly, an ALTx with an immediate S between a written AUGS and its target picks up the augmented value, although the target still receives it; give such an ALTx a register S.
 
 **Timing Overhead:**
 
@@ -478,12 +488,12 @@ Each AUG instruction adds **+2 clock cycles** to the total execution time. When 
 Augmentation is needed when:
 
 - Values exceed 9 bits (> 511 for unsigned)
-- Hub addresses are used (20-bit address space)
+- A hub or LUT address literal exceeds 255 (§2.6.2)
 - 32-bit constants are needed
 - Pin masks exceed 9 bits
 
 ```pasm2
-        wrlong  value, ##$1000          ' Hub address $1000 (> 511)
+        wrlong  value, ##$1000          ' Hub address $1000 (> 255)
         mov     mask, ##$FFFF0000       ' 32-bit mask
         waitx   ##1000000               ' Delay > 511 cycles
 ```
@@ -503,7 +513,7 @@ Augmentation is needed when:
 
 ### 2.8.2 Visual Anchors: Color Bars
 
-Each entry in Part II has a colored bar on the left edge of its header block. These color bars serve as visual anchors, making it easy to locate entry boundaries when scanning through pages.
+Each entry in Part II and Appendix E has a colored bar on the left edge of its header block. These color bars serve as visual anchors, making it easy to locate entry boundaries when scanning through pages.
 
 The colors indicate entry type:
 
@@ -511,7 +521,7 @@ The colors indicate entry type:
 |:----------|:-----------|:--------------------------------------------------------|
 | **Red** | Instruction | PASM2 machine instructions (the majority of entries) |
 | **Amber** | Directive | Assembler directives like ORG, BYTE, LONG |
-| **Violet** | Constant | Pre-defined constants like smart pin mode values |
+| **Violet** | Constant | Pre-defined constants like TRUE and PI (Appendix E) |
 
 The color bar spans the three-line identity block at the top of each entry:
 
@@ -519,14 +529,14 @@ The color bar spans the three-line identity block at the top of each entry:
 2. **Expansion** --- What the mnemonic stands for (e.g., "Add Signed, Extended")
 3. **Category** --- The functional category with a brief description
 
-When flipping through Part II, these color bars make it easy to quickly identify entry boundaries and distinguish between instructions, directives, and constants.
+When flipping through Part II and Appendix E, these color bars make it easy to quickly identify entry boundaries and distinguish between instructions, directives, and constants.
 
 ### 2.8.3 Example: Understanding ADD
 
 Consider the ADD instruction entry:
 
 ::: {.notebox}
-**ADD** --- Math Instruction --- Add two unsigned values.
+**ADD** --- Arithmetic Operations --- Add two unsigned values.
 
 `ADD  Dest, {#}Src  {WC|WZ|WCZ}`
 
@@ -538,17 +548,17 @@ Consider the ADD instruction entry:
 :::
 
 
-| EEEE | Opcode | CZI | D | S | C | Z | Result | Clks |
+| EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
 |:----:|:------:|:---:|:-:|:-:|:-:|:-:|:------:|:----:|
 | EEEE | 0001000 | CZI | DDDDDDDDD | SSSSSSSSS | carry of (D + S) | Result == 0 | D | 2 |
 
 
 From this entry:
 
-- **Category:** Math Instruction - this is arithmetic
+- **Category:** Arithmetic Operations
 - **Syntax:** `{#}Src` means Src can be register or immediate; `{WC|WZ|WCZ}` means flag effects are optional
 - **Result:** The sum goes into Dest (Dest is modified)
-- **Encoding:** Opcode is 0001000 (7 bits); FX is CZI meaning all options available; takes 2 cycles
+- **Encoding:** Opcode is 0001000 (7 bits); the CZI field reads CZI, so all options are available; takes 2 cycles
 - **C flag:** Set if addition overflows (unsigned carry)
 - **Z flag:** Set if result is zero
 
@@ -558,12 +568,11 @@ Some entries include one element this one does not: an **Operation:** line — e
 
 Instructions are grouped by category in Appendix C. When looking for "an instruction that does X," consult the categorical index:
 
-- **Math Instructions:** ADD, SUB, MUL, etc.
-- **Logic Instructions:** AND, OR, XOR, etc.
-- **Branch/Jump Instructions:** JMP, CALL, DJNZ, etc.
-- **Hub Memory Instructions:** RDLONG, WRLONG, etc.
+- **Arithmetic Operations:** ADD, SUB, MUL, AND, OR, XOR, etc.
+- **Branching and Flow Control:** JMP, CALL, DJNZ, etc.
+- **Hub Memory Access:** RDLONG, WRLONG, etc.
 
-**Tip:** In the PDF version, the category name in each entry's header block is a clickable link that jumps directly to that category's listing in Appendix C.
+**Tip:** In the PDF version, the category name in each entry's header block is a clickable link that jumps directly to that category in Instruction Categories, at the start of Part II.
 
 ### 2.8.5 Navigating with Links
 
@@ -571,7 +580,7 @@ The PDF version of this manual includes extensive cross-reference links for effi
 
 **In the entry header block:**
 
-- The **Category name** links to Appendix C's categorical listing
+- The **Category name** links to that category in Instruction Categories, at the start of Part II
 
 **In the Related line:**
 
@@ -603,9 +612,29 @@ Constant expressions can appear in:
 
 ### 2.9.2 Operator Reference
 
-Operators are listed from highest to lowest precedence within each category.
+The operators follow the Spin2 precedence levels, where a lower level number binds tighter and operators of one level group left to right. Unlike C, the shifts and `&`, `^` and `|` bind tighter than multiplication and addition: `1 << 8 + 1` is `$101`, and `2 * 6 & 3` is `4`.
 
-**Unary Operators** (highest precedence)
+| Level | Operators | Kind |
+|:-----:|:-----------------------------------|:------------------------|
+| 2 | `!` `-` `+` `ABS` `ENCOD` `DECOD` `BMASK` `ONES` `SQRT` `QLOG` `QEXP` | Unary |
+| 3 | `>>` `<<` `SAR` `ROR` `ROL` `REV` `ZEROX` `SIGNX` | Shift and rotate |
+| 4 | `&` | Bitwise AND |
+| 5 | `^` | Bitwise XOR |
+| 6 | `|` | Bitwise OR |
+| 7 | `*` `/` `+/` `//` `+//` `SCA` `SCAS` `FRAC` | Multiply, divide, scale |
+| 8 | `+` `-` | Add and subtract |
+| 9 | `#>` `<#` | Limit |
+| 10 | `ADDBITS` `ADDPINS` | Bit field and pin field |
+| 11 | `<=>` `<` `+<` `>` `+>` `<=` `+<=` `>=` `+>=` `==` `<>` | Comparison |
+| 12 | `!!` `NOT` | Boolean NOT |
+| 13 | `&&` `AND` | Boolean AND |
+| 14 | `^^` `XOR` | Boolean XOR |
+| 15 | `||` `OR` | Boolean OR |
+| 16 | `? :` | Ternary |
+
+The tables below describe the common operators by kind.
+
+**Unary Operators**
 
 | Operator | Description | Example |
 |----------|-------------|---------|
@@ -669,7 +698,7 @@ Comparison operators return -1 (true, all bits set) or 0 (false). The three-way 
 | `^^` | Boolean XOR | `(a > 0) ^^ (b > 0)` |
 | `||` | Boolean OR | `(a == 0) || (b == 0)` |
 
-**Ternary Operator** (lowest precedence)
+**Ternary Operator**
 
 | Operator | Description | Example |
 |----------|-------------|---------|
@@ -730,7 +759,7 @@ labelname       instruction     operands        ' comment
 
 Global labels have these characteristics:
 
-- Visible throughout the entire DAT block
+- Visible to every DAT block and method in the file, and unique in the file
 - Can be referenced from Spin2 code using `@labelname`
 - Defining a new global label resets the local label scope
 - Must begin with a letter (A-Z, a-z) or underscore (_)
@@ -741,7 +770,7 @@ Global labels have these characteristics:
 ```pasm2
 DAT             org
 
-' Global labels - visible everywhere in DAT block
+' Global labels - visible everywhere in the file
 init_routine    mov     x, #0                   ' Routine entry point
                 add     x, #1
                 ret
@@ -769,32 +798,34 @@ Local labels have these characteristics:
 - Scope ends when the next global label is defined
 - The same local name can be reused under different global labels
 - Internally mangled by the compiler (e.g., `loop'0001`) for uniqueness
-- Must begin with a letter or underscore after the prefix
+- Begins with a letter or underscore after the prefix (a name made only of digits, such as `.1`, also assembles)
 
 **Example:**
 ```pasm2
+' tx_pin and rx_pin: async serial smart pins, already set up for 8 bits
 DAT             org
 
-send_byte       rdbyte  x, ptr                  ' Global: send_byte
-                call    #.wait                  ' Reference local .wait
-.loop           testp   tx_pin          wc      ' Local .loop in send_byte
-        if_nc   jmp     #.loop
-                wypin   x, tx_pin
-.wait           testp   tx_pin          wc      ' Local .wait in send_byte
-        if_c    jmp     #.wait
+send_bytes                                      ' Global: send_bytes
+.loop           rdbyte  x, ptra++               ' Local .loop in send_bytes
+                wypin   x, tx_pin               ' Start sending
+                waitx   #1                      ' Let the busy flag rise
+.wait           rdpin   busy, tx_pin    wc      ' Local .wait in send_bytes
+        if_c    jmp     #.wait                  ' C = 1 while sending
+                djnz    count, #.loop
                 ret
 
-recv_byte       testp   rx_pin          wc      ' Global: recv_byte
-                                                '  (new scope begins)
-        if_nc   jmp     #.wait                  ' Different .wait, new scope
-.wait           testp   rx_pin          wc      ' Local .wait in recv_byte
-        if_nc   jmp     #.wait
+recv_bytes                                      ' Global: new scope
+.loop                                           ' A different .loop
+.wait           testp   rx_pin          wc      ' A different .wait
+        if_nc   jmp     #.wait                  ' Wait for a received byte
                 rdpin   x, rx_pin
-.loop           shr     x, #24                  ' Local .loop in recv_byte
+                shr     x, #24                  ' Right-justify the byte
+                wrbyte  x, ptra++
+                djnz    count, #.loop
                 ret
 ```
 
-The example demonstrates how `.loop` and `.wait` can be reused in both `send_byte` and `recv_byte` without collision. Each global label creates a new local scope.
+The example reuses `.loop` and `.wait` in both `send_bytes` and `recv_bytes` without collision. Each global label creates a new local scope.
 
 ### 2.10.3 Label Reference Operators
 
@@ -807,7 +838,7 @@ PASM2 provides several operators for referencing labels in different contexts:
 | `#\label` | Absolute address (non-PC-relative) | Forces the branch's 20-bit address field to be absolute rather than PC-relative |
 | `@label` | Hub address of label; in a Spin2 object's DAT block, the offset from the start of the object (§2.7.1) | Spin2 methods, PASM |
 | `@@x` | Hub address of this object + x, where x is a stored object offset | Spin2 methods only |
-| `$` | Current assembly address | PASM (ORG → Cog address, ORGH → Hub address) |
+| `$` | Current assembly address | PASM (ORG → Cog address, ORGH → Hub address, stepping by 4) |
 
 **Example:**
 ```pasm2
@@ -830,11 +861,9 @@ hub_routine     long    @routine                ' PASM-only: hub address
 
 ### 2.10.4 Scope Boundary Rules
 
-Three events create scope boundaries:
+A global label is the only scope boundary, whether it stands on an instruction or on a storage directive (BYTE, WORD, LONG, RES). A local label on a storage directive does not end the scope.
 
-1. **Global label definition** — Starts a new local scope
-2. **Storage directives** (BYTE, WORD, LONG, RES with a label) — Also start a new local scope
-3. **End of DAT block** — Terminates all label scopes
+The end of a DAT block does not end the scope either. A local label defined under a global label in one DAT block can be referenced from the next DAT block, even across a PUB method, and cannot be defined again there. Beginning each DAT block's code with a global label avoids the collision.
 
 **Example:**
 ```pasm2
@@ -872,12 +901,12 @@ func_b          mov     y, #2                   ' Global: func_b,
 \item Every instruction is exactly 32 bits: 4-bit condition, 7-bit opcode, 3-bit flags, 9-bit D, 9-bit S
 \item The EEEE condition field enables conditional execution based on C and Z flags
 \item The I bit (position 18) determines whether S is a register address (0) or immediate value (1)
-\item 9-bit immediates range 0-511; larger values require \#\# augmentation
+\item 9-bit immediates range 0-511 (0-255 as a hub or LUT address); larger values require \#\# augmentation
 \item AUGS/AUGD extend immediates to full 32 bits by inserting an extra instruction before the target
 \item Encoding tables show both the bit pattern (left 5 columns) and the effects (right 4 columns)
 \item Multiple table rows indicate instruction families or syntax variants with different encodings
-\item The \_RET\_ condition (EEEE=0000) transforms any instruction into a subroutine return
-\item Global labels are visible throughout a DAT block; local labels (.name or :name) are scoped to the preceding global label
+\item The \_RET\_ condition (EEEE=0000) returns after the instruction, if the instruction does not branch
+\item Global labels are visible throughout the file; local labels (.name or :name) are scoped to the preceding global label
 \end{keyconcepts}
 ```
 

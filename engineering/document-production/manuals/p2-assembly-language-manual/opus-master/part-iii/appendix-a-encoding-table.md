@@ -9,9 +9,14 @@ This appendix provides the complete encoding reference for all PASM2 instruction
 | Instruction | Mnemonic name |
 | Opcode | 7-bit binary pattern (bits 21-27 of instruction word) (bits 28-31 are the EEEE condition-code field; see Appendix B) |
 | CZI | Available effects (C=WC, Z=WZ, I=immediate) |
-| Cycles | Execution time in clock cycles |
+| Cycles | Execution time in clock cycles (see below for two figures) |
 | C Effect | What C flag indicates after instruction execution |
 | Z Effect | What Z flag indicates after instruction execution |
+
+Two figures separated by `/` depend on where code runs or branches:
+
+- **Branches, calls and returns** (other than CALLA, CALLB, RETA and RETB): the figure or figures before the `/` apply to a cog or LUT target, those after it to a hub target. In "2 or 4 / 2 or 13-20", the 2 is the branch not taken.
+- **Hub reads and writes, CALLA, CALLB, RETA and RETB:** cog or LUT execution, with the FIFO idle, then hub execution.
 
 **Flag Effect Notation:**
 
@@ -51,8 +56,8 @@ This appendix provides the complete encoding reference for all PASM2 instruction
 | AND | `0101000` | CZI | 2 | parity of result | Result == 0 |
 | ANDN | `0101001` | CZI | 2 | parity of result | Result == 0 |
 | ASMCLK | `---` | — | — | — | — |
-| AUGD | `11111DD` | — | 2 | — | — |
-| AUGS | `11110SS` | — | 2 | — | — |
+| AUGD | `11111nn` | — | 2 | — | — |
+| AUGS | `11110nn` | — | 2 | — | — |
 | BITC | `0100010` | CZI | 2 | original D[S[4:0]] | original D[S[4:0]] |
 | BITH | `0100001` | CZI | 2 | original D[S[4:0]] | original D[S[4:0]] |
 | BITL | `0100000` | CZI | 2 | original D[S[4:0]] | original D[S[4:0]] |
@@ -64,12 +69,12 @@ This appendix provides the complete encoding reference for all PASM2 instruction
 | BLNPIX | `1010010` | — | 7 | — | — |
 | BMASK | `1001110` | — | 2 | — | — |
 | BRK | `1101011` | — | 2 | — | — |
-| CALL | `1101101` | — | 4 / 13-20 | — | — |
+| CALL | `1101011` | CZ | 4 / 13-20 | D[31] | D[30] |
 | CALLA | `1101011` | CZ | 5...12 * / 14...32 * | D[31] | D[30] |
 | CALLB | `1101011` | CZ | 5...12 * / 14...32 * | D[31] | D[30] |
-| CALLD | `1011001` | CZI | 4 / 13-20 | — | — |
-| CALLPA | `1011010` | — | 4 / 13–20 | — | — |
-| CALLPB | `1011010` | — | 4 / 13–20 | — | — |
+| CALLD | `1011001` | CZI | 4 / 13-20 | S[31] | S[30] |
+| CALLPA | `1011010` | — | 4 / 13-20 | — | — |
+| CALLPB | `1011010` | — | 4 / 13-20 | — | — |
 | CMP | `0010000` | CZI | 2 | Unsigned (D < S) | D == S |
 | CMPM | `0010101` | CZI | 2 | Result[31] | D == S |
 | CMPR | `0010100` | CZI | 2 | borrow of (S - D) | (D == S) |
@@ -80,7 +85,7 @@ This appendix provides the complete encoding reference for all PASM2 instruction
 | COGATN | `1101011` | — | 2 | — | — |
 | COGBRK | `1101011` | — | 2 | — | — |
 | COGID | `1101011` | C | 2–9, +2 if result | Cog Running | — |
-| COGINIT | `1100111` | C | 2–9, +2 if result | No cog available | — |
+| COGINIT | `1100111` | CI | 2–9, +2 if result | No cog available | — |
 | COGSTOP | `1101011` | — | 2–9 | — | — |
 | CRCBIT | `1001110` | — | 2 | — | — |
 | CRCNIB | `1001110` | — | 2 | — | — |
@@ -95,10 +100,10 @@ This appendix provides the complete encoding reference for all PASM2 instruction
 | DIRNZ | `1101011` | CZ | 2 | Original DIRx base bit | Original DIRx base bit |
 | DIRRND | `1101011` | CZ | 2 | Original DIRx base bit | Original DIRx base bit |
 | DIRZ | `1101011` | CZ | 2 | Original DIRx base bit | Original DIRx base bit |
-| DJF | `1011011` | — | 2 or 4 | — | — |
-| DJNF | `1011011` | — | 2 or 4 | — | — |
-| DJNZ | `1011011` | — | 2 or 4 | — | — |
-| DJZ | `1011011` | — | 2 or 4 | — | — |
+| DJF | `1011011` | — | 2 or 4 / 2 or 13-20 | — | — |
+| DJNF | `1011011` | — | 2 or 4 / 2 or 13-20 | — | — |
+| DJNZ | `1011011` | — | 2 or 4 / 2 or 13-20 | — | — |
+| DJZ | `1011011` | — | 2 or 4 / 2 or 13-20 | — | — |
 | DRVC | `1101011` | CZ | 2 | Original OUTx base bit | Original OUTx base bit |
 | DRVH | `1101011` | CZ | 2 | Original OUTx base bit | Original OUTx base bit |
 | DRVL | `1101011` | CZ | 2 | Original OUTx base bit | Original OUTx base bit |
@@ -122,9 +127,9 @@ This appendix provides the complete encoding reference for all PASM2 instruction
 | FLTNZ | `1101011` | CZ | 2 | Original OUTx base bit | Original OUTx base bit |
 | FLTRND | `1101011` | CZ | 2 | Original OUTx base bit | Original OUTx base bit |
 | FLTZ | `1101011` | CZ | 2 | Original OUTx base bit | Original OUTx base bit |
-| GETBRK | `1101011` | CZ | 2 | — | — |
+| GETBRK | `1101011` | CZ | 2 | WC: pattern LSB; WCZ: STALLI (debug ISR: COGINIT) | WZ: no pattern queued; WCZ: hubexec start |
 | GETBYTE | `1000111` | — | 2 | — | — |
-| GETCT | `1101011` | C | 2 | --- | — |
+| GETCT | `1101011` | C | 2 | — | — |
 | GETNIB | `100001N` | — | 2 | — | — |
 | GETPTR | `1101011` | — | 2 | — | — |
 | GETQX | `1101011` | CZ | 2...58 | X[31] | Result == 0 |
@@ -134,54 +139,54 @@ This appendix provides the complete encoding reference for all PASM2 instruction
 | GETWORD | `1001001` | — | 2 | — | — |
 | GETXACC | `1101011` | — | 2 | — | — |
 | HUBSET | `1101011` | — | 2...9 | — | — |
-| IJNZ | `1011100` | — | 2 or 4 | — | — |
-| IJZ | `1011100` | — | 2 or 4 | — | — |
+| IJNZ | `1011100` | — | 2 or 4 / 2 or 13-20 | — | — |
+| IJZ | `1011100` | — | 2 or 4 / 2 or 13-20 | — | — |
 | INCMOD | `0111000` | CZI | 2 | D was S (wrapped) | Result == 0 |
-| JATN | `1011110` | — | 2 or 4 | — | — |
-| JCT1 | `1011110` | — | 2 or 4 | — | — |
-| JCT2 | `1011110` | — | 2 or 4 | — | — |
-| JCT3 | `1011110` | — | 2 or 4 | — | — |
-| JFBW | `1011110` | — | 2 or 4 | — | — |
-| JINT | `1011110` | — | 2 or 4 | — | — |
-| JMP | `1101011` | CZ | 4 | D[31] | D[30] |
-| JMPREL | `1101011` | — | 4 | — | — |
-| JNATN | `1011110` | — | 2 or 4 | — | — |
-| JNCT1 | `1011110` | — | 2 or 4 | — | — |
-| JNCT2 | `1011110` | — | 2 or 4 | — | — |
-| JNCT3 | `1011110` | — | 2 or 4 | — | — |
-| JNFBW | `1011110` | — | 2 or 4 | — | — |
-| JNINT | `1011110` | — | 2 or 4 | — | — |
-| JNPAT | `1011110` | — | 2 or 4 | — | — |
-| JNQMT | `1011110` | — | 2 or 4 | — | — |
-| JNSE1 | `1011110` | — | 2 or 4 | — | — |
-| JNSE2 | `1011110` | — | 2 or 4 | — | — |
-| JNSE3 | `1011110` | — | 2 or 4 | — | — |
-| JNSE4 | `1011110` | — | 2 or 4 | — | — |
-| JNXFI | `1011110` | — | 2 or 4 | — | — |
-| JNXMT | `1011110` | — | 2 or 4 | — | — |
-| JNXRL | `1011110` | — | 2 or 4 | — | — |
-| JNXRO | `1011110` | — | 2 or 4 | — | — |
-| JPAT | `1011110` | — | 2 or 4 | — | — |
-| JQMT | `1011110` | — | 2 or 4 | — | — |
-| JSE1 | `1011110` | — | 2 or 4 | — | — |
-| JSE2 | `1011110` | — | 2 or 4 | — | — |
-| JSE3 | `1011110` | — | 2 or 4 | — | — |
-| JSE4 | `1011110` | — | 2 or 4 | — | — |
-| JXFI | `1011110` | — | 2 or 4 | — | — |
-| JXMT | `1011110` | — | 2 or 4 | — | — |
-| JXRL | `1011110` | — | 2 or 4 | — | — |
-| JXRO | `1011110` | — | 2 or 4 | — | — |
+| JATN | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JCT1 | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JCT2 | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JCT3 | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JFBW | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JINT | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JMP | `1101011` | CZ | 4 / 13-20 | D[31] | D[30] |
+| JMPREL | `1101011` | — | 4 / 13-20 | — | — |
+| JNATN | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JNCT1 | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JNCT2 | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JNCT3 | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JNFBW | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JNINT | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JNPAT | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JNQMT | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JNSE1 | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JNSE2 | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JNSE3 | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JNSE4 | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JNXFI | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JNXMT | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JNXRL | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JNXRO | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JPAT | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JQMT | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JSE1 | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JSE2 | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JSE3 | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JSE4 | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JXFI | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JXMT | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JXRL | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JXRO | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
 | LOC | `11101WW` | — | 2 | — | — |
 | LOCKNEW | `1101011` | C | 4...11 | 1 if no LOCK available | — |
-| LOCKREL | `1101011` | C | 2...9, +2 if result | — | — |
+| LOCKREL | `1101011` | C | 2...9, +2 if result | 1 if lock is currently taken | — |
 | LOCKRET | `1101011` | — | 2...9 | — | — |
 | LOCKTRY | `1101011` | C | 2...9, +2 if result | 1 if got LOCK | — |
 | MERGEB | `1101011` | — | 2 | — | — |
 | MERGEW | `1101011` | — | 2 | — | — |
 | MIXPIX | `1010010` | — | 7 | — | — |
-| MODC | `1101011` | — | 2 | cccc[{C,Z}] | — |
-| MODCZ | `1101011` | — | 2 | cccc[{C,Z}] | zzzz[{C,Z}] |
-| MODZ | `1101011` | — | 2 | — | zzzz[{C,Z}] |
+| MODC | `1101011` | C | 2 | cccc[{C,Z}] | — |
+| MODCZ | `1101011` | CZ | 2 | cccc[{C,Z}] | zzzz[{C,Z}] |
+| MODZ | `1101011` | Z | 2 | — | zzzz[{C,Z}] |
 | MOV | `0110000` | CZI | 2 | S[31] | Result == 0 |
 | MOVBYTS | `1001111` | — | 2 | — | — |
 | MUL | `1010000` | ZI | 2 | — | (D == 0) OR (S == 0) |
@@ -214,28 +219,28 @@ This appendix provides the complete encoding reference for all PASM2 instruction
 | OUTNZ | `1101011` | CZ | 2 | Original OUTx base bit | Original OUTx base bit |
 | OUTRND | `1101011` | CZ | 2 | Original OUTx base bit | Original OUTx base bit |
 | OUTZ | `1101011` | CZ | 2 | Original OUTx base bit | Original OUTx base bit |
-| POLLATN | `1101011` | — | 2 | ATN Event | ATN Event |
-| POLLCT1 | `1101011` | — | 2 | CT1 Event | CT1 Event |
-| POLLCT2 | `1101011` | — | 2 | CT2 Event | CT2 Event |
-| POLLCT3 | `1101011` | — | 2 | CT3 Event | CT3 Event |
-| POLLFBW | `1101011` | — | 2 | FBW Event | FBW Event |
-| POLLINT | `1101011` | — | 2 | INT Event | INT Event |
-| POLLPAT | `1101011` | — | 2 | PAT Event | PAT Event |
-| POLLQMT | `1101011` | — | 2 | QMT Event | QMT Event |
-| POLLSE1 | `1101011` | — | 2 | SE1 Event | SE1 Event |
-| POLLSE2 | `1101011` | — | 2 | SE2 Event | SE2 Event |
-| POLLSE3 | `1101011` | — | 2 | SE3 Event | SE3 Event |
-| POLLSE4 | `1101011` | — | 2 | SE4 Event | SE4 Event |
-| POLLXFI | `1101011` | — | 2 | XFI Event | XFI Event |
-| POLLXMT | `1101011` | — | 2 | XMT Event | XMT Event |
-| POLLXRL | `1101011` | — | 2 | XRL Event | XRL Event |
-| POLLXRO | `1101011` | — | 2 | XRO Event | XRO Event |
+| POLLATN | `1101011` | CZ | 2 | ATN Event | ATN Event |
+| POLLCT1 | `1101011` | CZ | 2 | CT1 Event | CT1 Event |
+| POLLCT2 | `1101011` | CZ | 2 | CT2 Event | CT2 Event |
+| POLLCT3 | `1101011` | CZ | 2 | CT3 Event | CT3 Event |
+| POLLFBW | `1101011` | CZ | 2 | FBW Event | FBW Event |
+| POLLINT | `1101011` | CZ | 2 | INT Event | INT Event |
+| POLLPAT | `1101011` | CZ | 2 | PAT Event | PAT Event |
+| POLLQMT | `1101011` | CZ | 2 | QMT Event | QMT Event |
+| POLLSE1 | `1101011` | CZ | 2 | SE1 Event | SE1 Event |
+| POLLSE2 | `1101011` | CZ | 2 | SE2 Event | SE2 Event |
+| POLLSE3 | `1101011` | CZ | 2 | SE3 Event | SE3 Event |
+| POLLSE4 | `1101011` | CZ | 2 | SE4 Event | SE4 Event |
+| POLLXFI | `1101011` | CZ | 2 | XFI Event | XFI Event |
+| POLLXMT | `1101011` | CZ | 2 | XMT Event | XMT Event |
+| POLLXRL | `1101011` | CZ | 2 | XRL Event | XRL Event |
+| POLLXRO | `1101011` | CZ | 2 | XRO Event | XRO Event |
 | POP | `1101011` | CZ | 2 | K[31] | Result == 0 |
-| POPA | `1011000` | CZ | 9...16 * | MSB of long | Result == 0 |
-| POPB | `1011000` | CZ | 9...16 * | MSB of long | Result == 0 |
+| POPA | `1011000` | CZ | 9...16 * / 9...26 * | MSB of long | Result == 0 |
+| POPB | `1011000` | CZ | 9...16 * / 9...26 * | MSB of long | Result == 0 |
 | PUSH | `1101011` | — | 2 | — | — |
-| PUSHA | `1100011` | — | 3...10* | — | — |
-| PUSHB | `1100011` | — | 3...10* | — | — |
+| PUSHA | `1100011` | — | 3...10* / 3...20* | — | — |
+| PUSHB | `1100011` | — | 3...10* / 3...20* | — | — |
 | QDIV | `1101000` | — | 2...9 | — | — |
 | QEXP | `1101011` | — | 2...9 | — | — |
 | QFRAC | `1101001` | — | 2...9 | — | — |
@@ -245,27 +250,27 @@ This appendix provides the complete encoding reference for all PASM2 instruction
 | QSQRT | `1101001` | — | 2...9 | — | — |
 | QVECTOR | `1101010` | — | 2...9 | — | — |
 | RCL | `0000101` | CZI | 2 | last bit shifted out if S[4:0] > 0, else D[31] | Result == 0 |
-| RCR | `0000100` | CZI | 2 | last bit shifted out if S[4:0] > 0, else D[31] | Result == 0 |
+| RCR | `0000100` | CZI | 2 | last bit shifted out if S[4:0] > 0, else D[0] | Result == 0 |
 | RCZL | `1101011` | CZ | 2 | D[31] | D[30] |
 | RCZR | `1101011` | CZ | 2 | D[1] | D[0] |
-| RDBYTE | `1010110` | CZI | 9...16 | MSB of byte | Result == 0 |
+| RDBYTE | `1010110` | CZI | 9...16 / 9...26 | MSB of byte | Result == 0 |
 | RDFAST | `1100011` | — | 2 or WRFAST finish + 10...17 | — | — |
-| RDLONG | `1011000` | CZI | 9...16 * | MSB of long | Result == 0 |
+| RDLONG | `1011000` | CZI | 9...16 * / 9...26 * | MSB of long | Result == 0 |
 | RDLUT | `1010101` | CZI | 3 | MSB of data | Result == 0 |
-| RDPIN | `1010100` | C | 2 | modal result | — |
-| RDWORD | `1010111` | CZI | 9...16 * | MSB of word | Result == 0 |
+| RDPIN | `1010100` | CI | 2 | modal result | — |
+| RDWORD | `1010111` | CZI | 9...16 * / 9...26 * | MSB of word | Result == 0 |
 | REP | `1100110` | — | 2 | — | — |
-| RESI0 | `1011001` | — | 4 | — | — |
-| RESI1 | `1011001` | — | 4 | — | — |
-| RESI2 | `1011001` | — | 4 | — | — |
-| RESI3 | `1011001` | — | 4 | — | — |
-| RET | `1101011` | — | 4 | K[31] | K[30] |
-| RETA | `1101011` | — | 11...18 * | L[31] | L[30] |
-| RETB | `1101011` | — | 11...18 * | L[31] | L[30] |
-| RETI0 | `1011001` | — | 4 | — | — |
-| RETI1 | `1011001` | — | 4 | — | — |
-| RETI2 | `1011001` | — | 4 | — | — |
-| RETI3 | `1011001` | — | 4 | — | — |
+| RESI0 | `1011001` | — | 4 / 13-20 | IRET0[31] | IRET0[30] |
+| RESI1 | `1011001` | — | 4 / 13-20 | IRET1[31] | IRET1[30] |
+| RESI2 | `1011001` | — | 4 / 13-20 | IRET2[31] | IRET2[30] |
+| RESI3 | `1011001` | — | 4 / 13-20 | IRET3[31] | IRET3[30] |
+| RET | `1101011` | CZ | 4 / 13-20 | K[31] | K[30] |
+| RETA | `1101011` | CZ | 11...18 * / 20...40 * | L[31] | L[30] |
+| RETB | `1101011` | CZ | 11...18 * / 20...40 * | L[31] | L[30] |
+| RETI0 | `1011001` | — | 4 / 13-20 | IRET0[31] | IRET0[30] |
+| RETI1 | `1011001` | — | 4 / 13-20 | IRET1[31] | IRET1[30] |
+| RETI2 | `1011001` | — | 4 / 13-20 | IRET2[31] | IRET2[30] |
+| RETI3 | `1011001` | — | 4 / 13-20 | IRET3[31] | IRET3[30] |
 | REV | `1101011` | — | 2 | — | — |
 | RFBYTE | `1101011` | CZ | 2 | MSB of byte | Result == 0 |
 | RFLONG | `1101011` | CZ | 2 | MSB of long | Result == 0 |
@@ -279,7 +284,7 @@ This appendix provides the complete encoding reference for all PASM2 instruction
 | ROLNIB | `100010N` | — | 2 | — | — |
 | ROLWORD | `1001010` | — | 2 | — | — |
 | ROR | `0000000` | CZI | 2 | last bit shifted out if S[4:0] > 0, else D[0] | Result == 0 |
-| RQPIN | `1010100` | C | 2 | modal result | — |
+| RQPIN | `1010100` | CI | 2 | modal result | — |
 | SAL | `0000111` | CZI | 2 | last bit shifted out if S[4:0] > 0, else D[31] | Result == 0 |
 | SAR | `0000110` | CZI | 2 | last bit shifted out if S[4:0] > 0, else D[0] | Result == 0 |
 | SCA | `1010001` | ZI | 2 | — | Product == 0 |
@@ -341,40 +346,40 @@ This appendix provides the complete encoding reference for all PASM2 instruction
 | TJNS | `1011101` | — | 2 or 4 / 2 or 13-20 | — | — |
 | TJNZ | `1011100` | — | 2 or 4 / 2 or 13-20 | — | — |
 | TJS | `1011101` | — | 2 or 4 / 2 or 13-20 | — | — |
-| TJV | `1011110` | — | 2 or 4 / 2 or 13–20 | — | — |
+| TJV | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
 | TJZ | `1011100` | — | 2 or 4 / 2 or 13-20 | — | — |
 | TRGINT1 | `1101011` | — | 2 | — | — |
 | TRGINT2 | `1101011` | — | 2 | — | — |
 | TRGINT3 | `1101011` | — | 2 | — | — |
-| WAITATN | `1101011` | — | 2+ | Timeout Abort | Timeout Abort |
-| WAITCT1 | `1101011` | — | 2+ | timeout | timeout |
-| WAITCT2 | `1101011` | — | 2+ | timeout | timeout |
-| WAITCT3 | `1101011` | — | 2+ | Timeout Abort | Timeout Abort |
-| WAITFBW | `1101011` | — | 2+ | Timeout Abort | Timeout Abort |
-| WAITINT | `1101011` | — | 2+ | Timeout Abort | Timeout Abort |
-| WAITPAT | `1101011` | — | 2+ | timeout | timeout |
-| WAITSE1 | `1101011` | — | 2+ | timeout | timeout |
-| WAITSE2 | `1101011` | — | 2+ | timeout | timeout |
-| WAITSE3 | `1101011` | — | 2+ | timeout | timeout |
-| WAITSE4 | `1101011` | — | 2+ | timeout | timeout |
+| WAITATN | `1101011` | CZ | 2+ | Timeout Abort | Timeout Abort |
+| WAITCT1 | `1101011` | CZ | 2+ | Timeout Abort | Timeout Abort |
+| WAITCT2 | `1101011` | CZ | 2+ | Timeout Abort | Timeout Abort |
+| WAITCT3 | `1101011` | CZ | 2+ | Timeout Abort | Timeout Abort |
+| WAITFBW | `1101011` | CZ | 2+ | Timeout Abort | Timeout Abort |
+| WAITINT | `1101011` | CZ | 2+ | Timeout Abort | Timeout Abort |
+| WAITPAT | `1101011` | CZ | 2+ | Timeout Abort | Timeout Abort |
+| WAITSE1 | `1101011` | CZ | 2+ | Timeout Abort | Timeout Abort |
+| WAITSE2 | `1101011` | CZ | 2+ | Timeout Abort | Timeout Abort |
+| WAITSE3 | `1101011` | CZ | 2+ | Timeout Abort | Timeout Abort |
+| WAITSE4 | `1101011` | CZ | 2+ | Timeout Abort | Timeout Abort |
 | WAITX | `1101011` | CZ | 2 + D | 0 | 0 |
-| WAITXFI | `1101011` | — | 2+ | Timeout Abort | Timeout Abort |
-| WAITXMT | `1101011` | — | 2+ | timeout | timeout |
-| WAITXRL | `1101011` | — | 2+ | Timeout Abort | Timeout Abort |
-| WAITXRO | `1101011` | — | 2+ | Timeout Abort | Timeout Abort |
+| WAITXFI | `1101011` | CZ | 2+ | Timeout Abort | Timeout Abort |
+| WAITXMT | `1101011` | CZ | 2+ | Timeout Abort | Timeout Abort |
+| WAITXRL | `1101011` | CZ | 2+ | Timeout Abort | Timeout Abort |
+| WAITXRO | `1101011` | CZ | 2+ | Timeout Abort | Timeout Abort |
 | WFBYTE | `1101011` | — | 2 | — | — |
 | WFLONG | `1101011` | — | 2 | — | — |
 | WFWORD | `1101011` | — | 2 | — | — |
-| WMLONG | `1010011` | — | 3...10 * | — | — |
-| WRBYTE | `1100010` | — | 3...10 | — | — |
+| WMLONG | `1010011` | — | 3...10 * / 3...20 * | — | — |
+| WRBYTE | `1100010` | — | 3...10 / 3...20 | — | — |
 | WRC | `1101011` | — | 2 | — | — |
 | WRFAST | `1100100` | — | 2 or WRFAST finish + 3 | — | — |
-| WRLONG | `1100011` | — | 3...10* | — | — |
+| WRLONG | `1100011` | — | 3...10* / 3...20* | — | — |
 | WRLUT | `1100001` | — | 2 | — | — |
 | WRNC | `1101011` | — | 2 | — | — |
 | WRNZ | `1101011` | — | 2 | — | — |
 | WRPIN | `1100000` | — | 2 | — | — |
-| WRWORD | `1100010` | — | 3...10* | — | — |
+| WRWORD | `1100010` | — | 3...10* / 3...20* | — | — |
 | WRZ | `1101011` | — | 2 | — | — |
 | WXPIN | `1100000` | — | 2 | — | — |
 | WYPIN | `1100001` | — | 2 | — | — |
@@ -400,5 +405,5 @@ This appendix provides the complete encoding reference for all PASM2 instruction
   - Memory location (cog vs. LUT vs. hub execution)
 - The `*` symbol indicates hub memory access with variable timing; add 1 clock to each `*` instruction (CALLA, CALLB, POPA, POPB, PUSHA, PUSHB, RDLONG, RDWORD, RETA, RETB, WMLONG, WRLONG, WRWORD) when the access crosses a hub long
 - See Part II (Instruction Reference) for complete encoding details and all variants
-- ASMCLK is a pseudo-instruction (macro) and DEBUG is a debug directive; neither has a single fixed hardware encoding (ASMCLK expands to HUBSET/WAITX, DEBUG emits a debug call under -d)
+- ASMCLK is a pseudo-instruction (macro) and DEBUG is a debug directive; neither has a single fixed hardware encoding (ASMCLK expands to HUBSET/WAITX, DEBUG emits a debug call under -d; see Chapter 5.8)
 

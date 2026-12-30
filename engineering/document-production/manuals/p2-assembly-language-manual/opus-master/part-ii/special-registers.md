@@ -1,10 +1,14 @@
 # Special Registers
 
+```{=latex}
+\renewcommand{\thefigure}{R.\arabic{figure}}\setcounter{figure}{0}
+```
+
 The P2 provides a set of special-purpose registers that enable critical system functions including hub RAM access, I/O control, interrupt handling, and timing operations. These registers fall into three categories: dual-purpose registers that can also serve as general RAM, fixed special registers with dedicated hardware functions, and non-memory-mapped registers accessed through specific instructions.
 
 ## Register Architecture
 
-The P2's special register architecture provides a balance between functionality and flexibility. Each cog has its own independent copy of all special registers, allowing parallel operation without interference. Changes to these registers take effect immediately, enabling precise control over timing-critical operations.
+The P2's special register architecture provides a balance between functionality and flexibility. Each cog has its own independent copy of all special registers, allowing parallel operation without interference.
 
 ### Memory Map ($1F0-$1FF) {#special-registers-map}
 
@@ -15,7 +19,7 @@ The top 16 locations of cog RAM are reserved for special registers:
 ```
 
 ::: {.figurecaption #fig:special-registers-map-part2}
-Figure R.1: Special Registers Memory Map ($1F0–$1FF)
+Special Registers Memory Map ($1F0–$1FF)
 :::
 
 ### Dual-Purpose vs. Fixed Registers
@@ -214,7 +218,7 @@ Addresses $1D8-$1DF. Eight general-purpose registers with predefined symbols.
 
 **Usage**: For standalone PASM2 programs, these are ordinary general-purpose registers available for any purpose. The compiler reserves the symbols PR0-PR7 as aliases for these addresses.
 
-**Note**: The PR0-PR7 symbols exist primarily for Spin2 inline assembly interoperability. See the Spin2 Language Manual for Spin2/PASM2 communication patterns.
+**Note**: The PR0-PR7 symbols exist primarily for Spin2 inline assembly interoperability. See the *Spin2 Language Documentation* for Spin2/PASM2 communication patterns.
 
 
 
@@ -226,7 +230,7 @@ Address $1F8. Pointer A to hub RAM. Primary pointer register for hub RAM access 
 
 **Access**: Read/Write
 
-**Usage**: PTRA is the primary pointer for hub RAM operations. It supports indexed addressing modes with automatic pre- and post-increment/decrement, making it ideal for sequential memory access patterns. PTRA is a 32-bit register; its low 20 bits address the full 1 MB hub RAM space. On COGINIT, the target cog's PTRA receives the SETQ value (typically a parameter-block hub address) if a SETQ was executed immediately before the COGINIT; otherwise PTRA is cleared to 0. This is the standard P2 mechanism for passing a 32-bit parameter or data-structure pointer to a launched cog.
+**Usage**: PTRA is the primary pointer for hub RAM operations. It supports indexed addressing modes with automatic pre- and post-increment/decrement, making it ideal for sequential memory access patterns. PTRA is a 32-bit register; its low 20 bits address the full 1 MB hub address space. On COGINIT, the target cog's PTRA receives the SETQ value (typically a parameter-block hub address) if a SETQ was executed immediately before the COGINIT; otherwise PTRA is cleared to 0. This is the standard P2 mechanism for passing a 32-bit parameter or data-structure pointer to a launched cog.
 
 **Addressing Modes**:
 
@@ -301,7 +305,7 @@ PTRB supports the same addressing modes as PTRA, with SCALE determined by instru
 
 ### DIRA {#dira}
 
-Address $1FA. Direction register A for pins 0-31. Controls whether each pin is an input or output.
+Address $1FA. Direction register A for pins 0-31. Controls which of these pins the cog drives.
 
 **Access**: Read/Write
 
@@ -309,18 +313,18 @@ Address $1FA. Direction register A for pins 0-31. Controls whether each pin is a
 
 | Bits | Name | Description |
 |------|------|-------------|
-| 31:0 | DIR | Direction for each pin: 1 = output, 0 = input |
+| 31:0 | DIR | Per pin: 1 = this cog drives, 0 = it does not |
 
-**Usage**: DIRA controls the direction of pins 0-31. Setting a bit to 1 configures the corresponding pin as an output, while 0 configures it as an input. Changes take effect immediately. When a pin is configured as an output, the value in the corresponding OUTA bit is driven onto the pin. When configured as an input, the pin state can be read from INA.
+**Usage**: DIRA controls the direction of pins 0-31. Setting a bit to 1 makes this cog drive the corresponding pin with its OUTA bit. Clearing a bit to 0 releases this cog's drive only: the DIR bits of all cogs are OR'd at the pins, so another cog can still drive the pin. The pin starts to change three clocks after the instruction that writes the register. The pin state can be read from INA.
 
 **Example**:
 ```pasm2
         mov     DIRA, ##$00FF_0000      ' Set pins 16-23 as outputs
         or      DIRA, #1                ' Set pin 0 as output
-        andn    DIRA, ##$0000_00FF      ' Set pins 0-7 as inputs
+        andn    DIRA, ##$0000_00FF      ' Release pins 0-7 (this cog)
 
-        ' Atomic direction change
-        mov     DIRA, new_directions    ' Change all 32 directions
+        ' Single-instruction update
+        mov     DIRA, new_directions    ' Write all 32 direction bits
 ```
 
 **Related**: [DIRB](#dirb), [OUTA](#outa), [INA](#ina), DIRC, DIRH, DIRL
@@ -329,7 +333,7 @@ Address $1FA. Direction register A for pins 0-31. Controls whether each pin is a
 
 ### DIRB {#dirb}
 
-Address $1FB. Direction register B for pins 32-63. Controls whether each pin is an input or output.
+Address $1FB. Direction register B for pins 32-63. Controls which of these pins the cog drives.
 
 **Access**: Read/Write
 
@@ -337,15 +341,15 @@ Address $1FB. Direction register B for pins 32-63. Controls whether each pin is 
 
 | Bits | Name | Description |
 |------|------|-------------|
-| 31:0 | DIR | Direction for each pin: 1 = output, 0 = input |
+| 31:0 | DIR | Per pin: 1 = this cog drives, 0 = it does not |
 
-**Usage**: DIRB controls the direction of pins 32-63. Setting a bit to 1 configures the corresponding pin as an output, while 0 configures it as an input. The bit positions map to pins 32-63, where bit 0 controls pin 32 and bit 31 controls pin 63.
+**Usage**: DIRB controls the direction of pins 32-63 in the same way that DIRA controls pins 0-31. The bit positions map to pins 32-63, where bit 0 controls pin 32 and bit 31 controls pin 63. A write to the whole register also covers P58-P63, which serve the boot flash, SD card and host serial link (P62 is serial TX).
 
 **Example**:
 ```pasm2
-        mov     DIRB, #0                ' Set all pins 32-63 as inputs
-        or      DIRB, ##$8000_0000      ' Set pin 63 as output
-        andn    DIRB, ##$0000_FFFF      ' Set pins 32-47 as inputs
+        mov     DIRB, #0                ' Release pins 32-63, P58-P63 too
+        or      DIRB, #1                ' Set pin 32 as output
+        andn    DIRB, ##$0000_FFFF      ' Release pins 32-47
 ```
 
 **Related**: [DIRA](#dira), [OUTB](#outb), [INB](#inb)
@@ -373,8 +377,8 @@ Address $1FC. Output register A for pins 0-31. Sets the output state for pins co
         xor     OUTA, ##$0000_00FF      ' Toggle pins 0-7
         andn    OUTA, pin_mask          ' Clear specific outputs
 
-        ' Atomic pattern change
-        mov     OUTA, new_pattern       ' Change all 32 outputs atomically
+        ' Single-instruction update
+        mov     OUTA, new_pattern       ' Write all 32 output state bits
 ```
 
 **Related**: [OUTB](#outb), [DIRA](#dira), [INA](#ina), OUTC, OUTH, OUTL
@@ -399,7 +403,7 @@ Address $1FD. Output register B for pins 32-63. Sets the output state for pins c
 ```pasm2
         mov     OUTB, pattern           ' Set output pattern for pins 32-63
         andn    OUTB, mask              ' Clear specific outputs
-        or      OUTB, ##$8000_0000      ' Set pin 63 high
+        or      OUTB, #1                ' Set pin 32 high
         xor     OUTB, toggle_mask       ' Toggle specific pins
 ```
 
@@ -419,7 +423,7 @@ Address $1FE. Input register A for pins 0-31. Reads the current state of pins re
 |------|------|-------------|
 | 31:0 | IN | Current state of each pin: 1 = high, 0 = low |
 
-**Usage**: INA returns the actual electrical state of pins 0-31, regardless of whether they are configured as inputs or outputs. This allows output pins to be read back to verify their state. Reading INA captures the pin states at the moment the instruction executes, providing a consistent snapshot of all 32 pins. During a debug ISR, $1FE is overlaid as IJMP0 — the debug-interrupt jump address — and becomes read/write (it is initialized to $1F8, the debug-ISR-entry routine, on COGINIT).
+**Usage**: INA returns the read state of pins 0-31, regardless of whether they are configured as inputs or outputs, subject to the input conditions under Important Behaviors. This allows output pins to be read back to verify their state. A read of INA returns the state the pins had three clocks before the instruction started (TESTP and TESTPN: two clocks), so a read placed directly after an instruction that drives a pin returns the old level. During a debug ISR, $1FE is overlaid as IJMP0 — the debug-interrupt jump address — and becomes read/write (it is initialized to $1F8, the debug-ISR-entry routine, on COGINIT).
 
 **Example**:
 ```pasm2
@@ -450,7 +454,7 @@ Address $1FF. Input register B for pins 32-63. Reads the current state of pins r
 |------|------|-------------|
 | 31:0 | IN | Current state of each pin: 1 = high, 0 = low |
 
-**Usage**: INB returns the actual electrical state of pins 32-63, regardless of whether they are configured as inputs or outputs. The bit positions map to pins 32-63, where bit 0 represents pin 32 and bit 31 represents pin 63. During a debug ISR, $1FF is overlaid as IRET0 (the debug-interrupt return address) and becomes read/write.
+**Usage**: INB returns the read state of pins 32-63, regardless of whether they are configured as inputs or outputs, with the same conditions and read timing as [INA](#ina). The bit positions map to pins 32-63, where bit 0 represents pin 32 and bit 31 represents pin 63. During a debug ISR, $1FF is overlaid as IRET0 (the debug-interrupt return address) and becomes read/write.
 
 **Example**:
 ```pasm2
@@ -478,10 +482,11 @@ The program counter is a 20-bit register holding the address of the currently ex
 
 **Range**: $00000-$FFFFF (full hub address space)
 
-**Usage**: In cog-exec and LUT-exec the PC increments by 1 after each instruction, addressing the next register. In hub-exec it increments by 4, addressing the next long-aligned instruction in hub RAM. Jump and call instructions modify the PC to change program flow. The PC wraps at the 20-bit boundary when incremented beyond $FFFFF.
+**Usage**: In cog-exec and LUT-exec the PC increments by 1 after each instruction, addressing the next register. In hub-exec it increments by 4, addressing the next instruction, four bytes on. Jump and call instructions modify the PC to change program flow. The PC wraps at the 20-bit boundary when incremented beyond $FFFFF.
 
 **Example**:
 ```pasm2
+        ' Cog or LUT code only: $ counts instructions here
         calld   current_addr, #$+1      ' Capture return address (= next PC)
         and     current_addr, ##$FFFFF  ' Isolate the 20-bit PC value
 
@@ -498,13 +503,25 @@ The program counter is a 20-bit register holding the address of the currently ex
 
 These are two separate mechanisms that are easily conflated, because SETQ supplies an operand to the CORDIC and GETQX/GETQY retrieve its results. They are not the same storage.
 
-**The Q register** is a 32-bit value written by SETQ or SETQ2 to modify the instruction that immediately follows. It is write-only from the cog's point of view — there is no instruction that reads it back. Its value persists until the companion instruction consumes it. It supplies:
+**The Q register** is a 32-bit value that SETQ and SETQ2 write as an extra operand for the instruction that follows them. Q keeps the value until XORO32, RDLUT, GETXACC or CRCNIB changes it, or until COGINIT, QDIV, QFRAC or QROTATE executes without a preceding SETQ and sets it to zero. No instruction reads Q directly; MUXQ into a zeroed register reads it back:
 
-1. **Block transfer counts**: SETQ or SETQ2 before RDLONG/WRLONG/WMLONG converts the transfer into a multi-long block move.
+```pasm2
+        mov     qval, #0
+        muxq    qval, ##$FFFF_FFFF      ' qval = Q
+```
+
+Q supplies:
+
+1. **Block transfer counts**: SETQ or SETQ2 before RDLONG/WRLONG/WMLONG converts the transfer into a multi-long block move. The value is the number of longs minus 1.
 2. **An optional extra CORDIC operand**: the meaning of Q depends on the command. SETQ before QDIV supplies the upper long of the 64-bit dividend; before QFRAC it supplies the lower long of the dividend; before QROTATE it supplies the Y term. Without a SETQ, Q is zero for these commands.
 3. **The PTRA value** passed to a cog started by the COGINIT that follows.
+4. **The bit mask** for MUXQ.
+5. **A CT target** that ends a WAITxxx instruction early.
+6. **A new NCO frequency** for XINIT, XZERO and XCONT.
+7. **The four input bits** of CRCNIB, taken from Q[31:28].
+8. **A span override**: a SETQ immediately before a span instruction (an ALTx, or the AUGS or AUGD that `##` adds, may stand between) replaces its span field with the low five bits of the value. Span instructions are the BITx, DIRx, OUTx, FLTx, DRVx, WRPIN, WXPIN, WYPIN and AKPIN forms.
 
-**CORDIC results** are held in the CORDIC solver's own result pipeline, not in Q. A CORDIC command's two 32-bit results become available 55 clocks after the command is issued, and are retrieved with GETQX (the X result) and GETQY (the Y result). Both instructions stall until the results arrive, so no explicit wait is needed. QDIV places its quotient in the X result and its remainder in the Y result.
+**CORDIC results** are held in the CORDIC solver's own result registers, not in Q. A CORDIC command's two 32-bit results become available 55 clocks after the command is issued, and are retrieved with GETQX (the X result) and GETQY (the Y result). Both instructions stall until the result arrives, so no explicit wait is needed. Results are not queued: a result not read in time is overwritten by the next to arrive. QDIV places its quotient in the X result and its remainder in the Y result.
 
 Reading a result when none is available and none is in progress completes in two clocks and raises the QMT event flag — which is how a premature read is detected, since the instruction does not fault.
 
@@ -531,11 +548,13 @@ Reading a result when none is available and none is in progress completes in two
 
 ### System Counter (CT)
 
-The system counter is a free-running 64-bit counter (Rev B/C silicon) that increments on every system clock cycle. It is global across all cogs—all cogs reading CT simultaneously receive the same value. GETCT returns the lower 32 bits by default, or the upper 32 bits with WC.
+The system counter is a free-running 64-bit counter (Rev B/C silicon) that increments on every system clock cycle. It is global across all cogs—all cogs reading the lower 32 bits simultaneously receive the same value. GETCT returns the lower 32 bits by default, or the upper 32 bits with WC.
+
+**Hardware:** In a cog whose group of four (cogs 0-3 or 4-7) had no running cog at a wrap of the lower long, `GETCT WC` returns an upper long that is behind by one for each missed wrap, until the group runs through its next wrap. Keeping one cog of each group in use running from start-up prevents this; `GETCT` without WC is not affected (see [GETCT](#getct)).
 
 **Access**: Read via GETCT, used by ADDCT1/ADDCT2/ADDCT3 and WAITCT1/WAITCT2/WAITCT3
 
-**Resolution**: System clock cycles (typically 200 MHz = 5ns resolution)
+**Resolution**: One system clock cycle (5 ns at 200 MHz)
 
 **Usage**: CT provides precise timing for delays, timeouts, and event synchronization. The lower 32 bits wrap approximately every 21.5 seconds at 200 MHz. For precise waits, read the current CT value, add the desired delay to compute a target time, and wait until CT has passed that target. This approach compensates for instruction execution time between reading CT and initiating the wait.
 
@@ -545,12 +564,12 @@ The system counter is a free-running 64-bit counter (Rev B/C silicon) that incre
                 addct1  target, ##delay_cycles  ' target = now + delay
                 waitct1                         ' Wait til CT passes it
 
-                ' Timeout pattern
+                ' Timeout pattern: max_cycles below 2^31
                 getct   timeout
                 add     timeout, ##max_cycles
 .loop           ' ... do work ...
                 getct   now
-                cmp     now, timeout        wc  ' Check if timeout exceeded
+                cmpm    now, timeout        wc  ' C = 1 until timeout
         if_nc   jmp     #timed_out
                 jmp     #.loop
 ```
@@ -561,11 +580,11 @@ The system counter is a free-running 64-bit counter (Rev B/C silicon) that incre
 
 ### Hardware Random Number Generator (RANDOM)
 
-The random number generator is a high-quality pseudo-random generator (Xoroshiro128\*\*) implemented in hardware. It is true-random seeded at startup (the boot ROM seeds it from thermal noise) and iterates every clock, so a fresh value is available on each read.
+The random number generator is a high-quality pseudo-random generator (Xoroshiro128**) implemented in hardware. It is true-random seeded at startup (the boot ROM seeds it from thermal noise) and iterates every clock, so a fresh value is available on each read.
 
 **Access**: Read via GETRND
 
-**Features**: High-quality pseudo-random generation (Xoroshiro128\*\*), true-random seeded at startup, iterates every clock
+**Features**: High-quality pseudo-random generation (Xoroshiro128**), true-random seeded at startup, iterates every clock
 
 **Usage**: Each execution of GETRND returns a new 32-bit value. The generator iterates every clock in hardware, so consecutive reads produce different values.
 
@@ -627,7 +646,7 @@ The carry (C) and zero (Z) flags are 1-bit condition flags that store the result
 
 Toggle a pin:
 ```pasm2
-        xor     OUTA, pin_mask          ' Toggle pin atomically
+        xor     OUTA, pin_mask          ' Toggle pin
 ```
 
 Wait for pin high:
@@ -641,9 +660,9 @@ Copy inputs to outputs:
         mov     OUTA, INA               ' Mirror inputs to outputs
 ```
 
-Set multiple pins atomically:
+Write all 32 output state bits:
 ```pasm2
-        mov     OUTA, new_pattern       ' All 32 pins change simultaneously
+        mov     OUTA, new_pattern       ' Only pins this cog drives change
 ```
 
 
@@ -671,14 +690,22 @@ Dual buffer operation:
 
 ### Interrupt Setup
 
-Configure interrupt handler:
+Configure a periodic interrupt on CT1:
 ```pasm2
-        mov     IJMP1, ##handler_addr   ' Set handler address
+        mov     IJMP1, ##handler_addr   ' Set handler address first
+        getct   deadline
+        addct1  deadline, ##period      ' Set the first target
         setint1 #event_ct1              ' Enable INT1 for CT1 event
+
+main    ' ... main program; it must not run on into the handler ...
+        jmp     #main
 
 handler_addr
         ' ... handle interrupt ...
+        addct1  deadline, ##period      ' Next target; clears the CT1 flag
         reti1                           ' Return to interrupted code
+
+deadline res    1
 ```
 
 
@@ -694,11 +721,11 @@ Precise delay:
 
 Timeout detection:
 ```pasm2
-                getct   deadline
+                getct   deadline                ' max_time below 2^31
                 add     deadline, ##max_time
 .loop           ' ... do work ...
                 getct   now
-                cmp     now, deadline       wc
+                cmpm    now, deadline       wc  ' C = 1 until deadline
         if_nc   jmp     #timeout
                 ' ... continue if not timed out ...
                 jmp     #.loop
@@ -712,12 +739,12 @@ Timeout detection:
 
 **Smart Pin Interaction**: When a pin has a smart pin mode selected, DIR no longer controls the pin's output enable — it becomes an active-low **reset** for the smart pin circuitry. A smart pin is configured with WRPIN/WXPIN/WYPIN while its DIR bit is low, then started by raising DIR, and can be reset at any time by lowering and re-raising DIR. The output enable is then governed by a WRPIN configuration field, the smart pin may drive the output state directly, and IN becomes a completion or event flag rather than the pin's input level.
 
-**Immediate Effect**: Changes to DIR and OUT registers take effect immediately.
+**Output Delay**: When an instruction changes a DIR or OUT bit, the pin starts to change three clocks after that instruction.
 
-**Input Reading**: For a pin with no smart pin mode selected, INA and INB return the actual pin state regardless of direction settings, which allows an output to be read back for verification. When a smart pin mode is selected, that pin's IN bit instead serves as a completion or event flag raised by the smart pin.
+**Input Reading**: For a pin with no smart pin mode selected, INA and INB return the pin's read state regardless of direction settings, which allows an output to be read back for verification. The pin's input selector, filter and pin mode (WRPIN fields %AAAA, %FFF and %M) can change what the bit carries. When a smart pin mode is selected, that pin's IN bit instead serves as a completion or event flag raised by the smart pin.
 
 **Pointer Auto-Modification**: When using PTRA++ or PTRB++ addressing modes, the pointer update occurs after the memory access completes. The modification affects subsequent operations using that pointer.
 
-**PC Wrap Behavior**: The program counter wraps at the 20-bit boundary ($FFFFF → $00000). Code executing near the top of hub RAM must account for this wrap behavior.
+**PC Wrap Behavior**: The program counter wraps at the 20-bit boundary ($FFFFF → $00000). On the 512 KB silicon, hub RAM ends at $7FFFF, which is not the wrap point: code that runs past it continues into addresses that read $00. The top 16 KB of hub RAM is also addressable at $FC000-$FFFFF.
 
 **Per-Cog Independence**: Each cog has its own independent copy of all special registers. Changes in one cog do not affect other cogs' registers, enabling parallel independent operation.

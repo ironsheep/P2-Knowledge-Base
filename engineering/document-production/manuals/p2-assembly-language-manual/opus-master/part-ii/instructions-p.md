@@ -31,7 +31,7 @@ Poll Attention event
 
 POLLATN copies the state of the attention event flag into C and/or Z and then clears the flag (unless it's being set again by the event sensor). If the WC, WZ, or WCZ effect is specified, the C flag and/or Z flag is updated to the state of the attention event flag prior to clearing it.
 
-The attention event flag is set whenever another cog issues an attention request for this cog using COGATN. The flag is cleared upon cog start, or execution of POLLATN, WAITATN, JATN, or JNATN instructions.
+The attention event flag is set whenever any cog, this one included, requests this cog's attention with COGATN. The flag is cleared upon cog start, or execution of POLLATN, WAITATN, JATN, or JNATN instructions.
 
 POLLATN does not block execution.
 
@@ -70,7 +70,7 @@ Poll Counter event
 
 POLLCT1, POLLCT2, and POLLCT3 copy the state of their respective counter event flags into C and/or Z and then clear the flag (unless it's being set again by the event sensor). If the WC, WZ, or WCZ effect is specified, the C flag and/or Z flag is updated to the state of the counter event flag prior to clearing it.
 
-Each counter event flag is set whenever the System Counter (CT) passes the value in that counter's event trigger register; that is, the MSB of (CT - CTn) is 0. The counter event flag is cleared upon execution of ADDCTn, POLLCTn, WAITCTn, JCTn, or JNCTn.
+Each counter event flag is set whenever the System Counter (CT) passes the value in that counter's event trigger register; that is, the MSB of (CT - CTn) is 0. The counter event flag is cleared upon execution of ADDCTn, POLLCTn, WAITCTn, JCTn, or JNCTn. While CT is less than 2^31^ clocks past the target, the flag is set again at once after such a clear, so it reads set until ADDCTn sets a new target. A target is set with ADDCTn before the flag is first tested; the flag can read set at cog start.
 
 These instructions do not block execution. The P2 provides three independent counter event triggers (CT1, CT2, CT3).
 
@@ -169,7 +169,7 @@ Poll Pin Pattern event
 
 POLLPAT copies the state of the pin-pattern-detected event flag into C and/or Z and then clears the flag (unless it's being set again by the event sensor). If the WC, WZ, or WCZ effect is specified, the C flag and/or Z flag is updated to the state of the event flag prior to clearing it.
 
-The pin-pattern-detected event flag is set whenever the masked input pins match or don't match the pattern described by a previous SETPAT instruction. The flag is cleared upon execution of SETPAT, POLLPAT, WAITPAT, JPAT, or JNPAT instructions.
+The pin-pattern-detected event flag is set when the match or mismatch condition selected by a previous SETPAT instruction, applied to the masked INA or INB pins, becomes true. A condition already true when SETPAT executes does not set the flag, and one that stays true is not certain to set it again after it is cleared; the present pin state is read from INA or INB. The flag is cleared upon execution of SETPAT, POLLPAT, WAITPAT, JPAT, or JNPAT instructions.
 
 POLLPAT does not block execution.
 
@@ -278,6 +278,8 @@ POLLXFI copies the state of the streamer-finished event flag into C and/or Z and
 
 The streamer-finished event flag is set whenever the streamer runs out of commands to process. The flag is cleared upon execution of XINIT, XZERO, XCONT, POLLXFI, WAITXFI, JXFI, or JNXFI instructions.
 
+**Pitfall:** A perpetual ($FFFF) command with nothing buffered does not run out. XSTOP (`XINIT #0,#0`) sets the flag when it stops a running command, but is not certain to set it on an idle streamer. A program does not wait for XFI after XSTOP, or after any other XINIT with a count of 0.
+
 POLLXFI does not block execution.
 
 
@@ -309,7 +311,9 @@ Poll Streamer Empty event
 
 POLLXMT copies the state of the streamer-empty event flag into C and/or Z and then clears the flag (unless it's being set again by the event sensor). If the WC, WZ, or WCZ effect is specified, the C flag and/or Z flag is updated to the state of the event flag prior to clearing it.
 
-The streamer-empty event flag is set whenever the streamer is ready for a new command. The flag is cleared upon execution of XINIT, XZERO, XCONT, POLLXMT, WAITXMT, JXMT, or JNXMT instructions.
+The streamer-empty event flag is set when the streamer takes an XCONT or XZERO command: a queued command when it takes over, or at once on an idle streamer. The flag is cleared upon execution of XINIT, XZERO, XCONT, POLLXMT, WAITXMT, JXMT, or JNXMT instructions, although it reads set after an XINIT given while a command is still buffered.
+
+**Pitfall:** A lone XINIT, an idle streamer or an empty command buffer is not a dependable source of this event. An XCONT or XZERO is issued before the flag is relied on.
 
 POLLXMT does not block execution.
 
@@ -342,7 +346,7 @@ Poll Streamer LUT Rollover event
 
 POLLXRL copies the state of the streamer-LUT-RAM-rollover event flag into C and/or Z and then clears the flag (unless it's being set again by the event sensor). If the WC, WZ, or WCZ effect is specified, the C flag and/or Z flag is updated to the state of the event flag prior to clearing it.
 
-The streamer-LUT-RAM-rollover event flag is set whenever location $1FF of the Lookup RAM is read by the streamer. The flag is cleared upon cog start or upon execution of POLLXRL, WAITXRL, JXRL, or JNXRL instructions.
+The streamer-LUT-RAM-rollover event flag is set whenever location $1FF of the Lookup RAM is read by the streamer. The flag is cleared upon cog start or upon execution of POLLXRL, WAITXRL, JXRL, or JNXRL instructions. An event left from earlier streamer activity stays set, so one POLLXRL discards it before the flag is relied on.
 
 POLLXRL does not block execution.
 
@@ -375,7 +379,7 @@ Poll Streamer NCO Rollover event
 
 POLLXRO copies the state of the streamer NCO rollover event flag into C and/or Z and then clears the flag (unless it's being set again by the event sensor). If the WC, WZ, or WCZ effect is specified, the C flag and/or Z flag is updated to the state of the event flag prior to clearing it.
 
-The streamer-NCO-rollover event flag is set whenever the streamer's numerically-controlled oscillator (NCO) rolls over. The flag is cleared upon execution of XINIT, XZERO, XCONT, POLLXRO, WAITXRO, JXRO, or JNXRO instructions.
+The streamer-NCO-rollover event flag is set whenever the streamer's numerically-controlled oscillator (NCO) rolls over; the NCO advances only while the streamer is active. The flag is cleared upon execution of XINIT, XZERO, XCONT, POLLXRO, WAITXRO, JXRO, or JNXRO instructions.
 
 POLLXRO does not block execution.
 
@@ -428,7 +432,7 @@ Pop From hub stack A
 
 **Operation:** `D = hub[--PTRA]`; `C = long[31]`
 
-**Result:** Dest receives the long value from hub address --PTRA.
+**Result:** Dest receives the long value from hub address `--PTRA`.
 
 - Dest is the register to receive the popped value.
 - WC, WZ, or WCZ are optional effects to update flags.
@@ -443,13 +447,15 @@ Pop From hub stack A
 
 **Explanation:**
 
-POPA reads a long from hub address --PTRA into the destination register Dest. PTRA is automatically decremented by 4 before the read occurs (pre-decrement). Paired with PUSHA's post-increment write to PTRA++, this implements an ascending stack that grows upward in memory (toward higher addresses).
+POPA reads a long from hub address `--PTRA` into the destination register Dest. PTRA is automatically decremented by 4 before the read occurs (pre-decrement). Paired with PUSHA's post-increment write to PTRA++, this implements an ascending stack that grows upward in memory (toward higher addresses).
 
 If the WC or WCZ effect is specified, the C flag is set to the MSB (bit 31) of the popped value.
 
 If the WZ or WCZ effect is specified, the Z flag is set (1) if the popped value equals zero, or is cleared (0) if non-zero.
 
 Timing is 9...16 clocks for cog execution and 9...26 clocks for hub execution. The access takes 1 more clock when it crosses a hub long.
+
+[Rev C]{.silicon-note topic="No-wait RDFAST and the next hub instruction"} Started fewer than 16 clocks after a no-wait `RDFAST`, POPA can return the previous hub read's long, with flags set from that wrong value. Use the waiting `RDFAST`, or start POPA at least 16 clocks after it (see [RDFAST](#rdfast)).
 
 
 
@@ -464,7 +470,7 @@ Pop From hub stack B
 
 **Operation:** `D = hub[--PTRB]`; `C = long[31]`
 
-**Result:** Dest receives the long value from hub address --PTRB.
+**Result:** Dest receives the long value from hub address `--PTRB`.
 
 - Dest is the register to receive the popped value.
 - WC, WZ, or WCZ are optional effects to update flags.
@@ -479,7 +485,7 @@ Pop From hub stack B
 
 **Explanation:**
 
-POPB reads a long from hub address --PTRB into the destination register Dest. PTRB is automatically decremented by 4 before the read occurs (pre-decrement). Paired with PUSHB's post-increment write to PTRB++, this implements an ascending stack that grows upward (toward higher addresses) in memory.
+POPB reads a long from hub address `--PTRB` into the destination register Dest. PTRB is automatically decremented by 4 before the read occurs (pre-decrement). Paired with PUSHB's post-increment write to PTRB++, this implements an ascending stack that grows upward (toward higher addresses) in memory.
 
 If the WC or WCZ effect is specified, the C flag is set to the MSB (bit 31) of the popped value.
 
@@ -488,6 +494,8 @@ If the WZ or WCZ effect is specified, the Z flag is set (1) if the popped value 
 Timing is 9...16 clocks for cog execution and 9...26 clocks for hub execution. The access takes 1 more clock when it crosses a hub long.
 
 Having two independent hub stack pointers (PTRA and PTRB) allows a cog to manage separate stacks for different purposes.
+
+[Rev C]{.silicon-note topic="No-wait RDFAST and the next hub instruction"} Started fewer than 16 clocks after a no-wait `RDFAST`, POPB can return the previous hub read's long, with flags set from that wrong value. Use the waiting `RDFAST`, or start POPB at least 16 clocks after it (see [RDFAST](#rdfast)).
 
 
 
@@ -553,6 +561,8 @@ PUSHA paired with POPA implements an ascending stack in hub RAM (the pointer adv
 
 Timing is 3...10 clocks for cog execution and 3...20 clocks for hub execution. The access takes 1 more clock when it crosses a hub long.
 
+[Rev C]{.silicon-note topic="No-wait RDFAST and the next hub instruction"} Started fewer than 16 clocks after a no-wait `RDFAST`, PUSHA can lose its write. Use the waiting `RDFAST`, or start PUSHA at least 16 clocks after it (see [RDFAST](#rdfast)).
+
 
 
 ::: instrheader
@@ -587,5 +597,7 @@ This instruction does not affect any flags. The post-increment model means PTRB 
 Timing is 3...10 clocks for cog execution and 3...20 clocks for hub execution. The access takes 1 more clock when it crosses a hub long.
 
 Having two independent hub stack pointers (PTRA and PTRB) allows a cog to manage separate stacks for different purposes.
+
+[Rev C]{.silicon-note topic="No-wait RDFAST and the next hub instruction"} Started fewer than 16 clocks after a no-wait `RDFAST`, PUSHB can lose its write. Use the waiting `RDFAST`, or start PUSHB at least 16 clocks after it (see [RDFAST](#rdfast)).
 
 

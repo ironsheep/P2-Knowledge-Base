@@ -13,7 +13,7 @@ The P2 provides four clock source options, each suited to different application 
 
 **RCFAST** is the internal fast RC oscillator, running at 20 MHz or higher (nominally ~24 MHz, characterized 20-30 MHz across process, voltage, and temperature). This is the default clock source at power-on and reset. RCFAST requires no external components and provides immediate operation, though its frequency varies with temperature and process. Use RCFAST for applications where precise timing is not critical or as a bootstrap clock while configuring a more accurate source.
 
-**RCSLOW** is the internal slow RC oscillator, running at approximately 20 kHz. This ultra-low-power clock serves sleep modes and real-time clock applications. RCSLOW frequency varies significantly with temperature (±50%), making it unsuitable for precision timing but usable where power draw is the constraint.
+**RCSLOW** is the internal slow RC oscillator, running at approximately 20 kHz. This clock is intended for low-power operation. Its frequency lies anywhere from 12 kHz to 30 kHz, making it unsuitable for precision timing but usable where power draw is the constraint.
 
 **Crystal oscillator** mode connects an external crystal (typically 10-20 MHz) between the XI and XO pins. The P2 includes internal feedback resistors and programmable loading capacitors, simplifying crystal circuit design. Crystal sources hold a far tighter frequency tolerance than either RC oscillator.
 
@@ -36,6 +36,7 @@ The VCO operates optimally between 100-200 MHz for stability. For overclocking, 
 ### 4.1.3 The HUBSET Instruction
 
 **Note for Spin2 Programs:** Spin2 programs typically configure the clock using CON constants (`_clkfreq`, `_xtlfreq`, `_xinfreq`). The compiler automatically generates the appropriate HUBSET calls at program initialization. Direct HUBSET use is primarily for:
+
 - Pure PASM2 programs without Spin2
 - Dynamic clock changes at runtime
 - Advanced clock configurations not supported by CON constants
@@ -70,19 +71,19 @@ Switching clock sources requires a careful sequence to ensure glitch-free transi
 ```pasm2
         ' Enable xtal (CC=%10), stay on RCFAST (SS=%00)
         hubset  ##%0000_0000_0000_0000_0000_0000_0000_1000
-        waitx   ##20_000_000/100                            ' Wait ~10ms
+        waitx   ##20_000_000/100                            ' At least 5ms
         ' Switch source to crystal (SS=%10=XI)
         hubset  ##%0000_0000_0000_0000_0000_0000_0000_1010
 ```
 
-The P2 has no runtime clock-failure monitor and no automatic fallback. RCFAST is only the power-on/reset default source, not a runtime failsafe. An unsafe clock switch can produce a glitch that hangs the P2 until a reset occurs, so when switching away from the PLL always switch to an internal RC oscillator (%SS = %00 or %01) first, then to the new source.
+The P2 has no runtime clock-failure monitor and no automatic fallback. RCFAST is only the power-on/reset default source, not a runtime failsafe. An unsafe clock switch can produce a glitch that hangs the P2 until a reset occurs, so when switching away from the PLL, first HUBSET the current mode word with only %SS cleared to %00 (RCFAST), keeping %PPPP, %CC, E and the dividers, then give the new setting.
 
 ### 4.1.5 Power Considerations
 
 Clock frequency directly affects power consumption. Lower frequencies reduce power but also reduce performance. For battery-powered applications, consider:
 
-- Use RCSLOW during sleep periods when only basic timekeeping is needed
-- Disable the PLL when not required—it consumes power even when not selected
+- Use RCSLOW during periods that need little processing
+- Disable the PLL when not required
 - Run at the lowest frequency that meets timing requirements
 - Stop unused cogs to eliminate their clock-related power consumption
 
@@ -129,7 +130,7 @@ The instruction encoding table in the P2 documentation provides precise cycle co
 | 2 | Always 2 cycles |
 | 2+ | Minimum 2 cycles, may be more |
 | 2 or 4 | 2 if not taken, 4 if taken |
-| 4 (cog) / 13-20 (hub-exec) | Taken branch: Cog mode / hub-execution mode |
+| 4 / 13-20 | Taken branch: cog or LUT target / hub target |
 | 4...11 | Variable range (bounded) |
 
 A simple "2" means the instruction always takes exactly 2 cycles regardless of operands or conditions. This applies to most arithmetic, logical, and data movement instructions.
@@ -138,7 +139,7 @@ The "2+" notation indicates a base time of 2 cycles plus additional variable tim
 
 Branch instructions show "2 or 4" to reflect their dual timing behavior. When the branch condition is false, the processor continues to the next instruction in 2 cycles. When the condition is true, the processor loads a new program counter and takes 4 cycles total.
 
-The slash notation—shown here as "4 (cog) / 13-20 (hub-exec)"—separates cog-execution timing (left) from hub-execution timing (right) for instructions whose timing genuinely differs between the two modes. This is **not** a per-instruction fetch penalty. In hub-execution mode the prefetch FIFO streams sequential instructions ahead of execution, so straight-line code runs at the same 2 cycles per instruction as cog mode (see §4.8). The two modes diverge at **taken branches**: hub execution must refill the FIFO from the new address, costing a minimum of 13 clocks (13-20 including the refill's hub-window wait) versus 4 clocks in cog mode. Hub data-access instructions (RDLONG and friends) likewise carry a two-mode entry because the access pipeline is longer in hub-execution mode. CALLA/CALLB and RETA/RETB are other instructions documented with a `cog / hub-exec` pair.
+The slash notation—shown here as "4 / 13-20"—separates two figures for instructions whose timing genuinely differs between cog and hub. This is **not** a per-instruction fetch penalty. In hub-execution mode the prefetch FIFO streams sequential instructions ahead of execution, so straight-line code runs at the same 2 cycles per instruction as cog mode (see §4.8). The figures diverge at **taken branches**, where the target decides: a branch to a hub address must fill the FIFO from that address, costing a minimum of 13 clocks (13-20 including the hub-window wait), versus 4 clocks to a cog or LUT target. Hub data-access instructions (RDLONG and friends) likewise carry a two-mode entry because the access pipeline is longer in hub-execution mode. CALLA/CALLB and RETA/RETB are other instructions documented with a `cog / hub-exec` pair.
 
 Variable range notation like "4...11" indicates that execution time varies within fixed bounds depending on the processor state when the instruction runs. LOCKNEW, for example, is listed as "4...11" clocks: the hub's shared locks are a hub resource, so allocating one is serviced by the hub and the exact cycle count depends on where the cog sits in the hub rotation at that moment. (By contrast REP, despite governing a repeated block, is itself a fixed 2-cycle instruction—it only loads the hardware repeat counter; the variable time is spent in the repeated instructions, not in REP.)
 
@@ -152,7 +153,7 @@ Variable range notation like "4...11" indicates that execution time varies withi
 ```
 
 ::: {.figurecaption #fig:egg-beater}
-Figure 4.1: Hub Access Rotation ("Egg Beater")
+Hub Access Rotation ("Egg Beater")
 :::
 
 Hub memory access uses the round-robin "egg beater" arbitration introduced in §1.4.2: each cog gets one hub-access window per eight-cycle rotation, and the pattern runs continuously and never changes. What matters for timing is the consequence—when a cog executes a hub instruction (RDLONG, WRLONG, RDWORD, WRWORD, RDBYTE, or WRBYTE), it waits until its cog's window arrives, so the access cost depends on the program's phase relative to the rotation.
@@ -165,7 +166,7 @@ When a cog executes a hub instruction, the actual wait time depends on timing re
 
 **Best case:** The instruction executes just as the cog's hub window arrives, with zero slot-wait. A standalone RDLONG in cog mode then completes in 9 clocks total. The 0-cycle figure is only the slot-wait *component*; the 9-clock floor reflects the hub-access pipeline (FIFO arbitration plus read latency), which a simple "2 base + 1 access" model omits.
 
-**Worst case:** The instruction executes just after the cog's hub window has passed. The instruction must wait for the rotation to complete—seven more cogs take their turns before this cog's window comes around again. This adds 7 cycles of slot-wait, for 16 clocks total (a standalone RDLONG in cog mode). In hub-execution mode the same access ranges 9...26 clocks.
+**Worst case:** The instruction executes just after the cog's hub window has passed. The instruction must wait for the rotation to complete—seven more cogs take their turns before this cog's window comes around again. This adds 7 cycles of slot-wait, for 16 clocks total (a standalone RDLONG in cog mode, with the FIFO idle). In hub-execution mode the same access ranges 9...26 clocks.
 
 **Average case:** On average, an instruction that executes at a random time relative to the hub rotation waits 3.5 cycles of slot-wait for its hub window, landing mid-range in the 9...16 span. This average assumes no deliberate scheduling to align with windows.
 
@@ -194,7 +195,7 @@ The P2 includes a hardware FIFO (First In, First Out) buffer that provides the h
 
 **FIFO Architecture:**
 
-Each cog has access to a shared FIFO buffer that can operate in either read mode or write mode (not both simultaneously). The FIFO contains (cogs+11) stages—with all 8 cogs active, this provides 19 stages of buffering. When in read mode, the FIFO loads continuously whenever fewer than (cogs+7) stages are filled, after which up to 5 more longs may stream in, potentially filling all stages. The FIFO refills before it can empty under continuous reading.
+Each cog has its own FIFO, which operates in either read mode or write mode (not both simultaneously) and serves only one of hub execution, the streamer or software at a time. The FIFO contains (cogs+11) stages—with all 8 cogs active, this provides 19 stages of buffering. When in read mode, the FIFO loads continuously whenever fewer than (cogs+7) stages are filled, after which up to 5 more longs may stream in, potentially filling all stages. The FIFO refills before it can empty under continuous reading.
 
 **Setting Up the Read FIFO:**
 
@@ -220,6 +221,8 @@ RDFAST and WRFAST each have two modes controlled by bit 31 of the D operand:
 | 1 | No-wait mode—takes only 2 clocks. Code must allow sufficient time before accessing FIFO data: allow at least 15 clocks before the first FIFO read; an earlier read returns zero. |
 
 The no-wait mode is useful when the FIFO must be reconfigured quickly and enough cycles can be guaranteed to pass before the first FIFO access.
+
+[Rev C]{.silicon-note topic="No-wait RDFAST and the next hub instruction"} After a no-wait RDFAST, start no hub instruction for 16 clocks, or use the waiting form. A hub instruction started sooner can return stale data, lose a write or overwrite cog registers, and nothing flags it. `WAITX #12` directly after the RDFAST is sufficient (see [RDFAST](#rdfast)).
 
 **Setting Up the Write FIFO:**
 
@@ -279,7 +282,7 @@ The FIFO generates events that programs can monitor for buffer management:
 
 - **EVENT_FBW** (FIFO Block Wrap) signals when the FIFO wraps around in circular buffer mode. Programs use this event to know when to refill the next section of a circular buffer or to synchronize with buffer boundaries.
 
-Programs can wait for this event using WAITSE or poll it using POLLSE after configuring a selectable event source. This enables efficient ping-pong buffering where one cog fills buffers while another consumes them.
+Programs wait for this event with WAITFBW or poll it with POLLFBW; JFBW and JNFBW branch on it. This enables efficient ping-pong buffering where one cog fills buffers while another consumes them.
 
 **Hub Execution Restriction:**
 
@@ -288,13 +291,14 @@ The FIFO cannot be used while the cog is executing from hub RAM. During hub exec
 - RDFAST / WRFAST / FBLOCK
 - RFBYTE / RFWORD / RFLONG / RFVAR / RFVARS
 - WFBYTE / WFWORD / WFLONG
+- GETPTR
 - XINIT / XZERO / XCONT (when streamer mode engages the FIFO)
 
 FIFO operations require execution from cog or LUT RAM.
 
 **FIFO and the streamer:**
 
-The streamer subsystem (described in Chapter 5) uses the FIFO for high-bandwidth data transfer to and from I/O pins. When the streamer is active, it shares the FIFO with FIFO access instructions. RDFAST/WRFAST configure the FIFO source or destination in hub memory; the streamer then moves data between the FIFO and pins at the system clock rate, without per-sample cog intervention.
+The streamer subsystem (described in Chapter 5) uses the FIFO for high-bandwidth data transfer to and from I/O pins. While a streamer mode that uses the FIFO is active, the FIFO is not available to the RFxxxx and WFxxxx instructions. RDFAST/WRFAST configure the FIFO source or destination in hub memory; the streamer then moves data between the FIFO and pins at the system clock rate, without per-sample cog intervention.
 
 **Performance Considerations:**
 
@@ -313,7 +317,7 @@ Determinism provides several critical benefits for embedded systems programming:
 
 **Predictable performance:** When a routine takes 1,000 cycles during testing, it takes 1,000 cycles in production. Performance measurements made during development remain accurate in the deployed system.
 
-**Reliable timing:** Real-time systems can meet hard timing deadlines because worst-case execution time equals actual execution time. Worst-case execution time equals actual execution time for any path whose hub-access phase is fixed; where a path contains an unaligned hub access, the 0...7 cycle slot-wait bounds the variation, and the worst case is the measured time plus that wait per access (§4.4.2).
+**Reliable timing:** Real-time systems can meet hard timing deadlines because worst-case execution time equals actual execution time for any path whose hub-access phase is fixed; where a path contains an unaligned hub access, the 0...7 cycle slot-wait bounds the variation, and the worst case is the measured time plus that wait per access (§4.4.2).
 
 **Reproducible behavior:** Timing-related bugs are reproducible because timing is consistent. A race condition that appears during development will appear in the same way in production, making debugging practical.
 
@@ -329,14 +333,14 @@ While the P2 provides deterministic timing, four sources of variation exist. The
 |--------|-----------|------------|
 | Hub access wait | 0-7 cycles | Loop alignment, careful scheduling |
 | Branches | 2 vs 4 cycles | Conditional execution instead |
-| CORDIC wait | Up to 55 clocks | Interleave other work |
+| CORDIC wait | 2 to 58 clocks | Interleave other work |
 | WAITX | Variable | Intentional delays |
 
-**Hub access wait** varies from 0 to 7 cycles depending on when a hub instruction executes relative to the hub rotation. This variation is deterministic—if a program executes a hub instruction at the same point in the rotation cycle, the wait time is identical. Programs can eliminate this variation by scheduling hub access to occur at aligned points in loops, ensuring the loop body is a multiple of 8 cycles so hub access always occurs at the same phase of the rotation.
+**Hub access wait** varies from 0 to 7 cycles depending on when a hub instruction executes relative to the hub rotation. This variation is deterministic—if a program executes a hub instruction at the same point in the rotation cycle, the wait time is identical. Programs can eliminate this variation by scheduling hub access at the same phase of the rotation on every pass. A loop that repeatedly accesses one long does so when a pass is a multiple of 8 clocks; a loop that steps to the next long on each pass does so when a pass is a multiple of 8 clocks plus 1 (§4.6.1).
 
 **Branch timing** varies because taken branches require 4 cycles while not-taken branches require only 2 cycles. This variation is completely predictable—the same branch decision always takes the same time. Programs can eliminate this variation by using conditional execution instead of branches, trading the variable 2-or-4-cycle branch for a fixed 2-cycle conditional instruction.
 
-**CORDIC wait** varies because different CORDIC operations take different amounts of time to compute. Multiplication, division, square root, and trigonometric functions each have specific completion times. The variation is deterministic—the same operation always takes the same time. Programs hide CORDIC latency by issuing the operation early and performing other work during the computation period.
+**CORDIC wait** depends on how early GETQX or GETQY executes. Every CORDIC operation takes the same 55 clocks from command to result, and GETQX or GETQY waits for whatever part of that time remains. Programs hide CORDIC latency by issuing the operation early and performing other work during the computation period.
 
 **WAITX** provides intentional variable delay. This is the only case where variation is desired rather than avoided—WAITX exists specifically to introduce precise, controlled timing delays for applications like bit-banging protocols or pulse generation.
 
@@ -347,7 +351,7 @@ Conditional execution (§3.3) doubles as a timing tool: replacing a branch with 
 The branching approach introduces timing variation:
 
 ```pasm2
-' With branch (2 or 4 cycles):
+' With branch (4 or 6 cycles):
         cmp     a, b            wz
         if_z    jmp     #equal_case
         ' Not-equal path continues here
@@ -358,7 +362,7 @@ When `a` equals `b`, this code takes 2 (CMP) + 4 (JMP taken) = 6 cycles. When `a
 The conditional execution approach provides constant timing:
 
 ```pasm2
-' Without branch (2 cycles always):
+' Without branch (6 cycles always):
         cmp     a, b            wz
         if_z    mov     result, #1
         if_nz   mov     result, #0
@@ -378,10 +382,10 @@ Conditional execution works for simple cases where both branches are short. For 
 WAITX provides precise, cycle-accurate delays by pausing execution for a specified number of clock cycles:
 
 ```pasm2
-        waitx   ##100  ' Pause 100 clocks (102 total with WAITX's own 2)
+        waitx   #100   ' Pause 100 clocks (102 total with WAITX's own 2)
 ```
 
-The instruction accepts a value D specifying the delay duration. WAITX consumes 2 + D clocks—the D-clock pause plus the instruction's own 2-clock cost—so `waitx ##100` occupies 102 clocks, not 100. For an exact N-clock delay, load N − 2 (for example, `waitx ##98` for 100 clocks). This precision makes WAITX suited to timing-critical operations such as bit-banging communication protocols, generating precise pulse widths, or synchronizing with external events.
+The instruction accepts a value D specifying the delay duration. WAITX consumes 2 + D clocks—the D-clock pause plus the instruction's own 2-clock cost—so `waitx #100` occupies 102 clocks, not 100. For an exact N-clock delay, load N − 2 (for example, `waitx #98` for 100 clocks). A delay above 511 needs `##`, whose AUGD adds 2 more clocks. This precision makes WAITX suited to timing-critical operations such as bit-banging communication protocols, generating precise pulse widths, or synchronizing with external events.
 
 WAITX delays are relative to when the instruction executes. If a program needs to generate a pulse every 1,000 cycles, using WAITX alone accumulates timing drift because the WAITX instruction itself consumes time, and the instructions between WAITX calls add additional cycles. For precise periodic timing without drift, the counter-based wait instructions provide better alternatives.
 
@@ -417,13 +421,13 @@ WAITCT1/2/3 block until the deadline is reached. When a cog must keep working in
 
 ### 4.5.3 Pin-Based Synchronization
 
-Several instructions synchronize with pin state changes, enabling precise timing relative to external events:
+Several instructions synchronize with pin states and other events, enabling precise timing relative to external events:
 
-**WAITATN** waits for the ATN (attention) event, which another cog raises with COGATN. This is a cog-to-cog signalling mechanism, not a pin function—it lets one cog block until another cog strobes its attention. Pin-edge and pin-level waits use the selectable events (WAITSE1-4, below) or WAITPAT.
+**WAITATN** waits for the ATN (attention) event, set when any cog, this one included, requests this cog's attention with COGATN. This is a cog-to-cog signalling mechanism, not a pin function—it lets one cog block until another cog strobes its attention. Pin-edge and pin-level waits use the selectable events (WAITSE1-4, below) or WAITPAT.
 
-**WAITSE1, WAITSE2, WAITSE3, WAITSE4** wait for selectable events SE1-SE4. Each is configured via the corresponding SETSE1-SETSE4 instruction to fire on a chosen source—a pin edge or level, a LUT-address access, or a hub-lock event. A selected event can also be polled (POLLSE1-4), branched on (JSE1-4/JNSE1-4), or used as an interrupt source. (streamer-driven activity such as a FIFO block-wrap is observed by routing it through one of these selectable event sources, not by a streamer-specific wait.)
+**WAITSE1, WAITSE2, WAITSE3, WAITSE4** wait for selectable events SE1-SE4. Each is configured via the corresponding SETSE1-SETSE4 instruction to fire on a chosen source—a pin edge or level, a LUT-address access, or a hub-lock event. A selected event can also be polled (POLLSE1-4), branched on (JSE1-4/JNSE1-4), or used as an interrupt source. The FIFO block wrap and the streamer events are not selectable sources; they have their own instructions: WAITFBW, WAITXMT, WAITXFI, WAITXRO and WAITXRL, with matching POLL forms.
 
-**WAITPAT** waits for a pin pattern match. Programs configure a pattern and mask, then WAITPAT suspends execution until the pin states match the specified pattern. This enables synchronization with parallel interfaces or detection of specific pin combinations.
+**WAITPAT** waits for the pin pattern event. SETPAT sets the mask, the pattern and whether a match or a mismatch is wanted; WAITPAT then suspends execution until the event occurs. The event is set when the condition *becomes* true. A condition already true when SETPAT executes does not set it, so a program reads INA or INB for the present state. WAITPAT serves synchronization with parallel interfaces and detection of specific pin combinations.
 
 **POLLATN, POLLCT1, POLLCT2, POLLCT3** provide polling-based alternatives to waiting. Instead of blocking until a condition occurs, these instructions check whether an event has occurred and set flags accordingly. This allows code to perform useful work while watching for events, rather than waiting idly.
 
@@ -443,7 +447,7 @@ loop
         djnz    count, #loop            ' 4 cycles (taken)
 ```
 
-This loop body must account for hub access timing variation. If the loop starts aligned with the cog's hub window, RDLONG incurs 0 slot-wait (9 cycles) and the loop takes 9 + 2 + 4 = 15 cycles. If the loop starts just after the hub window, RDLONG incurs 7 cycles of slot-wait (16 cycles) and the loop takes 16 + 2 + 4 = 22 cycles.
+The first RDLONG takes 9...16 clocks depending on the loop's phase relative to the hub rotation, so the first pass takes 9 + 2 + 4 = 15 to 16 + 2 + 4 = 22 clocks. With a long-aligned `ptr`, each later pass takes 17 clocks, for the reason given below.
 
 For truly cycle-exact timing, loops must either eliminate hub access or align hub access with the hub rotation. One approach uses cog RAM for all data, avoiding hub access entirely:
 
@@ -454,19 +458,18 @@ loop
         ' Exactly 6 cycles per iteration
 ```
 
-Another approach aligns the loop body to an 8-cycle boundary and ensures hub access occurs at the same phase each iteration:
+A loop that does use hub RAM settles to a fixed period when its work between hub accesses is fixed:
 
 ```pasm2
 loop
-        rdlong  data, ptr               ' 9...16; settles to 14 once aligned
+        rdlong  data, ptr               ' 9...16 first pass, then 9
         add     result, data            ' 2 cycles
         add     ptr, #4                 ' 2 cycles
         djnz    count, #loop            ' 4 cycles (taken)
-        nop                             ' 2 cycles - padding
-        ' Loop body = 24 cycles (3× hub period)
+        ' Every pass after the first = 17 clocks
 ```
 
-Once the loop stabilizes—after its first iteration—RDLONG sees a constant 5 cycles of slot-wait every pass, because the 24-cycle loop body is a whole multiple of the 8-cycle hub period and so re-presents RDLONG to the rotation at the same phase each time. Every iteration after the first then takes exactly 24 cycles. (Determinism here does not actually depend on the padding NOP: a loop containing a single hub access always self-aligns to the next multiple of the hub period after one iteration—the NOP only shifts the constant slot-wait, in this case from 7 cycles down to 5.)
+A RDLONG completes at a point in the rotation set by the long it reads. Here each pass reads the following long, which lies in the next hub RAM slice, and 8 clocks of other instructions separate the reads. That slice is available just as the next RDLONG starts, so every pass after the first takes 9 + 8 = 17 clocks. With 1 to 8 clocks of other instructions the period is 17 clocks, and with 9 to 16 it is 25. These figures apply to cog execution with the FIFO idle and a long-aligned `ptr`.
 
 ### 4.6.2 Hiding Hub Access Latency
 
@@ -495,15 +498,15 @@ For maximum efficiency, interleave multiple CORDIC operations with other work:
         qmul    a1, b1                  ' Start first multiply
         ' ... some work ...
         qmul    a2, b2                  ' Start second multiply
-        ' ... more work ...
-        getqx   result1                 ' Get first result
+        ' ... under 50 clocks of work ...
+        getqx   result1                 ' Before the second result arrives
         ' ... more work ...
         getqx   result2                 ' Get second result
 ```
 
-GETQX returns in 2 clocks if the CORDIC result is already available (or the CORDIC is empty); otherwise it automatically stalls the cog until the result is ready—it never returns a partial result (worst case approaching the 55-clock latency). To test readiness without stalling, poll the CORDIC-empty (QMT) event rather than calling GETQX blindly. If GETQX executes later than the result, the result remains available—CORDIC results persist until the next CORDIC operation starts.
+GETQX takes 2 clocks if the result has already arrived, or if no operation is in progress; otherwise it waits for the result, 2 to 58 clocks. No instruction tests whether a result is ready.
 
-Multiple CORDIC operations can be in flight simultaneously, with results retrieved in order. Starting a new CORDIC operation does not invalidate results from previous operations until their results have been read.
+Results are not queued: each of the X and Y results holds the latest to arrive, and one not read before the next arrives is overwritten. In the example, `result1` is therefore read before the second result arrives, 55 clocks after the second QMUL. Deeper overlap is covered in §5.1.4, and protection from interrupts in §5.1.8.
 
 ### 4.6.4 Deterministic I/O
 
@@ -522,18 +525,18 @@ A WS2812 LED protocol example demonstrates the precision required:
 send_bit
         testb   data, #31       wc      ' Get high bit (bit 31) into C flag
         drvh    pin                     ' Start pulse (high)
-        if_c    waitx   ##160-K_HI      ' 1-bit: 160-cycle high phase
-        if_nc   waitx   ##80-K_HI       ' 0-bit: 80-cycle high phase
+        if_c    waitx   #160-K_HI       ' 1-bit: 160-cycle high phase
+        if_nc   waitx   #80-K_HI        ' 0-bit: 80-cycle high phase
         drvl    pin                     ' End pulse (low)
-        if_c    waitx   ##90-K_LO       ' 1-bit: 90-cycle low phase
-        if_nc   waitx   ##170-K_LO      ' 0-bit: 170-cycle low phase
+        if_c    waitx   #90-K_LO        ' 1-bit: 90-cycle low phase
+        if_nc   waitx   #170-K_LO       ' 0-bit: 170-cycle low phase
         rol     data, #1                ' Shift to next bit
         djnz    count, #send_bit
 ```
 
 This code generates the pulse widths using WAITX for the delays and conditional execution to avoid branch timing variation. The DRVH and DRVL instructions change pin states, and because every path through the loop issues the same instructions, the phase lengths do not vary from bit to bit.
 
-The `K_HI` and `K_LO` terms are what makes the phases come out at their stated lengths. A WAITX occupies 2 + D clocks, not D (§4.5.1), a conditionally cancelled instruction still costs its 2 clocks, and the DRVH, DRVL, ROL and DJNZ that bracket the waits cost their own. Each phase therefore runs longer than its WAITX value by a fixed amount, and that amount is what the constant subtracts. Count the instructions on each phase's path for the loop as written, and confirm the resulting widths against the device's timing window before relying on them.
+The `K_HI` and `K_LO` terms are what makes the phases come out at their stated lengths. A WAITX occupies 2 + D clocks, not D (§4.5.1), a conditionally cancelled instruction still costs its 2 clocks, and the TESTB, DRVH, DRVL, ROL and DJNZ that bracket the waits cost their own. Each phase therefore runs longer than its WAITX value by a fixed amount, and that amount is what the constant subtracts. Count the instructions on each phase's path for the loop as written, and confirm the resulting widths against the device's timing window before relying on them.
 
 Deterministic timing removes the jitter that caches and interrupts introduce: each phase is the WAITX value plus the fixed cost of the instructions bracketing it, and that cost is identical on every iteration.
 
@@ -571,7 +574,7 @@ Subtraction using unsigned arithmetic naturally handles wrap-around. When end_ti
         sub     end_time, start_time      ' Result: $20 (32 cycles)
 ```
 
-Unsigned subtraction returns the correct elapsed count for any interval shorter than 2³² cycles. Beyond that the difference is ambiguous, so longer measurements must count wrap-around events explicitly or read the upper 32 bits with `GETCT WC`.
+Unsigned subtraction returns the correct elapsed count for any interval shorter than 2³² cycles. Beyond that the difference is ambiguous, so longer measurements must count wrap-around events explicitly or read the 64-bit count with `GETCT WC` followed directly by `GETCT` (see [GETCT](#getct), including its condition on idle cog groups).
 
 ### 4.7.3 Profiling Techniques
 
@@ -616,7 +619,7 @@ Profiling can reveal unexpected timing variations. If a loop shows inconsistent 
 
 ### 4.8.1 Cog Execution Mode
 
-Cog mode (§1.6.1) executes from the cog's local RAM, so instruction fetch never contends for the hub. Most instructions complete in exactly 2 clock cycles with no arbitration, cache, or bus delays—the fastest and most predictable timing the P2 offers, which is why timing-critical code runs here. The trade-off is size: only 512 longs for code and data combined, so larger programs must use hub execution mode or manage code overlays.
+Cog mode (§1.6.1) executes from the cog's local RAM, so instruction fetch never contends for the hub. Most instructions complete in exactly 2 clock cycles with no arbitration, cache, or bus delays—the fastest and most predictable timing the P2 offers, which is why timing-critical code runs here. The trade-off is size: only 512 longs for code and data combined, so larger programs use LUT execution, hub execution mode or code overlays.
 
 ### 4.8.2 Hub Execution Mode
 
@@ -624,11 +627,11 @@ Hub mode (§1.6.2) executes from hub RAM, lifting the 512-long cog limit at the 
 
 Despite that penalty, hub mode remains the right choice in several cases:
 
-**Large programs:** When code exceeds 512 longs, hub mode is the only option short of implementing code overlays.
+**Large programs:** When code exceeds cog RAM, LUT execution ($200-$3FF) adds 512 longs at cog-execution speed. Beyond that, hub mode is the alternative to code overlays.
 
 **Non-critical code:** Initialization routines, background tasks, and other code without tight timing requirements run acceptably in hub mode.
 
-**Mixed execution:** Programs can start in hub mode and copy time-critical sections to cog RAM for execution at full speed. COGINIT can switch a running cog between hub and cog mode dynamically.
+**Mixed execution:** Programs can start in hub mode and copy time-critical sections to cog RAM for execution at full speed. A branch moves a running cog between the two modes; COGINIT instead restarts the cog with a new program.
 
 ### 4.8.3 Timing Comparison
 

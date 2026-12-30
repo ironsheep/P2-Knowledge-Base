@@ -26,11 +26,11 @@ Bits 15-0:  Transfer count (NCO rollovers); NCO rate is set by SETXFRQ
 
 The values shown below are the base constants that get combined with control flags using OR operations.
 
-Two fields inside that control range apply to every mode and appear in none of the constants:
+Two fields inside that control range are common to most modes and appear in none of the constants. The DDS/Goertzel modes and the three ADC modes without pin data are the exceptions: in the DDS/Goertzel modes `D[22:19]` selects the input block and `D[23]` selects SINC2, already set in the constant, so `X_PINS_ON` and `X_WRITE_ON` must not be ORed in; the ADC modes without pin data have no pin field, so `D[22:20]` stays 000.
 
 - **`D[22:20]` selects the pin group**, in 8-pin increments, for transfers of up to 32 pins; the selection wraps around. Every constant in this appendix leaves those bits zero, so every example below works on the group starting at pin 0. Streaming anywhere else means OR-ing the pin base in as `base << 17`.
 
-  **The base must be aligned to the mode's pin width.** The base and the group select are one six-bit field, `D[22:17]`, and its low bits `D[19:17]` overlap the mode template in `D[19:16]`. A base must therefore be a multiple of the mode's width: 8 for the 8-pin and wider modes, 4 for the 4-pin modes, 2 for the 2-pin modes. A misaligned base neither errors nor rounds. Composed with `+` it carries into the mode field and selects a different mode at a different group; composed with `|` it sets a bit the template already sets and simply vanishes, leaving the transfer on the wrong pins. This is measured behavior on P2 silicon, and it is why `|` is the safer operator without being a safe one — alignment is the rule, and the operator is secondary.
+  **The base must be aligned to the mode's pin width.** The base and the group select are one six-bit field, `D[22:17]`, and its low bits `D[19:17]` overlap the mode template in `D[19:16]`. A base must therefore be a multiple of the mode's width: 8 for the 8-pin and wider modes, 4 for the 4-pin modes, 2 for the 2-pin modes. A misaligned base neither errors nor rounds. Composed with `+` it carries into the mode field and selects a different mode at a different group; composed with `|`, a base bit either falls on a bit the template already sets and vanishes, leaving the transfer on the wrong pins, or sets a bit the template leaves clear and selects a different mode. This is measured behavior on P2 silicon, and it is why `|` is the safer operator without being a safe one — alignment is the rule, and the operator is secondary.
 - **`D[23]` is the pin-output or hub-write enable**, depending on the mode's direction. `X_PINS_ON` and `X_WRITE_ON` are its two names — see "Pin Output and Hub Write Control" below.
 
 
@@ -260,11 +260,11 @@ The DAC selection constants control which of the four DAC channels (3, 2, 1, 0) 
 | X_DACS_X_X_1_0 | %0000_1100_0000_0000 << 16 | X1,X0 on DAC channels 1 and 0: ch1 X1, ch0 X0 |
 | X_DACS_1_0_X_X | %0000_1101_0000_0000 << 16 | X1,X0 on DAC channels 3 and 2: ch3 X1, ch2 X0 |
 | X_DACS_1N1_0N0 | %0000_1110_0000_0000 << 16 | X1,X0 differential pairs on all four channels: ch3 !X1, ch2 X1, ch1 !X0, ch0 X0 |
-| X_DACS_3_2_1_0 | %0000_1111_0000_0000 << 16 | X3,X2,X1,X0 — one streamer word per channel (standard 4-channel) |
+| X_DACS_3_2_1_0 | %0000_1111_0000_0000 << 16 | X3,X2,X1,X0: one streamer word per channel (standard 4-channel) |
 
 ### Pin Output and Hub Write Control
 
-`X_PINS_ON` and `X_WRITE_ON` are **the same bit** — D[23] — under two names, and their values below are identical for that reason. Which one it is depends on the direction of the mode it is combined with: in an output mode (hub to pins/DACs) D[23] enables the streamer's pin output; in a capture mode (pins/ADCs to hub) it enables the hub write. Use the name that matches the mode. OR-ing both sets one bit, not two.
+`X_PINS_ON` and `X_WRITE_ON` are **the same bit** — D[23] — under two names, and their values below are identical for that reason. Which one it is depends on the direction of the mode it is combined with: in an output mode (hub to pins/DACs) D[23] enables the streamer's pin output; in a capture mode (pins/ADCs to hub) it enables the hub write. Use the name that matches the mode. OR-ing both sets one bit, not two. In the DDS/Goertzel modes D[23] selects SINC2 instead, so neither constant is combined with them.
 
 | Constant | Value | Description |
 |----------|-------|-------------|
@@ -282,7 +282,9 @@ The DAC selection constants control which of the four DAC channels (3, 2, 1, 0) 
 | Constant | Value | Description |
 |----------|-------|-------------|
 | X_ALT_OFF | (default - no bits set) | Normal bit order |
-| X_ALT_ON | %0000_0000_0000_0001 << 16 | Alternate bit order for 1/2/4 bit modes |
+| X_ALT_ON | %0000_0000_0000_0001 << 16 | Data within each byte taken top-first |
+
+`X_ALT_ON` sets `D[16]` and belongs only with the 1-, 2- and 4-pin modes (immediate, RDFAST and capture) and with `X_RFLONG_32X1_LUT`, `X_RFLONG_16X2_LUT` and `X_RFLONG_8X4_LUT`; join it with `|`. It is not used with any other mode. Where the mode already has `D[16]` set it changes nothing; in the `X_IMM_*_LUT` modes it moves the LUT base; in the remaining modes it selects a different mode (`X_RFBYTE_8P_1DAC8 | X_ALT_ON` is `X_RFWORD_16P_4DAC4`).
 
 
 
@@ -290,7 +292,7 @@ The DAC selection constants control which of the four DAC channels (3, 2, 1, 0) 
 
 A working streamer command carries three things the mode constant does not, and each has its own home:
 
-- **The data rate** belongs to `SETXFRQ` — a per-clock NCO increment, not a frequency in hertz, where the cog-start default `$8000_0000` produces one streamer event every two clocks. (A `SETQ` immediately before the streamer instruction sets it too.) `XINIT`'s second operand is **not** the rate.
+- **The data rate** belongs to `SETXFRQ` — a per-clock NCO increment, not a frequency in hertz, where the cog-start default `$8000_0000` produces one streamer event every clock. (A `SETQ` immediately before the streamer instruction sets it too.) `XINIT`'s second operand is **not** the rate.
 - **The duration** belongs to `D[15:0]`, the number of NCO rollovers the command runs for. The constants below occupy only `D[31:16]`, so a mode ORed with nothing else leaves the count at zero — and a count of zero stops the streamer immediately. OR the count in. The other end of the range is reserved: a count of `$FFFF` runs the command perpetually, without decrementing, until XSTOP or a buffered command replaces it. The largest terminating count is therefore `$FFFE`.
 - **The pins** must be able to drive. `X_PINS_ON` enables the streamer's contribution to a pin's output *state*; `DIRH` is still what enables the pin's output.
 
@@ -323,7 +325,7 @@ The mode constant routes streamer data to a DAC channel; it does not put that ch
 
         setxfrq ##NCO_RATE             ' Sample rate lives here
         rdfast  #0, audio_buffer
-        mov     mode, ##X_RFBYTE_1P_1DAC1 | X_DACS_X_X_X_0
+        mov     mode, ##X_RFBYTE_8P_1DAC8 | X_DACS_X_X_X_0
         or      mode, ##SAMPLE_COUNT   ' D[15:0]: rollovers to run for
         xinit   mode, #0               ' S unused by this mode
 
@@ -339,7 +341,8 @@ These modes read the four 8-bit SCOPE channels, so the SCOPE pipe must be pointe
 ```pasm2
 ' Capture SCOPE channel 0 to hub RAM.
 ' ADC_PIN = 16, so its four-pin block is block 4 (pins 16-19).
-        wrpin   ##P_ADC_1X, #ADC_PIN   ' Pin samples in ADC mode
+        wrpin   ##P_ADC_SCOPE | P_ADC_1X, #ADC_PIN  ' ADC scope mode
+        wxpin   #0, #ADC_PIN           ' 68-tap filter, triggers at 0
         dirh    #ADC_PIN
         setscp  #%101_0000             ' D[6] on, D[5:2] = block 4
         setxfrq ##NCO_RATE             ' Sample rate lives here

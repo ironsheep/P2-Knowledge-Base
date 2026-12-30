@@ -511,7 +511,7 @@ To keep only the upper 16 bits of the signed 32-bit product:
         sar     temp, #16               ' Arithmetic shift to preserve sign
 ```
 
-For this signed multiply-then-shift pattern, SCAS does signed scaled multiply in one instruction: `signed(D[15:0] * S[15:0]) >> 14`, where `$4000` represents 1.0, substituting the result into the next instruction's S operand.
+SCAS does a signed multiply and shift in one instruction, with a shift of 14 instead of 16: `signed(D[15:0] * S[15:0]) >> 14`, where `$4000` represents 1.0, substituting the result into the next instruction's S operand.
 
 MULS differs from MUL only in that it treats the 16-bit operands as signed values rather than unsigned. The choice between them depends on whether the values being multiplied represent signed or unsigned quantities.
 
@@ -720,6 +720,7 @@ MUXQ can update several output pins in one instruction:
         ' Update multiple RGB LED pins
         setq    rgb_mask                ' Mask for RGB pins
         muxq    outa, rgb_data          ' Update all RGB pins together
+        or      dira, rgb_mask          ' Drive them: OUT needs DIR high
 ```
 
 With the mask in Q, MUXQ copies only the masked bits:

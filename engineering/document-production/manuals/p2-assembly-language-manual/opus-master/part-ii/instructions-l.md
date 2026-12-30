@@ -20,7 +20,7 @@ Load Address
 
 - PA, PB, PTRA, or PTRB is the destination pointer register.
 - A is a 20-bit address value.
-- The optional backslash (\) prefix forces absolute addressing (R=0). Without it, relative addressing is used (R=1).
+- The optional backslash (`\`) prefix forces absolute addressing (R=0). Without it, relative addressing is used (R=1), except across the cog/hub boundary (a hub label from cog code, or a cog label from hub code), where the assembler forces the absolute form.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
@@ -34,7 +34,9 @@ Load Address
 
 LOC loads an address into one of the four pointer registers: PA, PB, PTRA, or PTRB. These pointer registers are used by various memory operations and call instructions.
 
-The instruction supports two addressing modes, controlled by the R bit in the encoding. By default, LOC uses relative addressing (R=1), where the address is calculated as PC + A. This allows position-independent code, as the address is computed relative to the current program counter. To force absolute addressing (R=0), prefix the address with a backslash (\), making the address equal to A directly.
+The instruction supports two addressing modes, controlled by the R bit in the encoding. By default, LOC uses relative addressing (R=1), where the address is calculated as PC + A. PC is the address of the next instruction, and A counts longs in cog code and bytes in hub code. This allows position-independent code. To force absolute addressing (R=0), prefix the address with a backslash (`\`), making the address equal to A directly.
+
+Across the cog/hub boundary the assembler forces the absolute form. In a Spin2 object the absolute value of a hub label is not its run-time address, so hub code loads the run-time address of its data with `LOC PA,#data_label` (or PB, PTRA, PTRB), without the backslash.
 
 The WW field in the encoding selects which pointer register to load: 00 for PA, 01 for PB, 10 for PTRA, and 11 for PTRB. The address field A is 20 bits wide, providing access to the full hub memory space.
 
@@ -70,7 +72,7 @@ Allocate New Lock
 
 LOCKNEW requests a lock from the P2's hardware lock pool. The P2 provides 16 hardware locks (numbered 0-15) for inter-cog synchronization and resource protection. LOCKNEW searches the lock pool for an available lock and, if one is found, returns its number in the D register.
 
-If the WC effect is specified, the C flag is set (1) if no lock is available, or cleared (0) if a lock was successfully allocated. This allows the calling code to detect allocation failure and take appropriate action.
+If the WC effect is specified, the C flag is set (1) if no lock is available, or cleared (0) if a lock was successfully allocated. This allows the calling code to detect allocation failure and take appropriate action. When no lock is free, D is written with $F, with or without WC, and $F is also lock 15's number, so only the C flag, written with WC, shows the failure.
 
 Once a lock is allocated with LOCKNEW, it remains assigned until explicitly returned to the pool with LOCKRET. The allocated lock can then be used with LOCKTRY to acquire exclusive access and LOCKREL to release it. This allocation-try-release-return pattern manages locks across multi-cog systems.
 
@@ -97,7 +99,7 @@ Release Lock
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
 |:----:|:------:|:---:|:-:|:-:|:-:|:-:|:-------|:----:|
-| EEEE | 1101011 | C0L | DDDDDDDDD | 000000111 | LOCK status | --- | --- | 2...9, +2 if result |
+| EEEE | 1101011 | C0L | DDDDDDDDD | 000000111 | LOCK status | --- | D (reg + WC only) | 2...9, +2 if result |
 
 
 **Related:** [LOCKTRY](#locktry), [LOCKNEW](#locknew), [LOCKRET](#lockret), [COGID](#cogid)
@@ -106,7 +108,7 @@ Release Lock
 
 LOCKREL releases a lock that was previously acquired with LOCKTRY, making it available for other cogs to acquire. The lock to release is specified by the lower 4 bits of D (D[3:0]), allowing lock numbers 0 through 15.
 
-LOCKREL can also be used to query the current lock status. When the WC effect is specified, C indicates whether the lock is currently taken (1) or not (0). If D is a register (not an immediate), it is also written with the cog ID of the lock's current owner (if the lock is held) or last owner (if it is released). The query is not passive: if the cog executing LOCKREL is also the cog holding the lock, the normal LOCKREL behavior still takes place and the lock is released.
+LOCKREL can also be used to query the current lock status. When the WC effect is specified, C indicates whether the lock is currently taken (1) or not (0). If D is a register (not an immediate), it is also written with the cog ID of the lock's current owner (if the lock is held) or last owner (if it is released). The query is not passive: if the cog executing LOCKREL is also the cog holding the lock, the normal LOCKREL behavior still takes place and the lock is released. The holder's own LOCKREL WC gives C = 0, so C = 0 does not show that this LOCKREL released anything. Because the WC form overwrites a register D with a cog ID, a query is made with a copy of the lock number.
 
 Only the cog holding a lock can release it. LOCKREL executed by a cog that does not hold the lock does not release it and has no effect on lock state, so the instruction is safe to issue on an error path without first checking ownership — but a cog cannot use LOCKREL to recover a lock stranded by another cog. LOCKRET does that: any cog may return an allocated lock to the pool, even one it did not allocate.
 
@@ -179,7 +181,7 @@ If the WC effect is specified, the C flag is set (1) if the lock was successfull
 
 LOCKTRY implements the critical section entry point in the standard lock pattern: try to acquire the lock, and only proceed if successful. The lock must be released with LOCKREL when the critical section completes. LOCKTRY/LOCKREL bound the critical section so only the holding cog accesses the shared resource.
 
-The instruction is non-blocking and returns immediately regardless of lock availability. For spin-lock behavior (waiting until the lock is acquired), LOCKTRY must be called repeatedly in a loop. Lock 15 is used by the Spin2 debugger: in a DEBUG build it is already allocated and held, so it may not be available to application code at all. Allocate lock numbers with LOCKNEW rather than hard-coding 15. The instruction completes in 2 to 9 clock cycles, with an additional 2 cycles if a result is returned.
+The instruction is non-blocking and returns immediately regardless of lock availability. For spin-lock behavior (waiting until the lock is acquired), LOCKTRY must be called repeatedly in a loop. Lock 15 is used by the Spin2 debugger: in a DEBUG build it is already allocated, and each cog takes it during its debug interrupts, so application code does not use it. Allocate lock numbers with LOCKNEW rather than hard-coding them. The instruction completes in 2 to 9 clock cycles, with an additional 2 cycles if a result is returned.
 
 
 

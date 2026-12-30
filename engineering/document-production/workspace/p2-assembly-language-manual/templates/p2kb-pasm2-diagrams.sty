@@ -237,8 +237,8 @@
 % Address labels OUTSIDE the border (to the left)
 % $00000 at top of header box (6.15 center + 0.35 half-height = 6.5)
 \node[addrleft] at (\leftcol-\boxwidth-0.2, 6.5) {\$00000};
-\node[addrleft] at (\leftcol-\boxwidth-0.2, 5.6) {\$00040};
-\node[addrleft] at (\leftcol-\boxwidth-0.2, 4.6) {\$00400};
+\node[addrleft] at (\leftcol-\boxwidth-0.2, 5.6) {\$00048};
+\node[addrleft] at (\leftcol-\boxwidth-0.2, 4.6) {\textasciitilde\$01890};
 \node[addrleft] at (\leftcol-\boxwidth-0.2, 1.1) {\$FC000};
 \node[addrleft] at (\leftcol-\boxwidth-0.2, 0.35) {\$FFFFF};
 
@@ -331,7 +331,7 @@
 
 % Single annotation - Hub access timing
 \node[annotation, text width=10cm, align=center] at (0, -4.3)
-    {All COGs access the 512KB Hub memory simultaneously --- max 8 clocks wait};
+    {All COGs access the 512KB Hub memory simultaneously --- max 7 clocks wait};
 
 \end{tikzpicture}
 \end{center}
@@ -508,7 +508,7 @@
 
 % Annotations below diagram - scriptsize font, 10cm wide, 0.45cm spacing
 \node[annotation, text width=10cm, align=center] at (0, -4.3)
-    {All COGs access Hub simultaneously --- Max 8 clocks wait};
+    {All COGs access Hub simultaneously --- Max 7 clocks wait};
 \node[annotation, text width=10cm, align=center] at (0, -4.75)
     {Each COG: Independent processor with 2KB RAM + 2KB LUT};
 \node[annotation, text width=10cm, align=center] at (0, -5.2)
@@ -565,7 +565,7 @@
 
 % Annotations below diagram - basic architecture only (no LUT sharing)
 \node[annotation, text width=10cm, align=center] at (0, -4.3)
-    {All COGs access Hub simultaneously --- Max 8 clocks wait};
+    {All COGs access Hub simultaneously --- Max 7 clocks wait};
 \node[annotation, text width=10cm, align=center] at (0, -4.75)
     {Each COG: Independent processor with 2KB RAM + 2KB LUT};
 \node[annotation, text width=10cm, align=center] at (0, -5.2)
@@ -680,7 +680,7 @@
 \node[addr] at (-3.0, -0.8) {\$3FF};
 
 % Annotations
-\node[annotation] at (0, -1.5) {Accessible via RDLUT/WRLUT instructions};
+\node[annotation] at (0, -1.5) {RDLUT/WRLUT use addresses \$000--\$1FF for these longs};
 
 \end{tikzpicture}
 \end{center}
@@ -742,7 +742,7 @@
 
 % Annotations
 \node[annotation] at (0, -3) {COG RAM/LUT: Fast, private access (2 cycles)};
-\node[annotation] at (0, -3.5) {Hub: Slower, shared access (up to 8 cycles via egg-beater)};
+\node[annotation] at (0, -3.5) {Hub: Slower, shared access (waits up to 7 clocks for its turn)};
 
 \end{tikzpicture}
 \end{center}
@@ -970,7 +970,7 @@
 % Annotations
 \node[annotation, text width=7cm, align=left] at (0.5, -2) {
 Most instructions: 2 clocks\\
-Hub access: 2 + wait (0--8 clocks)\\
+Hub access: 2 + wait (0--7 clocks for the turn)\\
 Branches: 4 clocks (pipeline flush)\\
 CORDIC: 2 + 54 clocks (can overlap)
 };

@@ -50,7 +50,7 @@ These instructions set designated bit(s) in Dest to the specified flag value:
 
 BITC and BITZ copy the direct flag state; BITNC and BITNZ copy the inverted flag state.
 
-Src[4:0] indicates the bit number (0-31). For a range, Src[9:5] specifies additional contiguous bits (1-31). A SETQ instruction preceding these can substitute its Dest[4:0] for Src[9:5].
+Src[4:0] indicates the bit number (0-31). For a range, Src[9:5] specifies additional contiguous bits (1-31). A SETQ instruction immediately preceding these (an ALTx, or the AUGS that `##` adds, may stand between) substitutes its Dest[4:0] for Src[9:5].
 
 If WCZ is specified, both C and Z flags are set to the original base bit value—set (1) if the original base bit was set, or cleared (0) if it was clear.
 
@@ -87,7 +87,7 @@ BITH sets the Dest bit(s) designated by Src to high (1). All other bits are left
 
 Src[4:0] indicates the bit number (0-31). For a range of bits, Src[4:0] indicates the base bit number and Src[9:5] indicates how many contiguous bits beyond the base should be affected (1-31). A 9-bit literal Src is enough to express the base bit (Src[4:0]) and a range of up to 16 contiguous bits (Src[8:5]). If needed, use the augmented literal feature (##Src) to augment Src to a 10-bit literal value.
 
-When Src is a register, the register's value bits [9:0] are used as-is, unless a SETQ instruction immediately precedes BITH, substituting SETQ's Dest[4:0] in place of value bits[9:5].
+When Src is a register, the register's value bits [9:0] are used as-is, unless a SETQ instruction immediately precedes BITH (an ALTx, or the AUGS that `##` adds, may stand between), substituting SETQ's Dest[4:0] in place of value bits[9:5].
 
 If the WCZ effect is specified, both the C and Z flags are set (1) if the original Dest base bit (before modification) was set, or are cleared (0) if it was clear. This preserves information about the original bit state before it was set high.
 
@@ -124,7 +124,7 @@ BITL sets the Dest bit(s) designated by Src to low (0). All other bits are left 
 
 Src[4:0] indicates the bit number (0-31). For a range of bits, Src[4:0] indicates the base bit number and Src[9:5] indicates how many contiguous bits beyond the base should be affected (1-31). A 9-bit literal Src is enough to express the base bit (Src[4:0]) and a range of up to 16 contiguous bits (Src[8:5]). If needed, use the augmented literal feature (##Src) to augment Src to a 10-bit literal value.
 
-When Src is a register, the register's value bits [9:0] are used as-is, unless a SETQ instruction immediately precedes BITL, substituting SETQ's Dest[4:0] in place of value bits[9:5].
+When Src is a register, the register's value bits [9:0] are used as-is, unless a SETQ instruction immediately precedes BITL (an ALTx, or the AUGS that `##` adds, may stand between), substituting SETQ's Dest[4:0] in place of value bits[9:5].
 
 If the WCZ effect is specified, both the C flag and the Z flag are set (1) if the original Dest base bit (before modification) was set, or are cleared (0) if it was clear. This preserves information about the original bit state before it was cleared to low.
 
@@ -161,7 +161,7 @@ BITNOT alters the Dest bit(s) designated by Src to their inverse state. All othe
 
 Src[4:0] indicates the bit number (0-31). For a range of bits, Src[4:0] indicates the base bit number and Src[9:5] indicates how many contiguous bits beyond the base should be affected (1-31). A 9-bit literal Src is enough to express the base bit (Src[4:0]) and a range of up to 16 contiguous bits (Src[8:5]). If needed, use the augmented literal feature (##Src) to augment Src to a 10-bit literal value.
 
-When Src is a register, the register's value bits [9:0] are used as-is, unless a SETQ instruction immediately precedes BITNOT, substituting SETQ's Dest[4:0] in place of value bits[9:5].
+When Src is a register, the register's value bits [9:0] are used as-is, unless a SETQ instruction immediately precedes BITNOT (an ALTx, or the AUGS that `##` adds, may stand between), substituting SETQ's Dest[4:0] in place of value bits[9:5].
 
 If the WCZ effect is specified, the C and Z flags are set (1) if the original Dest base bit (before modification) was set, or are cleared (0) if it was clear. This preserves information about the original bit state.
 
@@ -198,7 +198,7 @@ BITRND alters the Dest bit(s) designated by Src to each be an independent random
 
 Src[4:0] indicates the bit number (0-31). For a range of bits, Src[4:0] indicates the base bit number and Src[9:5] indicates how many contiguous bits beyond the base should be affected (1-31). A 9-bit literal Src is enough to express the base bit (Src[4:0]) and a range of up to 16 contiguous bits (Src[8:5]). If needed, use the augmented literal feature (##Src) to augment Src to a 10-bit literal value.
 
-When Src is a register, the register's value bits [9:0] are used as-is, unless a SETQ instruction immediately precedes BITRND, substituting SETQ's Dest[4:0] in place of value bits[9:5].
+When Src is a register, the register's value bits [9:0] are used as-is, unless a SETQ instruction immediately precedes BITRND (an ALTx, or the AUGS that `##` adds, may stand between), substituting SETQ's Dest[4:0] in place of value bits[9:5].
 
 If the WCZ effect is specified, the C and Z flags are set (1) if the original Dest base bit (before modification) was set, or are cleared (0) if it was clear. This preserves information about the original state of the base bit before randomization.
 
@@ -266,7 +266,7 @@ Bit Mask
 
 BMASK generates an LSB-justified bit mask (all ones) of Src+1 or Dest+1 length and stores it in Dest. The size value, whether specified by Src or Dest, is in the range 0-31 to generate 1 to 32 bits of bit mask.
 
-In effect, Dest becomes (%10 << size) - 1 via the BMASK instruction. A size value of 0 generates a 1-bit mask (%1), a size value of 5 generates a 6-bit mask (%111111), and a size value of 15 generates a 16-bit mask (%1111_1111_1111_1111).
+In effect, Dest becomes `(%10 << size) - 1` via the BMASK instruction. A size value of 0 generates a 1-bit mask (%1), a size value of 5 generates a 6-bit mask (%111111), and a size value of 15 generates a 16-bit mask (%1111_1111_1111_1111).
 
 A bit mask is often useful in bitwise operations (AND, OR, XOR) to filter out or affect special groups of bits. For example:
 
@@ -306,15 +306,32 @@ BRK triggers a breakpoint in the current cog and either defines a breakpoint cod
 
 During normal program execution, the BRK instruction is used to generate a debug interrupt with an 8-bit code (from Dest[7:0]) which can be read within the Debug ISR using a GETBRK instruction. This allows the program to communicate debug information or trigger specific breakpoint handlers.
 
-During a Debug ISR, the BRK instruction is used instead to establish the next debug interrupt condition(s) and to select INA/INB, instead of the IJMP0/IRET0 registers exposed during the ISR, so that the pins' inputs states may be read.
+During a Debug ISR, the BRK instruction is used instead to establish the next debug interrupt condition(s) and to select INA/INB, instead of the IJMP0/IRET0 registers exposed during the ISR, so that the pins' input states may be read.
 
-The format of Dest for Debug ISR use is %AAAAAAAAAAAAAAAAAAAA_BCDEFGHIJKLM where A is the 20-bit breakpoint address or 4-bit event code, and bits B-M control various interrupt enable conditions.
+The format of Dest for Debug ISR use is `%aaaaaaaaaaaaaaaaeeee_LKJIHGFEDCBA`, where the 20 `a` and `e` bits together are the breakpoint address, or the four `e` bits alone are the event code. Bit L selects what INA and INB map to, and bits K to A enable debug interrupt conditions.
 
-**Condition caveat:** Regardless of its execution condition, BRK triggers the debug interrupt, if enabled. The condition gates only the writing of the 8-bit code, so a BRK whose condition is false still enters the Debug ISR, and GETBRK there shows the code of the previous BRK whose condition was true. To make a break conditional, place an opposite-condition SKIP #1 before an unconditional BRK, or JMP around it; either form cancels both the break and its code.
+| Bit | When 1 |
+|:---:|:----------------------------------------------------|
+| L | INA/INB map to the pins; 0 maps IJMP0/IRET0 (ISR default) |
+| K | Interrupt on breakpoint address match |
+| J | Interrupt on event `eeee` |
+| I | Interrupt on asynchronous breakpoint (COGBRK) |
+| H | Interrupt on INT3 ISR entry |
+| G | Interrupt on INT2 ISR entry |
+| F | Interrupt on INT1 ISR entry |
+| E | Interrupt on BRK instruction |
+| D | Interrupt on INT3 ISR code (single step) |
+| C | Interrupt on INT2 ISR code (single step) |
+| B | Interrupt on INT1 ISR code (single step) |
+| A | Interrupt on non-ISR code (single step) |
+
+On Debug ISR entry, bits L to A are cleared to 0. A BRK must therefore execute before the ISR exits if another debug interrupt is wanted. If the ISR sets L to 1, it sets it back to 0 before exiting, so that RETI0 can see IJMP0 and IRET0.
+
+**Condition caveat:** Regardless of its execution condition, BRK triggers the debug interrupt, if enabled. The condition gates only the writing of the 8-bit code, so a BRK whose condition is false still enters the Debug ISR, and GETBRK there shows the code of the previous BRK whose condition was true. To make a break conditional in main code, place an opposite-condition SKIP #1 before an unconditional BRK. In an interrupt service routine, where skipping does not work, JMP around an unconditional BRK. Either form cancels both the break and its code.
 
 ```pasm2
         cmp     value, limit    wc     ' C = 1 if value is below limit
-if_c    skip    #1                     ' opposite condition: skip the BRK
+ if_c   skip    #1                     ' opposite condition: skip the BRK
         brk     #1                     ' breaks only when C == 0
 ```
 

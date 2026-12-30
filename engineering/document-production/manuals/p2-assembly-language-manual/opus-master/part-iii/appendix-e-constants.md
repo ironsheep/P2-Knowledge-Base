@@ -27,14 +27,15 @@ The TRUE constant represents a boolean true condition with all 32 bits set to 1.
 ```pasm2
 ' Using TRUE in conditional logic
                 cmp     x, #0       wz      ' Compare x with 0
-                mov     result, TRUE        ' Default to TRUE
-        if_z    mov     result, FALSE       ' Set to FALSE if x was 0
+                mov     result, ##TRUE      ' Default to TRUE
+        if_z    mov     result, #FALSE      ' Set to FALSE if x was 0
 ```
 
 #### Notes
 - Standard boolean true value in PASM2
+- TRUE (-1) does not fit a 9-bit immediate: write `##TRUE`, which adds an AUGS
 - Compatible with bitwise operations due to all-bits-set pattern
-- Commonly used with conditional execution suffixes
+- Commonly used with conditional execution prefixes
 
 #### Related Constants
 - [FALSE](#false) — Logical false constant
@@ -63,10 +64,10 @@ The FALSE constant represents a boolean false condition with all 32 bits cleared
 #### Usage
 ```pasm2
 ' Using FALSE for initialization
-        mov     flag, FALSE     ' Initialize flag to FALSE
+        mov     flag, #FALSE    ' Initialize flag to FALSE
         ' ... some operations ...
         cmp     x, y        wz  ' Compare x and y
-        if_e mov  flag, TRUE    ' Set flag to TRUE if equal
+        if_e mov  flag, ##TRUE  ' Set flag to TRUE if equal
 ```
 
 #### Notes
@@ -98,23 +99,23 @@ Most negative value in 32-bit signed integer representation.
 | Binary | %10000000_00000000_00000000_00000000 |
 
 #### Description
-NEGX represents the maximum negative integer value in 32-bit two's complement representation (-2³¹). This constant marks the lower boundary of the signed integer range and serves as a critical reference point for underflow detection and saturation arithmetic.
+NEGX represents the maximum negative integer value in 32-bit two's complement representation (-2³¹). This constant marks the lower boundary of the signed integer range: no signed long is below it. It serves as the starting value of a running signed maximum and as the one value that cannot be negated.
 
 #### Usage
 ```pasm2
-' Checking for negative underflow
-                cmps    value, ##NEGX   wc      ' Check if below min neg
-        if_c    jmp     #underflow              ' Jump if underflow
+' Detecting the one value that cannot be negated
+        cmps    value, ##NEGX   wz      ' Most negative number?
+ if_z   jmp     #at_minimum             ' NEG and ABS give NEGX again
 
-' Using NEGX as lower limit
-                mov     limit, ##NEGX           ' Set limit to max negative
-                fges    value, limit            ' Clamp to not go below NEGX
+' Starting a running signed maximum
+        mov     highest, ##NEGX         ' Most negative value
+        fges    highest, sample         ' Larger of highest and sample
 ```
 
 #### Notes
 - Represents -2³¹ in decimal notation
 - Bit 31 set, bits 30-0 clear
-- Used for saturation arithmetic and bounds checking
+- Write `##NEGX`: the value does not fit a 9-bit immediate
 - Special case: `abs(NEGX) = NEGX` due to two's complement representation (no positive equivalent exists)
 
 #### Related Constants
@@ -139,23 +140,23 @@ Most positive value in 32-bit signed integer representation.
 | Binary | %01111111_11111111_11111111_11111111 |
 
 #### Description
-POSX represents the maximum positive integer value in 32-bit two's complement representation (2³¹ - 1). This constant marks the upper boundary of the signed integer range and serves as a critical reference point for overflow detection and saturation arithmetic.
+POSX represents the maximum positive integer value in 32-bit two's complement representation (2³¹ - 1). This constant marks the upper boundary of the signed integer range: no signed long is above it. An unsigned compare against POSX detects a value with bit 31 set, and POSX is the starting value of a running signed minimum.
 
 #### Usage
 ```pasm2
-' Checking for positive overflow
-                cmp     value, ##POSX   wc      ' Check if exceeds max
-        if_nc   jmp     #overflow               ' Jump if overflow
+' Detecting a value above POSX (unsigned compare)
+        cmp     value, ##POSX   wcz     ' Unsigned compare
+ if_a   jmp     #overflow               ' Bit 31 is set
 
-' Using POSX as upper limit
-                mov     limit, ##POSX           ' Set limit to max positive
-                fles    value, limit            ' Clamp to not exceed POSX
+' Starting a running signed minimum
+        mov     lowest, ##POSX          ' Largest signed value
+        fles    lowest, sample          ' Smaller of lowest and sample
 ```
 
 #### Notes
 - Represents 2³¹ - 1 in decimal notation
 - Bit 31 clear, bits 30-0 set
-- Used for saturation arithmetic and bounds checking
+- Write `##POSX`: the value does not fit a 9-bit immediate
 - One less than 2³¹ due to zero occupying one value in the range
 
 #### Related Constants
@@ -182,26 +183,23 @@ IEEE 754 single-precision floating-point representation of π.
 | Actual Value | ≈ 3.141592653589793 |
 
 #### Description
-The PI constant provides the mathematical constant π encoded in IEEE 754 single-precision floating-point format. This encoding allows direct use with the P2's CORDIC operations and floating-point calculations without runtime conversion overhead.
+The PI constant provides the mathematical constant π encoded in IEEE 754 single-precision floating-point format, for floating-point math only. It is not a CORDIC angle: CORDIC rotation takes 32-bit binary angles, in which a full circle is 2³² (the value wraps to 0), π (180 degrees) is $8000_0000 and π/2 (90 degrees) is $4000_0000.
 
 #### Usage
 ```pasm2
-' Using PI with CORDIC rotation
-        mov     angle, ##PI         ' Load PI constant
-        shr     angle, #1           ' Divide by 2 for PI/2 (90 degrees)
-        qrotate angle, radius       ' Rotate by PI/2 radians
+' Loading the floating-point PI constant
+        mov     fnum, ##PI              ' fnum = 3.141593 ($40490FDB)
 
-' Converting radians to degrees using PI
-        mov     x, ##PI             ' Start with PI
-        qmul    x, ##180            ' Multiply PI by 180
-        qdiv    x, ##$80000000      ' Divide by 2³¹ for scaling
-        getqx   degrees             ' Get degrees conversion factor
+' CORDIC rotation by 90 degrees uses a binary angle, not PI
+        setq    y_coord                 ' Y coordinate from SETQ
+        qrotate x_coord, ##$4000_0000   ' X from D, angle from S
+        getqx   new_x                   ' Rotated X
+        getqy   new_y                   ' Rotated Y
 ```
 
 #### Notes
 - IEEE 754 single-precision format provides approximately 7 decimal digits of precision
-- Used primarily with CORDIC and floating-point operations
-- For CORDIC angular operations, a full circle equals $80000000 (2³¹)
+- Used for floating-point calculations
 - The constant stores the floating-point encoding, not a fixed-point representation
 
 #### Related Constants
@@ -210,6 +208,8 @@ None (unique mathematical constant)
 
 
 ## Execution Mode Constants
+
+The examples in this section that use `##label` or an absolute hub address are for PASM-only files. In a Spin2 object, a DAT hub address is relative to the object.
 
 ::: constheader
 ### COGEXEC {#cogexec}
@@ -227,7 +227,7 @@ Execution mode constant for loading code from hub RAM to cog RAM.
 | Hexadecimal | $00 |
 
 #### Description
-COGEXEC specifies cog execution mode for the COGINIT instruction. When used, COGINIT loads 504 longs from hub RAM into cog RAM registers $000-$1F7 and begins execution at cog address $000. This mode provides maximum execution speed since all instructions execute from fast cog RAM.
+COGEXEC specifies cog execution mode for the COGINIT instruction. When used, COGINIT loads 504 longs from hub RAM into cog RAM registers $000-$1F7 and begins execution at cog address $000. In cog execution a taken branch to cog or LUT code takes 4 clocks, and the FIFO and streamer instructions remain available.
 
 #### Usage
 ```pasm2
@@ -248,7 +248,7 @@ Where `id` specifies the target cog (0-7) and `address` points to the code in hu
 - Loads cog RAM registers $000-$1F7 (504 longs) from hub RAM
 - Begins execution at cog register address $000
 - Must specify target cog ID (0-7)
-- Fastest execution mode due to cog RAM access speeds
+- Branches and hub accesses cost less than in hub execution
 - Code size limited to 504 longs (2KB minus the 8 special-purpose registers at $1F8-$1FF)
 
 #### Related Constants
@@ -274,7 +274,7 @@ Execution mode constant for executing code directly from hub RAM.
 | Hexadecimal | $20 |
 
 #### Description
-HUBEXEC specifies hub execution mode for the COGINIT instruction. When used, COGINIT starts the target cog executing instructions directly from hub RAM without loading code to cog RAM. This mode removes code size restrictions at the cost of slower instruction fetch times.
+HUBEXEC specifies hub execution mode for the COGINIT instruction. When used, COGINIT starts the target cog executing instructions directly from hub RAM without loading code to cog RAM. Code size is then not limited by cog RAM. Most instructions take their cog-execution figure; branches to hub addresses and hub reads and writes cost more, and the FIFO instructions are not available.
 
 #### Usage
 ```pasm2
@@ -293,9 +293,9 @@ Where `id` specifies the target cog (0-7) and `address` points to the code in hu
 
 #### Notes
 - Executes instructions directly from hub RAM (no cog RAM load required)
-- Hub execution allows unlimited code size (not limited to 504 longs)
-- Slower than cog execution due to hub RAM access timing and FIFO overhead
-- Instruction fetching occurs through FIFO/streamer mechanism
+- Code size is not limited to 504 longs
+- A taken branch to a hub address takes 13 to 20 clocks
+- Instructions are fetched through the hub FIFO, so RDFAST, WRFAST, FBLOCK, RFxxxx, WFxxxx, GETPTR and XINIT, XZERO or XCONT in a FIFO streamer mode are not available; such code runs from cog or LUT RAM
 - Must specify target cog ID (0-7)
 - Each cog maintains its own program counter for hub execution
 
@@ -323,7 +323,7 @@ Execution mode constant for automatically selecting an available cog with cog RA
 Combines COGEXEC base mode with the N (new cog) flag set. The assembler resolves this to the appropriate bit pattern for COGINIT's Dest operand.
 
 #### Description
-COGEXEC_NEW instructs COGINIT to find the next available (stopped) cog, load 504 longs from hub RAM into that cog's RAM, and begin execution at cog address $000. This mode provides maximum execution speed since all instructions execute from fast cog RAM.
+COGEXEC_NEW instructs COGINIT to find the next available (stopped) cog, load 504 longs from hub RAM into that cog's RAM, and begin execution at cog address $000.
 
 #### Usage
 ```pasm2
@@ -355,7 +355,7 @@ Execution mode constant for automatically selecting an adjacent pair of availabl
 Combines COGEXEC base mode with both the N (new cog) and pair selection flags set.
 
 #### Description
-COGEXEC_NEW_PAIR instructs COGINIT to find an adjacent pair of available cogs (0-1, 2-3, 4-5, or 6-7), load code into the first cog, and start execution. Adjacent cog pairs can share their LUT memory via SETLUTS, enabling efficient inter-cog communication and data sharing.
+COGEXEC_NEW_PAIR instructs COGINIT to find an adjacent pair of available cogs (0-1, 2-3, 4-5, or 6-7), load the same code into both, and start both with the same PTRA and PTRB. Each cog reads COGID to take its role (even is the lower, odd the upper). Adjacent cog pairs can share their LUT memory via SETLUTS, enabling efficient inter-cog communication and data sharing.
 
 #### Usage
 ```pasm2
@@ -366,7 +366,7 @@ COGEXEC_NEW_PAIR instructs COGINIT to find an adjacent pair of available cogs (0
 
 #### Notes
 - Requires two adjacent, stopped cogs to succeed
-- The returned cog ID is the lower of the pair (0, 2, 4, or 6)
+- With WC and a register Dest, the returned cog ID is the lower of the pair (0, 2, 4, or 6)
 - Adjacent pairs can share LUT memory for fast inter-cog communication
 - Use SETLUTS to configure LUT sharing after both cogs are running
 
@@ -388,7 +388,7 @@ Execution mode constant for automatically selecting an available cog with hub RA
 Combines HUBEXEC base mode with the N (new cog) flag set.
 
 #### Description
-HUBEXEC_NEW instructs COGINIT to find the next available (stopped) cog and start it executing instructions directly from hub RAM without loading code to cog RAM. This mode removes the 504-long code size limitation at the cost of slower instruction fetch times due to hub access latency.
+HUBEXEC_NEW instructs COGINIT to find the next available (stopped) cog and start it executing instructions directly from hub RAM without loading code to cog RAM. This mode removes the 504-long code size limitation. Branches and hub accesses cost more than in cog execution, and the FIFO instructions are not available (see [HUBEXEC](#hubexec)).
 
 #### Usage
 ```pasm2
@@ -398,10 +398,9 @@ HUBEXEC_NEW instructs COGINIT to find the next available (stopped) cog and start
 ```
 
 #### Notes
-- Hub execution allows unlimited code size
-- Instruction fetching uses the FIFO/streamer mechanism
-- Slower than cog execution due to hub RAM access timing
-- Use WC to detect failure and retrieve the launched cog's ID
+- Code size is not limited to 504 longs
+- Instructions are fetched through the hub FIFO
+- Use WC to detect failure; with a register Dest, it also returns the launched cog's ID
 
 #### Related Constants
 - [HUBEXEC](#hubexec) — Base hub execution mode (specific cog)
@@ -421,7 +420,7 @@ Execution mode constant for automatically selecting an adjacent pair of availabl
 Combines HUBEXEC base mode with both the N (new cog) and pair selection flags set.
 
 #### Description
-HUBEXEC_NEW_PAIR instructs COGINIT to find an adjacent pair of available cogs and start them executing from hub RAM. This combines the unlimited code size of hub execution with the LUT sharing capability of cog pairs.
+HUBEXEC_NEW_PAIR instructs COGINIT to find an adjacent pair of available cogs and start both executing the same code from hub RAM, with the same PTRA and PTRB; each reads COGID to take its role. This combines the larger code space of hub execution with the LUT sharing capability of cog pairs.
 
 #### Usage
 ```pasm2
@@ -431,9 +430,9 @@ HUBEXEC_NEW_PAIR instructs COGINIT to find an adjacent pair of available cogs an
 ```
 
 #### Notes
-- Combines unlimited hub code size with LUT sharing capability
+- Combines hub execution's code space with LUT sharing capability
 - Requires two adjacent, stopped cogs to succeed
-- The returned cog ID is the lower of the pair
+- With WC and a register Dest, the returned cog ID is the lower of the pair
 - Use SETLUTS to configure LUT sharing after both cogs are running
 
 #### Related Constants
@@ -501,7 +500,7 @@ entry   debug("Not compiled when DEBUG_DISABLE = 1")
 ### DEBUG_MASK {#debug-mask}
 Selective Debug Channel Mask
 
-32-bit mask controlling which debug[N]() channels compile (bit N = channel N).
+32-bit mask controlling which `debug[N]()` channels compile (bit N = channel N).
 :::
 
 Compile-time constant enabling selective debug channel compilation.
@@ -611,6 +610,7 @@ PRI worker()
 
 - Default behavior (undefined): all cogs can produce debug output
 - Must be defined as an integer constant
+- An enabled cog takes the highest-priority interrupt at every COGINIT exercised upon it, even if it never executes a DEBUG statement; clear the bit of a timing-critical cog
 - Reduces debug overhead in multi-cog applications
 - Useful for isolating debug output from specific cogs during development
 
@@ -739,6 +739,7 @@ CON
 
 - Must be defined as an integer constant
 - DEBUG_PIN is an alias for DEBUG_PIN_TX
+- DEBUG windows open only when the pin is 62
 - Default matches Parallax development board pinout
 
 #### Related Constants
@@ -849,7 +850,7 @@ Configures the debugger to break at program entry.
 
 #### Description
 
-DEBUG_MAIN instructs the debugger to trigger a breakpoint at the start of the main program. Execution halts before any user code runs, allowing single-stepping from the first instruction. This is essential for debugging initialization issues or understanding program flow from the beginning.
+DEBUG_MAIN instructs the debugger to enter the PASM-level debugger at the start of the program, ready to single-step the main code. This is essential for debugging initialization issues or understanding program flow from the beginning.
 
 #### Usage
 
@@ -858,7 +859,7 @@ CON
   DEBUG_MAIN                  ' Break at program start
 
 PUB main()
-  ' Debugger breaks here before any code executes
+  ' The debugger opens at program start
   initialize()
 
 PRI initialize()
@@ -868,6 +869,7 @@ PRI initialize()
 #### Notes
 
 - The value is irrelevant; defining the symbol enables the break
+- DEBUG() statements are ignored until "DEBUG" sensitivity is selected in the debugger
 - Takes precedence over DEBUG_COGINIT if both are defined
 - Enables single-stepping from program entry
 - Used for debugging startup and initialization code
@@ -891,12 +893,12 @@ Configures the debugger to break on cog startup.
 
 | Definition | Effect |
 |------------|--------|
-| Defined (any value) | Break on each COGINIT/COGSPIN |
+| Defined (any value) | Each cog started by COGINIT or COGSPIN breaks |
 | Undefined | No automatic break |
 
 #### Description
 
-DEBUG_COGINIT instructs the debugger to trigger a breakpoint whenever a COGINIT or COGSPIN instruction executes. This enables debugging multi-cog applications by providing an opportunity to examine state before each new cog begins execution.
+DEBUG_COGINIT instructs the debugger to open its PASM-level debugger in every cog that a COGINIT or COGSPIN starts. The break is taken in the started cog, which enters its first debug interrupt at once, not at the launching statement. This enables debugging multi-cog applications from each new cog's first instructions.
 
 #### Usage
 
@@ -908,9 +910,9 @@ VAR
   long  stack[64]
 
 PUB main()
-  cogspin(NEWCOG, worker(), @stack)   ' Debugger breaks here
+  cogspin(NEWCOG, worker(), @stack)   ' Starts the new cog
 
-PRI worker()
+PRI worker()                          ' The debugger opens in this cog
   repeat
 ```
 
@@ -934,15 +936,15 @@ The P2 provides extensive predefined constants for configuring its hardware subs
 
 ### SmartPin Constants
 
-The P2's 64 smart pins each function as independent hardware peripherals. Over 50 predefined constants configure input selection, filtering, output control, and the 32 operating modes including DAC, ADC, PWM, serial communication, and counters.
+The P2's 64 smart pins each function as independent hardware peripherals. A set of 116 predefined constants configure input selection, filtering, output control, and the 32 operating modes including DAC, ADC, PWM, serial communication, and counters.
 
-**See:** [SmartPin Configuration Constants](smartpin-constants.md)
+**See:** Appendix F: Smart Pin Mode Constants
 
 ### Streamer Constants
 
-The streamer is the P2's DMA-like engine for high-bandwidth data transfer between hub RAM, LUT, pins, and DAC outputs. Over 80 predefined constants configure data sources, destinations, formats, color modes, and control flags.
+The streamer is the P2's DMA-like engine for high-bandwidth data transfer between hub RAM, LUT, pins, and DAC outputs. A set of 78 predefined constants configure data sources, destinations, formats, color modes, and control flags.
 
-**See:** [Streamer Configuration Constants](streamer-constants.md)
+**See:** Appendix G: Streamer Mode Constants
 
 
 
@@ -952,12 +954,10 @@ The streamer is the P2's DMA-like engine for high-bandwidth data transfer betwee
 |----------|-------|---------|
 | Boolean | 2 | TRUE, FALSE for logical operations |
 | Numeric Limits | 2 | NEGX, POSX for bounds checking |
-| Mathematical | 1 | PI for CORDIC and floating-point |
+| Mathematical | 1 | PI for floating-point math |
 | Execution Mode | 6 | COGEXEC, HUBEXEC and variants |
 | Debug Configuration | 10 | DEBUG_DISABLE, DEBUG_MASK, infrastructure |
-| SmartPin | 59 | Pin configuration and modes |
-| Streamer | 85 | Data streaming and video |
-| **Total** | **165** | Core predefined constants |
-
-*Note: Clock configuration constants (RCFAST, RCSLOW, XI, PLL, XDIV*, XMUL*, etc.) add over 1,000 additional symbols for system clock setup.*
+| SmartPin | 116 | Pin configuration and modes |
+| Streamer | 78 | Data streaming and video |
+| **Total** | **215** | Core predefined constants |
 

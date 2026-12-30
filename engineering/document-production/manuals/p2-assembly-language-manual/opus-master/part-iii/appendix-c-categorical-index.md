@@ -85,8 +85,8 @@ Arithmetic instructions perform mathematical and logical operations on register 
 | [ROR](#ror) | Rotate right |
 | [SAL](#sal) | Shift arithmetic left |
 | [SAR](#sar) | Shift arithmetic right |
-| [SCA](#sca) | Next instruction's S value = unsigned (D[15:0] * S[15:0]) >> 16 |
-| [SCAS](#scas) | Next instruction's S value = signed (D[15:0] * S[15:0]) >> 14 |
+| [SCA](#sca) | Next instruction's S value = unsigned (D[15:0] * S[15:0]) `>> 16` |
+| [SCAS](#scas) | Next instruction's S value = signed (D[15:0] * S[15:0]) `>> 14` |
 | [SETBYTE](#setbyte) | Set S[7:0] into byte established by prior ALTSB instruction |
 | [SETD](#setd) | Set D field of D to S[8:0] |
 | [SETNIB](#setnib) | Set S[3:0] into nibble established by prior ALTSN instruction |
@@ -118,13 +118,13 @@ Arithmetic instructions perform mathematical and logical operations on register 
 | [WRNZ](#wrnz) | Write 0 or 1 to D, according to !Z |
 | [WRZ](#wrz) | Write 0 or 1 to D, according to Z |
 | [XOR](#xor) | XOR S into D |
-| [XORO32](#xoro32) | Iterate D with xoroshiro32+ PRNG algorithm |
+| [XORO32](#xoro32) | Iterate D with two steps of the xoroshiro32++ PRNG algorithm |
 | [ZEROX](#zerox) | Zero-extend D above bit S[4:0] |
 
 
 ## Branching and Flow Control {#branching-and-flow-control-ref}
 
-Branch instructions control program flow by modifying the program counter. This category includes conditional and unconditional jumps, subroutine calls using stack or pointer registers, returns from subroutines and interrupts, and instruction skipping/repeating mechanisms.
+Branch instructions control program flow by modifying the program counter. This category includes conditional and unconditional jumps, subroutine calls using stack or pointer registers, returns from subroutines and interrupts, and mechanisms for skipping and repeating instructions.
 
 ### Jump Instructions
 
@@ -150,8 +150,8 @@ Branch instructions control program flow by modifying the program counter. This 
 | Instruction | Description |
 |-------------|-------------|
 | [RET](#ret) | Return by popping stack |
-| [RETA](#reta) | Return by reading hub long at --PTRA |
-| [RETB](#retb) | Return by reading hub long at --PTRB |
+| [RETA](#reta) | Return by reading hub long at `--PTRA` |
+| [RETB](#retb) | Return by reading hub long at `--PTRB` |
 | [RETI0](#reti0) | Return from INT0 |
 | [RETI1](#reti1) | Return from INT1 |
 | [RETI2](#reti2) | Return from INT2 |
@@ -197,8 +197,8 @@ Hub memory instructions transfer data between cog registers and the shared 512KB
 
 | Instruction | Description |
 |-------------|-------------|
-| [POPA](#popa) | Read long from hub address --PTRA into D |
-| [POPB](#popb) | Read long from hub address --PTRB into D |
+| [POPA](#popa) | Read long from hub address `--PTRA` into D |
+| [POPB](#popb) | Read long from hub address `--PTRB` into D |
 | [RDBYTE](#rdbyte) | Read zero-extended byte from hub address into D |
 | [RDLONG](#rdlong) | Read long from hub address into D |
 | [RDWORD](#rdword) | Read zero-extended word from hub address into D |
@@ -430,7 +430,7 @@ Interrupt instructions control the cog's three-level interrupt system (INT1, INT
 | Instruction | Description |
 |-------------|-------------|
 | [ALLOWI](#allowi) | Allow interrupts (default) |
-| [BRK](#brk) | If in debug ISR, set next break condition to D |
+| [BRK](#brk) | Trigger a breakpoint; in a debug ISR, set next break condition |
 | [COGBRK](#cogbrk) | If in debug ISR, trigger breakpoint in cog D[3:0] |
 | [GETBRK](#getbrk) | Get breakpoint/cog status into D |
 | [NIXINT1](#nixint1) | Cancel INT1 |
@@ -440,9 +440,9 @@ Interrupt instructions control the cog's three-level interrupt system (INT1, INT
 | [SETINT2](#setint2) | Set INT2 source to D[3:0] |
 | [SETINT3](#setint3) | Set INT3 source to D[3:0] |
 | [STALLI](#stalli) | Stall interrupts |
-| [TRGINT1](#trgint1) | Trigger INT1, regardless of STALLI mode |
-| [TRGINT2](#trgint2) | Trigger INT2, regardless of STALLI mode |
-| [TRGINT3](#trgint3) | Trigger INT3, regardless of STALLI mode |
+| [TRGINT1](#trgint1) | Trigger INT1; under STALLI the branch waits for ALLOWI |
+| [TRGINT2](#trgint2) | Trigger INT2; under STALLI the branch waits for ALLOWI |
+| [TRGINT3](#trgint3) | Trigger INT3; under STALLI the branch waits for ALLOWI |
 
 
 ## Cog Control and Locks {#cog-control-and-locks-ref}
@@ -453,7 +453,8 @@ Cog control instructions manage cog operations including starting and stopping c
 
 | Instruction | Description |
 |-------------|-------------|
-| [COGID](#cogid) | Get cog ID (0 to 15) into D |
+| [ASMCLK](#asmclk) | Set the clock from the CON clock symbols (pseudo-instruction) |
+| [COGID](#cogid) | Get this cog's ID (0 to 7) into D; with WC, test cog D[3:0] |
 | [COGINIT](#coginit) | Start cog selected by D |
 | [COGSTOP](#cogstop) | Stop cog D[3:0] |
 | [HUBSET](#hubset) | Set hub configuration to D |
@@ -488,11 +489,11 @@ CORDIC (Coordinate Rotation Digital Computer) instructions provide hardware-acce
 
 ## Streamer {#streamer-ref}
 
-Streamer instructions control the cog's dedicated DMA engine that autonomously transfers data between hub memory, LUT, and I/O pins. The streamer autonomously transfers data between hub memory, LUT, and I/O pins at high bandwidth.
+Streamer instructions control the cog's dedicated DMA engine that autonomously transfers data between hub memory, LUT, and I/O pins at high bandwidth.
 
 | Instruction | Description |
 |-------------|-------------|
-| [GETXACC](#getxacc) | Get Goertzel X and Y accumulators, clear them |
+| [GETXACC](#getxacc) | Get Goertzel X and Y; clears them only during a Goertzel burst |
 | [SETXFRQ](#setxfrq) | Set streamer NCO frequency to D |
 | [XCONT](#xcont) | Buffer new streamer command, continue phase |
 | [XINIT](#xinit) | Issue streamer command immediately, zero phase |
@@ -528,7 +529,7 @@ Color space and pixel instructions provide hardware-accelerated graphics process
 
 ## Instruction Modification {#instruction-modification-ref}
 
-Instruction modification instructions (also known as register indirection) dynamically alter subsequent instructions by changing their source, destination, or bit index fields before execution. They enable register arrays, computed addressing, and self-modifying code patterns for register arrays and computed addressing.
+Instruction modification instructions (also known as register indirection) dynamically alter subsequent instructions by changing their source, destination, or bit index fields before execution. They enable register arrays, computed addressing, and self-modifying code patterns.
 
 | Instruction | Description |
 |-------------|-------------|
@@ -573,7 +574,7 @@ Not all instructions support all flag effect modifiers (WC, WZ, WCZ). This secti
 
 | Category | Allowed Effects | Reason |
 |----------|-----------------|--------|
-| Full | WC, WZ, WCZ | Both flags have independent, meaningful values |
+| Full | WC, WZ, WCZ | Each flag can be written alone or with the other |
 | WCZ only | WCZ | Both flags set to the same value |
 | WC only | WC | Only C has a defined meaning |
 | WZ only | WZ | Only Z has a defined meaning |
@@ -584,11 +585,12 @@ Not all instructions support all flag effect modifiers (WC, WZ, WCZ). This secti
 
 | Category | Count | Instructions |
 |----------|-------|--------------|
-| **Full (WC/WZ/WCZ)** | ~300 | ADD, SUB, CMP, AND, OR, XOR, MOV, SHL, SHR, and most other ALU operations |
+| **Full (WC/WZ/WCZ)** | 115 | ADD, SUB, CMP, AND, OR, XOR, MOV, SHL, SHR, most other ALU operations, hub reads, POLLx and WAITx |
 | **WCZ only** | 40 | BITC, BITH, BITL, BITNC, BITNOT, BITNZ, BITRND, BITZ, DIRC, DIRH, DIRL, DIRNC, DIRNOT, DIRNZ, DIRRND, DIRZ, DRVC, DRVH, DRVL, DRVNC, DRVNOT, DRVNZ, DRVRND, DRVZ, FLTC, FLTH, FLTL, FLTNC, FLTNOT, FLTNZ, FLTRND, FLTZ, OUTC, OUTH, OUTL, OUTNC, OUTNOT, OUTNZ, OUTRND, OUTZ |
 | **WC only** | 8 | COGID, COGINIT, LOCKNEW, LOCKREL, LOCKTRY, MODC, RDPIN, RQPIN |
 | **WZ only** | 5 | MODZ, MUL, MULS, SCA, SCAS |
 | **Extended** | 4 | TESTP, TESTPN, TESTB, TESTBN |
+| **None** | 185 | Hub writes, ALTx, AUGx, the CORDIC start instructions, the branches that test a register or event, pin and streamer setup, and others; includes GETCT, whose WC is described below |
 
 ### WCZ-Only Instructions
 
@@ -630,8 +632,8 @@ These five instructions produce meaningful output only for the Z flag:
 | MODZ | Result of zzzz expression |
 | MUL | 1 if either operand was zero |
 | MULS | 1 if either operand was zero |
-| SCA | 1 if result equals zero |
-| SCAS | 1 if result equals zero |
+| SCA | 1 if the product (before the shift) is zero |
+| SCAS | 1 if the product (before the shift) is zero |
 
 ### Extended Effect Instructions
 

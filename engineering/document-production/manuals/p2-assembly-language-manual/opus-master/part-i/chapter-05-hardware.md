@@ -5,11 +5,11 @@ The P2 includes specialized hardware subsystems that extend beyond basic instruc
 
 ## 5.1 CORDIC Coprocessor {#cordic-overview}
 
-The CORDIC (Coordinate Rotation Digital Computer) coprocessor provides hardware-accelerated mathematical operations. While the P2's instruction set includes basic arithmetic, the CORDIC handles operations that would otherwise require hundreds of instructions: 32×32-bit multiplication producing 64-bit results, division with quotient and remainder, square root extraction, trigonometric computations, and logarithmic functions. The CORDIC operates as a queue-based coprocessor—code initiates an operation, performs other useful work for 55 clock cycles while the CORDIC computes, then retrieves the results.
+The CORDIC (Coordinate Rotation Digital Computer) coprocessor provides hardware-accelerated mathematical operations. While the P2's instruction set includes basic arithmetic, the CORDIC handles operations that would otherwise require hundreds of instructions: 32×32-bit multiplication producing 64-bit results, division with quotient and remainder, square root extraction, trigonometric computations, and logarithmic functions. The CORDIC operates as a pipelined coprocessor—code initiates an operation, performs other useful work for 55 clock cycles while the CORDIC computes, then retrieves the results.
 
 ### 5.1.1 CORDIC Capabilities
 
-The CORDIC provides eight categories of operations, each accessed through dedicated queue instructions:
+The CORDIC provides eight categories of operations, each accessed through dedicated instructions:
 
 | Operation | Instruction | Output |
 |-----------|-------------|--------|
@@ -26,7 +26,7 @@ Each operation produces one or two 32-bit results, retrieved through [GETQX](#ge
 
 ### 5.1.2 CORDIC Operation Flow
 
-CORDIC operations follow a three-step pattern: queue the operation, wait for computation, retrieve results. The critical timing constraint is the 55-clock computation period—if GETQX or GETQY executes before the queued result is ready, the cog stalls until it becomes available (see §5.1.5). An empty/undefined return occurs only when no operation is in progress at all.
+CORDIC operations follow a three-step pattern: issue the operation, wait for computation, retrieve results. The critical timing constraint is the 55-clock computation period—if GETQX or GETQY executes before the result is ready, the cog stalls until it becomes available (see §5.1.5). An empty/undefined return occurs only when no operation is in progress at all.
 
 ```pasm2
         qmul    multiplicand, multiplier    ' Start 32x32 multiply
@@ -39,133 +39,124 @@ Efficient code interleaves CORDIC computations with other processing, keeping th
 
 ### 5.1.3 CORDIC Pipelining
 
-The CORDIC is a fully pipelined, shared resource accessed through hub rotation—the same arbitration mechanism used for hub RAM. Each cog receives a CORDIC access slot every 8 clocks. The pipeline is 54 stages deep; results are available 55 clocks after queuing (1 clock to enter the pipeline, 54 clocks to process). With 8-clock access intervals, a single cog can have 6-7 operations in flight simultaneously (54 ÷ 8 ≈ 6.75). This deep pipelining enables sustained high throughput when processing multiple values.
+The CORDIC is a fully pipelined, shared resource accessed through hub rotation—the same arbitration mechanism used for hub RAM. Each cog receives a CORDIC access slot every 8 clocks. The pipeline is 54 stages deep; results are available 55 clocks after the command (1 clock to enter the pipeline, 54 clocks to process). A cog can therefore have several operations in flight: with commands 8 clocks apart, up to 7 in a batch that is filled and then read out, and 8 in a continuous stream. This deep pipelining enables sustained high throughput when processing multiple values.
+
+Results are not queued. Each of the X and Y results holds the latest to arrive, and one not read before the next arrives is overwritten, with no flag.
 
 ### 5.1.4 The Pipeline Phases
 
 Effective CORDIC usage follows a three-phase pattern: fill, steady-state, and drain.
 
-**Fill Phase:** Submit multiple operations before expecting any results. During this phase, operations are queued without retrieving results, filling the pipeline:
+The three listings below form one routine that multiplies each long in a cog-register array by `gain` and totals the low 32 bits of the products. `index` starts at 0, `total` starts at 0, `value_step` holds `(1 << 9) + values`, and `count` holds the array length minus 6, which is at least 1.
+
+**Fill Phase:** Submit multiple operations before expecting any results:
 
 ```pasm2
-        ' Fill phase - queue first 6 operations
-        qmul    a0, b0                      ' Operation 0 enters pipeline
-        qmul    a1, b1                      ' Operation 1 (8 clocks later)
-        qmul    a2, b2                      ' Operation 2
-        qmul    a3, b3                      ' Operation 3
-        qmul    a4, b4                      ' Operation 4
-        qmul    a5, b5                      ' Operation 5
-        ' Pipeline now filling, first result not ready yet
+        ' Fill phase - issue the first 6 operations
+        rep     @.fill_end, #6
+        alts    index, value_step           ' Next S = values[index++]
+        qmul    gain, 0-0
+.fill_end
 ```
 
-**Steady-State Phase:** Once the pipeline fills, retrieve one result and submit one new operation each access slot. This phase achieves maximum throughput—one result per 8 clocks:
+**Steady-State Phase:** Retrieve one result and submit one new operation on each pass. This phase achieves maximum throughput—one result per 8 clocks:
 
 ```pasm2
-        ' Steady state - retrieve previous, submit next
-.loop   getqx   result_lo                   ' Get result from ~55 clocks ago
-        getqy   result_hi
-        qmul    a_next, b_next              ' Submit next operation
-        ' ... process result, prepare next operands ...
-        djnz    count, #.loop
+        ' Steady state - retrieve oldest, submit next
+        rep     @.steady_end, count
+        getqx   result_lo
+        add     total, result_lo
+        alts    index, value_step
+        qmul    gain, 0-0
+.steady_end
 ```
 
-**Drain Phase:** After submitting the final operation, continue retrieving remaining results without submitting new operations:
+**Drain Phase:** After submitting the final operation, retrieve the remaining results without submitting new operations:
 
 ```pasm2
-        ' Drain phase - retrieve final results
-        getqx   result_lo                   ' Get remaining results
-        getqy   result_hi
-        ' ... repeat for each operation still in pipeline ...
+        ' Drain phase - retrieve the last 6 results
+        rep     @.drain_end, #6
+        getqx   result_lo
+        add     total, result_lo
+.drain_end
 ```
+
+A steady-state pass must use no more than 8 instruction clocks, counting the command as 2. A pass of 10 or more clocks takes 16, and results of commands given 8 clocks apart are then lost. REP adds no clocks per pass in cog or LUT execution, whereas DJNZ takes 4 clocks when it jumps. When reading a result and issuing the next command takes more than 8 clocks, work in batches (§5.1.6). With interrupts enabled, the whole routine is shielded (§5.1.8).
 
 ### 5.1.5 Result Retrieval Timing
 
-The GETQX and GETQY instructions retrieve results in submission order. If a result is not yet ready when GETQX or GETQY executes, the cog stalls until the result becomes available. This automatic stalling simplifies programming—precise cycle counting is unnecessary—but can impact performance if results are retrieved too early.
+If a result has not arrived when GETQX or GETQY executes, the cog stalls for 2 to 58 clocks until it does. Results arrive in the order the commands were issued, but each is held only until the next one arrives. With several commands in flight, each command's results are read before the next command's results arrive, so the clocks between the reads are counted.
 
 POLLQMT reads and clears the QMT event flag. QMT is set only *after* a GETQX or GETQY has already executed with no result available and none in progress—it records an erroneous early read rather than forecasting whether a pending result is ready, so it cannot be polled before a read to avoid stalling. To keep the cog from stalling, structure the pipeline explicitly using the fill/steady/drain pattern shown above.
 
-The CORDIC generates event 15 when GETQX or GETQY executes with no results available. This event can trigger an interrupt or be polled, useful for detecting programming errors where retrieval occurs before any operations were queued.
+The CORDIC generates event 15 when GETQX or GETQY executes with no results available. This event can trigger an interrupt or be polled, useful for detecting programming errors where retrieval occurs before any operations were issued.
 
 ### 5.1.6 Practical Pipelining Example
 
-This example processes an array of coordinate pairs, rotating each by a fixed angle. The pipeline keeps multiple rotations in flight:
+This example rotates an array of coordinate pairs by a fixed angle. A rotation takes a pair of operands and returns a pair of results, too much work to read one result and issue the next command within 8 clocks, so the pipeline works in batches of up to seven:
 
 ```pasm2
-' Rotate 16 coordinate pairs by a fixed angle.
+' Rotate 16 coordinate pairs by a fixed angle (cog or LUT execution).
 ' Input:  point_array (16 pairs of X,Y longs), angle
 ' Output: rotated coordinates written back to the same array
 '
 ' THE RULE: no hub access inside either CORDIC loop. Block-read the
-' inputs into cog registers, keep fill and drain register-only, then
+' inputs into cog registers, keep fill and read register-only, then
 ' block-write the results back.
 rotate_points
         setq    #32-1                       ' 16 pairs = 32 longs
         rdlong  pts, ##point_array          ' one burst: hub -> cog
 
-        mov     ii, #0                      ' input cursor (cog)
-        mov     kk, #0                      ' output cursor (cog)
-        mov     count, #16-6
+        mov     src, #0                     ' input cursor (cog)
+        mov     dst, #0                     ' output cursor (cog)
+        mov     left, #16                   ' pairs still to rotate
+.batch
+        mov     n, left
+        fle     n, #7                       ' at most 7 per batch
+        stalli                              ' no interrupts in a batch
 
-        ' Fill - queue the first 6 rotations. Register-only.
-        rep     @.fill_end, #6
-        alts    ii, #pts
-        mov     x, 0-0
-        add     ii, #1
-        alts    ii, #pts
-        mov     y, 0-0
-        add     ii, #1
-        setq    y                           ' Y to the Q register
-        qrotate x, angle
+        ' Fill - one rotation every 8 clocks. Register-only.
+        rep     @.fill_end, n
+        altd    src, ystep                  ' D = this pair's Y
+        setq    0-0                         ' Y to the Q register
+        altd    src, xstep                  ' D = this pair's X, src += 2
+        qrotate 0-0, angle
 .fill_end
-
-        ' Steady - retrieve one pair, queue the next. Register-only.
-        rep     @.steady_end, count
-        altd    kk, #pts
-        getqx   0-0
-        add     kk, #1
-        altd    kk, #pts
-        getqy   0-0
-        add     kk, #1
-        alts    ii, #pts
-        mov     x, 0-0
-        add     ii, #1
-        alts    ii, #pts
-        mov     y, 0-0
-        add     ii, #1
-        setq    y
-        qrotate x, angle
-.steady_end
-
-        ' Drain - retrieve the final 6 results. Register-only.
-        rep     @.drain_end, #6
-        altd    kk, #pts
-        getqx   0-0
-        add     kk, #1
-        altd    kk, #pts
-        getqy   0-0
-        add     kk, #1
-.drain_end
+        ' Read - one result pair every 8 clocks. Register-only.
+        rep     @.read_end, n
+        altd    dst, rstep
+        getqx   0-0                         ' rotated X, dst += 1
+        altd    dst, rstep
+        getqy   0-0                         ' rotated Y, dst += 1
+.read_end
+        allowi
+        sub     left, n         wz
+  if_nz jmp     #.batch
 
         setq    #32-1                       ' one burst: cog -> hub
         wrlong  pts, ##point_array
         ret
+
+ystep   long    pts + 1                     ' base = pts+1, no step
+xstep   long    (2 << 9) + pts              ' base = pts, step 2
+rstep   long    (1 << 9) + pts              ' base = pts, step 1
 ```
 
-Results overwrite the input buffer in place, which is safe because the output cursor `kk` trails the input cursor `ii` by six pairs for the whole run — every long is read before it is rewritten.
+The routine is called from cog or LUT code, and `pts` reserves 32 longs. The `##point_array` hub address assumes a PASM-only program. Results overwrite the input buffer in place, which is safe because each batch reads all its inputs before writing its results.
 
 ::: hardware
-**Keep hub access out of both CORDIC loops.** This is the difference between a pipeline that works and one that silently returns wrong numbers. Measured on P2 silicon at 200 MHz: a `RDLONG` inside the fill loop began losing results at a fill depth of **2**; a register-only fill with a `WRLONG` in the drain began losing them at **3**; register-only fill *and* drain, with hub I/O batched outside, stayed correct through a depth of **7**.
+**Keep hub access out of both CORDIC loops.** This is the difference between a pipeline that works and one that silently returns wrong numbers. Measured on P2 silicon at 200 MHz: a `RDLONG` inside the fill loop began losing results at a fill depth of **2**; a register-only fill with a `WRLONG` in the drain began losing them at **3**; register-only REP loops of at most 8 instruction clocks per pass, with hub I/O batched outside, stayed correct through a depth of **7**.
 
 The failure is silent and it is not a missing result — it is a *wrong* one. The result is a full array of plausible-looking coordinates, some fraction of which are stale. Nothing faults, no flag is set, and `QMT` does not help: it records an erroneous early read after the fact rather than warning of it in advance.
 
-The cause is throughput, not a hardware limit on results in flight. Deep pipelining genuinely works — six or seven operations in flight is real. What breaks is a fill or drain loop that cannot keep up with the CORDIC's cadence, so issue and retrieve back-to-back and do the hub work outside the loops.
+The cause is timing: each result must be read before the next one arrives. A fill or read loop that cannot keep that pace loses results, so both loops stay within 8 instruction clocks per pass and the hub work stays outside them.
 :::
 
-The payoff is that the CORDIC's 55-clock latency is paid once for the whole array rather than once per point: while one rotation is being retrieved, several more are already in flight. The hub traffic costs two burst transfers for all 16 points instead of a read and a write per point.
+The payoff is that the CORDIC's 55-clock latency is paid once per batch rather than once per point: while one rotation is being retrieved, others are already in flight. The hub traffic costs two burst transfers for all 16 points instead of a read and a write per point.
 
 ### 5.1.7 CORDIC Instructions Reference
 
-**Queue Operations:** [QMUL](#qmul), [QDIV](#qdiv), [QFRAC](#qfrac), [QSQRT](#qsqrt), [QROTATE](#qrotate), [QVECTOR](#qvector), [QLOG](#qlog), [QEXP](#qexp)
+**Command Instructions:** [QMUL](#qmul), [QDIV](#qdiv), [QFRAC](#qfrac), [QSQRT](#qsqrt), [QROTATE](#qrotate), [QVECTOR](#qvector), [QLOG](#qlog), [QEXP](#qexp)
 
 **Result Retrieval:** [GETQX](#getqx), [GETQY](#getqy)
 
@@ -175,7 +166,7 @@ Full instruction details, including operand formats and result interpretations, 
 
 **Note:** This section applies to PASM2 code with interrupts enabled.
 
-The 55-clock delay between queuing a CORDIC operation and retrieving its result creates a timing window. In PASM2 applications using interrupts, an interrupt that fires during this window could delay result retrieval or queue additional operations that interfere with the expected sequence.
+With interrupts enabled, an interrupt routine can take enough clocks that an overlapped result is overwritten before it is read, or can issue CORDIC commands whose results replace a pending one.
 
 The P2 provides a simple protection mechanism using REP with a single iteration:
 
@@ -183,7 +174,7 @@ The P2 provides a simple protection mechanism using REP with a single iteration:
 ' Protect CORDIC operation from interrupts
         rep     @.protect, #1         ' Block is shielded from interrupts
         qmul    multiplicand, multiplier
-        ' ... other CORDIC work (up to 55 clocks) ...
+        ' ... other work (up to 55 clocks) ...
         getqx   result_lo
         getqy   result_hi
 .protect
@@ -191,32 +182,31 @@ The P2 provides a simple protection mechanism using REP with a single iteration:
 
 This idiom works because a REP block is automatically shielded from interrupts, including non-stallable debug interrupts—even with just one iteration. The entire sequence from QMUL through GETQY executes without interruption. A pending interrupt is allowed to branch once REP is no longer active and the other branch conditions are met.
 
-**When to use interrupt protection:**
+**When protection is necessary** (interrupts enabled):
 
-- **DSP inner loops:** Where CORDIC operations must maintain precise timing relationships
-- **Fixed-point arithmetic chains:** Where one CORDIC result feeds immediately into another calculation
-- **Real-time control:** Where interrupt latency could cause result retrieval timing errors
+- **Overlapped commands:** Several commands in flight, including batches and fill-steady-drain sequences
+- **CORDIC use in an interrupt routine:** Any operation in that cog, because one result pair serves both the routine and the interrupted code
 
 **When protection is unnecessary:**
 
-- **PASM2 without interrupts:** When no interrupts are enabled (SETINT not used)
-- **Background calculations:** Where the 55-clock window has explicit NOP padding or other work
-- **Pipelined processing:** Where the fill-steady-drain pattern naturally handles timing
+- **No interrupts enabled:** SETINTx not used
+- **Single operations:** One command whose results are read before the next, in a cog whose interrupt routines do not use the CORDIC
 
 For longer critical sequences, use a large REP block count with one iteration:
 
 ```pasm2
-' Extended interrupt-free zone
-        rep     #99, #1               ' 99 instructions, 1 iteration
-        qsqrt   value, #0             ' CORDIC operations
+' Extended interrupt-shielded block
+        rep     #99, #1               ' Up to 99 instructions, 1 iteration
+        qsqrt   value, #0             ' Each result is read before the
+        getqx   root                  '  next command
         qlog    value
+        getqx   log_value
         qexp    value
-        ' ... up to 99 total instructions ...
-        getqx   result
-_ret_   mov     output, result        ' REP exits at _ret_
+        getqx   exp_value
+_ret_   mov     output, root          ' REP ends at _ret_
 ```
 
-The large instruction count (99) creates an interrupt-free zone that terminates at the first `ret`, `_ret_`, or branch instruction encountered.
+The count of 99 exceeds the instructions present, and the block, with its interrupt shield, ends at the first `ret`, `_ret_`, or branch instruction. A REP inside a REP block replaces the outer block, so a sequence built from REP loops is shielded with STALLI and ALLOWI instead, as in §5.1.6.
 
 
 ## 5.2 Smart Pins
@@ -244,10 +234,10 @@ Smart pins support 32 distinct modes organized into functional categories. Each 
 
 | Category | Example Modes | Typical Applications |
 |----------|---------------|----------------------|
-| Digital I/O | Repository mode, registered input, long pulse accumulator | Debounced buttons, event counting, pulse measurement |
-| Serial | UART transmit/receive, synchronous serial, SPI | Communication with peripherals and other systems |
-| PWM | PWM/duty mode, triangle/sawtooth mode, incremental mode | Motor control, LED dimming, audio generation |
-| Analog | DAC output, ADC sampling, comparator | Sensor interfacing, analog signal generation |
+| Digital I/O | Long repository, pulse/cycle output, A-input edge counting | Holding values, pulse bursts, event counting |
+| Serial | Asynchronous and synchronous serial transmit/receive, USB | Communication with peripherals and other systems |
+| PWM | PWM triangle, PWM sawtooth, PWM SMPS | Motor control, LED dimming, audio generation |
+| Analog | DAC noise and dither, ADC sample/filter, ADC scope | Sensor interfacing, analog signal generation |
 | Timing | Period measurement, pulse width measurement, timeout | Frequency measurement, event timing, watchdog |
 | Quadrature | Quadrature encoder input | Rotary encoder reading, motor position feedback |
 
@@ -267,6 +257,8 @@ Configuration establishes the smart pin's operating mode and parameters:
 
 The three-register configuration pattern (mode, X, Y) provides each mode with sufficient parameters. For example, UART mode uses X for bit timing and Y for transmit data; PWM mode uses X for period and Y for duty cycle.
 
+A smart pin is configured while its DIR bit is low, which holds it in reset: DIRL, then WRPIN, WXPIN and WYPIN, then DIRH. A WRPIN while DIR is high gives unpredictable behavior. Some modes take WXPIN or WYPIN only after DIRH.
+
 **Communication Instructions:**
 
 Communication instructions transfer data between the cog and smart pin:
@@ -281,7 +273,7 @@ The read-and-acknowledge pattern prevents missing data. A smart pin sets its rea
 
 Direction and output control manage the physical pin state. The P2 provides four instruction families (DIR, OUT, FLT, DRV), each with eight suffix variants (L, H, C, NC, Z, NZ, NOT, RND):
 
-- **DIR** family - Set pin direction (input vs. output)
+- **DIR** family - Set pin direction (input vs. output); on a smart pin, DIR low holds it in reset and DIR high enables it
 - **OUT** family - Set output value (when pin is output)
 - **FLT** family - Float pin to high-impedance (tri-state)
 - **DRV** family - Drive pin (opposite of float)
@@ -316,13 +308,13 @@ Streamer operation involves configuration, initiation, and control. The instruct
 
 **Configuration and Control:**
 
-- **SETXFRQ** - Set streamer frequency (controls output sample rate)
+- **SETXFRQ** - Set streamer frequency as a fraction of the system clock (controls output sample rate; see [SETXFRQ](#setxfrq))
 - **XINIT** - Initialize streamer transfer (configures mode and starts first transfer)
 - **XCONT** - Buffer a new streamer command to issue on the current command's final NCO rollover, continuing the phase accumulator
 - **XZERO** - Buffer a new streamer command to issue on the current command's final NCO rollover, zeroing the phase accumulator
 - **XSTOP** - Stop streamer (halts transfer operation)
 
-The typical pattern initializes the streamer with XINIT for the first buffer, then uses XCONT to chain subsequent buffers. SETXFRQ establishes the output timing, critical for audio sample rates or display refresh timing. XZERO resets the NCO phase at a command boundary, which keeps line-to-line timing identical when the NCO fraction is inexact — at 1/3 of the system clock the fraction `%5555_5555` is not exact, and clearing the phase each line prevents the one-clock glitch that would otherwise appear as the error accumulates. XCONT is used for segments within a line.
+The typical pattern initializes the streamer with XINIT for the first buffer, then uses XCONT to chain subsequent buffers. SETXFRQ establishes the output timing, critical for audio sample rates or display refresh timing. XZERO resets the NCO phase at a command boundary, which keeps line-to-line timing identical when the NCO fraction is inexact — at 1/3 of the system clock the SETXFRQ value `$2AAA_AAAB` is not exact, and clearing the phase each line prevents the one-clock glitch that would otherwise appear as the error accumulates. XCONT is used for segments within a line.
 
 ### 5.3.3 Streamer Modes
 
@@ -359,7 +351,7 @@ The naming pattern `X_[source][size]_[pins]P_[dacs]DAC[bits]` describes the comp
 
 ## 5.4 Events and Interrupts
 
-The P2 supports event-driven programming through a comprehensive event system. Events notify code when specific conditions occur: the System Counter passes target values, I/O pins match patterns, the streamer completes transfers, the CORDIC finishes computations, or other cogs request attention. The P2 provides two response mechanisms: polling (checking event flags in code) and interrupts (automatic vectoring to handler code). The architecture favors polling—with 8 cogs available, dedicating one cog to event monitoring often provides better response than interrupt overhead. Interrupts remain available when needed, offering three priority levels for nested interrupt handling.
+The P2 supports event-driven programming through a comprehensive event system. Events notify code when specific conditions occur: the System Counter passes target values, I/O pins match patterns, the streamer completes transfers, a CORDIC result is read when none is pending, or other cogs request attention. The P2 provides two response mechanisms: polling (checking event flags in code) and interrupts (automatic vectoring to handler code). The architecture favors polling—with 8 cogs available, dedicating one cog to event monitoring often provides better response than interrupt overhead. Interrupts remain available when needed, offering three priority levels for nested interrupt handling.
 
 ### 5.4.1 Event Sources
 
@@ -372,14 +364,16 @@ A cog monitors sixteen background events, numbered 0 through 15. The numbers mat
 | 4-7 — SE1, SE2, SE3, SE4 | Selectable events | INA/INB pin bits, hub locks, LUT reads and writes |
 | 8 — PAT | Pattern match on pins | Multi-pin state detection, port monitoring |
 | 9 — FBW | FIFO block wrap | Set up next FIFO block at circular-buffer boundary (via FBLOCK) |
-| 10 — XMT | Streamer ready for new command | Command-buffer-empty (streamer-empty) notification |
-| 11 — XFI | Streamer finished (no pending command) | Wait for streamer completion / streamer idle |
+| 10 — XMT | Streamer took an XCONT or XZERO | Queue the next streamer command |
+| 11 — XFI | Streamer finished (out of commands) | Wait for streamer completion |
 | 12 — XRO | Streamer NCO rollover | Waveform/DDS timing (phase-accumulator overflow) |
 | 13 — XRL | Streamer read LUT $1FF | LUT-wrap timing event |
-| 14 — ATN | Attention from another cog | Inter-cog communication |
+| 14 — ATN | Attention requested with COGATN | Inter-cog communication |
 | 15 — QMT | CORDIC read with no result available (pipeline-empty) | Detecting a premature/erroneous GETQX/GETQY read |
 
-Only events 4-7 are programmable—those are the selectable events, configured by SETSE1-SETSE4. Events 0-3 and 8-15 are fixed sensors wired to specific hardware conditions.
+Only events 4-7 are programmable—those are the selectable events, configured by SETSE1-SETSE4. Events 0-3 and 8-15 have fixed meanings; the CT events 1-3 are set up with ADDCT1-ADDCT3 and the pattern event with SETPAT.
+
+The XMT event is set when the streamer takes an XCONT or XZERO command. A lone XINIT, an idle streamer or an empty command buffer is not a dependable source: issue an XCONT or XZERO before relying on it. A perpetual ($FFFF) command with nothing buffered does not run out, so a program does not wait for XFI after XSTOP or after any other XINIT with a count of 0.
 
 **Pitfall:** Event 0 and interrupt-source code 0 are not the same thing. As an *event*, 0 means "an interrupt occurred" and is pollable with POLLINT. As a *SETINTx source code*, 0 means `<off>`—the default on cog start for all three levels. Codes 1-15 map to events 1-15 exactly; only code 0 diverges.
 
@@ -405,7 +399,7 @@ Interrupt setup selects the event source and sets the handler address. Interrupt
 - **STALLI** - Stall interrupt branches indefinitely until ALLOWI executes
 - **ALLOWI** - Allow any stalled and future interrupt branches to occur (default on cog start)
 
-Each interrupt level (1, 2, 3) has independent configuration. Level 1 (INT1) has the highest priority and can interrupt levels 2 and 3; level 2 can interrupt level 3; level 3 (INT3), the lowest priority, can only interrupt normal (non-interrupt) execution. This provides priority-based interrupt handling when multiple urgent events require service.
+Each interrupt level (1, 2, 3) has independent configuration. Level 1 (INT1) has the highest priority and can interrupt levels 2 and 3; level 2 can interrupt level 3; level 3 (INT3), the lowest priority, can only interrupt normal (non-interrupt) execution. This provides priority-based interrupt handling when multiple urgent events require service. While an interrupt is waiting to branch and while its handler runs, further events at the same level are ignored, not held.
 
 ### 5.4.3 Event Waiting
 
@@ -414,8 +408,10 @@ Wait instructions block execution until the specified event occurs. The cog halt
 - **WAITSE1, WAITSE2, WAITSE3, WAITSE4** - Wait for selectable event
 - **WAITINT** - Wait for any interrupt to occur
 - **WAITCT1, WAITCT2, WAITCT3** - Wait for counter event
-- **WAITATN** - Wait for attention from another cog
-- **WAITPAT** - Wait for pin pattern match
+- **WAITATN** - Wait for attention (COGATN)
+- **WAITPAT** - Wait for the pin pattern condition to become true (§4.5.3)
+- **WAITFBW** - Wait for FIFO block wrap
+- **WAITXMT, WAITXFI, WAITXRO, WAITXRL** - Wait for streamer event
 
 Wait instructions provide deterministic event response—the next instruction executes immediately after the event occurs. This pattern works well for cogs dedicated to event handling, where blocking behavior is acceptable.
 
@@ -428,11 +424,14 @@ Poll instructions test event flags without blocking. If the event has occurred, 
 - **POLLCT1, POLLCT2, POLLCT3** - Poll counter event status
 - **POLLATN** - Poll attention status
 - **POLLPAT** - Poll pattern match status
+- **POLLFBW** - Poll FIFO block wrap status
+- **POLLXMT, POLLXFI, POLLXRO, POLLXRL** - Poll streamer event status
+- **POLLQMT** - Poll CORDIC read-with-no-result status
 
 Polling enables responsive event handling within loops. Code can check multiple events in sequence, responding to whichever occurred, without blocking on any single event:
 
 ```pasm2
-                pollse1         wc          ' Test event 1, C if occurred
+                pollse1         wc          ' Test event SE1, C if occurred
         if_c    jmp     #handler                ' Branch to handler only if
                                                 '  event fired
 ```
@@ -467,13 +466,13 @@ Four instructions manage the complete lock lifecycle: allocation, acquisition, r
 | LOCKTRY | Try to acquire a lock | C=0 if already held/failed, C=1 if now acquired |
 | LOCKREL | Release a held lock | Lock becomes available for other cogs |
 
-The allocation model prevents lock ID conflicts. LOCKNEW returns a lock ID from the pool of available locks; LOCKRET returns the lock for reuse. This ensures lock IDs remain valid—if cog A uses lock 5, no other cog receives lock 5 from LOCKNEW until cog A returns it via LOCKRET.
+The allocation model prevents lock ID conflicts. LOCKNEW returns a lock ID from the pool of available locks; LOCKRET returns the lock for reuse. This ensures lock IDs remain valid—if cog A allocates lock 5, no cog receives lock 5 from LOCKNEW until LOCKRET returns it.
 
-A lock's *held* state and its *allocation* are separate, and different things clear them. The held state ends when the owner executes LOCKREL, or when the owner cog goes inactive for any reason, including COGSTOP and COGINIT. The allocation ends only at LOCKRET. A cog that allocates a lock and then stops without LOCKRET therefore leaves the lock free to take but permanently unallocatable: the number is leaked. Sixteen such leaks and LOCKNEW has nothing left to hand out. Every LOCKNEW needs a matching LOCKRET on every path out of the cog, error and shutdown paths included.
+A lock's *held* state and its *allocation* are separate, and different things clear them. The held state ends when the owner executes LOCKREL, when the owner cog is stopped or restarted (COGSTOP, COGINIT), or when any cog executes LOCKRET for the lock. The allocation ends only at LOCKRET, which any cog can execute. A cog that allocates a lock and then stops without LOCKRET therefore leaves the lock free to take but still allocated: the number stays unavailable to LOCKNEW until some cog returns it. Sixteen such leaks and LOCKNEW has nothing left to hand out. Every LOCKNEW needs a matching LOCKRET on every path out of the cog, error and shutdown paths included.
 
 ### 5.5.2 Lock Usage Pattern
 
-Typical lock usage follows a four-phase pattern: allocate, acquire-use-release loop, deallocate:
+Typical lock usage follows a three-phase pattern: allocate, acquire-use-release loop, deallocate:
 
 ```pasm2
                 locknew lock_id         wc      ' Allocate lock from pool
@@ -489,9 +488,9 @@ critical_section
                 lockrel lock_id                 ' Release for other cogs
 
                 ' ... additional work ...
-                jmp     #critical_section       ' Repeat access cycle
+                djnz    passes, #critical_section  ' Repeat access cycle
 
-done            lockret lock_id                 ' Return lock to pool
+                lockret lock_id                 ' Return lock to pool
 ```
 
 The LOCKTRY/LOCKREL pair forms the critical section boundary. Between LOCKTRY success and LOCKREL, this cog has exclusive access—all other cogs executing LOCKTRY on the same lock will fail (C=0) until LOCKREL executes. The retry loop (`if_nc jmp #critical_section`) implements busy-waiting, appropriate when lock hold times are short.
@@ -583,6 +582,7 @@ Smaller modes conserve LUT space. A compressed mode allows mixing individual and
 - **Location:** Cog RAM ($000-$1FF) or LUT RAM ($200-$3FF)
 - **Exit:** Must end with RET or _RET_
 - **Registers:** PA contains bytecode value; PB contains FIFO pointer
+- **FIFO:** The bytecodes arrive through the FIFO, which hub execution and any other FIFO use take over. A handler that does either, or that changes the stream, restarts it with `RDFAST #0` at the next bytecode address.
 
 **See:** SETQ, SETQ2 for configuration; EXECF, SKIPF for dispatch mechanism; RFBYTE, RDFAST for FIFO operations; GETBRK for debugging state
 
@@ -597,7 +597,7 @@ At reset, the P2 initializes to a known state before any user code executes:
 
 | Resource | Initial State |
 |----------|---------------|
-| Clock source | RCFAST (~20 MHz+ (nominally ~24 MHz) internal RC oscillator) |
+| Clock source | RCFAST (internal RC oscillator, 20 to 30 MHz, nominally ~24 MHz) |
 | All cogs | Stopped (except cog 0) |
 | Hub RAM | Undefined contents |
 | I/O pins | High-impedance (floating) |
@@ -606,22 +606,25 @@ At reset, the P2 initializes to a known state before any user code executes:
 
 The internal RC oscillator (RCFAST) provides the initial clock. This oscillator is guaranteed to run at least 20 MHz under all conditions, ensuring reliable serial communication during boot. The exact frequency varies with temperature and manufacturing, typically ~24 MHz. Programs requiring precise timing must configure an external crystal or the PLL after boot.
 
-The boot ROM seeds the Xoroshiro128** pseudo-random number generator with true random data. The ROM reads thermal noise from pin 63 (configured in ADC calibration mode) fifty times, using each 31-bit sample to seed the PRNG through HUBSET. This establishes high-quality randomness available immediately when user code starts—there is no need to seed the PRNG again, though programs may do so if desired.
+The boot ROM seeds the Xoroshiro128** pseudo-random number generator. The ROM reads thermal noise from pin 63 (configured in ADC calibration mode) fifty times, using each 31-bit sample to seed the PRNG through HUBSET. The generator is therefore seeded before user code starts, and a program need not seed it again.
 
 ### 5.7.2 Boot Source Selection
 
-The P2 determines its boot source by sensing external pull-up resistors on pins P59-P61. This hardware detection occurs automatically and requires no software configuration.
+The P2 determines its boot source from external resistors on pins P59-P61. The resistors alone set the choice; no program configuration is involved.
 
 | P61 | P60 | P59 | Boot Behavior |
 |-----|-----|-----|---------------|
-| none | none | none | Serial only (60s window) |
-| pull-up | any | none | Serial 100 ms window, then SPI flash; serial 60s on flash failure |
-| pull-up | any | pull-down | SPI flash only (fast boot), no serial; shutdown on failure |
-| none | pull-up | none | SD card, then serial (60s) on failure |
-| none | pull-up | pull-down | SD card only, shutdown on failure |
+| none | none | none | Serial only (60s window), then shutdown |
+| none | none | pull-down | Shutdown at once: no serial, no boot memory |
+| pull-up | any | none | Serial 100 ms window or SPI flash; if flash fails, SD card (P60 pull-up) or serial 60s |
+| pull-up | any | pull-down | SPI flash (fast boot), no serial; if flash fails, SD card (P60 pull-up) or shutdown |
+| none | pull-up | none | SD card; serial 60s on failure |
+| none | pull-up | pull-down | SD card; shutdown on failure |
 | any | any | pull-up | Serial only (60s window); no flash or SD boot |
 
-The pull-up detection uses internal sensing—no software reads these pins. The boot ROM checks pin states immediately after reset and branches to the appropriate loader. Development boards typically include jumpers or switches to select boot mode; production designs hard-wire the appropriate resistor configuration.
+In the P61 and P60 columns only a pull-up matters; "none" includes a pull-down. After a flash failure, a failed SD card boot is followed by the same outcome as no card.
+
+The boot ROM tests the resistors in software. At every reset it drives P59 low for more than 1 µs, floats it, and samples it more than 5 µs later; without a pull-up there, it tests P61 the same way, and P60 when P61 has no pull-up or the flash holds no program. A device wired to P59 therefore sees a low pulse at every reset, and a pull-up on P61 also causes the ROM to probe the flash on P58-P61. Development boards typically include jumpers or switches to select boot mode; production designs hard-wire the appropriate resistor configuration.
 
 ### 5.7.3 Boot Pin Assignments
 
@@ -664,7 +667,11 @@ The pins are available for user code to configure and use—but practical usage 
 
 After reset, cog 0 loads and executes the boot ROM program (ROM_Booter.spin2). The boot sequence proceeds as follows:
 
-**Step 1: Check for SPI Flash**
+**Step 1: Check P59**
+
+A pull-up on P59 selects the serial loader (Step 4); flash and SD card are skipped.
+
+**Step 2: Check for SPI Flash**
 
 If an external pull-up is detected on P61, the booter attempts SPI flash boot:
 
@@ -675,24 +682,28 @@ If an external pull-up is detected on P61, the booter attempts SPI flash boot:
    - If P59 is pulled down: execute immediately (`JMP #$000`)
    - Otherwise: wait for serial commands (100ms timeout), then execute
 
-**Step 2: Serial Loader Window**
+**Step 3: SD Card**
 
-If SPI boot is not configured or fails checksum validation, the booter enters serial loader mode:
+If no program loads from flash and P60 is pulled up, the booter attempts SD card boot.
+
+**Step 4: Serial Loader Window**
+
+If nothing has loaded and P59 is not pulled down, or P59 is pulled up, the booter enters serial loader mode; with P59 pulled down it shuts down instead:
 
 1. Wait for serial commands on P63 (RX pin)
 2. Auto-detect baud rate from incoming data (9600 to 2,000,000 baud)
 3. Accept commands for up to 60 seconds
-4. If a valid program loads: execute via `COGINIT #0,#0`
-5. If timeout expires with no valid program: switch to RCSLOW (~20 kHz) and halt cog 0
+4. If a program loads: execute via `COGINIT #0,#0`
+5. If timeout expires with no program: switch to RCSLOW (~20 kHz) and halt cog 0
 
-**Step 3: Program Execution**
+**Step 5: Program Execution**
 
-Once valid code is loaded, the booter launches it:
+Once code is loaded, the booter launches it:
 
 - For SPI/SD boot: `JMP #$000` executes code now in cog 0's registers
 - For serial boot: `COGINIT #0,#0` relaunches cog 0 from hub address $00000
 
-In both cases, user code begins executing with the clock still in RCFAST mode. The program must configure the desired clock source if different timing is required.
+User code begins executing with the clock still in RCFAST mode, except code the serial loader starts after a `Prop_Clk` command, which starts at the clock that command set. The program must configure the desired clock source if different timing is required.
 
 ### 5.7.5 Serial Loading Protocol
 
@@ -715,26 +726,26 @@ Each command includes mask fields for selecting specific chips when multiple P2s
 
 **Data Validation:**
 
-Loaded programs must include a validation header. The loader computes a 32-bit sum of all loaded longs; if the sum equals "Prop" ($706F7250), the data is considered valid and execution proceeds. Compilers and loaders automatically generate this checksum.
+A `Prop_Hex` or `Prop_Txt` command ends with `~`, which runs the loaded data without verification, or with `?`, which first verifies a checksum: the loader replies `.` and runs the code, or replies `!` and waits for another command. The checksum is optional for a `~` load. It is one long, equal to "Prop" ($706F7250) minus the sum of all the data longs, placed anywhere in the data on a long boundary.
 
 ### 5.7.6 Clock Configuration After Boot
 
-User code starts executing with the RCFAST clock source—an internal RC oscillator running at 20 MHz or more (nominally ~24 MHz). For applications requiring precise timing, configure an external crystal or the PLL early in the program:
+Except after a `Prop_Clk` command (§5.7.4), user code starts executing with the RCFAST clock source—an internal RC oscillator running at 20 MHz or more (nominally ~24 MHz). For applications requiring precise timing, configure an external crystal or the PLL early in the program. The following sequence assumes the chip is running on RCFAST:
 
 ```pasm2
 ' Configure 20 MHz crystal + PLL for 160 MHz operation
 ' Config word %1_DDDDDD_MMMMMMMMMM_PPPP_CC_SS:
-'   enable=1, DDDDDD=div-1 (÷1), MMMMMMMMMM=mult-1 (×8),
+'   enable=1, DDDDDD=div-1 (/1), MMMMMMMMMM=mult-1 (×8),
 '   PPPP=%1111 (VCO/1), CC=%10 (15pF caps), SS=source (%00=RCFAST / %11=PLL)
                 ' Enable crystal + PLL, stay in RCFAST while they stabilize
                 hubset  ##%1_000000_0000000111_1111_10_00
-                ' Wait ~10ms for crystal + PLL to stabilize
-                waitx   ##20_000_000/100
+                ' Wait at least 10ms for crystal + PLL to stabilize
+                waitx   ##30_000_000/100
                 ' Switch clock source to PLL output (now 160 MHz)
                 hubset  ##%1_000000_0000000111_1111_10_11
 ```
 
-The ASMCLK directive provides a convenient shorthand when using standard crystal configurations. It generates the appropriate HUBSET sequence based on the _clkfreq and _clkmode constants defined in the program.
+The ASMCLK pseudo-instruction provides a convenient shorthand when using standard crystal configurations. It generates the appropriate HUBSET sequence based on the clock setup symbols the program defines (`_clkfreq`, `_xtlfreq`, `_xinfreq`, `_rcslow`, `_rcfast`).
 
 **Why Clock Setup Is Required:**
 
@@ -754,7 +765,7 @@ This performs a full hardware reset—all cogs stop, all I/O returns to high-imp
 
 ## 5.8 DEBUG Output
 
-DEBUG is a compile-time directive that generates serial output code. When enabled, DEBUG statements transmit formatted data over the serial connection to the development host, where the debug window displays values, text, and graphical visualizations.
+DEBUG is a compile-time directive that generates serial output code. When enabled, DEBUG statements transmit formatted data over the serial connection to the development host, where the debug window displays values, text, and graphical visualizations. A DEBUG build needs a clock of at least 10 MHz from a crystal or external input; it cannot run from RCFAST or RCSLOW.
 
 ### 5.8.1 Basic Usage
 
@@ -775,7 +786,7 @@ DEBUG provides formatters for numeric display. Each has unsigned (U prefix) and 
 | Base | Formatters | Output Example |
 |------|------------|----------------|
 | Decimal | UDEC, SDEC | `counter = 42` |
-| Hexadecimal | UHEX, SHEX | `addr = $0400` |
+| Hexadecimal | UHEX, SHEX | `addr = $400` |
 | Binary | UBIN, SBIN | `flags = %10110` |
 
 Underscore suffix (UDEC_, UHEX_, etc.) outputs only the value, omitting the variable name.
@@ -785,6 +796,7 @@ Size suffixes (_BYTE, _WORD, _LONG) control display width. Array variants (_BYTE
 ### 5.8.3 Visual Debug Displays
 
 DEBUG supports graphical display windows including:
+
 - **SCOPE** — Oscilloscope waveform display
 - **PLOT** — Data plotting and charts
 - **LOGIC** — Logic analyzer view
@@ -803,7 +815,7 @@ When multiple cogs execute DEBUG statements, the system automatically prefixes e
 
 For production builds, disable DEBUG via compiler option. Statements compile to nothing—zero runtime impact.
 
-**See:** DEBUG instruction in Part II for complete syntax; P2 Debug Window Manual for visual display configuration, advanced formatters, and professional debugging techniques.
+**See:** P2 Debug Window Manual for visual display configuration, advanced formatters, and professional debugging techniques.
 
 
 ### 5.8.6 Debug Configuration
@@ -814,7 +826,7 @@ The debug system operates at three distinct levels, each controlled by CON const
 - **Output Infrastructure (Runtime):** DEBUG_COGS, DEBUG_BAUD, and related constants configure the debug serial system
 - **Breakpoint Configuration:** DEBUG_MAIN and DEBUG_COGINIT configure automatic breaks for single-step debugging
 
-**Selective Debug with debug[N]():**
+**Selective Debug with `debug[N]()`:**
 
 The `debug[N]()` form categorizes debug statements into channels (0-31) that compile selectively based on DEBUG_MASK:
 
@@ -855,7 +867,7 @@ For a debug statement to produce output, both conditions must be met: the statem
 \item Events provide non-interrupt notification; interrupts are available when needed
 \item 16 hardware locks enable safe inter-cog synchronization
 \item XBYTE provides 6-cycle bytecode dispatch for interpreters and VMs
-\item The P2 boots from RCFAST (\textasciitilde20 MHz) and detects boot source via pin pull-ups
+\item The P2 boots from RCFAST (nominally \textasciitilde24 MHz, at least 20 MHz) and detects boot source via pin pull-ups
 \item User code must configure the desired clock source after boot
 \item DEBUG provides serial output with formatters; can be disabled for production
 \item The 8-cog architecture often removes the need for interrupts (see Chapter 4: each cog runs deterministically; dedicate a cog to a task instead of interrupting one)

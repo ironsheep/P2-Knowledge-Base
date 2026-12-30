@@ -1,5 +1,88 @@
 # P2 Assembly Language Reference Manual - Changelog
 
+## v3.1.13 (2026-12-30)
+
+**Branch timing goes by the target, overlapped CORDIC results are read before the next arrives, and event, pin and lock behavior is stated in full.**
+
+### Added
+
+- **`BRK` and `GETBRK` bit tables**, and **`ALTI`** field, step and mask tables
+- **`SETSEn` event tables** and the operator precedence levels (§2.9.2)
+- **Out-of-range branches** (`DJZ`, the J entries, `TJF`): `#Label` reaches -256 to +255 instructions, with a form for farther targets
+- **Backward `##Label` branches** from cog or LUT code miss their target; the same entries say so
+- **Label scope** (§2.10): global labels are visible throughout the file, and a DAT block's end does not close a local scope
+- **Serial send and receive example** (§2.10.2), with local labels reused in two routines
+- **Data shared between cogs** (§1.4.1, `ALIGNL`): a byte needs no alignment, a word needs `ALIGNW`, a long needs `ALIGNL`
+- **Hub accesses that cross a long** are not atomic: another cog can read the value half old and half new
+- **`IF_0000` to `IF_1111`** in Appendix B
+- **`SETXFRQ`** frequency formula, range and example
+- **`SETLUTS`** limits: when it takes effect, what `COGINIT` resets, and use beside a Spin2 cog
+- **`X_ALT_ON`** (Appendix G): the streamer modes it belongs with
+- **CORDIC batches** (§5.1.4, §5.1.6): a fill, steady and drain routine, and a rotation in batches of seven
+- **Smart pins in DIRx, DRVx and FLTx**: DIR low holds a smart pin in reset, and the output enable is in `WRPIN`
+- **Shared smart pins**: cogs that write or acknowledge one smart pin do so at different times
+- **Rev C notes** on hub stack instructions after a no-wait `RDFAST`, and on ADC switching in the DAC smart pin modes (Appendix F)
+- **21 Spin2 names in Appendix H**, with the language version that reserves each
+
+### Changed
+
+- **Taken-branch timing** goes by the target throughout: 4 clocks to cog or LUT, 13 to 20 to hub; Appendix A carries both figures
+- **CORDIC results are not queued** (Chapters 4 and 5, `GETQX`, `GETQY`): a result not read before the next arrives is overwritten
+- **Interrupt protection for CORDIC** (§5.1.8) is for overlapped commands, or an interrupt routine that uses the CORDIC
+- **The boot sequence** (§5.7) follows the ROM: P59 first, then flash, SD card and the serial window
+- **`ORG` limits**: a bare `ORG` stops at `$1F8` and `ORG 0` at `$200`; give a limit to protect the special registers
+- **Hub access waits** are up to seven clocks with the FIFO idle; the hub timing figures show the same
+- **A hub-reading loop** settles at 17 clocks a pass (§4.6.1)
+- **CORDIC operands and results**: limits for X and Y, angle direction, and a tolerance for the last bits
+- **`REP` and `SKIP`** count an instruction with a `##` operand as two; `SKIPF` inside `REP` has its own count rule
+- **The Q register** (Special Registers): what changes it, and each instruction that uses it
+- **Clock setup** (`HUBSET`, `ASMCLK`, §5.8): requirements for each source; a DEBUG build needs a crystal or external clock
+- **Timeout examples** (Special Registers) compare the count with `CMPM`
+- **Flag-effect table** (Appendix C) counts every instruction
+
+### Fixed
+
+- **Counter events** (POLLx, WAITx, Jx) read as set until `ADDCTn` gives a new target
+- **Pattern and streamer events**: a pattern event needs the condition to *become* true; XMT is set when an `XCONT` or `XZERO` is taken
+- **Conditions**: every instruction except `NOP` takes one, and `_RET_` returns only when its instruction does not branch
+- **`TRGINTn` and `NIXINTn`**: `STALLI` holds a triggered branch, and where `NIXINTn` does not stop one
+- **`SETQ` before a pin instruction** must be immediately before it; only an `ALTx`, `AUGS` or `AUGD` may come between
+- **`ALTx`** is not placed before an instruction with a `##` operand
+- **`CALLD`, `RETIn`, `RESIn`, `RCR`, `LOCKREL`, `POLLx` and `WAITx` flags** (Appendix A)
+- **`LOCKNEW` failure** shows only in C; **`LOCKREL`** by the holder always returns C = 0
+- **`LOCKRET`** by any cog returns an allocated lock to the pool
+- **`FBLOCK`, `RDFAST` and `WRFAST`**: a block count of 0 means no wrapping, and a wrapping block starts long-aligned
+- **`CRCBIT` and `CRCNIB`** take the bit-reversed polynomial
+- **`FGES` and `FLES`**: a negative limit needs `##`
+- **`XORO32`** runs two steps of xoroshiro32++
+- **`INCMOD`** ring-buffer example checks for a full buffer
+- **Cog pairs** (Appendix E): `COGEXEC_NEW_PAIR` starts both cogs with the same code and parameters
+- **`JMPREL`** counts from the next instruction; **`COGID`** and **`COGINIT`** flag and register behavior
+- **`RDPIN` and `RQPIN`**: wait for IN; the value does not show that a reading arrived
+- **`GETSCP`** reads one four-pin block, selected with `SETSCP`
+- **DIR and OUT are combined across cogs**, and a pin changes three clocks after the instruction
+- **`ORGF`** places data at a cog address; `ORG` alone loads nothing
+- **Size words in data lines**: a size word inside a line applies to one value
+- **`PI`** is a floating-point constant, not a CORDIC angle; the `NEGX`, `POSX`, `TRUE` and `FALSE` examples assemble as meant
+- **PWM, audio and ADC setups** (Appendices F and G), with example pins that are free on the 32 MB P2 Edge
+- **Hub memory figure** (Chapter 1): the clock settings are at `$40` and `$44`, and a Spin2 program starts at about `$1890`
+- **`WAITX` delays of 511 clocks or less** use `#`, not `##`, which adds two clocks (§4.5.1 and the WS2812 example)
+- **`CALL`** in Appendix A shows the register form, with its flags
+- **`RDLUT`** also reaches all 512 LUT longs with a `##` address
+- **Instruction categories**: each entry, the category page and Appendix C agree; `ASMCLK` is listed in both
+- **Pointers to other sections**, table column names and descriptions of Part II match the manual's contents
+- **Condition aliases** (Chapters 2 and 3, Appendices B and H): `CMPS` or `CMP` decides signed or unsigned, not the alias
+- **Step and item lists** (Chapters 4 to 6, `CRCBIT`, `HUBSET`, `SKIPF`, `WRPIN`, directives) print one item to a line
+- **Ordinary words** such as "call", "push", "skip" and "debug" print in lower case in sentences; instruction names stay in capitals
+- **`debug[N]()`** prints in full (§5.8.6, `DEBUG_MASK`)
+- **`<<`, `--PTRA`, `--PTRB` and the `\` prefix** print as typed in running text
+- **Figure captions** give each figure's number once
+- **Page layout**: a label stays with the text or listing it introduces, and the Appendix F columns stand apart
+
+### Removed
+
+- **Interrupt-enabled timing rows** for hub reads, `RDFAST`, `RETA` and `RETB`
+
 ## v3.1.12 (2026-11-05)
 
 **`FVAR` and `FVARS` are documented, with the full byte format of `RFVAR` and `RFVARS`.**

@@ -2,7 +2,7 @@
 
 This appendix is the **canonical reference** for all P2 condition codes. The EEEE field (bits 31-28) of every instruction specifies one of sixteen conditions that control whether the instruction executes based on the current C and Z flag states.
 
-Every instruction can be made conditional by prefixing it with one of these condition mnemonics. When the condition is false, the instruction does not execute but still moves through the pipeline, taking two clock cycles.
+Every instruction except NOP can be made conditional by prefixing it with one of these condition mnemonics. When the condition is false, the instruction does not execute but still moves through the pipeline, taking two clock cycles. BRK is the one exception: a false condition does not stop its breakpoint.
 
 
 ## B.1 Complete Condition Code Table
@@ -26,6 +26,8 @@ Every instruction can be made conditional by prefixing it with one of these cond
 | 1110 | IF_C_OR_Z | C == 1 OR Z == 1 | IF_Z_OR_C, IF_LE, IF_BE, IF_NOT_00 |
 | 1111 | IF_ALWAYS | Always | — |
 
+The names `IF_0000` to `IF_1111` are also accepted; each gives the four-bit EEEE value directly (`IF_0001` is IF_NC_AND_NZ).
+
 
 ## B.2 Alias Categories
 
@@ -48,7 +50,7 @@ After a comparison instruction (CMP or CMPS), condition aliases express relation
 
 **Arithmetic terminology** (GT = Greater Than, LT = Less Than) reads naturally with signed values like temperatures, positions, and deltas.
 
-Both styles encode to the same condition codes—the choice is purely stylistic. Use whichever terminology makes the code's intent clearer.
+Both styles encode to the same condition codes: IF_LT is IF_C, and IF_GT is IF_NC_AND_NZ. Whether a comparison is signed or unsigned is set by the instruction that wrote the flags, CMPS or CMP, not by the alias. A signed test uses CMPS (or CMPSX); IF_LT after CMP is an unsigned test.
 
 ### B.2.2 Flag State Aliases
 

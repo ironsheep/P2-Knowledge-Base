@@ -2,14 +2,14 @@
 
 This section contains all PASM2 instructions beginning with the letter I.
 
-**Conditional Jump Timing Convention:** Conditional jumps in this section (IJZ, IJNZ) show their `Clks` field as `cog/LUT execution / hub execution`, each side giving the not-taken count and then the taken count. The *taken* value depends on execution context:
+**Conditional Jump Timing Convention:** Conditional jumps in this section (IJZ, IJNZ) show their `Clks` field as `cog/LUT target / hub target`, each side giving the not-taken count and then the taken count. The *taken* value is set by where the jump goes, not by where it executes:
 
-| Context | Clocks when taken |
-|:--------|:----------------:|
-| Cog / LUT execution | 4 |
-| Hub execution | 13...20 |
+| Branch target | Clocks when taken |
+|:--------------|:----------------:|
+| Cog or LUT RAM | 4 |
+| Hub RAM | 13...20 |
 
-So `2 or 4 / 2 or 13-20` reads as: in cog/LUT execution, 2 cycles when the jump is not taken or 4 when taken; in hub execution, 2 cycles when not taken or 13–20 when taken.
+So "2 or 4 / 2 or 13-20" reads as: for a cog or LUT target, 2 cycles when the jump is not taken or 4 when taken; for a hub target, 2 cycles when not taken or 13–20 when taken.
 
 
 
@@ -28,7 +28,7 @@ Increment and Jump If Zero
 **Result:** Dest is incremented by 1, and conditionally jumps based on the result.
 
 - Dest is a register whose value is incremented and tested.
-- Src is the jump address: use # for relative, omit for absolute.
+- Src is a register, 9-bit literal, or `##` augmented literal that gives the jump target.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
@@ -54,7 +54,9 @@ IJZ and IJNZ increment Dest and conditionally jump based on whether the result i
 
 IJZ is useful for counting until overflow to zero (from $FFFF_FFFF to 0). IJNZ is useful for counting up from a negative value until reaching zero.
 
-Takes 2 clocks when not jumping; when jumping, 4 clocks in cog/LUT execution or 13–20 clocks during hub execution (pipeline flush).
+`#Label` assembles a relative offset of -256 to +255 instructions, counted from the instruction after the branch. Without `#`, Src is a register that holds the absolute address. In cog or LUT code a backward `##Label` misses its target and lands in hub RAM; a farther target is reached with the inverse branch (IJNZ for IJZ) over a `JMP`.
+
+Takes 2 clocks when not jumping; when jumping, 4 clocks to a cog or LUT target or 13–20 to a hub target (pipeline flush).
 
 
 
@@ -98,13 +100,16 @@ INCMOD does not limit Dest within the specified range. If Dest begins at a value
 A common usage pattern for INCMOD is managing circular buffers:
 
 ```pasm2
-                ' Increment tail index with modulo for circular buffer
-                incmod  tail_idx, #BUF_SIZE-1  wc
-        if_c    jmp     #buffer_wrapped
+                ' Add a byte to a circular buffer in hub RAM
+                mov     next_idx, tail_idx
+                incmod  next_idx, #BUF_SIZE-1     ' next tail, wrapped
+                cmp     next_idx, head_idx    wz  ' would it reach head?
+        if_z    jmp     #buffer_full              ' full: tail unchanged
 
-                ' Safe to add data at tail
-                add     buffer_ptr, tail_idx
-                wrbyte  new_data, buffer_ptr
+                mov     addr, buffer_base
+                add     addr, tail_idx
+                wrbyte  new_data, addr
+                mov     tail_idx, next_idx        ' publish the new tail
 ```
 
 INCMOD also indexes round-robin scheduling across a fixed number of resources:

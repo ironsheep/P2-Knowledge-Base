@@ -15,8 +15,8 @@ Set Next FIFO Block
 
 **Result:** The next block parameters are configured for FIFO wraparound operations.
 
-- Dest is a register or 9-bit literal whose value specifies the block size in 64-byte units (0 = maximum size).
-- Src is a register or 9-bit literal whose value specifies the block start address in hub memory.
+- Dest is a register or 9-bit literal whose value specifies the block size in 64-byte units (0 = no wrapping until the entire 1 MB hub map has been sequenced through).
+- Src is a register or 9-bit literal whose value specifies the block start address in hub memory. A wrapping block starts on a long boundary (Src[1:0] = %00).
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
@@ -30,11 +30,11 @@ Set Next FIFO Block
 
 FBLOCK configures the parameters for the next hub FIFO block that will be used when the current block wraps around. This instruction is used to set up circular buffering in hub memory for streaming read and write operations.
 
-FBLOCK takes 2 clocks and never waits: it only queues the next start address and block count. They take effect when the current blocks are fully read or written, in place of the prior start address and block count that the FIFO would otherwise have wrapped back to. FBLOCK can be executed after RDFAST, WRFAST, or a FIFO block wrap event.
+FBLOCK takes 2 clocks and never waits: it only queues the next start address and block count. They take effect when the current blocks are fully read or written, in place of the prior start address and block count that the FIFO would otherwise have wrapped back to. FBLOCK can be executed after RDFAST, WRFAST, or a FIFO block wrap event. It is available in cog or LUT execution only; in hub execution the FIFO is in use fetching instructions.
 
-Dest[13:0] specifies the block size in 64-byte units. A value of 0 represents the maximum block size. The block size determines how many bytes can be transferred before the FIFO wraps to the beginning of the block.
+Dest[13:0] specifies the block size in 64-byte units. A value of 0 selects no wrapping until the entire 1 MB hub map has been sequenced through. The block size determines how many bytes can be transferred before the FIFO wraps to the beginning of the block.
 
-Src[19:0] specifies the starting address of the block in hub memory. This is the address at which the FIFO continues once the current blocks have been fully read or written.
+Src[19:0] specifies the starting address of the block in hub memory. This is the address at which the FIFO continues once the current blocks have been fully read or written. When the block wraps, the address must be long-aligned.
 
 FBLOCK is typically used in conjunction with RDFAST/WRFAST for setting up high-throughput data streaming between hub memory and cog/LUT memory. The block configuration takes effect when the current FIFO operation completes and wraps around.
 
@@ -92,7 +92,7 @@ Force Greater or Equal Signed
 **Result:** Signed Dest is set to signed Src if Dest was less than Src.
 
 - Dest is a register containing the signed value to limit to a minimum of signed Src, and is where the result is written.
-- Src is a register, 9-bit literal, or 32-bit augmented literal whose signed value is the lower limit to force upon Dest.
+- Src is a register, 9-bit literal, or 32-bit augmented literal whose signed value is the lower limit to force upon Dest. A `#` literal is 0 to 511; a negative limit requires `##Value`.
 - WC, WZ, or WCZ are optional effects to update flags.
 
 
@@ -167,7 +167,7 @@ Force Less or Equal Signed
 **Result:** Signed Dest is set to signed Src if Dest was greater than Src.
 
 - Dest is a register containing the signed value to limit to a maximum of signed Src, and is where the result is written.
-- Src is a register, 9-bit literal, or 32-bit augmented literal whose signed value is the upper limit to force upon Dest.
+- Src is a register, 9-bit literal, or 32-bit augmented literal whose signed value is the upper limit to force upon Dest. A `#` literal is 0 to 511; a negative limit requires `##Value`.
 - WC, WZ, or WCZ are optional effects to update flags.
 
 
@@ -225,7 +225,7 @@ Float with Output Preset by Flag
 
 **Explanation:**
 
-These instructions set pin(s) to input direction (floating) while pre-setting the output register based on flag state:
+These instructions set pin(s) to input direction while pre-setting the output register based on flag state:
 
 | Instruction | Presets output high when |
 |-------------|--------------------------|
@@ -236,9 +236,17 @@ These instructions set pin(s) to input direction (floating) while pre-setting th
 
 When the pin is later driven as output, it will immediately be at the desired level. FLTC and FLTZ preset output high when their flag is set; FLTNC and FLTNZ preset output high when their flag is clear.
 
+When Dest is a register, its value bits [10:0] are used as-is to form the 11-bit ID range. A SETQ that immediately precedes the instruction overrides Dest[10:6] with the low five bits of its value, for a register or literal Dest; an ALTx, or the AUGD that `##Dest` adds, may stand between them. With any other instruction between them, even one cancelled by its condition or by SKIP, the instruction uses its own Dest[10:6].
+
+The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) wraps within the same 32-pin group (DIRA or DIRB and OUTA or OUTB) and will not cross the port boundary.
+
+Each cog's DIR and OUT bits are ORed with those of the other cogs: clearing DIR clears only this cog's bit, and another cog can still drive the pin.
+
+On a pin in a smart pin mode, the DIR = 0 written here holds the smart pin in reset; it does not disable an output that `%TT` in [WRPIN](#wrpin) enables. In some smart pin modes the smart pin drives the output level itself and OUT is ignored.
+
 If WCZ is specified, the C and Z flags are set to the original output state of the base pin.
 
-**Pipeline Note:** The new DIRx state is not data-forwarded to subsequent instructions; only the OUTx state is forwarded (the P2 has only one forwarding path, and OUT was prioritized). Any instruction that reads or modifies DIRx should be placed at least two instructions after a FLT instruction to see the updated direction state.
+**Pipeline Note:** The new DIRx state is not data-forwarded. An instruction that uses DIRA or DIRB as a register (such as `OR DIRA,mask` or `MOV x,DIRA`) belongs at least two instructions after any of these instructions. A DRVx, FLTx, or DIRx pin instruction for another pin may follow directly.
 
 
 
@@ -269,17 +277,23 @@ Float High
 
 **Explanation:**
 
-FLTH sets the I/O pin(s) designated by Dest to the input direction (floating) and to a high output level. All other pins are left unchanged. This pre-sets the output register so that when the pin is later driven as output, it will immediately be high.
+FLTH sets the I/O pin(s) designated by Dest to the input direction and to a high output level. All other pins are left unchanged. This pre-sets the output register so that when the pin is later driven as output, it will immediately be high.
 
 Dest[5:0] indicates the pin number (0-63). For a range of pins, Dest[5:0] indicates the base pin number (0-63) and Dest[10:6] indicates how many contiguous pins beyond the base should be affected (1-31).
 
 A 9-bit literal Dest is enough to express the base pin (Dest[5:0]) and a range of up to 8 contiguous pins (Dest[8:6]). If needed, use the augmented literal feature (##Dest) to augment Dest to an 11-bit literal value, which inserts an AUGD instruction prior.
 
-The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) wraps within the same 32-pin group and will not cross the port boundary.
+When Dest is a register, its value bits [10:0] are used as-is to form the 11-bit ID range. A SETQ that immediately precedes the instruction overrides Dest[10:6] with the low five bits of its value, for a register or literal Dest; an ALTx, or the AUGD that `##Dest` adds, may stand between them. With any other instruction between them, even one cancelled by its condition or by SKIP, the instruction uses its own Dest[10:6].
+
+The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) wraps within the same 32-pin group (DIRA or DIRB and OUTA or OUTB) and will not cross the port boundary.
+
+Each cog's DIR and OUT bits are ORed with those of the other cogs: clearing DIR clears only this cog's bit, and another cog can still drive the pin.
+
+On a pin in a smart pin mode, the DIR = 0 written here holds the smart pin in reset; it does not disable an output that `%TT` in [WRPIN](#wrpin) enables. In some smart pin modes the smart pin drives the output level itself and OUT is ignored.
 
 If the WCZ effect is specified, the C and Z flags are set to the original state of the OUTA/OUTB base bit identified by Dest.
 
-**Pipeline Note:** The new DIRx state is not data-forwarded to subsequent instructions; only the OUTx state is forwarded (the P2 has only one forwarding path, and OUT was prioritized). Any instruction that reads or modifies DIRx should be placed at least two instructions after FLTH to see the updated direction state.
+**Pipeline Note:** The new DIRx state is not data-forwarded. An instruction that uses DIRA or DIRB as a register (such as `OR DIRA,mask` or `MOV x,DIRA`) belongs at least two instructions after FLTH. A DRVx, FLTx, or DIRx pin instruction for another pin may follow directly.
 
 
 
@@ -310,17 +324,23 @@ Float Low
 
 **Explanation:**
 
-FLTL sets the I/O pin(s) designated by Dest to the input direction (floating) and to a low output level. All other pins are left unchanged. This pre-sets the output register so that when the pin is later driven as output, it will immediately be low.
+FLTL sets the I/O pin(s) designated by Dest to the input direction and to a low output level. All other pins are left unchanged. This pre-sets the output register so that when the pin is later driven as output, it will immediately be low.
 
 Dest[5:0] indicates the pin number (0-63). For a range of pins, Dest[5:0] indicates the base pin number (0-63) and Dest[10:6] indicates how many contiguous pins beyond the base should be affected (1-31).
 
 A 9-bit literal Dest is enough to express the base pin (Dest[5:0]) and a range of up to 8 contiguous pins (Dest[8:6]). If needed, use the augmented literal feature (##Dest) to augment Dest to an 11-bit literal value, which inserts an AUGD instruction prior.
 
-The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) wraps within the same 32-pin group and will not cross the port boundary.
+When Dest is a register, its value bits [10:0] are used as-is to form the 11-bit ID range. A SETQ that immediately precedes the instruction overrides Dest[10:6] with the low five bits of its value, for a register or literal Dest; an ALTx, or the AUGD that `##Dest` adds, may stand between them. With any other instruction between them, even one cancelled by its condition or by SKIP, the instruction uses its own Dest[10:6].
+
+The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) wraps within the same 32-pin group (DIRA or DIRB and OUTA or OUTB) and will not cross the port boundary.
+
+Each cog's DIR and OUT bits are ORed with those of the other cogs: clearing DIR clears only this cog's bit, and another cog can still drive the pin.
+
+On a pin in a smart pin mode, the DIR = 0 written here holds the smart pin in reset; it does not disable an output that `%TT` in [WRPIN](#wrpin) enables. In some smart pin modes the smart pin drives the output level itself and OUT is ignored.
 
 If the WCZ effect is specified, the C and Z flags are set to the original state of the OUTA/OUTB base bit identified by Dest.
 
-**Pipeline Note:** The new DIRx state is not data-forwarded to subsequent instructions; only the OUTx state is forwarded (the P2 has only one forwarding path, and OUT was prioritized). Any instruction that reads or modifies DIRx should be placed at least two instructions after FLTL to see the updated direction state.
+**Pipeline Note:** The new DIRx state is not data-forwarded. An instruction that uses DIRA or DIRB as a register (such as `OR DIRA,mask` or `MOV x,DIRA`) belongs at least two instructions after FLTL. A DRVx, FLTx, or DIRx pin instruction for another pin may follow directly.
 
 
 
@@ -351,19 +371,23 @@ Float Not
 
 **Explanation:**
 
-FLTNOT sets the I/O pin(s) designated by Dest to the input direction (floating) and toggles their output level(s) to the opposite state. All other pins are left unchanged. FLTNOT achieves the same effect as two instructions: DIRL followed by OUTNOT.
+FLTNOT sets the I/O pin(s) designated by Dest to the input direction and toggles their output level(s) to the opposite state. All other pins are left unchanged. FLTNOT achieves the same effect as two instructions: DIRL followed by OUTNOT.
 
 Dest[5:0] indicates the pin number (0-63). For a range of pins, Dest[5:0] indicates the base pin number (0-63) and Dest[10:6] indicates how many contiguous pins beyond the base should be affected (1-31).
 
 A 9-bit literal Dest is enough to express the base pin (Dest[5:0]) and a range of up to 8 contiguous pins (Dest[8:6]). If needed, use the augmented literal feature (##Dest) to augment Dest to an 11-bit literal value, which inserts an AUGD instruction prior.
 
-When Dest is a register, the register's value bits \[10:0] are used as-is to form the 11-bit ID range, unless a SETQ instruction immediately precedes the FLTNOT instruction, in which case SETQ's Dest[4:0] substitutes in place of value bits\[10:6] for FLTNOT's use.
+When Dest is a register, its value bits [10:0] are used as-is to form the 11-bit ID range. A SETQ that immediately precedes FLTNOT overrides Dest[10:6] with the low five bits of its value, for a register or literal Dest; an ALTx, or the AUGD that `##Dest` adds, may stand between them. With any other instruction between them, even one cancelled by its condition or by SKIP, FLTNOT uses its own Dest[10:6].
 
 The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) wraps within the same 32-pin group (DIRA or DIRB and OUTA or OUTB) and will not cross the port boundary.
 
+Each cog's DIR and OUT bits are ORed with those of the other cogs: clearing DIR clears only this cog's bit, and another cog can still drive the pin.
+
+On a pin in a smart pin mode, the DIR = 0 written here holds the smart pin in reset; it does not disable an output that `%TT` in [WRPIN](#wrpin) enables. In some smart pin modes the smart pin drives the output level itself and OUT is ignored.
+
 If the WCZ effect is specified, the C and Z flags are updated to the original state of OUTA/OUTB's base bit identified by Dest.
 
-**Pipeline Note:** The new DIRx state is not data-forwarded to subsequent instructions; only the OUTx state is forwarded (the P2 has only one forwarding path, and OUT was prioritized). Any instruction that reads or modifies DIRx should be placed at least two instructions after FLTNOT to see the updated direction state.
+**Pipeline Note:** The new DIRx state is not data-forwarded. An instruction that uses DIRA or DIRB as a register (such as `OR DIRA,mask` or `MOV x,DIRA`) belongs at least two instructions after FLTNOT. A DRVx, FLTx, or DIRx pin instruction for another pin may follow directly.
 
 
 
@@ -402,12 +426,16 @@ Dest[5:0] indicates the pin number (0-63). For a range of pins, Dest[5:0] indica
 
 A 9-bit literal Dest is enough to express the base pin (Dest[5:0]) and a range of up to 8 contiguous pins (Dest[8:6]). If needed, use the augmented literal feature (##Dest) to augment Dest to an 11-bit literal value, which inserts an AUGD instruction prior.
 
-When Dest is a register, the register's value bits \[10:0] are used as-is to form the 11-bit ID range, unless a SETQ instruction immediately precedes the FLTRND instruction, in which case SETQ's Dest[4:0] substitutes in place of value bits\[10:6] for FLTRND's use.
+When Dest is a register, its value bits [10:0] are used as-is to form the 11-bit ID range. A SETQ that immediately precedes FLTRND overrides Dest[10:6] with the low five bits of its value, for a register or literal Dest; an ALTx, or the AUGD that `##Dest` adds, may stand between them. With any other instruction between them, even one cancelled by its condition or by SKIP, FLTRND uses its own Dest[10:6].
 
 The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) wraps within the same 32-pin group (DIRA or DIRB and OUTA or OUTB) and will not cross the port boundary.
 
+Each cog's DIR and OUT bits are ORed with those of the other cogs: clearing DIR clears only this cog's bit, and another cog can still drive the pin.
+
+On a pin in a smart pin mode, the DIR = 0 written here holds the smart pin in reset; it does not disable an output that `%TT` in [WRPIN](#wrpin) enables. In some smart pin modes the smart pin drives the output level itself and OUT is ignored.
+
 If the WCZ effect is specified, the C and Z flags are updated to the original state of OUTA/OUTB's base bit identified by Dest.
 
-**Pipeline Note:** The new DIRx state is not data-forwarded to subsequent instructions; only the OUTx state is forwarded (the P2 has only one forwarding path, and OUT was prioritized). Any instruction that reads or modifies DIRx should be placed at least two instructions after FLTRND to see the updated direction state.
+**Pipeline Note:** The new DIRx state is not data-forwarded. An instruction that uses DIRA or DIRB as a register (such as `OR DIRA,mask` or `MOV x,DIRA`) belongs at least two instructions after FLTRND. A DRVx, FLTx, or DIRx pin instruction for another pin may follow directly.
 
 

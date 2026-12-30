@@ -180,15 +180,13 @@ Read Byte From hub
 |:--------|:------:|
 | Cog execution | 9...16 |
 | Hub execution | 9...26 |
-| Cog with interrupts | 9...24 |
-| Hub with interrupts | 9...44 |
 
 
 **Related:** [RDWORD](#rdword), [RDLONG](#rdlong), [WRBYTE](#wrbyte)
 
 **Explanation:**
 
-RDBYTE reads a byte from hub memory at the address specified by Src (or pointer register) and loads it into Dest with zero extension (bits 31:8 are cleared to 0). Timing depends on execution context: 9-16 cycles for cog execution, 9-26 for hub execution, with additional latency when interrupts are enabled (9-24 for cog, 9-44 for hub). The cog must wait for its hub access window.
+RDBYTE reads a byte from hub memory at the address specified by Src (or pointer register) and loads it into Dest with zero extension (bits 31:8 are cleared to 0). Timing depends on execution context: 9-16 cycles for cog execution and 9-26 for hub execution. The cog must wait for its hub access window.
 
 If the WC or WCZ effect is specified, C is set to the MSB of the byte.
 
@@ -211,7 +209,7 @@ Read Fast Via FIFO
 
 **Result:** A fast read operation begins, filling the FIFO with data from hub memory starting at address Src.
 
-- Dest is a configuration value: Dest[31] = no-wait mode, Dest[13:0] = block size in 64-byte units (0 = maximum).
+- Dest is a configuration value: Dest[31] = no-wait mode, Dest[13:0] = block count in 64-byte units (0 = no block wrapping).
 - Src is the hub memory start address (Src[19:0]) for the read operation.
 
 
@@ -225,8 +223,6 @@ Read Fast Via FIFO
 |:--------|:------:|
 | Cog execution | 2 or WRFAST finish + 10...17 |
 | Hub execution | *Not available—FIFO in use* |
-| Cog with interrupts | 2 or WRFAST finish + 10...25 |
-| Hub with interrupts | *Not available—FIFO in use* |
 
 **Note:** FIFO operations require cog execution mode. When code runs from hub memory, the FIFO is used for instruction fetch and cannot be redirected for data streaming.
 
@@ -237,9 +233,9 @@ Read Fast Via FIFO
 
 RDFAST begins a new fast hub read operation via the FIFO. The instruction configures automatic sequential reading from hub memory with background FIFO refill, enabling high-throughput streaming data processing. This instruction is only available when executing from cog/LUT memory, not hub memory.
 
-Dest[31] selects the wait behavior. With Dest[31] == 0, RDFAST waits for any previous WRFAST to finish, then waits until the FIFO has begun receiving hub data (10...17 clocks), so the next instruction can read it. With Dest[31] == 1 (no-wait mode), RDFAST takes 2 clocks and leaves the wait to the program: the first correct RFBYTE, RFWORD or RFLONG comes 8...15 clocks after the RDFAST starts, depending on hub alignment, and an earlier read returns `$0000_0000` with no error. Allow at least 15 clocks, for example `WAITX #11` directly after the RDFAST. Dest[13:0] specifies the block size in 64-byte units, with 0 indicating maximum size. Src[19:0] specifies the starting hub address. The FIFO automatically wraps at the block boundary.
+Dest[31] selects the wait behavior. With Dest[31] == 0, RDFAST waits for any previous WRFAST to finish, then waits until the FIFO has begun receiving hub data (10...17 clocks), so the next instruction can read it. With Dest[31] == 1 (no-wait mode), RDFAST takes 2 clocks and leaves the wait to the program: the first correct RFBYTE, RFWORD or RFLONG comes 8...15 clocks after the RDFAST starts, depending on hub alignment, and an earlier read returns `$0000_0000` with no error. Allow at least 15 clocks, for example `WAITX #11` directly after the RDFAST. Dest[13:0] is a count of 64-byte blocks, and Src[19:0] specifies the starting hub address. A nonzero count wraps the FIFO to the start address after that many blocks, and the start must then be long-aligned. A count of 0 means no wrapping until the whole 1 MB hub map has been sequenced through.
 
-[Rev C]{.silicon-note topic="No-wait RDFAST and the next hub instruction"} After a no-wait RDFAST, start no hub instruction (`RDBYTE`/`RDWORD`/`RDLONG`, `WRBYTE`/`WRWORD`/`WRLONG`, a `SETQ` block read, another `RDFAST`) until 16 clocks after the RDFAST starts, or use the waiting form. A hub instruction started sooner can complete before its own hub access: a read returns the previous hub read's data with that value's flags, a write can be lost, a `SETQ` block read can write outside its destination or stop the cog, and a waiting `RDFAST` issued 8 to 15 clocks after it returns without waiting, its first `RFLONG` reading `$0000_0000`. `WAITX #12` directly after the RDFAST (16 clocks in all) covers both this and the FIFO reads above, as do seven two-clock non-hub instructions (a `SETQ` counts as one). A no-wait `WRFAST` has no such effect.
+[Rev C]{.silicon-note topic="No-wait RDFAST and the next hub instruction"} After a no-wait RDFAST, start no hub instruction (`RDBYTE`, `RDWORD`, `RDLONG`, `WRBYTE`, `WRWORD`, `WRLONG`, `WMLONG`, `POPA`, `POPB`, `PUSHA`, `PUSHB`, a `SETQ` or `SETQ2` block transfer, another `RDFAST`) until 16 clocks after the RDFAST starts, or use the waiting form. A hub instruction started sooner can complete before its own hub access: a read returns the previous hub read's data with that value's flags, a write can be lost, a `SETQ` block read can write outside its destination or stop the cog, and a waiting `RDFAST` issued 8 to 15 clocks after it returns without waiting, its first `RFLONG` reading `$0000_0000`. `WAITX #12` directly after the RDFAST (16 clocks in all) covers both this and the FIFO reads above, as do seven two-clock non-hub instructions (a `SETQ` counts as one). A no-wait `WRFAST` has no such effect.
 
 After RDFAST is executed, subsequent RFBYTE, RFWORD, or RFLONG instructions read data from the FIFO. The FIFO is automatically refilled in the background, making this ideal for checksums, CRC calculations, data processing, and block copy operations.
 
@@ -273,15 +269,13 @@ Read Long From hub
 |:--------|:------:|
 | Cog execution | 9...16 |
 | Hub execution | 9...26 |
-| Cog with interrupts | 9...24 |
-| Hub with interrupts | 9...44 |
 
 
 **Related:** [RDBYTE](#rdbyte), [RDWORD](#rdword), [WRLONG](#wrlong)
 
 **Explanation:**
 
-RDLONG reads a long from hub memory at the address specified by Src (or pointer register) and loads it into Dest. Timing depends on execution context: 9-16 cycles for cog execution, 9-26 for hub execution, with additional latency when interrupts are enabled (9-24 for cog, 9-44 for hub). The cog must wait for its hub access window. The access takes 1 more clock when it crosses a hub long.
+RDLONG reads a long from hub memory at the address specified by Src (or pointer register) and loads it into Dest. Timing depends on execution context: 9-16 cycles for cog execution and 9-26 for hub execution. The cog must wait for its hub access window. The access takes 1 more clock when it crosses a hub long.
 
 If preceded by a SETQ instruction, burst reads of multiple longs can be performed. Using SETQ2 instead of SETQ bursts the block into LUT RAM rather than cog RAM.
 
@@ -326,7 +320,7 @@ Read From LUT
 
 RDLUT reads data from the Lookup Table at the address specified by Src (or pointer register) and loads it into Dest. The LUT is a 512-long (2KB) memory area in each cog that can be used for lookup tables, buffers, or general-purpose memory. The operation takes 3 clock cycles.
 
-**Pitfall:** A literal address (`RDLUT Dest, #addr`) reaches only LUT $000–$0FF (0–255); `#256` and above do not assemble (`Constant must be from 0 to 255`). Use a register, or a `PTRA`/`PTRB` pointer with an optional index, to reach any of the 512 LUT longs—the address field's top bit selects the pointer form, so a literal spans only 8 bits.
+**Pitfall:** A literal address (`RDLUT Dest, #addr`) reaches only LUT $000–$0FF (0–255); `#256` and above do not assemble (`Constant must be from 0 to 255`). A register, a `##addr` literal, and a `PTRA`/`PTRB` pointer with an optional index each reach any of the 512 LUT longs—the address field's top bit selects the pointer form, so a literal spans only 8 bits.
 
 If the WC or WCZ effect is specified, C is set to the MSB of the data.
 
@@ -367,7 +361,9 @@ RDPIN reads the result value from the specified smart pin and acknowledges the p
 
 If the WC effect is specified, the C flag is set to the modal result, which provides mode-specific status information.
 
-Smart pins are autonomous I/O processors that can measure timing, count edges, perform A/D conversion, generate PWM, and communicate serially without continuous cog intervention. RDPIN retrieves the measured or received data after the pin signals completion.
+Smart pins are autonomous I/O processors that can measure timing, count edges, perform A/D conversion, generate PWM, and communicate serially without continuous cog intervention. RDPIN retrieves the measured or received data after the pin signals completion. For an ADC sample/filter or asynchronous receive pin, a value read before IN has risen since the pin was enabled is not a result (see [RQPIN](#rqpin)).
+
+Cogs that execute WRPIN, WXPIN, WYPIN, RDPIN or AKPIN on the same smart pin must do so at different times. The pin ORs together the buses that carry write data and acknowledgement from all cogs, so simultaneous use corrupts the bus data. RQPIN does not use these buses for acknowledgement, so any number of cogs can read a smart pin at the same time with RQPIN.
 
 Because RDPIN acknowledges the pin, it resets the pin's IN flag, and the smart pin needs about 2 clock cycles to clear that flag before a TESTP poll of IN reads a valid result. Insert one NOP instruction (2 clocks, or other unrelated work) between RDPIN and the TESTP that polls the IN flag. RQPIN does not acknowledge the pin and so does not reset the IN flag, so no such delay is needed after RQPIN.
 
@@ -401,15 +397,13 @@ Read Word From hub
 |:--------|:------:|
 | Cog execution | 9...16 |
 | Hub execution | 9...26 |
-| Cog with interrupts | 9...24 |
-| Hub with interrupts | 9...44 |
 
 
 **Related:** [RDBYTE](#rdbyte), [RDLONG](#rdlong), [WRWORD](#wrword)
 
 **Explanation:**
 
-RDWORD reads a word from hub memory at the address specified by Src (or pointer register) and loads it into Dest with zero extension (bits 31:16 are cleared to 0). Timing depends on execution context: 9-16 cycles for cog execution, 9-26 for hub execution, with additional latency when interrupts are enabled (9-24 for cog, 9-44 for hub). The cog must wait for its hub access window. The access takes 1 more clock when it crosses a hub long.
+RDWORD reads a word from hub memory at the address specified by Src (or pointer register) and loads it into Dest with zero extension (bits 31:16 are cleared to 0). Timing depends on execution context: 9-16 cycles for cog execution and 9-26 for hub execution. The cog must wait for its hub access window. The access takes 1 more clock when it crosses a hub long.
 
 If the WC or WCZ effect is specified, C is set to the MSB of the word.
 
@@ -452,18 +446,13 @@ REP creates a hardware-implemented loop that executes the next Dest[8:0] instruc
 
 The REP instruction itself takes 2 cycles, and the repeated instructions execute with zero overhead—no jump penalty, no counter decrement. This makes REP ideal for time-critical inner loops.
 
-REP blocks cannot be nested. The P2 hardware uses a single internal counter for REP execution; starting a new REP while one is active overwrites the existing repeat state. For nested iteration, use REP for the inner loop and branch instructions (DJNZ) for outer loops. Interrupts are ignored during REP looping, and a REP block is automatically shielded from interrupts, including non-stallable debug interrupts. A REP block of RDLONG/WRLONG transfers is therefore an uninterrupted, cog-driven block move (the blocking counterpart to the streamer's autonomous transfer; see Chapter 1). REP adds no per-iteration overhead, so it suits tight timing-critical loops.
+REP blocks cannot be nested. The P2 hardware uses a single internal counter for REP execution; starting a new REP while one is active overwrites the existing repeat state. For nested iteration, use REP for the inner loop and branch instructions (DJNZ) for outer loops. A REP block is automatically shielded from interrupts, including non-stallable debug interrupts: an interrupt event inside the block is held until the block ends. A REP block of RDLONG/WRLONG transfers is therefore an uninterrupted, cog-driven block move (the blocking counterpart to the streamer's autonomous transfer; see Chapter 1). REP adds no per-iteration overhead, so it suits tight timing-critical loops.
 
 **Critical Restrictions:**
 
-- **Branches cancel REP:** Any branch instruction (JMP, CALL, DJNZ, TJZ, etc.) executed within the repeated block immediately cancels REP activity. The branch executes normally, but repetition stops. This includes conditional branches that are taken.
+- **Branches cancel REP:** A taken branch within the repeated block, CALL and RET included, immediately cancels REP activity, even a JMP to the next instruction. The branch executes normally, but repetition stops. A conditional JMP that is not taken does not cancel the REP, so a conditional JMP out of the block serves as an early exit from the loop.
 
 - **Hub memory overhead:** When REP executes from hub memory (ORGH section), it remains functional but is no longer zero-overhead: each iteration's hidden return-jump pays the hub-branch refill cost. For zero-overhead inner loops, execute REP from cog or LUT memory; for non-time-critical loops, hub-exec REP works correctly with this per-iteration penalty.
-
-**Forbidden instructions in REP blocks:**
-- Branch instructions: JMP, CALL, CALLA, CALLB, CALLD
-- Conditional branches: DJNZ, DJZ, TJZ, TJNZ, IJZ, IJNZ
-- Any instruction that modifies PC
 
 **Using Labels Instead of Counts:**
 
@@ -488,18 +477,18 @@ process_data    rep     @.end, count            ' Repeat until .end label
                 add     sum, x                  ' automatically
 .end                                            ' Empty label marks end
 
-' Alternative using the # prefix with local label:
+' The same form with a literal count:
 fill_buffer     rep     @.done, #256            ' Count to .done
                 wrbyte  value, ptr
                 add     ptr, #1
 .done
 ```
 
-**Pitfall:** When using the label form, place the label immediately after the last repeated instruction. The label must be within the same local scope (same enclosing global label). See Chapter 2.10 for label scoping rules.
+**Pitfall:** When using the label form, place the label immediately after the last repeated instruction. The label must be within the same local scope (same enclosing global label). See Section 2.10 for label scoping rules.
 
 **Extended Count Capability:**
 
-The instruction count (D) is always D[8:0], 0-511, in every form. Only the repetition count (S) can exceed the 9-bit immediate limit of 0-511, using two methods:
+The instruction count (D) is always D[8:0], 0-511, in every form. An instruction with a `##` operand in the block counts as two, because the AUGS or AUGD that `##` adds is itself an instruction; the `@.label` form counts both. Only the repetition count (S) can exceed the 9-bit immediate limit of 0-511, using two methods:
 
 | Form for S | Limit | Mechanism |
 |------------|-------|-----------|
@@ -535,7 +524,7 @@ A common PASM2 idiom uses REP with repetition count = 1 to shield critical opera
                 rep     @.protect, #1         ' Run block once, shielded
                 qmul    y, x                  ' CORDIC multiply
                 getqx   x                     ' Get result
-                getqy   y                     ' Get overflow
+                getqy   y                     ' Get upper long
 .protect
 ```
 
@@ -549,13 +538,15 @@ For longer critical sequences, use a large instruction count with repetition = 1
 ' Shield from interrupts until ret/_ret_ is encountered
 op_quna         rep     #99, #1               ' Large count, exits on ret
                 qsqrt   x, #0                 ' CORDIC operations...
+                getqx   x                     ' Read before next command
                 qlog    x
+                getqx   x
                 qexp    x
-                ...
+                getqx   x
         _ret_   mov     result, x             ' REP ends at _ret_
 ```
 
-The large instruction count (99) with repetition count of 1 creates a shielded block that terminates at the first `ret`, `_ret_`, or branch instruction.
+The large instruction count (99) with repetition count of 1 creates a shielded block that terminates at the first `ret`, `_ret_`, or taken branch. The code up to that branch must be no longer than the block size.
 
 **Conditional REP:**
 
@@ -578,25 +569,28 @@ Instructions within the REP block can also be conditional:
 .end
 ```
 
-**Bit-Bang I2C Pattern:**
+**Clocked Serial Output Pattern:**
 
 ```pasm2
-' Output 8 bits, MSB first
-.wr_byte        rep     #8, #8                ' 8 instructions, 8 times
-                shl     data, #1              wc
-                drvc    sda                   ' Drive SDA with carry
-                drvh    scl                   ' Clock high
+' Send the byte in data[7:0], MSB first; clock pin low on entry
+.wr_byte        shl     data, #24             ' Byte to bits 31..24
+                rep     #6, #8                ' 6 instructions, 8 times
+                shl     data, #1        wc    ' C = next bit
+                drvc    dat_pin               ' Drive data pin
+                drvh    clk_pin               ' Clock high
                 waitx   delay
-                drvl    scl                   ' Clock low
+                drvl    clk_pin               ' Clock low
                 waitx   delay
-                nop
-                nop
 ```
+
+Both pins are driven high as well as low. An I2C bus needs a different drive, because the addressed device pulls SDA low to answer.
 
 **Array Operations:**
 
 ```pasm2
 ' Fill array with incrementing values
+' PASM-only program: #\ gives the absolute hub address
+' In a Spin2 object, hub code uses: loc ptra, #hub_array
                 mov     counter, #0
                 loc     ptra, #\hub_array
                 rep     @.arr_end, #8
@@ -610,14 +604,14 @@ Instructions within the REP block can also be conditional:
 ## RESI0 / RESI1 / RESI2 / RESI3 {#resi0}
 Resume From Interrupt
 
-[Interrupts](#interrupts) - Resumes execution from an interrupted location.
+[Branching and Flow Control](#branching-and-flow-control) - Resumes execution from an interrupted location.
 :::
 
 \hypertarget{resi1}{}\hypertarget{resi2}{}\hypertarget{resi3}{}
 
-**RESI0**
-**RESI1**
-**RESI2**
+**RESI0**\
+**RESI1**\
+**RESI2**\
 **RESI3**
 
 **Result:** Execution resumes from the interrupted location for the specified interrupt level.
@@ -625,10 +619,10 @@ Resume From Interrupt
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
 |:----:|:------:|:---:|:-:|:-:|:-:|:-:|:-------|:----:|
-| EEEE | 1011001 | 110 | 111111110 | 111111111 | --- | --- | --- | 4 (cog), 13...20 (hub) |
-| EEEE | 1011001 | 110 | 111110100 | 111110101 | --- | --- | --- | 4 (cog), 13...20 (hub) |
-| EEEE | 1011001 | 110 | 111110010 | 111110011 | --- | --- | --- | 4 (cog), 13...20 (hub) |
-| EEEE | 1011001 | 110 | 111110000 | 111110001 | --- | --- | --- | 4 (cog), 13...20 (hub) |
+| EEEE | 1011001 | 110 | 111111110 | 111111111 | IRET0[31] | IRET0[30] | --- | 4 (cog), 13...20 (hub) |
+| EEEE | 1011001 | 110 | 111110100 | 111110101 | IRET1[31] | IRET1[30] | --- | 4 (cog), 13...20 (hub) |
+| EEEE | 1011001 | 110 | 111110010 | 111110011 | IRET2[31] | IRET2[30] | --- | 4 (cog), 13...20 (hub) |
+| EEEE | 1011001 | 110 | 111110000 | 111110001 | IRET3[31] | IRET3[30] | --- | 4 (cog), 13...20 (hub) |
 
 
 **Related:** [RETI0/1/2/3](#reti0), [SETINT1/2/3](#setint1), [NIXINT1/2/3](#nixint1)
@@ -661,12 +655,12 @@ Return From Subroutine
 |:----:|:------:|:---:|:-:|:-:|:-:|:-:|:-------|:----:|
 | EEEE | 1101011 | CZ1 | 000000000 | 000101101 | K[31] | K[30] | --- | 4 / 13-20 † |
 
-† **Timing varies by execution context:**
+† **Timing is set by the return address:**
 
-| Context | Clocks |
-|:--------|:------:|
-| Cog / LUT execution | 4 |
-| Hub execution | 13...20 |
+| Return address | Clocks |
+|:---------------|:------:|
+| Cog or LUT RAM | 4 |
+| Hub RAM | 13...20 |
 
 
 **Related:** [CALL](#call), [CALLA](#calla), [CALLB](#callb), [RETA](#reta), [RETB](#retb)
@@ -679,9 +673,9 @@ If the WC or WCZ effect is specified, the C flag is restored from K[31].
 
 If the WZ or WCZ effect is specified, the Z flag is restored from K[30].
 
-The operation takes 4 cycles in cog/LUT execution, or 13–20 cycles in hub execution (the hub-branch refill cost when the return target resides in hub memory).
+The instruction takes 4 clock cycles to a cog or LUT return address and 13 to 20 to a hub return address.
 
-The P2 provides an 8-level hardware stack for fast subroutine calls. RET is paired with CALL, CALLPA, and CALLPB, which push onto the hardware stack. CALLA and CALLB use hub-memory software stacks and return with RETA and RETB.
+The P2 provides an 8-level hardware stack for fast subroutine calls. RET is paired with CALL, CALLPA, and CALLPB, which use the hardware stack. CALLA and CALLB use hub-memory software stacks and return with RETA and RETB.
 
 
 
@@ -696,7 +690,7 @@ Return Via PTRA Stack
 
 **Operation:** `L = hub[--PTRA]`; `C = L[31]`, `Z = L[30]`, `PC = L[19:0]`
 
-**Result:** The program counter, C flag, and Z flag are restored from hub memory at --PTRA.
+**Result:** The program counter, C flag, and Z flag are restored from hub memory at `--PTRA`.
 
 - WC, WZ, or WCZ are optional effects to restore flags from the stack.
 
@@ -711,14 +705,12 @@ Return Via PTRA Stack
 |:--------|:------:|
 | Cog execution | 11...18 |
 | Hub execution | 20...40 |
-| Cog with interrupts | 11...26 |
-| Hub with interrupts | 20...70 |
 
 **Related:** [CALLA](#calla), [RET](#ret), [RETB](#retb)
 
 **Explanation:**
 
-RETA returns from a subroutine by reading a hub long from --PTRA. PTRA is pre-decremented by 4 bytes, then a long is read from that address. The program counter is restored from L[19:0].
+RETA returns from a subroutine by reading a hub long from `--PTRA`. PTRA is pre-decremented by 4 bytes, then a long is read from that address. The program counter is restored from L[19:0].
 
 If the WC or WCZ effect is specified, the C flag is restored from L[31].
 
@@ -741,7 +733,7 @@ Return Via PTRB Stack
 
 **Operation:** `L = hub[--PTRB]`; `C = L[31]`, `Z = L[30]`, `PC = L[19:0]`
 
-**Result:** The program counter, C flag, and Z flag are restored from hub memory at --PTRB.
+**Result:** The program counter, C flag, and Z flag are restored from hub memory at `--PTRB`.
 
 - WC, WZ, or WCZ are optional effects to restore flags from the stack.
 
@@ -756,14 +748,12 @@ Return Via PTRB Stack
 |:--------|:------:|
 | Cog execution | 11...18 |
 | Hub execution | 20...40 |
-| Cog with interrupts | 11...26 |
-| Hub with interrupts | 20...70 |
 
 **Related:** [CALLB](#callb), [RET](#ret), [RETA](#reta)
 
 **Explanation:**
 
-RETB returns from a subroutine by reading a hub long from --PTRB. PTRB is pre-decremented by 4 bytes, then a long is read from that address. The program counter is restored from L[19:0].
+RETB returns from a subroutine by reading a hub long from `--PTRB`. PTRB is pre-decremented by 4 bytes, then a long is read from that address. The program counter is restored from L[19:0].
 
 If the WC or WCZ effect is specified, the C flag is restored from L[31].
 
@@ -779,14 +769,14 @@ The access takes 1 more clock when it crosses a hub long.
 ## RETI0 / RETI1 / RETI2 / RETI3 {#reti0}
 Return From Interrupt
 
-[Interrupts](#interrupts) - Returns from interrupt handler to interrupted location.
+[Branching and Flow Control](#branching-and-flow-control) - Returns from interrupt handler to interrupted location.
 :::
 
 \hypertarget{reti1}{}\hypertarget{reti2}{}\hypertarget{reti3}{}
 
-**RETI0**
-**RETI1**
-**RETI2**
+**RETI0**\
+**RETI1**\
+**RETI2**\
 **RETI3**
 
 **Result:** Execution returns from the specified interrupt level to the interrupted location.
@@ -794,10 +784,10 @@ Return From Interrupt
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
 |:----:|:------:|:---:|:-:|:-:|:-:|:-:|:-------|:----:|
-| EEEE | 1011001 | 110 | 111111111 | 111111111 | --- | --- | --- | 4 (cog), 13...20 (hub) |
-| EEEE | 1011001 | 110 | 111111111 | 111110101 | --- | --- | --- | 4 (cog), 13...20 (hub) |
-| EEEE | 1011001 | 110 | 111111111 | 111110011 | --- | --- | --- | 4 (cog), 13...20 (hub) |
-| EEEE | 1011001 | 110 | 111111111 | 111110001 | --- | --- | --- | 4 (cog), 13...20 (hub) |
+| EEEE | 1011001 | 110 | 111111111 | 111111111 | IRET0[31] | IRET0[30] | --- | 4 (cog), 13...20 (hub) |
+| EEEE | 1011001 | 110 | 111111111 | 111110101 | IRET1[31] | IRET1[30] | --- | 4 (cog), 13...20 (hub) |
+| EEEE | 1011001 | 110 | 111111111 | 111110011 | IRET2[31] | IRET2[30] | --- | 4 (cog), 13...20 (hub) |
+| EEEE | 1011001 | 110 | 111111111 | 111110001 | IRET3[31] | IRET3[30] | --- | 4 (cog), 13...20 (hub) |
 
 
 **Related:** [RESI0/1/2/3](#resi0), [SETINT1/2/3](#setint1), [NIXINT1/2/3](#nixint1)
@@ -1025,7 +1015,7 @@ The operation takes 2 cycles when the FIFO has data available.
 ## RGBEXP {#rgbexp}
 Expand RGB Color
 
-[Color Space and Pixel Operations](#color-space-and-pixel-operations) - Expands 5:6:5 RGB color to 8:8:8 format.
+[Arithmetic Operations](#arithmetic-operations) - Expands 5:6:5 RGB color to 8:8:8 format.
 :::
 
 **RGBEXP**  *Dest*
@@ -1056,12 +1046,12 @@ This instruction is useful when converting between 16-bit and 24-bit color forma
 ## RGBSQZ {#rgbsqz}
 Squeeze RGB Color
 
-[Color Space and Pixel Operations](#color-space-and-pixel-operations) - Compresses 8:8:8 RGB color to 5:6:5 format.
+[Arithmetic Operations](#arithmetic-operations) - Compresses 8:8:8 RGB color to 5:6:5 format.
 :::
 
 **RGBSQZ**  *Dest*
 
-**Operation:** `D = {15'b0, D[31:27], D[23:18], D[15:11]}` (8:8:8 → 5:6:5)
+**Operation:** `D = {16'b0, D[31:27], D[23:18], D[15:11]}` (8:8:8 → 5:6:5)
 
 **Result:** The 8:8:8 RGB value in Dest[31:8] is compressed into 5:6:5 format in Dest[15:0].
 
@@ -1291,10 +1281,12 @@ Read Smart Pin Without Acknowledge
 
 **Explanation:**
 
-RQPIN reads the result value from the specified smart pin without acknowledging the pin. Unlike RDPIN, this instruction does not clear the pin's "ready" flag, allowing the same result to be read multiple times or checked before being consumed.
+RQPIN reads the result value from the specified smart pin without acknowledging the pin. Unlike RDPIN, this instruction does not clear the pin's "ready" flag, so the same result can be read multiple times, and any number of cogs can read one smart pin at the same time (see [RDPIN](#rdpin)).
 
 If the WC effect is specified, the C flag is set to the modal result, which provides mode-specific status information.
 
-This instruction is useful for checking a pin's result value without consuming it, such as polling for completion before actually processing the result.
+The value does not show that a result has arrived. An ADC sample/filter or asynchronous receive pin is read only after its IN has risen (TESTP, a pin event or WAITSEn) since the pin was enabled; before that, the value read is not a result: it can be a reset value or a value left by earlier use of the pin.
+
+The asynchronous transmit busy flag, by contrast, is polled with RQPIN WC. A `WAITX #1` or longer goes between the WYPIN and the first poll, because an earlier poll can read not busy while the word is still to be sent.
 
 

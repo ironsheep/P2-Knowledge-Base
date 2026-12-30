@@ -1,6 +1,6 @@
 # Instructions: X
 
-This section contains all PASM2 instructions beginning with the letter X. The X instructions include the XOR logic operation, the xoroshiro32+ PRNG instruction, and the streamer control family.
+This section contains all PASM2 instructions beginning with the letter X. The X instructions include the XOR logic operation, the xoroshiro32++ PRNG instruction, and the streamer control family.
 
 
 
@@ -82,6 +82,8 @@ XINIT commonly coordinates with smart pins to achieve maximum I/O throughput:
 
 The streamer runs on its own after XINIT, so the cog is free to start the smart pin while the streamer command runs.
 
+For a command that drives pins, set DIR high on those pins (DIRH or DRVL) before the XINIT: the streamer supplies their output state, not their output enable.
+
 
 
 ::: instrheader
@@ -139,7 +141,7 @@ When the WZ effect is specified, the Z flag is set if the result equals zero (me
 ## XORO32 {#xoro32}
 Xoroshiro 32
 
-[Arithmetic Operations](#arithmetic-operations) - Generates next pseudo-random number using xoroshiro32+ algorithm.
+[Arithmetic Operations](#arithmetic-operations) - Generates next pseudo-random number using xoroshiro32++ algorithm.
 :::
 
 **XORO32**  *Dest*
@@ -158,14 +160,7 @@ Xoroshiro 32
 
 **Explanation:**
 
-XORO32 implements one iteration of the xoroshiro32+ algorithm, a fast, high-quality pseudo-random number generator. The instruction updates the generator state in Dest and simultaneously makes the generated random value available to the next instruction by injecting it into that instruction's S field.
-
-The xoroshiro32+ algorithm provides excellent statistical properties for a 32-bit generator:
-
-- Long period (2^32^ - 1 values before repeating)
-- Good distribution across all output bits
-- Fast execution (2 clocks per random number)
-- Small state requirement (single 32-bit value)
+XORO32 runs two steps of the xoroshiro32++ pseudo-random number generator (constants [13,5,10,9]) on the 32-bit state in Dest, in 2 clocks. It updates the state and makes the 32-bit result available to the next instruction by injecting it into that instruction's S field. The instruction following XORO32 is shielded from interrupts.
 
 ```pasm2
         MOV     seed, initial_value  ' Initialize with non-zero seed
@@ -214,7 +209,9 @@ XSTOP is useful when:
 - Dynamic control flow needs to terminate streaming based on data content
 - Cleanup is required before reconfiguring the streamer
 
-After XSTOP, the streamer remains idle until a new XINIT command is issued. XSTOP is itself an alias for XINIT #0,#0, so it leaves the phase accumulator zeroed. To restart, issue XINIT, which begins a new command with phase reset to zero. XZERO and XCONT also start a command when the streamer count has already run down to 0, because they do not wait in that case; XZERO resets the phase, and XCONT continues it.
+WAITXFI is not used after XSTOP: on an idle streamer, XSTOP does not necessarily set the streamer-finished flag (see [WAITXFI](#waitxfi)).
+
+After XSTOP, the streamer remains idle until a new streamer command is issued. XSTOP is itself an alias for XINIT #0,#0, so it leaves the phase accumulator zeroed. To restart, issue XINIT, which begins a new command with phase reset to zero. XZERO and XCONT also start a command when the streamer count has already run down to 0, because they do not wait in that case; XZERO resets the phase, and XCONT continues it.
 
 
 

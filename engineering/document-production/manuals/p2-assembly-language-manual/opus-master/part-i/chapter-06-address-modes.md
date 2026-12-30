@@ -77,7 +77,7 @@ When `#` is used:
 
 ### 6.2.2 Immediate Range and Signedness
 
-For data instructions the 9-bit immediate field is always zero-extended and treated as unsigned (0-511). Sign-extension of the 9-bit immediate applies only to relative-branch instructions, where the immediate is a signed offset in the range -256..+255:
+For data instructions the 9-bit immediate field is always zero-extended and treated as unsigned (0-511). Sign-extension of the 9-bit immediate applies only to branches that carry a 9-bit offset, such as DJNZ, TJZ and CALLPA, where the range is -256..+255 instructions:
 
 ```pasm2
         mov     x, #$1FF                ' x = 511 (9-bit, zero-extended)
@@ -85,11 +85,14 @@ For data instructions the 9-bit immediate field is always zero-extended and trea
         sub     x, #10                  ' Subtract 10
 ```
 
-For relative branches, the same 9-bit immediate is interpreted as a signed offset:
+For these branches, the 9-bit immediate is a signed offset counted from the following instruction:
 
 ```pasm2
-        jmp     #$-1                    ' Relative branch back 1 (signed)
+loop    add     counter, #1
+        djnz    count, #loop            ' Encoded offset is -2
 ```
+
+JMP and CALL carry a 20-bit immediate address instead and are not limited to this range.
 
 Values outside the 0-511 range require augmentation (see Section 6.3).
 
@@ -234,6 +237,7 @@ Post-modify modes use the current pointer value for the memory access, then upda
 ```
 
 **Execution sequence for `RDLONG x, PTRA++`:**
+
 1. Read long from hub address in PTRA
 2. Store value in register x
 3. Add 4 (SCALE for long) to PTRA
@@ -267,6 +271,7 @@ Pre-modify modes update the pointer first, then use the new value for memory acc
 ```
 
 **Execution sequence for `RDLONG x, ++PTRA`:**
+
 1. Add 4 (SCALE for long) to PTRA
 2. Read long from hub address in updated PTRA
 3. Store value in register x
@@ -315,9 +320,18 @@ Indexed mode addresses structure fields or array elements at a fixed offset:
         rdlong  flags, ptra[1]          ' Second field (offset 4)
         rdlong  data, ptra[2]           ' Third field (offset 8)
 
-' Access array element
+' Access array element with a constant index
         mov     ptra, ##long_array
-        rdlong  x, ptra[index]          ' Read array[index]
+        rdlong  x, ptra[3]              ' Read element 3
+```
+
+The index is a constant assembled into the instruction. For an index held in a register, compute the address in a register:
+
+```pasm2
+        mov     addr, index
+        shl     addr, #2                ' Index * 4 bytes
+        add     addr, ##long_array
+        rdlong  x, addr                 ' Read array[index]
 ```
 
 ### 6.4.6 Indexed Pointer with Update (Compound Forms)
@@ -331,7 +345,7 @@ Compound forms combine indexing with pointer update:
         rdlong  w, --ptra[3]            ' PTRA -= 3*4, then read at new PTRA
 ```
 
-**Index Range (updating):** -16 to +16 (positive 1-16 for `++`/`++[]`, negative -16 to -1 for `--`/`--[]`; value 16 encoded as 0)
+**Index Range (updating):** 1 to 16, added by the `++` forms and subtracted by the `--` forms (16 is encoded as 0)
 
 These forms enable strided access patterns:
 
@@ -399,7 +413,7 @@ The SETQ instruction enables efficient multi-long transfers between hub memory a
         rdlong  first_reg, ptra         ' Read 16 consecutive longs
 ```
 
-SETQ specifies the count minus one. The transfer moves `count+1` longs at one long per clock cycle.
+SETQ specifies the count minus one. The transfer moves one more long than the SETQ value, at one long per clock cycle.
 
 ### 6.5.2 Block Transfer with Pointer Update
 
@@ -445,7 +459,7 @@ In the SETQ2 block form the D operand names the first LUT long directly, countin
 ### 6.5.4 Hardware Bug: ALTx/AUGS Between SETQ and Transfer
 
 ::: {.warningbox}
-**SILICON BUG:** Do not place ALTx, AUGS, or AUGD instructions between SETQ/SETQ2 and the block transfer instruction when using PTRx expressions.
+**SILICON BUG:** Do not place ALTx, AUGS, or AUGD instructions between SETQ/SETQ2 and the block transfer instruction when using PTRx expressions. This includes the AUGS or AUGD that a `##` operand on the transfer adds.
 :::
 
 ```pasm2
@@ -461,14 +475,16 @@ In the SETQ2 block form the D operand names the first LUT long directly, countin
 
 **Impact:** The data transfer completes correctly (16 longs are read), but PTRA takes the plain expression's own step (+4 for `ptra++`, +12 for `ptra++[3]`) instead of the block amount (64 bytes here).
 
-**Workaround:** Never place ALTx, AUGS, or AUGD between SETQ/SETQ2 and the subsequent RDLONG/WRLONG/WMLONG when using PTRx expressions; keep the SETQ and the transfer adjacent.
+**Workaround:** Never place ALTx, AUGS, or AUGD between SETQ/SETQ2 and the subsequent RDLONG/WRLONG/WMLONG when using PTRx expressions; keep the SETQ and the transfer adjacent. Put no `##` operand on such a transfer: use plain PTRA or PTRB and ADD the block size to the pointer afterwards.
 
 
 ## 6.6 ALTx Modified Addressing
 
 The ALT instructions modify how the following instruction interprets its operands, enabling computed addresses and self-modifying code patterns.
 
-**Hub-Exec Compatibility:** All ALTx instructions (ALTI, ALTS, ALTD, ALTR, ALTB, ALTSN, ALTSB, ALTSW, ALTGN, ALTGB, ALTGW) operate identically in cog-exec and hub-exec modes. The ALTx mechanism acts on the next pipelined instruction regardless of its source (cog/LUT memory or the hub-prefetch FIFO), enabling dynamic register-substitution patterns in hub-resident code blocks.
+**Hub-Exec Compatibility:** The ALTx instructions (ALTI, ALTS, ALTD, ALTR, ALTB, ALTSN, ALTSB, ALTSW, ALTGN, ALTGB, ALTGW) work in hub execution and take 2 clocks, as in cog execution.
+
+An ALTx is not placed before an instruction with a `##` operand, because it acts on the AUGS or AUGD that `##` adds. The long value goes in a register instead.
 
 ### 6.6.1 ALTD (Alter Destination)
 
@@ -492,11 +508,11 @@ ALTS modifies the source field of the next instruction:
 
 ### 6.6.3 ALTI (Alter Both)
 
-ALTI can modify both destination and source fields, plus the instruction opcode:
+ALTI can modify both destination and source fields, plus the instruction opcode. Its D register holds the substitute field values, and its S operand selects which are substituted and how they step:
 
 ```pasm2
-        alti    index, #template        ' Modify D, S, and opcode
-        add     0-0, 0-0                ' Both operands modified
+        alti    ptrs, #%111_111         ' D, S from ptrs; step both
+        add     0-0, 0-0                ' D=ptrs[17:9], S=ptrs[8:0]
 ```
 
 ### 6.6.4 ALTx with AUGS Interaction
@@ -571,8 +587,8 @@ Any of the PTRx forms described in Section 6.4:
 | Local variable access | Direct register |
 | Small constants (0-511) | 9-bit immediate (#) |
 | Large constants, Hub addresses | Augmented immediate (##) |
-| Sequential Hub access | PTRx with ++/-- |
-| Random Hub access | PTRx with index |
+| Sequential Hub access | PTRx with `++` or `--` |
+| Random Hub access | Computed address in a register |
 | Structure field access | PTRx with fixed index |
 | Block transfers | SETQ + PTRx |
 | Computed register access | ALTx instructions |
@@ -590,9 +606,10 @@ Any of the PTRx forms described in Section 6.4:
 > **Timing Note:** Hub reads require ~9 base clocks plus 0-7 clocks waiting for the hub window (with 8 cogs); hub writes require only ~3 base clocks plus the same 0-7 window wait. In HUB execution mode, the FIFO is busy fetching instructions, adding contention that extends the read maximum to 26 clocks.
 
 For time-critical inner loops:
+
 - Frequently-used values should reside in cog registers
 - Large constants should be pre-loaded before entering the loop
-- Sequential hub access benefits from PTRx with ++/--
+- Sequential hub access benefits from PTRx with `++` or `--`
 - Bulk data movement is most efficient with block transfers (SETQ)
 
 
@@ -600,12 +617,12 @@ For time-critical inner loops:
 \begin{keyconcepts}
 \item Direct register addressing uses 9-bit fields to access cog RAM at addresses \$000-\$1FF
 \item The \# prefix creates 9-bit immediates (0-511); \#\# creates 32-bit immediates via AUGS/AUGD
-\item Each AUG instruction adds +2 clock cycles; augmentation is consumed by the next instruction
+\item Each AUG instruction adds +2 clock cycles; augmentation is consumed by the next instruction with a matching immediate
 \item PTRA and PTRB support post-modify (PTRx++), pre-modify (++PTRx), and indexed (PTRx[n]) forms
 \item The SCALE factor (1/2/4) depends on instruction: byte=1, word=2, long=4
-\item Non-updating index range: -32 to +31; updating index range: -16 to +16
+\item Non-updating index range: -32 to +31; updating index range: 1 to 16
 \item SETQ block transfers override the index field; pointer updates by total transfer size
-\item SILICON BUG: ALTx/AUGS between SETQ and PTRx transfer breaks pointer update
+\item SILICON BUG: ALTx/AUGS between SETQ and PTRx transfer, or a \#\# operand on the transfer, breaks pointer update
 \item SILICON BUG: AUGS affects immediate operands in intervening ALTx instructions
 \end{keyconcepts}
 ```

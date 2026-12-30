@@ -2,7 +2,7 @@
 
 The P2 has two status flags that enable conditional execution and multi-precision arithmetic. Understanding flag behavior is essential for writing efficient, branching-free code.
 
-The P2's flag system differs from many processors in two important ways. First, flags persist until explicitly modified—an instruction without WC or WZ effects leaves flags unchanged, allowing flag values to be used by multiple subsequent instructions. Second, any instruction can be made conditional using IF_x prefixes, enabling deterministic branchless programming where instruction timing remains constant regardless of data values.
+The P2's flag system differs from many processors in two important ways. First, flags persist until explicitly modified—an instruction without WC or WZ effects leaves flags unchanged, allowing flag values to be used by multiple subsequent instructions. Second, any instruction except NOP can be made conditional using IF_x prefixes, enabling deterministic branchless programming: with 2-clock instructions, timing remains constant regardless of data values.
 
 Together these let complex decision logic be expressed without branches, reducing code size and improving readability.
 
@@ -17,7 +17,7 @@ The C flag serves multiple purposes depending on instruction context:
 
 **For arithmetic operations**, C indicates **unsigned overflow** after addition (carry out of bit 31) or **unsigned borrow** after subtraction (when the subtrahend exceeds the minuend). This enables multi-precision arithmetic where carries or borrows propagate between 32-bit operations.
 
-**For shift and rotate operations**, C captures the **bit value shifted out** of the result. A left shift stores bit 31 in C; a right shift stores bit 0 in C. This enables implementing shifts wider than 32 bits by chaining operations.
+**For shift and rotate operations**, C captures the **last bit shifted out**. With a count of 0, C receives the original bit 31 for a left shift or bit 0 for a right shift. This enables implementing shifts wider than 32 bits by chaining operations.
 
 **For comparison operations**, C indicates the **relationship between operands**. After an unsigned comparison (CMP), C=1 means the first operand is below (less than) the second. After a signed comparison (CMPS), C=1 means the first operand is less than the second using signed interpretation.
 
@@ -51,7 +51,7 @@ Each cog maintains its own C and Z flags completely independently. Flag values i
 
 ## 3.2 Flag Modification Effects
 
-Every instruction can optionally specify which flags to update using effect modifiers. These modifiers—WC, WZ, and WCZ—control whether the instruction modifies the C flag, the Z flag, both flags, or neither flag. The operation always executes; effects only determine whether flags are updated.
+Many instructions can optionally specify which flags to update using effect modifiers. These modifiers—WC, WZ, and WCZ—control whether the instruction modifies the C flag, the Z flag, both flags, or neither flag. The operation always executes; effects only determine whether flags are updated.
 
 ### 3.2.1 The WC Effect
 
@@ -101,7 +101,7 @@ Without this AND behavior, the final Z flag would only reflect the last 32-bit o
         add     result, value   wcz     ' Update both flags
 ```
 
-When WCZ (Write C and Z) is specified, both flags are updated according to their respective conditions. WC updates only C, WZ updates only Z, and WCZ updates both—these are the three valid effect options.
+When WCZ (Write C and Z) is specified, both flags are updated according to their respective conditions. WC updates only C, WZ updates only Z, and WCZ updates both—these are the three standard effect options.
 
 WCZ is common after comparisons where both the ordering (C) and equality (Z) matter, or after arithmetic operations where both carry detection and zero detection are needed.
 
@@ -173,7 +173,7 @@ Not all instructions support all effect modifiers. Each instruction defines whic
 
 - **Full support (WC, WZ, WCZ):** Most ALU instructions—ADD, SUB, CMP, AND, OR, MOV, etc.—support all three effects because both flags have independent, meaningful interpretations.
 
-- **WCZ only:** Pin and bit manipulation instructions (DRV*, BIT*, DIR*, FLT*, OUT*) set both flags to the same value—the original state before modification. Using WC or WZ alone is not allowed; use WCZ or omit effects entirely.
+- **WCZ only:** Pin and bit manipulation instructions (DRVx, BITx, DIRx, FLTx, OUTx) set both flags to the same value—the original state before modification. Using WC or WZ alone is not allowed; use WCZ or omit effects entirely.
 
 - **WC only or WZ only:** Some instructions produce meaningful output for only one flag. For example, LOCKTRY sets C to indicate lock acquisition but has no meaningful Z output.
 
@@ -192,11 +192,11 @@ Each instruction entry in Part II documents its allowed effects in the encoding 
 
 ## 3.3 Conditional Execution
 
-The P2 allows any instruction to execute conditionally based on the current flag values. This conditional execution mechanism enables branchless programming—expressing decision logic without jump instructions—which maintains deterministic timing and often reduces code size.
+The P2 allows any instruction except NOP to execute conditionally based on the current flag values. This conditional execution mechanism enables branchless programming—expressing decision logic without jump instructions—which maintains deterministic timing and often reduces code size.
 
 ### 3.3.1 The IF_x Prefix
 
-Any instruction can be made conditional by prefixing with an IF_x condition. When the condition is false, the instruction does not execute, but still consumes its normal execution time (2 clock cycles). When the condition is true, the instruction executes normally:
+Any instruction except NOP can be made conditional by prefixing with an IF_x condition. When the condition is false, the instruction does not execute and takes 2 clock cycles, whatever its normal time. When the condition is true, the instruction executes normally:
 
 ```pasm2
                 cmp     a, b            wcz     ' Compare, set flags
@@ -206,7 +206,7 @@ Any instruction can be made conditional by prefixing with an IF_x condition. Whe
 
 This three-instruction sequence sets `result` to 1 if `a` equals `b`, or 0 if they differ. It takes exactly six clock cycles (three instructions × 2 clocks each) regardless of the comparison result. The unconditional CMP always executes, then exactly one of the two conditional MOVs executes—but the cancelled MOV still occupies its 2-clock slot.
 
-The timing predictability is crucial. Traditional branch-based code has variable timing depending on which path is taken. Conditional execution eliminates this variation—the instruction stream is fixed, and timing is constant.
+The timing predictability is crucial. Traditional branch-based code has variable timing depending on which path is taken. Conditional execution of 2-clock instructions eliminates this variation—the instruction stream is fixed, and timing is constant. A longer instruction, such as RDLONG or WAITX, takes its normal time when executed and 2 clocks when cancelled.
 
 ### 3.3.2 Conditional Execution Timing
 
@@ -243,7 +243,7 @@ The most commonly used conditions are:
 - **IF_C** / **IF_NC** — Test the C flag (set / clear)
 - **IF_Z** / **IF_NZ** — Test the Z flag (set / clear)
 - **(no condition)** — When omitted, instructions execute unconditionally (encodes as EEEE=1111)
-- **_RET_** — Execute instruction, then return
+- **_RET_** — Execute instruction, then return if the instruction did not branch
 
 > **Complete Reference:** For the full table of all sixteen conditions with their EEEE encodings, flag state patterns, and complete alias listings (comparison aliases, flag state aliases, logical aliases, and commutative forms), see **Appendix B: Condition Code Reference**.
 
@@ -260,7 +260,7 @@ After a comparison instruction (CMP or CMPS), the C and Z flags can be tested wi
 | IF_NC_AND_NZ | IF_A | IF_GT | > | a is greater than b |
 | IF_C_OR_Z | IF_BE | IF_LE | <= | a is less or equal to b |
 
-**Both styles encode to identical condition codes**—the choice is purely stylistic. Either terminology reads equally well in the source:
+**Both styles encode to identical condition codes.** The alias tells the reader what kind of value is compared; it does not change the test:
 
 - **Magnitude terminology** (A = Above, B = Below) reads naturally with addresses, counts, and sizes
 - **Arithmetic terminology** (GT = Greater Than, LT = Less Than) reads naturally with temperatures, positions, and deltas
@@ -313,16 +313,16 @@ The Z flag behavior is straightforward: Z=1 when the entire 32-bit result is zer
 
 ### 3.4.3 Shift and Rotate Instructions
 
-Shift and rotate instructions capture the bit shifted or rotated out in the C flag:
+Shift and rotate instructions capture the last bit shifted or rotated out in the C flag:
 
 | Instruction | C Flag (with WC) | Z Flag (with WZ) |
 |-------------|------------------|------------------|
-| SHL | Bit 31 (MSB shifted out) | Result == 0 |
-| SHR | Bit 0 (LSB shifted out) | Result == 0 |
-| ROL | Bit 31 (MSB rotated out) | Result == 0 |
-| ROR | Bit 0 (LSB rotated out) | Result == 0 |
+| SHL | Last bit shifted out (bit 31 if count is 0) | Result == 0 |
+| SHR | Last bit shifted out (bit 0 if count is 0) | Result == 0 |
+| ROL | Last bit rotated out (bit 31 if count is 0) | Result == 0 |
+| ROR | Last bit rotated out (bit 0 if count is 0) | Result == 0 |
 
-For left operations (SHL, ROL), the most significant bit (bit 31) moves into C. For right operations (SHR, ROR), the least significant bit (bit 0) moves into C. This enables multi-precision shifts where the bit shifted out of one word becomes the bit shifted into the next word.
+With a count of 1, C receives the original bit 31 (SHL, ROL) or bit 0 (SHR, ROR). This enables multi-precision shifts by one bit, where RCL or RCR carries that bit into the next word.
 
 The difference between shift and rotate: shifts fill the vacated bit position with 0, while rotates fill it with the bit shifted out (creating a circular rotation). Both capture the bit that exits the register in C.
 
@@ -522,7 +522,25 @@ This pattern extracts and repositions bits based on flag tests, enabling bit-fie
 
 ### 3.6.3 Flag Preservation Patterns
 
-Flag values sometimes need to be preserved across operations that might modify them. The P2 does not provide a dedicated flag save/restore mechanism, but register operations serve the purpose:
+Flag values sometimes need to be preserved across operations that might modify them. Across a subroutine, no save instruction is needed: CALL stores C and Z with the return address, and `RET WCZ` restores them.
+
+```pasm2
+                call    #helper
+                ' C and Z hold the values they had at the CALL
+
+helper          add     x, #1           wcz     ' Modifies the flags
+                ret             wcz             ' Restore C and Z
+```
+
+Within a routine, RCZL shifts C and Z into the low two bits of a register, and `RCZR` with WCZ takes them back out:
+
+```pasm2
+        rczl    saved           ' saved[1] = C, saved[0] = Z
+        ' ... operations that modify flags ...
+        rczr    saved   wcz     ' Restore C and Z
+```
+
+Where the two flags are wanted as separate values, WRC and WRZ save them and TESTB restores them:
 
 ```pasm2
         ' Save flags
@@ -537,8 +555,6 @@ Flag values sometimes need to be preserved across operations that might modify t
 ```
 
 WRC sets the destination register to {31'b0, C} — C in bit 0, all other bits cleared — overwriting the whole register; WRZ does the same with Z (also in bit 0). Neither takes a bit-select operand. Because each overwrites the entire register, save C and Z into separate registers (or combine them explicitly, e.g. wrc tmp then shl/or with Z) rather than into two bits of one register. TESTB tests a specific bit and sets C or Z accordingly, effectively restoring the saved flag values.
-
-An alternative approach uses MODCZ with computed values, but the TESTB pattern is more common and more readable.
 
 ### 3.6.4 Flag-Driven State Machines
 
@@ -716,10 +732,10 @@ Both terminology styles encode to identical condition codes—either reads equal
 \item The Z flag indicates a zero result or equality across nearly all instructions
 \item Flags persist until explicitly modified—instructions without WC/WZ/WCZ preserve flag values
 \item WC, WZ, and WCZ effects control which flags are updated; the operation always executes
-\item Special effects ANDC/ANDZ/ORC/ORZ/XORC/XORZ combine tested bits with existing flags (TESTx instructions only)
-\item Any instruction can be conditional using IF_x prefixes for deterministic branchless programming
+\item Special effects ANDC/ANDZ/ORC/ORZ/XORC/XORZ combine tested bits with existing flags (TESTB, TESTBN, TESTP and TESTPN only)
+\item Any instruction except NOP can be conditional using IF_x prefixes for deterministic branchless programming
 \item 16 conditions cover all combinations of C and Z states, with comparison-friendly aliases
-\item Conditional instructions consume 2 clock cycles whether they execute or not, maintaining deterministic timing
+\item A cancelled conditional instruction takes 2 clock cycles, whatever its normal time; 2-clock instructions therefore keep constant timing
 \item Multi-precision arithmetic chains flag results between instructions using ADDX and SUBX
 \item Flag-based bit manipulation (MUXC, MUXZ) enables building bit patterns from sequential flag tests
 \item Each cog maintains independent C and Z flags with no cross-cog interaction

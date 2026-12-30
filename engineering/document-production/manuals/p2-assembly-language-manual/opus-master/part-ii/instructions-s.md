@@ -325,7 +325,7 @@ Sets the colorspace converter CY parameter to the value in Dest. This instructio
 ## SETD {#setd}
 Set Destination Field
 
-[Instruction Modification](#instruction-modification) - Sets the D field of a template for use with ALTI instruction.
+[Arithmetic Operations](#arithmetic-operations) - Sets the D field of a template for use with ALTI instruction.
 :::
 
 **SETD**  *Dest, {#}Src*
@@ -413,6 +413,8 @@ SETINT1, SETINT2, and SETINT3 configure which event will trigger their respectiv
 
 The P2 provides three configurable interrupt levels (INT1-INT3), each of which can be independently configured to respond to different event sources.
 
+Before SETINTx, point the level's IJMP register at the interrupt service routine (`MOV IJMP1, #isr`). The source codes are listed in Chapter 5 §5.4.1 and the IJMP registers in §5.4.2.
+
 
 
 ::: instrheader
@@ -438,7 +440,15 @@ Set LUT Sharing
 
 **Explanation:**
 
-Enables or disables LUT sharing based on Dest[0]. When enabled (Dest[0] == 1), LUT writes within the adjacent odd/even companion cog are copied to this cog's LUT, allowing cogs to share lookup table data. When Dest[0] == 0, writes from the other cog are not allowed (default: disabled).
+Enables or disables LUT sharing based on Dest[0]. When enabled (Dest[0] == 1), LUT writes within the adjacent odd/even companion cog are copied to this cog's LUT, at the same addresses, allowing cogs to share lookup table data. The companion is the cog whose ID differs only in the lowest bit (0/1, 2/3, 4/5, 6/7). When Dest[0] == 0, writes from the other cog are not allowed (default: disabled).
+
+Sharing has these limits:
+
+- Writes that the companion makes before the enable are not copied.
+- Enable and disable take effect about 2 clocks after SETLUTS starts. The companion's first write is made only after it is signaled that `SETLUTS #1` has executed.
+- A COGINIT of the receiving cog resets its enable, so `SETLUTS #1` must be executed again.
+- Sharing is not intended to be enabled while the streamer is in a DDS or LUT mode. A companion write on the clock of a streamer LUT read takes priority, and in a LUT mode the streamer can then output its previous sample again.
+- In a cog running Spin2, use `SETLUTS #1` only if the companion's WRLUT and SETQ2 writes stay in LUT $000..$00F. A Spin2 companion launched after the enable also writes its start-up image into this cog's LUT.
 
 
 
@@ -485,7 +495,7 @@ SETNIB stores Src[3:0] into the nibble identified by N within Dest, or the nibbl
 ## SETPAT {#setpat}
 Set Pin Pattern
 
-[Pin I/O and Smart Pins](#pin-io-and-smart-pins) - Configures pin pattern matching for PAT event detection.
+[Events and Timing](#events-and-timing) - Configures pin pattern matching for PAT event detection.
 :::
 
 **SETPAT**  *{#}Dest, {#}Src*
@@ -505,7 +515,7 @@ Set Pin Pattern
 
 **Explanation:**
 
-Sets pin pattern for PAT event detection. C and Z are inputs, read when SETPAT executes; SETPAT takes no WC, WZ or WCZ effect and does not change the flags. Set C and Z before the SETPAT. C == 0 monitors INA and C == 1 monitors INB. With Z == 0, the PAT event occurs whenever (pins & Dest) != Src; with Z == 1, whenever (pins & Dest) == Src. Dest provides the mask value to select which pins to monitor, and Src provides the match value to compare against.
+Sets pin pattern for PAT event detection. C and Z are inputs, read when SETPAT executes; SETPAT takes no WC, WZ or WCZ effect and does not change the flags. Set C and Z before the SETPAT. C == 0 monitors INA and C == 1 monitors INB. With Z == 0, the PAT event occurs when (pins & Dest) != Src becomes true; with Z == 1, when (pins & Dest) == Src becomes true. A condition already true when SETPAT executes does not set the event; read INA or INB for the present state. Dest provides the mask value to select which pins to monitor, and Src provides the match value to compare against.
 
 
 
@@ -567,7 +577,7 @@ Sets the MIXPIX operating mode to Dest[5:0]. This configures how the pixel mixer
 ## SETQ {#setq}
 Set Q Register
 
-[Hub Memory Access](#hub-memory-access) - Loads the Q register for block transfers and multi-parameter instructions.
+[Miscellaneous](#miscellaneous) - Loads the Q register for block transfers and multi-parameter instructions.
 :::
 
 **SETQ**  *{#}Dest*
@@ -593,7 +603,9 @@ Sets Q register to Dest. Use before RDLONG/WRLONG/WMLONG to set block transfer c
         RDLONG  buffer, ptra   ' Read 16 longs from hub
 ```
 
-[Rev C]{.silicon-note topic="SETQ block transfer: nothing between SETQ and the transfer"} Intervening ALTx, AUGS, or AUGD instructions between SETQ and RDLONG/WRLONG/WMLONG cancel the block-size PTRx delta calculation. Every long still transfers, but PTRx takes the plain expression's own step (+4 for `ptra++`, +12 for `ptra++[3]`) instead of the block step. Keep the SETQ and the transfer adjacent: avoid placing any ALTx or AUGx instruction between SETQ and the block transfer instruction.
+SETQ takes effect on a block transfer only when it immediately precedes the transfer (an ALTx, or the AUGS or AUGD that `##` adds, may stand between). A SETQ block write does not save $1F8–$1FF (see [WRLONG](#wrlong)).
+
+[Rev C]{.silicon-note topic="SETQ block transfer: nothing between SETQ and the transfer"} Intervening ALTx, AUGS, or AUGD instructions between SETQ and RDLONG/WRLONG/WMLONG cancel the block-size PTRx delta calculation. Every long still transfers, but PTRx takes the plain expression's own step (+4 for `ptra++`, +12 for `ptra++[3]`) instead of the block step. When the transfer uses a PTRx expression, keep the SETQ and the transfer adjacent: avoid placing any ALTx or AUGx instruction between SETQ and the block transfer instruction.
 
 [Rev C]{.silicon-note topic="No-wait RDFAST and the next hub instruction"} A SETQ block read started fewer than 16 clocks after a no-wait `RDFAST` (the SETQ counts toward the 16) can write one wrong long and leave the rest unwritten, overwrite cog registers outside its destination, or never finish. Use the waiting `RDFAST`, or space the block read 16 clocks after it (see [RDFAST](#rdfast)).
 
@@ -602,7 +614,7 @@ Sets Q register to Dest. Use before RDLONG/WRLONG/WMLONG to set block transfer c
 ## SETQ2 {#setq2}
 Set Q For LUT Transfers
 
-[Hub Memory Access](#hub-memory-access) - Loads the Q register for LUT-to-hub block transfers.
+[Miscellaneous](#miscellaneous) - Loads the Q register for LUT-to-hub block transfers.
 :::
 
 **SETQ2**  *{#}Dest*
@@ -628,14 +640,18 @@ Sets Q register to Dest. Use before RDLONG/WRLONG/WMLONG to set LUT block transf
         RDLONG  0, ptra        ' Read 256 longs from hub into LUT
 ```
 
-[Rev C]{.silicon-note topic="SETQ block transfer: nothing between SETQ and the transfer"} Same as SETQ—intervening ALTx, AUGS, or AUGD instructions between SETQ2 and RDLONG/WRLONG/WMLONG cancel the block-size PTRx delta calculation. Every long still transfers, but PTRx takes the plain expression's own step (+4 for `ptra++`, +12 for `ptra++[3]`) instead of the block step. Keep the SETQ2 and the transfer adjacent: avoid placing any ALTx or AUGx instruction between SETQ2 and the block transfer instruction.
+[Rev C]{.silicon-note topic="SETQ block transfer: nothing between SETQ and the transfer"} Same as SETQ—intervening ALTx, AUGS, or AUGD instructions between SETQ2 and RDLONG/WRLONG/WMLONG cancel the block-size PTRx delta calculation. Every long still transfers, but PTRx takes the plain expression's own step (+4 for `ptra++`, +12 for `ptra++[3]`) instead of the block step. When the transfer uses a PTRx expression, keep the SETQ2 and the transfer adjacent: avoid placing any ALTx or AUGx instruction between SETQ2 and the block transfer instruction.
+
+[Rev C]{.silicon-note topic="No-wait RDFAST and the next hub instruction"} A SETQ2 block read started fewer than 16 clocks after a no-wait `RDFAST` does not reliably deliver the block. Use the waiting `RDFAST`, or start the block read 16 or more clocks after it (see [RDFAST](#rdfast)).
+
+**Pitfall:** In a cog running Spin2 only LUT $000..$00F is free: a SETQ2 load (or WRLUT) at $010 or above overwrites the Spin2 interpreter. The 256-long example above is for a PASM2 cog.
 
 
 ::: instrheader
 ## SETR {#setr}
 Set Result Field
 
-[Instruction Modification](#instruction-modification) - Sets the Result field of a template for use with ALTI instruction.
+[Arithmetic Operations](#arithmetic-operations) - Sets the Result field of a template for use with ALTI instruction.
 :::
 
 **SETR**  *Dest, {#}Src*
@@ -667,7 +683,7 @@ SETR can also be used in self-modifying register RAM code, though it affects the
 ## SETS {#sets}
 Set Source Field
 
-[Instruction Modification](#instruction-modification) - Sets the S field of a template for use with ALTI instruction.
+[Arithmetic Operations](#arithmetic-operations) - Sets the S field of a template for use with ALTI instruction.
 :::
 
 **SETS**  *Dest, {#}Src*
@@ -718,6 +734,8 @@ Set Oscilloscope
 
 Sets the four-channel oscilloscope enable to Dest[6] and sets the input pin base to Dest[5:2]. This configures the hardware oscilloscope feature for debugging and signal monitoring.
 
+A GETSCP immediately after SETSCP still reads the previous block; put one 2-clock instruction, such as a NOP, between them.
+
 
 
 ::: instrheader
@@ -753,7 +771,28 @@ Set Selectable Event (1, 2, 3, Or 4)
 
 SETSE1, SETSE2, SETSE3, and SETSE4 configure their respective selectable event's detection criteria. The Dest[8:0] operand specifies which condition will trigger the event. Configuring SETSEn also clears the corresponding SEn event flag.
 
-The P2 provides four independent selectable events, each of which can be configured to detect a pin, LUT, or hub lock event: a pin rising, falling, changing, low, or high; this cog or its odd/even companion cog reading or writing a LUT address (one of four, set by the low two bits of Dest); or a hub lock rising, falling, or changing. Once configured, these events can be polled with POLLSEn, waited upon with WAITSEn, or used for conditional jumps with JSEn and JNSEn.
+The P2 provides four independent selectable events, each of which can be configured to detect a pin, LUT, or hub lock event: a pin rising, falling, changing, low, or high; this cog or its odd/even companion cog reading or writing a LUT address (one of the four addresses $1FC to $1FF, set by the low two bits of Dest); or a hub lock rising, falling, or changing. Once configured, these events can be polled with POLLSEn, waited upon with WAITSEn, or used for conditional jumps with JSEn and JNSEn.
+
+| Dest[8:0] | Event |
+|:----------|:------|
+| `%000_00_00AA` | This cog reads LUT address %1111111AA |
+| `%000_00_01AA` | This cog writes LUT address %1111111AA |
+| `%000_00_10AA` | Companion cog reads LUT address %1111111AA |
+| `%000_00_11AA` | Companion cog writes LUT address %1111111AA |
+| `%000_01_LLLL` | Hub lock %LLLL rises |
+| `%000_10_LLLL` | Hub lock %LLLL falls |
+| `%000_11_LLLL` | Hub lock %LLLL changes |
+| `%001_PPPPPP` | Pin %PPPPPP rises |
+| `%010_PPPPPP` | Pin %PPPPPP falls |
+| `%011_PPPPPP` | Pin %PPPPPP changes |
+| `%10x_PPPPPP` | Pin %PPPPPP is low |
+| `%11x_PPPPPP` | Pin %PPPPPP is high |
+
+PPPPPP is the pin number, read from INA or INB; LLLL is the lock number; x is a don't-care bit.
+
+```pasm2
+        SETSE1  #%001_000010   ' SE1 on a rising edge of P2
+```
 
 
 
@@ -807,7 +846,7 @@ Set Streamer Frequency
 
 **Result:** Streamer NCO frequency is set to Dest.
 
-- Dest is a register or literal value (0-511) containing frequency value.
+- Dest is a register or literal containing the frequency value, from 0 to $8000_0000.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
@@ -820,6 +859,14 @@ Set Streamer Frequency
 **Explanation:**
 
 Sets the streamer NCO (Numerically Controlled Oscillator) frequency to Dest. This controls the frequency at which the streamer outputs data.
+
+Dest is the wanted fraction (0 to 1) of the system clock multiplied by $8000_0000; a value above $8000_0000 does not give a faster rate. When the fraction leaves a remainder, add 1 to Dest: one third of the system clock is $2AAA_AAAA+1. The value at cog start is $8000_0000, the full system clock rate.
+
+```pasm2
+        SETXFRQ ##$2AAA_AAAA+1  ' NCO rolls over at 1/3 of the system clock
+```
+
+SETXFRQ also changes the rate of a command that is already running. To set the new rate at the start of the next command instead, put `SETQ` with the frequency value immediately before XINIT, XZERO, or XCONT.
 
 
 
@@ -1018,7 +1065,9 @@ Skips instructions based on Dest bitmask. Subsequent instructions 0-31 get cance
         NOP                    ' Skipped (bit 2)
 ```
 
-Skipping works only in main code, not inside interrupt service routines. An interrupt service routine that runs during a skipping sequence executes normally, and the skipping sequence resumes when it completes. A CALL, CALLPA or CALLPB that is not skipped executes its subroutine normally, and the skipping sequence resumes after the subroutine's RET or _RET_, so a subroutine can be skipped or run in full without disturbing the top-level sequence.
+Skipping works only in main code, not inside interrupt service routines. An interrupt service routine that runs during a skipping sequence executes normally, and the skipping sequence resumes when it completes. A CALL, CALLPA or CALLPB that is not skipped executes its subroutine normally, and the skipping sequence resumes after the subroutine's RET or _RET_, so a subroutine can be skipped or run in full without disturbing the top-level sequence. CALLA, CALLB, and CALLD PA do not suspend the pattern: the subroutine uses up the pattern bits.
+
+The AUGS that a `##` operand adds is an instruction of its own and takes its own pattern bit. A SETQ, or an ALTx, is skipped together with the instruction that it serves.
 
 
 
@@ -1056,14 +1105,17 @@ SKIPF can ONLY leap over instructions when executing from **cog or LUT memory**.
 **Best Practice:** Use SKIP for code in hub memory (ORGH sections), SKIPF for code in cog/LUT memory (ORG sections).
 
 **REP Compatibility:**
-- SKIP is fully compatible with REP—cancellation maintains instruction counts
-- SKIPF works with REP ONLY if all skip patterns result in identical instruction counts
+
+- SKIP inside a REP block keeps the instruction count, because cancelled instructions still occupy their places; its pattern restarts on each pass
+- SKIPF works with REP only if every pattern executes the same number of instructions in the block; give REP that count, not the length of the code (not an `@label`)
+- A pattern started before a REP loses one bit per instruction on every pass
+- End a SKIPF or EXECF pattern (all remaining bits 0) before a REP executes
 - Recommendation: Use SKIP within REP blocks for predictable behavior
 
-**Branching Rules:** The ISR and CALL behavior described under SKIP applies to SKIPF and EXECF as well.
+**Branching Rules:** The ISR, CALL, and pattern-bit behavior described under SKIP applies to SKIPF and EXECF as well.
 
 - When a CALL, CALLPA or CALLPB is used within a SKIPF sequence and the instruction after it might be skipped, its immediate branch address must be absolute. CALLPA and CALLPB cannot be given an absolute immediate address; CALL can, with `#\address`. All three can use a register as the branch address, since a register holds an absolute address.
-- Other branches within a SKIPF sequence work with every immediate-relative branch, which is the default for immediate branches in cog/LUT memory. After an absolute-address branch (`#\label`, a register, or RET), do not skip the first instruction at the branch target. Immediate-relative branches have no such restriction, because the variable PC stepping lands on the first instruction of interest at or beyond the branch address.
+- Other branches within a SKIPF sequence work with every immediate-relative branch, which is the default for immediate branches in cog/LUT memory. After an absolute-address branch (`#\label`, a register, or a RET that is not the return from a CALL made in the sequence), do not skip the first instruction at the branch target. Immediate-relative branches have no such restriction, because the variable PC stepping lands on the first instruction of interest at or beyond the branch address.
 
 
 

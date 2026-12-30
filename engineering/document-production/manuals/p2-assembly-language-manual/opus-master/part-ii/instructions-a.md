@@ -119,6 +119,8 @@ Add and Set Counter Event Trigger
 
 ADDCT1, ADDCT2, and ADDCT3 set their respective hidden counter event trigger registers to the value of Dest + Src. The result is also written to Dest. These instructions are used to schedule time-based events. The event flag is set once the System Counter (CT) has passed the trigger value — specifically, whenever the MSB of (CT - CTn) is 0, so the comparison stays correct across counter wraparound, and not only on the single cycle where CT equals it. A target already in the recent past therefore fires at once rather than waiting for the counter to come round, and a target more than 2^31 clocks ahead reads as already passed and also fires at once.
 
+While CT is less than 2^31^ clocks past the target, the flag is set again at once after POLLCTn, WAITCTn, JCTn or JNCTn clears it. ADDCTn clears the flag by setting a new target, so a periodic interval takes one ADDCTn per period, and one before the first test.
+
 The P2 provides three independent counter event triggers (CT1, CT2, CT3), allowing a cog to manage multiple simultaneous time-based operations. Use the corresponding POLLCTn, WAITCTn, JCTn, and JNCTn instructions to process each counter's time-based events. This enables precise timing control for periodic operations, delays, and synchronized activities.
 
 
@@ -210,7 +212,7 @@ Add Signed Extended
 **Result:** Sum of signed Src plus C and signed Dest is stored in Dest.
 
 - Dest is a register containing the value to add Src plus C to, and is where the result is written.
-- Src is a register, 9-bit literal, or 32-bit augmented literal whose value plus C is added into Dest.
+- Src is a register, 9-bit literal, or 32-bit augmented literal whose value plus C is added into Dest. A 9-bit literal is 0 to 511 and is not sign-extended; `##Value` supplies a negative value.
 - WC, WZ, or WCZ are optional effects to update flags.
 
 
@@ -299,11 +301,13 @@ Src[5:0] indicates the pin number (0-63). For a range of smart pins, Src[5:0] in
 
 A 9-bit literal Src is enough to express the starting pin (Src[5:0]) and a range of up to 8 contiguous pins (Src[8:6]). If needed, use the augmented literal feature (##Src) to augment Src to the required 11-bit literal value, which automatically inserts an AUGS instruction prior.
 
-When Src is a register, the register's value bits [10:0] are used as-is to form the 11-bit smart pin range, unless a SETQ instruction immediately precedes the AKPIN instruction; in that case, SETQ's Dest[4:0] substitutes for value bits[10:6] for AKPIN's use.
+When Src is a register, the register's value bits [10:0] are used as-is to form the 11-bit smart pin range, unless a SETQ instruction immediately precedes the AKPIN instruction (an ALTx, or the AUGS that `##` adds, may stand between); in that case, SETQ's Dest[4:0] substitutes for value bits[10:6] for AKPIN's use.
 
 The range calculation (from Src[5:0] up to Src[5:0]+Src[10:6]) wraps within the same 32-pin group (DIRA or DIRB); it will not cross the port boundary.
 
 After AKPIN executes, the smart pin takes two clocks to lower its IN signal, so wait before polling the IN flag again (insert one NOP, which takes 2 clocks, or more, before testing it).
+
+Cogs that execute WRPIN, WXPIN, WYPIN, RDPIN or AKPIN on the same smart pin must do so at different times. The pin ORs the write-data and acknowledge buses of all cogs, so simultaneous use corrupts the bus data.
 
 
 
@@ -376,9 +380,13 @@ Warning: BITxxx instructions optionally operate on a range of bits, encoded in t
 
 In syntax 1, Src consists of two 9-bit fields: a base address (Src[8:0]) and a signed auto-indexer (Src[17:9]). The base is the register RAM address where the series of bits begins. ALTB adds the long index (Dest[13:5]) to the base (Src[8:0]) to locate the register holding the target bit. The bit ID (Dest[4:0]) identifies the bit's position within that long register. At the end of ALTB execution, the optional auto-indexer value (usually 0, 1, or -1) is added to the 14-bit index (Dest) for a future ALTB+BITxxx iteration.
 
+The next instruction reads the index register already stepped. When that instruction takes its bit number from the index register, as `BITC 0,idx` after `ALTB idx` does, the auto-indexer is left at zero and a separate ADD after the pair steps the index.
+
 In syntax 2, Dest serves as the full bit address. It is the same format as in syntax 1, but represents the target long's absolute address and its bit index instead of the long's relative index (to add to a base) and bit index.
 
 The instruction following ALTB is shielded from interrupt. Field value modification occurs in the instruction pipeline only; code is not altered, values do not persist. SETQ/SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction.
+
+ALTB and its target are skipped together, never one alone, and carry the same `IF_` condition. ALTB is not placed before an instruction with a `##` operand (see [ALTD](#altd)). [Appendix J](#appendix-j) gives the silicon bugs that restrict an ALTx between SETQ/SETQ2 and a block transfer, or between AUGS and its target.
 
 
 
@@ -416,15 +424,19 @@ Alter Destination
 
 ALTD modifies the next instruction's Dest value to be (Src + Dest) & $1FF (for syntax 1), or to Dest[8:0] (for syntax 2).
 
-In syntax 1, Src consists of two 9-bit fields: a base value (Src[8:0]) and a signed auto-indexer (Src[17:9]). The base represents a starting point. ALTD adds the offset (Dest[8:0]) to the base (Src[8:0]) to determine the next instruction's Dest value. At the end of ALTD execution, the optional auto-indexer value (usually 0, 1, or -1) is added to the offset (Dest) for a future ALTD+instruction iteration.
+In syntax 1, Src consists of two 9-bit fields: a base value (Src[8:0]) and a signed auto-indexer (Src[17:9]). The base represents a starting point. ALTD adds the offset (Dest[8:0]) to the base (Src[8:0]) to determine the next instruction's Dest value. At the end of ALTD execution, the optional auto-indexer value (usually 0, 1, or -1) is added to the offset (Dest) for a future ALTD+instruction iteration. The next instruction reads the index register already stepped; when it needs the unstepped value, the auto-indexer is left at zero and a separate ADD after it steps the index.
 
 In syntax 2, Dest serves as the full value. It is used as-is for the next instruction's substitute Dest value.
 
 The instruction following ALTD is shielded from interrupt. ALTD alters the next instruction regardless of its kind. Field value modification occurs in the instruction pipeline only; code is not altered, values do not persist. SETQ/SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction.
 
+If the next instruction is skipped, the alteration is lost under SKIP; under SKIPF in cog execution it passes to the next instruction that executes. ALTD and its target are skipped together and carry the same `IF_` condition.
+
+ALTD is not placed before an instruction with a `##` operand. It then acts on the AUGS or AUGD that `##` adds, which changes the long value, and the instruction uses its own D field. The long value is taken from a register instead. Alternatively, a hand-written AUGS precedes ALTD, ALTD takes its S operand from a register, and the instruction takes the value's low 9 bits as `#S`.
+
 [Rev C]{.silicon-note topic="SETQ block transfer: nothing between SETQ and the transfer"} ALTD placed between SETQ/SETQ2 and RDLONG/WRLONG/WMLONG cancels the block-size PTRx delta calculation. The block transfer completes correctly, but PTRx advances only by the plain expression's own step (+4 for `ptra++`, +12 for `ptra++[3]`), not by the block length. Keep the SETQ or SETQ2 and the transfer adjacent.
 
-[Rev C]{.silicon-note topic="AUGS and an intervening immediate ALTx"} When ALTD uses an immediate #S operand and an AUGS is active (targeting a later instruction), ALTD's #S operand also receives the augmented value without canceling it. ALTD's base, S[8:0], is unchanged, but its auto-indexer takes S[17:9] from the augmented value, so ALTD's Dest register moves by that amount. Use a register for ALTD's S operand when AUGS is active.
+[Rev C]{.silicon-note topic="AUGS and an intervening immediate ALTx"} When ALTD uses an immediate #S operand (the one-operand form included) and an AUGS is active (targeting a later instruction), ALTD's #S operand also receives the augmented value without canceling it. ALTD's base, S[8:0], is unchanged, but its auto-indexer takes S[17:9] from the augmented value, so ALTD's Dest register moves by that amount. Use a register for ALTD's S operand when AUGS is active.
 
 ::: instrheader
 ## ALTGB {#altgb}
@@ -464,11 +476,13 @@ GETBYTE / ROLBYTE's Src value is changed to (Src + Dest[10:2]) & $1FF (for synta
 
 Iteratively executing ALTGB followed by GETBYTE or ROLBYTE, and each time incrementing ALTGB's 11-bit Dest value by one, effectively reads a stream of byte values from register RAM as if it were all made of byte-sized registers.
 
-In syntax 1, Src consists of two 9-bit fields: a base address (Src[8:0]) and a signed auto-indexer (Src[17:9]). The base is the register RAM address where the series of bytes begins. ALTGB adds the long index (Dest[10:2]) to the base (Src[8:0]) to locate the register holding the target byte. The byte ID (Dest[1:0]) identifies the byte's position within that long register. At the end of ALTGB execution, the optional auto-indexer value (usually 0, 1, or -1) is added to the 11-bit index (Dest) for a future ALTGB+GETBYTE or ROLBYTE iteration.
+In syntax 1, Src consists of two 9-bit fields: a base address (Src[8:0]) and a signed auto-indexer (Src[17:9]). The base is the register RAM address where the series of bytes begins. ALTGB adds the long index (Dest[10:2]) to the base (Src[8:0]) to locate the register holding the target byte. The byte ID (Dest[1:0]) identifies the byte's position within that long register. At the end of ALTGB execution, the optional auto-indexer value (usually 0, 1, or -1) is added to the 11-bit index (Dest) for a future ALTGB+GETBYTE or ROLBYTE iteration. The next instruction reads the index register already stepped; when it needs the unstepped value, the auto-indexer is left at zero and a separate ADD after it steps the index.
 
 In syntax 2, Dest serves as the full byte address. It is the same format as in syntax 1, but represents the target long's absolute address and its byte index instead of the long's relative index (to add to a base) and byte index.
 
 The instruction following ALTGB is shielded from interrupt. Field value modification occurs in the instruction pipeline only; code is not altered, values do not persist. SETQ/SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction.
+
+ALTGB and its target are skipped together, never one alone, and carry the same `IF_` condition. ALTGB is not placed before an instruction with a `##` operand (see [ALTD](#altd)). [Appendix J](#appendix-j) gives the silicon bugs that restrict an ALTx between SETQ/SETQ2 and a block transfer, or between AUGS and its target.
 
 
 
@@ -510,11 +524,13 @@ GETNIB / ROLNIB's Src value is changed to (Src + Dest[11:3]) & $1FF (for syntax 
 
 Iteratively executing ALTGN followed by GETNIB or ROLNIB, and each time incrementing ALTGN's 12-bit Dest value by one, effectively reads a stream of nibble values from register RAM as if it were all made of nibble-sized registers.
 
-In syntax 1, Src consists of two 9-bit fields: a base address (Src[8:0]) and a signed auto-indexer (Src[17:9]). The base is the register RAM address where the series of nibbles begins. ALTGN adds the long index (Dest[11:3]) to the base (Src[8:0]) to locate the register holding the target nibble. The nibble ID (Dest[2:0]) identifies the nibble's position within that long register. At the end of ALTGN execution, the optional auto-indexer value (usually 0, 1, or -1) is added to the 12-bit index (Dest) for a future ALTGN+GETNIB or ROLNIB iteration.
+In syntax 1, Src consists of two 9-bit fields: a base address (Src[8:0]) and a signed auto-indexer (Src[17:9]). The base is the register RAM address where the series of nibbles begins. ALTGN adds the long index (Dest[11:3]) to the base (Src[8:0]) to locate the register holding the target nibble. The nibble ID (Dest[2:0]) identifies the nibble's position within that long register. At the end of ALTGN execution, the optional auto-indexer value (usually 0, 1, or -1) is added to the 12-bit index (Dest) for a future ALTGN+GETNIB or ROLNIB iteration. The next instruction reads the index register already stepped; when it needs the unstepped value, the auto-indexer is left at zero and a separate ADD after it steps the index.
 
 In syntax 2, Dest serves as the full nibble address. It is the same format as in syntax 1, but represents the target long's absolute address and its nibble index instead of the long's relative index (to add to a base) and nibble index.
 
 The instruction following ALTGN is shielded from interrupt. Field value modification occurs in the instruction pipeline only; code is not altered, values do not persist. SETQ/SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction.
+
+ALTGN and its target are skipped together, never one alone, and carry the same `IF_` condition. ALTGN is not placed before an instruction with a `##` operand (see [ALTD](#altd)). [Appendix J](#appendix-j) gives the silicon bugs that restrict an ALTx between SETQ/SETQ2 and a block transfer, or between AUGS and its target.
 
 
 
@@ -556,11 +572,13 @@ GETWORD / ROLWORD's Src value is changed to (Src + Dest[9:1]) & $1FF (for syntax
 
 Iteratively executing ALTGW followed by GETWORD or ROLWORD, and each time incrementing ALTGW's 10-bit Dest value by one, effectively reads a stream of word values from register RAM as if it were all made of word-sized registers.
 
-In syntax 1, Src consists of two 9-bit fields: a base address (Src[8:0]) and a signed auto-indexer (Src[17:9]). The base is the register RAM address where the series of words begins. ALTGW adds the long index (Dest[9:1]) to the base (Src[8:0]) to locate the register holding the target word. The word ID (Dest[0]) identifies the word's position within that long register. At the end of ALTGW execution, the optional auto-indexer value (usually 0, 1, or -1) is added to the 10-bit index (Dest) for a future ALTGW+GETWORD or ROLWORD iteration.
+In syntax 1, Src consists of two 9-bit fields: a base address (Src[8:0]) and a signed auto-indexer (Src[17:9]). The base is the register RAM address where the series of words begins. ALTGW adds the long index (Dest[9:1]) to the base (Src[8:0]) to locate the register holding the target word. The word ID (Dest[0]) identifies the word's position within that long register. At the end of ALTGW execution, the optional auto-indexer value (usually 0, 1, or -1) is added to the 10-bit index (Dest) for a future ALTGW+GETWORD or ROLWORD iteration. The next instruction reads the index register already stepped; when it needs the unstepped value, the auto-indexer is left at zero and a separate ADD after it steps the index.
 
 In syntax 2, Dest serves as the full word address. It is the same format as in syntax 1, but represents the target long's absolute address and its word index instead of the long's relative index (to add to a base) and word index.
 
 The instruction following ALTGW is shielded from interrupt. Field value modification occurs in the instruction pipeline only; code is not altered, values do not persist. SETQ/SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction.
+
+ALTGW and its target are skipped together, never one alone, and carry the same `IF_` condition. ALTGW is not placed before an instruction with a `##` operand (see [ALTD](#altd)). [Appendix J](#appendix-j) gives the silicon bugs that restrict an ALTx between SETQ/SETQ2 and a block transfer, or between AUGS and its target.
 
 
 
@@ -596,9 +614,50 @@ The Dest register contains the ALTI template; a 32-bit value with format similar
 
 In syntax 1, Src consists of six 3-bit fields (%rrr_ddd_sss_RRR_DDD_SSS) that describe field substitution and Dest modification. The mask size fields (%rrr, %ddd, %sss) control increment/decrement masking from unlimited 9-bit (000) to 2-bit (111). The control fields (%RRR, %DDD, %SSS) control field substitution and adjustment.
 
-In syntax 2, Dest serves as the full opcode value. It is executed as-is in place of the next instruction and Dest remains unaltered afterward.
+| %rrr, %ddd, %sss | Bits that increment or decrement |
+|:----:|:------------------------------|
+| 000 | All 9 bits |
+| 001 | 8 LSBs (256-register loop) |
+| 010 | 7 LSBs (128-register loop) |
+| 011 | 6 LSBs (64-register loop) |
+| 100 | 5 LSBs (32-register loop) |
+| 101 | 4 LSBs (16-register loop) |
+| 110 | 3 LSBs (8-register loop) |
+| 111 | 2 LSBs (4-register loop) |
 
-The instruction following ALTI is shielded from interrupt. Field value modification occurs in the instruction pipeline only; code is not altered, values do not persist. SETQ/SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction.
+| %RRR | Effect (R field is Dest[27:19]) |
+|:----:|:----------------------------------------------|
+| 000 | R unchanged; no result substitution |
+| 001 | R unchanged; next result write is cancelled |
+| 010 | R decrements per %rrr; no result substitution |
+| 011 | R increments per %rrr; no result substitution |
+| 100 | R sets the next result register; R unchanged |
+| 101 | Dest[31:18] replaces the next instruction's [31:18] |
+| 110 | R sets the next result register; R decrements |
+| 111 | R sets the next result register; R increments |
+
+| %DDD, %SSS | Effect (D is Dest[17:9], S is Dest[8:0]) |
+|:----:|:----------------------------------------------|
+| 0xx | No substitution into the next instruction |
+| 1xx | Field replaces the next instruction's D or S field |
+| x0x | Field unchanged |
+| x10 | Field decrements per %ddd or %sss |
+| x11 | Field increments per %ddd or %sss |
+
+Dest[18] is the template's I (indirect) bit. Under %RRR = %101 it replaces the next instruction's I bit along with the rest of Dest[31:18]. Under any other %RRR value, Dest[18] is set equal to the next instruction's own I bit. To execute Dest in place of the next instruction, %RRR = %101 is used with %DDD = %1xx and %SSS = %1xx.
+
+For example, the following substitutes both the D and S fields of the next instruction from the template and then increments both template fields:
+
+```pasm2
+        alti    ptrs, #%111_111      ' next D and S come from ptrs
+        add     0-0, 0-0             ' ptrs[17:9] and [8:0] then step
+```
+
+In syntax 2, Dest serves as the full opcode value. It is executed as-is in place of the next instruction and Dest remains unaltered afterward. It is the same as `ALTI Dest,#%101_100_100`.
+
+The instruction following ALTI is shielded from interrupt. Field value modification occurs in the instruction pipeline only; code is not altered, values do not persist. SETQ/SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction. The next instruction reads ALTI's Dest register already stepped; when it needs the unstepped value, a separate instruction after it steps the field instead.
+
+If the next instruction is skipped, the alteration is lost under SKIP; under SKIPF in cog execution it passes to the next instruction that executes. ALTI and its target are skipped together and carry the same `IF_` condition. ALTI is not placed before an instruction with a `##` operand (see [ALTD](#altd)). [Appendix J](#appendix-j) gives the silicon bugs that restrict an ALTx between SETQ/SETQ2 and a block transfer, or between AUGS and its target.
 
 
 
@@ -636,13 +695,17 @@ Alter Result
 
 ALTR modifies the next instruction's Result address to be (Src + Dest) & $1FF (for syntax 1), or to Dest[8:0] (for syntax 2).
 
-The Result address is the Dest address by default. It identifies where the result value from the instruction's execution is written at the end of execution. During execution, the pipeline holds an instruction's Dest address and the Result address as two separate entities, normally set to the same location. ALTR causes the next instruction's Result to redirect to a different address; changing an instruction from a destructive (operand overwriting) operation to a non-destructive (operand preserving) operation.
+The Result address is the Dest address by default. It identifies where the result value from the instruction's execution is written at the end of execution. During execution, the pipeline holds an instruction's Dest address and the Result address as two separate entities, normally set to the same location. ALTR causes the next instruction's Result to redirect to a different address, changing an instruction from a destructive (operand overwriting) operation to a non-destructive (operand preserving) operation.
 
-In syntax 1, Src consists of two 9-bit fields: a base value (Src[8:0]) and a signed auto-indexer (Src[17:9]). The base represents a starting point. ALTR adds the offset (Dest[8:0]) to the base (Src[8:0]) to determine the next instruction's Result address. At the end of ALTR execution, the optional auto-indexer value (usually 0, 1, or -1) is added to the offset (Dest) for a future ALTR+instruction iteration.
+In syntax 1, Src consists of two 9-bit fields: a base value (Src[8:0]) and a signed auto-indexer (Src[17:9]). The base represents a starting point. ALTR adds the offset (Dest[8:0]) to the base (Src[8:0]) to determine the next instruction's Result address. At the end of ALTR execution, the optional auto-indexer value (usually 0, 1, or -1) is added to the offset (Dest) for a future ALTR+instruction iteration. The next instruction reads the index register already stepped; when it needs the unstepped value, the auto-indexer is left at zero and a separate ADD after it steps the index.
 
 In syntax 2, Dest serves as the full value. It is used as-is for the next instruction's substitute Result address.
 
 The instruction following ALTR is shielded from interrupt. ALTR alters the next instruction regardless of its kind. Field value modification occurs in the instruction pipeline only; code is not altered, values do not persist. SETQ/SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction.
+
+If the next instruction is skipped, the alteration is lost under SKIP; under SKIPF in cog execution it passes to the next instruction that executes. ALTR and its target are skipped together and carry the same `IF_` condition.
+
+ALTR is not placed before an instruction with a `##` operand. The AUGS or AUGD that `##` adds uses up the ALTR, and the instruction writes its own D register. The long value is taken from a register instead. Alternatively, a hand-written AUGS precedes ALTR, ALTR takes its S operand from a register, and the instruction takes the value's low 9 bits as `#S`. [Appendix J](#appendix-j) gives the silicon bugs that restrict an ALTx between SETQ/SETQ2 and a block transfer, or between AUGS and its target.
 
 
 
@@ -680,11 +743,15 @@ Alter Source
 
 ALTS modifies the next instruction's Src value to be (Src + Dest) & $1FF (for syntax 1), or to Dest[8:0] (for syntax 2).
 
-In syntax 1, Src consists of two 9-bit fields: a base value (Src[8:0]) and a signed auto-indexer (Src[17:9]). The base represents a starting point. ALTS adds the offset (Dest[8:0]) to the base (Src[8:0]) to determine the next instruction's Src value. At the end of ALTS execution, the optional auto-indexer value (usually 0, 1, or -1) is added to the offset (Dest) for a future ALTS+instruction iteration.
+In syntax 1, Src consists of two 9-bit fields: a base value (Src[8:0]) and a signed auto-indexer (Src[17:9]). The base represents a starting point. ALTS adds the offset (Dest[8:0]) to the base (Src[8:0]) to determine the next instruction's Src value. At the end of ALTS execution, the optional auto-indexer value (usually 0, 1, or -1) is added to the offset (Dest) for a future ALTS+instruction iteration. The next instruction reads the index register already stepped; when it needs the unstepped value, the auto-indexer is left at zero and a separate ADD after it steps the index.
 
 In syntax 2, Dest serves as the full value. It is used as-is for the next instruction's substitute Src value.
 
 The instruction following ALTS is shielded from interrupt. ALTS alters the next instruction regardless of its kind. Field value modification occurs in the instruction pipeline only; code is not altered, values do not persist. SETQ/SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction.
+
+If the next instruction is skipped, the alteration is lost under SKIP; under SKIPF in cog execution it passes to the next instruction that executes. ALTS and its target are skipped together and carry the same `IF_` condition.
+
+ALTS is not placed before an instruction with a `##` operand. It then acts on the AUGS or AUGD that `##` adds, which changes the long value, and the instruction uses its own S field. The long value is taken from a register instead. For a long Dest value, a hand-written AUGD can instead precede ALTS, with the instruction taking the value's low 9 bits as `#D`. [Appendix J](#appendix-j) gives the silicon bugs that restrict an ALTx between SETQ/SETQ2 and a block transfer, or between AUGS and its target.
 
 
 
@@ -726,9 +793,11 @@ SETBYTE's Dest is changed to (Src + Dest[10:2]) & $1FF (syntax 1), or to Dest[10
 
 Iteratively executing ALTSB followed by SETBYTE while incrementing the 11-bit Dest value writes a stream of bytes to register RAM as if it were byte-sized registers.
 
-In syntax 1, Src contains a base address (Src[8:0]) and signed auto-indexer (Src[17:9]). In syntax 2, Dest serves as the full byte address.
+In syntax 1, Src contains a base address (Src[8:0]) and signed auto-indexer (Src[17:9]). The next instruction reads the index register already stepped; when it needs the unstepped value, the auto-indexer is left at zero and a separate ADD after it steps the index. In syntax 2, Dest serves as the full byte address.
 
 The instruction following ALTSB is shielded from interrupt. ALTSB alters the next instruction regardless of its kind (intended for SETBYTE). Field value modification occurs in the instruction pipeline only; code is not altered, values do not persist. SETQ/SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction.
+
+ALTSB and its target are skipped together, never one alone, and carry the same `IF_` condition. ALTSB is not placed before an instruction with a `##` operand (see [ALTD](#altd)). [Appendix J](#appendix-j) gives the silicon bugs that restrict an ALTx between SETQ/SETQ2 and a block transfer, or between AUGS and its target.
 
 
 
@@ -770,11 +839,13 @@ SETNIB's Dest value is changed to (Src + Dest[11:3]) & $1FF (for syntax 1), or t
 
 Iteratively executing ALTSN followed by SETNIB, and each time incrementing ALTSN's 12-bit Dest value by one, effectively writes a stream of nibble values to register RAM as if it were all made of nibble-sized registers.
 
-In syntax 1, Src consists of two 9-bit fields: a base address (Src[8:0]) and a signed auto-indexer (Src[17:9]). The base is the register RAM address where the series of nibbles begins. ALTSN adds the long index (Dest[11:3]) to the base (Src[8:0]) to locate the register holding the target nibble. The nibble ID (Dest[2:0]) identifies the nibble's position within that long register. At the end of ALTSN execution, the optional auto-indexer value (usually 0, 1, or -1) is added to the 12-bit index (Dest) for a future ALTSN+SETNIB iteration.
+In syntax 1, Src consists of two 9-bit fields: a base address (Src[8:0]) and a signed auto-indexer (Src[17:9]). The base is the register RAM address where the series of nibbles begins. ALTSN adds the long index (Dest[11:3]) to the base (Src[8:0]) to locate the register holding the target nibble. The nibble ID (Dest[2:0]) identifies the nibble's position within that long register. At the end of ALTSN execution, the optional auto-indexer value (usually 0, 1, or -1) is added to the 12-bit index (Dest) for a future ALTSN+SETNIB iteration. The next instruction reads the index register already stepped; when it needs the unstepped value, the auto-indexer is left at zero and a separate ADD after it steps the index.
 
 In syntax 2, Dest serves as the full nibble address. It is the same format as in syntax 1, but represents the target long's absolute address and its nibble index instead of the long's relative index (to add to a base) and nibble index.
 
 The instruction following ALTSN is shielded from interrupt. ALTSN alters the next instruction regardless of its kind (intended for SETNIB). Field value modification occurs in the instruction pipeline only; code is not altered, values do not persist. SETQ/SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction.
+
+ALTSN and its target are skipped together, never one alone, and carry the same `IF_` condition. ALTSN is not placed before an instruction with a `##` operand (see [ALTD](#altd)). [Appendix J](#appendix-j) gives the silicon bugs that restrict an ALTx between SETQ/SETQ2 and a block transfer, or between AUGS and its target.
 
 
 
@@ -816,11 +887,13 @@ SETWORD's Dest value is changed to (Src + Dest[9:1]) & $1FF (for syntax 1), or t
 
 Iteratively executing ALTSW followed by SETWORD, and each time incrementing ALTSW's 10-bit Dest value by one, effectively writes a stream of word values to register RAM as if it were all made of word-sized registers.
 
-In syntax 1, Src consists of two 9-bit fields: a base address (Src[8:0]) and a signed auto-indexer (Src[17:9]). The base is the register RAM address where the series of words begins. ALTSW adds the long index (Dest[9:1]) to the base (Src[8:0]) to locate the register holding the target word. The word ID (Dest[0]) identifies the word's position within that long register. At the end of ALTSW execution, the optional auto-indexer value (usually 0, 1, or -1) is added to the 10-bit index (Dest) for a future ALTSW+SETWORD iteration.
+In syntax 1, Src consists of two 9-bit fields: a base address (Src[8:0]) and a signed auto-indexer (Src[17:9]). The base is the register RAM address where the series of words begins. ALTSW adds the long index (Dest[9:1]) to the base (Src[8:0]) to locate the register holding the target word. The word ID (Dest[0]) identifies the word's position within that long register. At the end of ALTSW execution, the optional auto-indexer value (usually 0, 1, or -1) is added to the 10-bit index (Dest) for a future ALTSW+SETWORD iteration. The next instruction reads the index register already stepped; when it needs the unstepped value, the auto-indexer is left at zero and a separate ADD after it steps the index.
 
 In syntax 2, Dest serves as the full word address. It is the same format as in syntax 1, but represents the target long's absolute address and its word index instead of the long's relative index (to add to a base) and word index.
 
 The instruction following ALTSW is shielded from interrupt. ALTSW alters the next instruction regardless of its kind (intended for SETWORD). Field value modification occurs in the instruction pipeline only; code is not altered, values do not persist. SETQ/SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction.
+
+ALTSW and its target are skipped together, never one alone, and carry the same `IF_` condition. ALTSW is not placed before an instruction with a `##` operand (see [ALTD](#altd)). [Appendix J](#appendix-j) gives the silicon bugs that restrict an ALTx between SETQ/SETQ2 and a block transfer, or between AUGS and its target.
 
 
 
@@ -932,7 +1005,7 @@ Set Clock Mode
 
 | Clock Mode | Expands To | Instructions |
 |:-----------|:-----------|:------------:|
-| External crystal/oscillator with PLL | HUBSET, WAITX, HUBSET | 6 |
+| External crystal or clock input, with or without PLL | HUBSET, WAITX, HUBSET | 6 |
 | RCSLOW (internal slow RC) | HUBSET #1 | 1 |
 | RCFAST (internal fast RC) | HUBSET #0 | 1 |
 
@@ -940,9 +1013,11 @@ For external clock modes, the expansion is three instructions, each carrying a `
 
 ```pasm2
                 hubset  ##clkmode_ & !%11       ' Start ext clock, RCFAST
-                waitx   ##20_000_000/100        ' Wait ~10ms for stability
+                waitx   ##20_000_000/100        ' 10ms at 20 MHz RCFAST
                 hubset  ##clkmode_              ' Switch to target mode
 ```
+
+RCFAST runs at 20 to 30 MHz, so this wait lasts 10 ms at 20 MHz and 6.7 ms at 30 MHz. A hand-written switch to the PLL waits with `WAITX ##30_000_000/100`, which gives a crystal and PLL at least 10 ms to stabilize.
 
 **Related:** [HUBSET](#hubset), [WAITX](#waitx)
 
@@ -956,7 +1031,7 @@ The clock configuration is determined by these CON symbols:
 - `_xtlfreq` — External crystal frequency (for crystal modes)
 - `_xinfreq` — External clock input frequency (for external oscillator modes)
 - `_rcslow` — Use internal slow RC oscillator (~20 kHz)
-- `_rcfast` — Use internal fast RC oscillator (~20 MHz, default)
+- `_rcfast` — Use internal fast RC oscillator (20 to 30 MHz, default)
 
 **Modern Usage (v35v and later):**
 
@@ -969,10 +1044,15 @@ CON
   _AUTOCLK = 0                  ' Disable automatic clock-setter
 ```
 
+The program then starts in RCFAST mode.
+
+**Pitfall:** ASMCLK must not execute while the chip runs from a PLL setting other than the compiled clock mode. Its first HUBSET would change the PLL settings while the chip runs on the PLL, which can hang it. From RCFAST, RCSLOW or the compiled mode it is safe.
+
 **Example:**
 
 ```pasm2
 CON
+  _AUTOCLK = 0                      ' No automatic clock-setter
   _clkfreq = 200_000_000            ' 200 MHz target
   _xtlfreq = 20_000_000             ' 20 MHz crystal
 
@@ -1017,6 +1097,10 @@ All instructions following AUGD are shielded from interrupt until after the inst
 
 Though AUGD may be manually entered wherever needed, the Parallax P2 compiler supports a convenient way to use this feature. In the target instruction's Dest field, use "##" followed by the desired 32-bit literal (instead of "#" followed by a 9-bit literal); the compiler will automatically invoke AUGD immediately before. When counting clock cycles, make sure to account for 2 extra clock cycles for instructions containing ## augmented literals.
 
+An instruction cancelled by a false condition or by SKIP leaves a pending AUGD in place for the next immediate Dest.
+
+An ALTx is not placed before an instruction with a `##` operand: it acts on the AUGD that `##` adds, and the instruction uses its own fields. The long value goes in a register instead (see [ALTD](#altd)).
+
 [Rev C]{.silicon-note topic="SETQ block transfer: nothing between SETQ and the transfer"} AUGD placed between SETQ/SETQ2 and RDLONG/WRLONG/WMLONG cancels the block-size PTRx delta calculation. The block transfer completes correctly, but PTRx advances only by the plain expression's own step (+4 for `ptra++`, +12 for `ptra++[3]`), not by the block length. Keep the SETQ or SETQ2 and the transfer adjacent.
 
 A pending AUGD survives an intervening ALTx with an immediate #S operand: the target instruction still receives the full augmented value, and the ALTx's Dest register does not move. This was tested with ALTS.
@@ -1054,7 +1138,11 @@ All instructions following AUGS are shielded from interrupt until after the inst
 
 Though AUGS may be manually entered wherever needed, the Parallax P2 compiler supports a convenient way to use this feature. In the target instruction's Src field, use "##" followed by the desired 32-bit literal (instead of "#" followed by a 9-bit literal); the compiler will automatically invoke AUGS immediately before. When counting clock cycles, make sure to account for 2 extra clock cycles for instructions containing ## augmented literals.
 
-[Rev C]{.silicon-note topic="AUGS and an intervening immediate ALTx"} Intervening ALTx instructions with an immediate #S operand between AUGS and its intended target instruction will also receive the augmented value—without canceling it. Both the ALTx and the target instruction use the AUGS value. The ALTx's base, S[8:0], is unchanged, and the target still receives the augmented literal; the damage lands in the ALTx's auto-indexer, which takes S[17:9] from the AUGS value, so the ALTx's Dest register moves by the sign-extended value of those bits. To avoid this, use a register for the ALTx instruction's S operand instead of an immediate.
+Under SKIP and SKIPF, the AUGS that a `##` operand adds takes its own skip-pattern bit. When the augmented instruction is skipped but its AUGS is not, the AUGS stays pending and augments the next instruction with an immediate Src. An instruction cancelled by a false condition likewise leaves the AUGS pending.
+
+An ALTx is not placed before an instruction with a `##` operand: it acts on the AUGS that `##` adds, and the instruction uses its own fields. The long value goes in a register instead (see [ALTD](#altd)).
+
+[Rev C]{.silicon-note topic="AUGS and an intervening immediate ALTx"} Intervening ALTx instructions with an immediate #S operand (the one-operand form included) between AUGS and its intended target instruction will also receive the augmented value—without canceling it. Both the ALTx and the target instruction use the AUGS value. The ALTx's base, S[8:0], is unchanged, and the target still receives the augmented literal; the damage lands in the ALTx's auto-indexer, which takes S[17:9] from the AUGS value, so the ALTx's Dest register moves by the sign-extended value of those bits. To avoid this, use a register for the ALTx instruction's S operand instead of an immediate.
 
 [Rev C]{.silicon-note topic="SETQ block transfer: nothing between SETQ and the transfer"} AUGS placed between SETQ/SETQ2 and RDLONG/WRLONG/WMLONG cancels the block-size PTRx delta calculation. The block transfer completes correctly, but PTRx advances only by the plain expression's own step (+4 for `ptra++`, +12 for `ptra++[3]`), not by the block length. Keep the SETQ or SETQ2 and the transfer adjacent.
 

@@ -74,6 +74,7 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 - closed 2026-12-25, the live OBEX listing confirmed by Stephen (F-562) → `correction-sweeps/2026-12-25-F-562-P2KB-CORRECTION-FINDINGS-archive.md`
 - closed 2026-12-26 at the v1.27.1 release and its live read (F-566, F-819 `WONTFIX`, F-820 … F-832) → `correction-sweeps/2026-12-26-v1.27.1-P2KB-CORRECTION-FINDINGS-archive.md`
 - closed 2026-12-26 at the v1.27.2 release and its live read (F-834) → `correction-sweeps/2026-12-26-v1.27.2-P2KB-CORRECTION-FINDINGS-archive.md`
+- closed 2026-12-30 at the Assembly Reference v3.1.13 release (F-642) → `correction-sweeps/2026-12-30-p2-assembly-language-manual-v3.1.13-P2KB-CORRECTION-FINDINGS-archive.md`
 
 ---
 
@@ -274,11 +275,6 @@ The application notes' `.yaml` companions were corrected in v1.27.0. These entri
 
 ## Manuals — for each manual's next release
 
-### F-642 — Assembly Chapter 5 keeps "interrupt-free zone" where the REP entry says "shielded block" — `CONFIRMED` (found 2026-11-07)
-> **KB decision:** not KB: Assembly master, fixed at its next release
-**Where:** `chapter-05-hardware.md:209`, `:219` (p101). The two passages differ only in wording; neither is wrong.
-**Fix:** use the Silicon Doc's "shielded" at both, as `instructions-r.md` does (p296).
-
 ### F-641 — two layout blemishes seen reading released pages — `CONFIRMED` (found 2026-11-06)
 > **KB decision:** not KB: document masters, fixed at each document's next release
 **Where:** Debug Window v1.1.5 p109 (`ch10-spectro.md:222`): a line ends 19.3pt past the right margin, inside the gate's 20pt tolerance. deSilva v3.0.10 p43: the code span `long @` splits across two lines.
@@ -370,7 +366,8 @@ v1.27.0 changed 832 YAML files, in every part of the KB, so it reaches the decla
 
 | Document | Flag held in | Already located |
 |---|---|---|
-| Assembly Reference · Streamer Guide · Debug Window | each one's `workspace/<slug>/PUNCH-LIST.md` | reach file |
+| Assembly Reference | drained: released against KB v1.27.2 as v3.1.13, 2026-12-30 | — |
+| Streamer Guide · Debug Window | each one's `workspace/<slug>/PUNCH-LIST.md` | reach file |
 | Getting Started | its `PUNCH-LIST.md` | `getting-started-body.md:632-634`: the no-cog-free value is `$8000_000F` (EF-120), not −1 |
 | I/O & Smart Pins | this row | reach file, ~32 sites; F-424 |
 | deSilva Tutorial | this row | reach file, ~13 sites |
@@ -389,7 +386,8 @@ P2 Errata (in progress, not live) takes the reach file's one row with its own bu
 
 | Document | Located |
 |---|---|
-| Assembly Reference · Streamer Guide | each one's `PUNCH-LIST.md` |
+| Assembly Reference | drained at v3.1.13 |
+| Streamer Guide | its `PUNCH-LIST.md` |
 | I/O & Smart Pins | none new; `appendix-b-p-constants.md:239-240` and `chapter-02-enhanced-direct-io.md:378-379` give the TT values the DAC-mode ADC rule changed (EF-448) |
 | P2AN002 | F-833 |
 | P2 Errata (not live) | E6: TT = `%10` and `%11` are now run (EF-448); `e6-dac-mode-adc-enable.md:19`, `verification/e6-sources.md:109` |

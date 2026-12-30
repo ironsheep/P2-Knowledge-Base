@@ -2,14 +2,14 @@
 
 This section contains all PASM2 instructions beginning with the letter T.
 
-**Conditional Jump Timing Convention:** Conditional jumps in this section (TJZ, TJNZ, TJF, TJNF, TJV, TJS, TJNS) show their `Clks` field as `cog/LUT / hub`: the group before the slash is the timing in cog and LUT execution, the group after it is the timing in hub execution. Each group gives the not-taken value first, then the taken value, which depends on execution context:
+**Conditional Jump Timing Convention:** Conditional jumps in this section (TJZ, TJNZ, TJF, TJNF, TJV, TJS, TJNS) show their `Clks` field as `cog/LUT target / hub target`, each side giving the not-taken count and then the taken count. The *taken* value is set by where the jump goes, not by where it executes:
 
-| Context | Clocks when taken |
+| Target | Clocks when taken |
 |:--------|:----------------:|
-| Cog / LUT execution | 4 |
-| Hub execution | 13...20 |
+| Cog or LUT RAM | 4 |
+| Hub RAM | 13...20 |
 
-So `2 or 4 / 2 or 13-20` reads as: in cog/LUT execution, 2 clocks when the jump is not taken and 4 when taken; in hub execution, 2 clocks when not taken and 13–20 when taken.
+So "2 or 4 / 2 or 13-20" reads as: 2 clocks when the jump is not taken, and when it is taken, 4 clocks to a cog or LUT target and 13–20 clocks to a hub target, including a jump from cog or LUT code to a hub address.
 
 In the Result column, `PC*` means PC is written only when the jump condition is met.
 
@@ -262,7 +262,7 @@ Test And Jump If Full / Not Full
 **Result:** Dest is tested and conditionally jumps based on full state.
 
 - Dest is a register whose value is tested for full state.
-- Src is a register, 9-bit literal, or 20-bit augmented literal specifying jump address.
+- Src is a register, 9-bit literal, or augmented literal specifying jump address.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
@@ -282,9 +282,17 @@ TJF and TJNF test Dest for "full" state ($FFFF_FFFF = -1 = all bits set) and con
 | TJF | Dest == $FFFF_FFFF (full) |
 | TJNF | Dest != $FFFF_FFFF (not full) |
 
-The address (Src) can be absolute or relative. To specify an absolute address, Src must be a register containing a 20-bit address value. To specify a relative address, use #Label for a 9-bit signed offset or use ##Label for a 20-bit signed offset. Offsets are relative to the instruction following the TJF/TJNF.
+The address (Src) can be absolute or relative. To specify an absolute address, Src must be a register containing a 20-bit address value. To specify a relative address, `#Label` gives a signed offset of -256 to +255 instructions, relative to the instruction following the TJF/TJNF. `##Label` adds an AUGS (one more long and 2 more clocks) and reaches farther.
 
-Takes 2 clocks when not jumping, 4 clocks when jumping (pipeline flush; 2 or 13–20 in hub execution).
+**Pitfall:** In cog or LUT code a backward `##Label` misses its target and lands in hub RAM. A farther target is reached with the inverse instruction over a `JMP`, and a condition prefix goes on both lines:
+
+```pasm2
+        TJNF    value, #past   ' Jumps to target when value is full
+        JMP     #target
+past
+```
+
+Takes 2 clocks when not jumping; a jump takes 4 clocks to a cog or LUT target (pipeline flush) and 13–20 clocks to a hub target.
 
 
 
@@ -305,7 +313,7 @@ Test And Jump If Signed / Not Signed
 **Result:** Dest is tested and conditionally jumps based on sign bit state.
 
 - Dest is a register whose value is tested for sign bit.
-- Src is a register, 9-bit literal, or 20-bit augmented literal specifying jump address.
+- Src is a register, 9-bit literal, or augmented literal specifying jump address.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
@@ -325,9 +333,9 @@ TJS and TJNS test the sign bit (bit 31) of Dest and conditionally jump:
 | TJS | Dest[31] == 1 (negative/signed) |
 | TJNS | Dest[31] == 0 (positive/unsigned) |
 
-The address (Src) can be absolute or relative. To specify an absolute address, Src must be a register containing a 20-bit address value. To specify a relative address, use #Label for a 9-bit signed offset or use ##Label for a 20-bit signed offset. Offsets are relative to the instruction following the TJS/TJNS.
+The address (Src) can be absolute or relative. To specify an absolute address, Src must be a register containing a 20-bit address value. To specify a relative address, `#Label` gives a signed offset of -256 to +255 instructions, relative to the instruction following the TJS/TJNS. In cog or LUT code a backward `##Label` misses its target; a farther target is reached with the inverse instruction over a `JMP` (see [TJF](#tjf)).
 
-Takes 2 clocks when not jumping, 4 clocks when jumping (pipeline flush; 2 or 13–20 in hub execution).
+Takes 2 clocks when not jumping; a jump takes 4 clocks to a cog or LUT target (pipeline flush) and 13–20 clocks to a hub target.
 
 
 
@@ -369,12 +377,14 @@ TJZ and TJNZ test Dest (without modifying it) and conditionally jump based on wh
 
 Unlike DJZ/DJNZ which decrement before testing, these instructions only test.
 
+A `#Label` target lies -256 to +255 instructions from the instruction following the TJZ/TJNZ. In cog or LUT code a backward `##Label` misses its target; a farther target is reached with the inverse instruction over a `JMP` (see [TJF](#tjf)).
+
 ```pasm2
         TJNZ    count, #loop   ' Loop while count != 0
         TJZ     count, #done   ' Exit when count == 0
 ```
 
-Takes 2 clocks when not jumping, 4 clocks when jumping (pipeline flush; 2 or 13–20 in hub execution).
+Takes 2 clocks when not jumping; a jump takes 4 clocks to a cog or LUT target (pipeline flush) and 13–20 clocks to a hub target.
 
 
 
@@ -392,7 +402,7 @@ Test And Jump If Overflow
 **Result:** Dest is tested against C and if it has overflowed (Dest[31] != C), PC is set to a new relative (#Src) or absolute (Src) address.
 
 - Dest is a register whose value is tested for overflow.
-- Src is a register, 9-bit literal, or 20-bit augmented literal specifying jump address.
+- Src is a register, 9-bit literal, or augmented literal specifying jump address.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
@@ -404,9 +414,11 @@ Test And Jump If Overflow
 
 **Explanation:**
 
-TJV tests the value in Dest against C and jumps to the address described by Src if Dest has overflowed (Dest[31] != C). This instruction requires that C be updated (to the true sign) by the previous ADDS, ADDSX, SUBS, SUBSX, CMPS, CMPSX, or SUMx instruction. The address (Src) can be absolute or relative.
+TJV tests the value in Dest against C and jumps to the address described by Src if Dest has overflowed (Dest[31] != C). C must hold the true sign from the last ADDS, ADDSX, SUBS, SUBSX, or SUMx instruction, executed with WC or WCZ, and Dest must be the register that instruction wrote. The address (Src) can be absolute or relative.
 
-The instruction takes 2 cycles if the jump is not taken, or 4 cycles if taken (2 or 13–20 in hub execution).
+A `#Label` target lies -256 to +255 instructions from the instruction following the TJV. In cog or LUT code a backward `##Label` misses its target. TJV has no inverse; for a farther target, TJV jumps to a nearby `JMP` that normal flow does not reach.
+
+The instruction takes 2 clocks if the jump is not taken; a jump takes 4 clocks to a cog or LUT target and 13–20 clocks to a hub target.
 
 ```pasm2
         ADDS    result, delta WC  ' Signed add, update C
@@ -427,11 +439,11 @@ Trigger Interrupt (1, 2, Or 3)
 
 \hypertarget{trgint2}{}\hypertarget{trgint3}{}
 
-**TRGINT1**
-**TRGINT2**
+**TRGINT1**\
+**TRGINT2**\
 **TRGINT3**
 
-**Result:** The specified interrupt handler (INT1, INT2, or INT3) is triggered regardless of STALLI mode.
+**Result:** The specified interrupt (INT1, INT2, or INT3) is triggered. While STALLI is active, the branch waits for ALLOWI.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
@@ -445,7 +457,7 @@ Trigger Interrupt (1, 2, Or 3)
 
 **Explanation:**
 
-TRGINT1, TRGINT2, and TRGINT3 software-trigger their respective interrupt handlers, regardless of STALLI mode. This allows code to explicitly invoke interrupt service routines without waiting for external events.
+TRGINT1, TRGINT2, and TRGINT3 trigger their respective interrupts from software; TRGINT1 does so even when the INT1 source is off (`SETINT1 #0`). While STALLI is active, the branch waits for ALLOWI. Set IJMPx to the interrupt service routine before TRGINTx. The routine does not start at once: in main code, the instruction following TRGINTx runs before it.
 
 The P2 provides three independent interrupt levels, and each TRGINT instruction triggers only its corresponding level. Use these instructions to invoke an interrupt handler programmatically.
 

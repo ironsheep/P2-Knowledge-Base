@@ -21,7 +21,10 @@ Get Breakpoint Status
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
 |:----:|:------:|:---:|:-:|:-:|:-:|:-:|:-------|:----:|
-| EEEE | 1101011 | CZ0 | DDDDDDDDD | 000110101 | --- | --- | D | 2 |
+| EEEE | 1101011 | CZ0 | DDDDDDDDD | 000110101 | per effect† | per effect†† | D | 2 |
+
+† WC: C = skip pattern LSB. WCZ: C = STALLI mode (in a debug ISR, COGINIT).\
+†† WZ: Z = 1 if no skip pattern is queued. WCZ: Z = 1 if started in hubexec.
 
 
 **Related:** [BRK](#brk), [COGBRK](#cogbrk)
@@ -30,11 +33,51 @@ Get Breakpoint Status
 
 GETBRK retrieves cog status or debug information into the Dest register. A flag effect is required — WC, WZ, or WCZ selects which information is returned; GETBRK without a flag effect does not assemble.
 
-With the WCZ effect, GETBRK returns the cog's internal status: C indicates STALLI versus ALLOWI interrupt mode, Z indicates whether the cog started in hubexec or cogexec mode, and Dest reports the active subsystems and interrupt configuration — colorspace-converter and streamer activity, RDFAST/WRFAST mode, the three interrupt selectors (INT1/INT2/INT3) and their states, and the STALLI and hubexec bits. During a debug ISR, WCZ additionally returns the 8-bit break code from the most recent BRK in Dest[31:24] and indicates whether the debug interrupt came from a COGINIT.
+With the WCZ effect, GETBRK returns the cog's internal status. C = 1 if the cog is in STALLI mode and 0 in ALLOWI mode. Z = 1 if the cog started in hubexec and 0 if in cogexec. During a debug ISR, C instead is 1 if the debug interrupt came from a COGINIT. Dest holds the following:
 
-With the WC effect, GETBRK reports skip and execution state: C is the LSB of the current SKIP/SKIPF/EXECF/XBYTE pattern, and Dest holds the CALL depth since that pattern began, the SKIP versus SKIPF/EXECF/XBYTE mode, the LUT-sharing and XBYTE state, and the 16 event-trap flags (CORDIC, attention, streamer, FIFO, pin-pattern, SE1-SE4, CT1-CT3, and interrupt events).
+| Dest bits | Contents (WCZ) |
+|:----------|:---------------|
+| 31:24 | Debug ISR: break code of the last BRK from normal execution; else 0 |
+| 23 | Debug ISR: 1 if the interrupt came from a COGINIT; else 0 |
+| 22 | 1 = colorspace converter active |
+| 21 | 1 = streamer active |
+| 20 | 1 = WRFAST mode, 0 = RDFAST mode |
+| 19:16 | INT3 selector (SETINT3) |
+| 15:12 | INT2 selector (SETINT2) |
+| 11:8 | INT1 selector (SETINT1) |
+| 7:6 | INT3 state |
+| 5:4 | INT2 state |
+| 3:2 | INT1 state |
+| 1 | 1 = STALLI mode, 0 = ALLOWI mode |
+| 0 | 1 = started in hubexec, 0 = cogexec |
 
-With the WZ effect, GETBRK returns the queued skip pattern: Z indicates whether a SKIP/SKIPF/EXECF/XBYTE pattern is queued (Dest == 0 means none), and Dest holds the full 32-bit pattern, consumed LSB-first to skip subsequent instructions.
+Each interrupt state reads %00 or %01 when idle, %10 when an interrupt is pending, and %11 when the ISR is executing.
+
+With the WC effect, GETBRK reports skip and execution state. C is the LSB of the current SKIP/SKIPF/EXECF/XBYTE pattern, and Dest holds the following:
+
+| Dest bits | Contents (WC) |
+|:----------|:--------------|
+| 31:28 | CALL depth since the pattern began; skipping is suspended if not 0 |
+| 27 | 1 = SKIP mode, 0 = SKIPF/EXECF/XBYTE mode |
+| 26 | 1 = LUT sharing enabled (SETLUTS) |
+| 25 | 1 = top of stack is $001FF: XBYTE runs on the next _RET_ or RET |
+| 24:16 | XBYTE mode |
+| 15:0 | Event-trap flags |
+
+The event-trap flags in Dest[15:0] are:
+
+| Bit | Event | Bit | Event |
+|:---:|:------|:---:|:------|
+| 15 | CORDIC read with nothing coming | 7 | SE4 |
+| 14 | Attention requested | 6 | SE3 |
+| 13 | Streamer read LUT location $1FF | 5 | SE2 |
+| 12 | Streamer NCO rolled over | 4 | SE1 |
+| 11 | Streamer finished | 3 | CT passed CT3 |
+| 10 | Streamer ready for a command | 2 | CT passed CT2 |
+| 9 | FIFO loaded block count and start | 1 | CT passed CT1 |
+| 8 | Pin pattern match | 0 | INT1, INT2, or INT3 occurred |
+
+With the WZ effect, GETBRK returns the queued skip pattern. Z = 1 if no SKIP/SKIPF/EXECF/XBYTE pattern is queued (Dest = 0) and 0 if one is queued. Dest holds the full 32-bit pattern, consumed LSB-first to skip subsequent instructions.
 
 GETBRK is essential for implementing debug infrastructure. It works in conjunction with BRK, and with COGBRK to break another cog, to provide breakpoint support.
 
@@ -107,7 +150,7 @@ GETCT retrieves the current value of the system counter CT into the Dest registe
 
 The CT counter provides a continuous, monotonic time reference. The lower 32 bits wrap around from $FFFF_FFFF to $0000_0000 approximately every 21.5 seconds at 200 MHz. This counter is shared across all cogs and provides the foundation for timing operations and synchronization.
 
-**64-bit Counter (Rev B/C):** If the WC effect is specified, the upper 32 bits of the 64-bit counter (CT[63:32]) are written to Dest instead of the lower 32 bits. To capture a full 64-bit timestamp, read the upper half first, with `GETCT WC`, and the lower half with a plain `GETCT` directly after it; this pair gets the full counter. `GETCT WC` holds off interrupts until the next instruction, so nothing can run between the two reads.
+**64-bit Counter (Rev B/C):** If the WC effect is specified, the upper 32 bits of the 64-bit counter (CT[63:32]) are written to Dest instead of the lower 32 bits. To capture a full 64-bit timestamp, read the upper half first, with `GETCT WC`, and the lower half with a plain `GETCT` directly after it; this pair gets the full counter. `GETCT WC` holds off interrupts until the next instruction, so no INT1, INT2, or INT3 branch can come between the two reads.
 
 ```pasm2
         getct   high_word wc    ' Get upper 32 bits (CT[63:32])
@@ -184,7 +227,9 @@ GETPTR retrieves the current position of the hub FIFO pointer into the Dest regi
 
 The hub FIFO pointer advances automatically as data is read from or written to the hub FIFO using the RFBYTE, RFWORD, RFLONG, WFBYTE, WFWORD, or WFLONG instructions. Each FIFO access increments the pointer by the size of the data transferred (1 byte, 2 bytes, or 4 bytes).
 
-GETPTR is useful for monitoring FIFO transfer progress, calculating how much data has been transferred, or determining the current position within a buffer. The retrieved pointer value represents the hub memory address that will be accessed by the next FIFO read or write operation.
+GETPTR is useful for monitoring FIFO transfer progress, calculating how much data has been transferred, or determining the current position within a buffer. Until a block wrap, the retrieved value is the hub memory address that the next FIFO read or write operation accesses. After a block wrap the value is not a reliable position: it can keep counting linearly past the end of the block.
+
+GETPTR reads the FIFO position of a program running from cog or LUT RAM. In hub execution the FIFO is feeding instructions.
 
 
 
@@ -214,9 +259,11 @@ Get CORDIC X Result
 
 **Explanation:**
 
-GETQX retrieves the X result from the CORDIC solver into the Dest register. If the CORDIC computation is not yet complete when GETQX executes, the instruction waits until the result is ready before retrieving it and continuing execution.
+GETQX retrieves the X result from the CORDIC solver into the Dest register. If a CORDIC computation is in progress and its result has not arrived, the instruction waits for it. If no result is available or in progress, the instruction takes two clocks, sets the CORDIC-read-but-empty (QMT) event flag (see [JQMT](#jqmt)), and writes the last X result to Dest.
 
-The CORDIC solver performs various mathematical operations including rotation, vectoring, multiplication, division, square root, logarithm, and exponentiation. Each operation produces two results, X and Y, which are retrieved using GETQX and GETQY respectively.
+CORDIC results are not queued. The X result holds the latest to arrive, and one not read before the next arrives is overwritten.
+
+The CORDIC solver performs various mathematical operations including rotation, vectoring, multiplication, division, square root, logarithm, and exponentiation. Its X results are retrieved with GETQX and its Y results with GETQY.
 
 If the WC or WCZ effect is specified, the C flag is set to X[31], which is the sign bit of the result. This allows immediate determination of whether the result is negative (C = 1) or non-negative (C = 0) when interpreting the result as a signed value.
 
@@ -252,9 +299,11 @@ Get CORDIC Y Result
 
 **Explanation:**
 
-GETQY retrieves the Y result from the CORDIC solver into the Dest register. If the CORDIC computation is not yet complete when GETQY executes, the instruction waits until the result is ready before retrieving it and continuing execution.
+GETQY retrieves the Y result from the CORDIC solver into the Dest register. If a CORDIC computation is in progress and its result has not arrived, the instruction waits for it. If no result is available or in progress, the instruction takes two clocks, sets the CORDIC-read-but-empty (QMT) event flag (see [JQMT](#jqmt)), and writes the last Y result to Dest.
 
-The CORDIC solver performs various mathematical operations including rotation, vectoring, multiplication, division, square root, logarithm, and exponentiation. Each operation produces two results, X and Y, which are retrieved using GETQX and GETQY respectively.
+CORDIC results are not queued. The Y result holds the latest to arrive, and one not read before the next arrives is overwritten.
+
+The CORDIC solver performs various mathematical operations including rotation, vectoring, multiplication, division, square root, logarithm, and exponentiation. Its X results are retrieved with GETQX and its Y results with GETQY.
 
 If the WC or WCZ effect is specified, the C flag is set to Y[31], which is the sign bit of the result. This allows immediate determination of whether the result is negative (C = 1) or non-negative (C = 0) when interpreting the result as a signed value.
 
@@ -272,7 +321,7 @@ Get Random Value
 :::
 
 **GETRND**  *Dest*  **{WC|WZ|WCZ}**\
-**GETRND**  **{WC|WZ|WCZ}**
+**GETRND**  **WC|WZ|WCZ**
 
 **Operation:** `D = RND[31:0]`; `C = RND[31]`; `Z = RND[30]`
 
@@ -288,7 +337,7 @@ Get Random Value
 | EEEE | 1101011 | CZ1 | 000000000 | 000011011 | RND[31] | RND[30], unique per cog | --- | 2 |
 
 
-**Related:** [SETQ](#setq), [SETQ2](#setq2)
+**Related:** [XORO32](#xoro32), [HUBSET](#hubset)
 
 **Explanation:**
 
@@ -331,11 +380,11 @@ Get Oscilloscope Samples
 
 **Explanation:**
 
-GETSCP retrieves the current samples from the four-channel digital oscilloscope into the Dest register. The oscilloscope continuously samples four independent channels and packs the 8-bit sample values into a single 32-bit word.
+GETSCP retrieves the current samples from the four-channel digital oscilloscope into the Dest register. The four bytes are the low bytes of the RDPIN values of the four pins in one block, carried by the SCOPE data pipe.
 
 The four samples are arranged in the Dest register with channel 0 in bits [7:0], channel 1 in bits [15:8], channel 2 in bits [23:16], and channel 3 in bits [31:24]. Each channel provides an 8-bit unsigned sample value ranging from 0 to 255.
 
-The oscilloscope is configured using the SETSCP instruction to specify which pins or signals each channel monitors. Once configured, the oscilloscope continuously updates its samples based on the monitored signals, and GETSCP can retrieve the latest samples at any time.
+[SETSCP](#setscp) enables the pipe with D[6] and selects the four-pin block that feeds it with D[5:2]; the pins are not selected individually. A GETSCP immediately after a SETSCP still reads the previous block, so one 2-clock instruction, such as NOP, goes between them. With the pipe disabled, GETSCP returns the last bytes it carried. To capture ADC samples, the pins of the block that are used as ADC inputs are placed in an ADC sample or ADC scope smart pin mode and enabled.
 
 This instruction is useful for real-time signal monitoring, debugging, and creating oscilloscope-like functionality for analyzing digital signals or pin states within the P2 system.
 
@@ -387,9 +436,9 @@ Get Goertzel Accumulators
 
 **GETXACC**  *Dest*
 
-**Operation:** `D = Goertzel X accumulator`; the next instruction's S = Y accumulator; both accumulators are cleared
+**Operation:** `D = Goertzel X accumulator`; the next instruction's S = Y accumulator; both accumulators are cleared while a Goertzel command is running
 
-**Result:** The streamer's Goertzel X accumulator is written to Dest, the Y accumulator is written to the next instruction's S field, and both accumulators are cleared.
+**Result:** The streamer's Goertzel X accumulator is written to Dest and the Y accumulator is written to the next instruction's S field. While a Goertzel command is running, both accumulators are cleared.
 
 - Dest is a register where the Goertzel X accumulator value is written.
 
@@ -405,7 +454,7 @@ Get Goertzel Accumulators
 
 GETXACC retrieves the two Goertzel accumulators from the streamer, which are used for frequency detection and digital signal processing applications. The Goertzel algorithm accumulates signal correlation data that can be used to detect specific frequencies in an input signal.
 
-The X accumulator value is written directly to the Dest register. The Y accumulator value is written to the S field of the immediately following instruction, utilizing the P2's next-instruction operand modification capability. After both values are retrieved, the X and Y accumulators are automatically cleared to zero.
+The X accumulator value is written directly to the Dest register. The Y accumulator value is written to the S field of the immediately following instruction, utilizing the P2's next-instruction operand modification capability. While a Goertzel command is running, the read also clears the X and Y accumulators to zero.
 
 [Rev C]{.silicon-note topic="GETXACC clears only during a Goertzel burst"} The read clears the accumulators only while a Goertzel command is running. With the streamer idle, or in any other mode, it returns the running total and clears nothing, so a second idle read returns the same numbers and the totals keep growing from one burst to the next. To get one burst's sums, read before the burst and after it, and subtract.
 

@@ -54,9 +54,9 @@
 \begin{minipage}[t]{0.50\textwidth}
 \textbf{Part II: Language Reference}
 \begin{itemize}[leftmargin=*, itemsep=1pt, topsep=2pt]
+\item Instruction Categories
 \item Instructions (A-Z)
 \item Directives
-\item Constants
 \item Special Registers
 \end{itemize}
 
@@ -125,11 +125,11 @@ This manual serves multiple audiences and use cases. The organization is designe
 
 ## For Different Reader Types
 
-**New to P2**: Start with Part I, Chapters 1-2 to understand the P2 architecture and instruction format fundamentals. These chapters provide essential context for understanding how PASM2 instructions work. Then explore Part II selectively, as the task requires.
+**New to P2**: Start with Part I, Chapters 1-2 to understand the P2 architecture and the instruction format. These chapters provide essential context for understanding how PASM2 instructions work. Then explore Part II selectively, as the task requires.
 
 **Experienced P1 Users**: See "For P1 Developers" below for a specification comparison and overview of new capabilities. Then use Part II as the primary reference—the instruction-by-instruction format will feel familiar.
 
-**Looking Up a Specific Instruction**: Go directly to Part II, which is organized alphabetically by instruction name. Each entry provides complete syntax, encoding, behavior, and examples. Section 2.8 explains how to read an entry.
+**Looking Up a Specific Instruction**: Go directly to Part II, which is organized alphabetically by instruction name. Each entry provides syntax, encoding, and behavior, and many include examples. Section 2.8 explains how to read an entry.
 
 **Quick Reference Needed**: Part III appendices provide dense lookup tables organized by category, encoding pattern, and flag effects for rapid consultation.
 
@@ -148,13 +148,13 @@ The Propeller 2 preserves the core Propeller philosophy—eight symmetric cogs s
 | I/O | 32 pins | 64 Smart Pins |
 | Math | Software | CORDIC |
 | Interrupts | None | 3 per cog |
-| Instructions | ~60 | ~380 |
+| Instructions | ~60 | ~360 |
 
 ¹ The P2 Datasheet's AC Characteristics give the PLL system clock as 3.33 MHz minimum, 180 MHz typical, 320 MHz maximum, with the nominal 180 MHz rating specified up to 105 °C. Beyond the datasheet, the Silicon Documentation notes that the PLL can be pushed to 350 MHz using VCO/1 mode (%PPPP = 15) for fastest overclocking — that figure is an overclock ceiling, not a rated maximum, and stability there is application-dependent. Higher frequencies require adequate thermal management. Chapter 4 covers clock configuration in full.
 
 **Architecture That Transfers**
 
-These P1 fundamentals carry forward unchanged—Chapter 1 covers them in depth:
+These P1 fundamentals carry forward unchanged:
 
 - Eight independent cogs with true parallel execution
 - Shared hub memory with round-robin deterministic access
@@ -165,7 +165,7 @@ These P1 fundamentals carry forward unchanged—Chapter 1 covers them in depth:
 
 **New in P2**
 
-The P2 adds capabilities the P1 lacked: **Smart Pins** (64 autonomous I/O pins with ADC, DAC, PWM, serial protocols, and USB), the **CORDIC** math coprocessor (multiply, divide, square root, trigonometry, logarithms), the **Streamer** for background DMA and HDMI/DVI video, a hardware **FIFO** for high-bandwidth hub streaming, **LUT RAM** and **hub execution** for code beyond the 512-long cog limit, and three-level **interrupts** (plus a hidden debug interrupt) with 16 event sources. New instruction-level features include register indirection (ALTS/ALTD/ALTR), instruction skipping (SKIP/SKIPF/EXECF), and inter-cog signaling (COGATN). Part I introduces these; Chapter 5 covers the hardware subsystems in depth, and the Part II reference documents each instruction.
+The P2 adds capabilities the P1 lacked: **Smart Pins** (64 autonomous I/O pins with ADC, DAC, PWM, serial protocols, and USB), the **CORDIC** math coprocessor (multiply, divide, square root, trigonometry, logarithms), the **Streamer** for background DMA and HDMI/DVI video, a hardware **FIFO** for high-bandwidth hub streaming, **LUT RAM** and **hub execution** for code beyond the 512-long cog limit, and three-level **interrupts** (plus a hidden debug interrupt) and 16 background events. New instruction-level features include register indirection (ALTS/ALTD/ALTR), instruction skipping (SKIP/SKIPF/EXECF), and inter-cog signaling (COGATN). Part I introduces these; Chapter 5 covers the hardware subsystems in depth, and the Part II reference documents each instruction.
 
 **Changed from P1**
 
@@ -202,9 +202,9 @@ Begin with Chapter 1 to understand the P2 execution model. Part II serves as the
 
 **Part II: Language Reference** — Complete documentation of all PASM2 elements:
 
+- Instruction Categories (grouped by function)
 - Instructions (alphabetically organized)
 - Directives (assembly-time commands)
-- Constants (predefined values)
 - Special Registers (hardware registers)
 
 **Part III: Appendices** — Quick reference materials:
@@ -228,11 +228,11 @@ Begin with Chapter 1 to understand the P2 execution model. Part II serves as the
 
 **"I need encoding details"** → Appendix A (encoding summary tables)
 
-**"I need to find instructions by category"** → Appendix C (grouped by function: arithmetic, logic, memory, etc.)
+**"I need to find instructions by category"** → Appendix C (grouped by function: arithmetic, branching, hub memory, etc.)
 
 **"I need to understand condition codes"** → Appendix B (complete IF_x reference with all aliases)
 
-**"I need to know what flags an instruction affects"** → Part II (each instruction entry) or Appendix A (Instruction Encoding Summary — C Effect / Z Effect columns)
+**"I need to know what flags an instruction affects"** → Part II (each instruction entry) or Appendix A (Instruction Encoding Master Table — C Effect / Z Effect columns)
 
 **"I need smart pin configuration values"** → Appendix F (Smart Pin Mode Constants)
 
@@ -262,7 +262,7 @@ label           instruction     D,S             ' Comment
 ```
 
 - Labels are flush left
-- Instructions are indented to column 16 (two tabs or 8 spaces)
+- Instructions are indented 8 or 16 spaces
 - Operands follow the instruction
 - Conditions precede the instruction; effects follow operands (see Chapter 3)
 - Comments start with a single quote (') and explain the operation
@@ -312,7 +312,7 @@ This manual uses consistent cross-reference formats:
 
 **"See Appendix X"** — Reference to Part III appendices for quick reference tables
 
-**"Compare: OTHER_INSTRUCTION"** — Points to related or contrasting instructions
+**"Related: OTHER_INSTRUCTION"** — Points to related or contrasting instructions
 
 
 # About This Manual

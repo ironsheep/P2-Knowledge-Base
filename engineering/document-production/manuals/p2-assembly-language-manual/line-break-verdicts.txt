@@ -4,7 +4,8 @@
 # One site per line: "<TOKEN-> <first word of the next line>: <verdict> — <why>".
 # Only REAL HYPHEN and TABLE CELL pass a site; every line here was read in the PDF.
 #
-# Judged 2026-12-01 on the published PDF (deliverables/documents/DOCs/).
+# Judged 2026-12-29 on the v3.1.13 test render.
 
-JNSE1- 4),: REAL HYPHEN — "JNSE1-4" is the range JNSE1..JNSE4, broken at its own hyphen (p88, the event list)
-LSB- first: REAL HYPHEN — "LSB-first" is a compound, broken at its own hyphen (p213, the SKIP pattern)
+JNSE1- 4),: REAL HYPHEN — "JNSE1-4" is the range JNSE1..JNSE4, broken at its own hyphen (p91, the event list)
+FIFO- written: REAL HYPHEN — "FIFO-written" is a compound, broken at its own hyphen (p382)
+PASM- only: REAL HYPHEN — "PASM-only" is a compound, broken at its own hyphen (p406, `@label` in WORD data)

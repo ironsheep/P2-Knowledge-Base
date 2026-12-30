@@ -2,7 +2,9 @@
 
 This section contains all PASM2 instructions beginning with the letter Q. The Q instructions are part of the CORDIC coprocessor family.
 
-**A CORDIC command and the GETQX/GETQY that collects its result must not be split by an interrupt.** Every instruction on this page queues an operation whose result arrives 55 clocks later, so the issue and the collection are separate instructions with a gap between them. In PASM2 with interrupts enabled, fence that gap with a REP block, which is automatically shielded from interrupts, including non-stallable debug interrupts. See [REP](#rep) for the pattern.
+**A CORDIC sequence needs a shield from interrupts when interrupts are enabled and the code overlaps CORDIC commands, or when an interrupt routine in that cog uses the CORDIC.** Every instruction in this section queues an operation whose result arrives 55 clocks later, so the command and the collection of its result are separate instructions. The shield is a REP block, which is automatically shielded from interrupts, including non-stallable debug interrupts, or STALLI before the sequence and ALLOWI after it. See [REP](#rep) for the REP pattern.
+
+GETQX and GETQY each return only the latest result to arrive. With several CORDIC commands in flight, each command's results are read before the next command's results arrive, or they are lost.
 
 
 
@@ -36,6 +38,8 @@ Queue Divide
 QDIV performs high-precision unsigned division using the P2's 54-stage pipelined CORDIC solver. It divides a 64-bit numerator by a 32-bit denominator, producing both a 32-bit quotient and 32-bit remainder.
 
 The 64-bit numerator is formed by concatenating the SETQ value (or 0 if SETQ not used) as the upper 32 bits with the Dest operand as the lower 32 bits: {SETQ, Dest}. The denominator is specified in the Src operand. Supply the upper 32 bits of the numerator with SETQ before QDIV, then after 55 clocks read the quotient with GETQX and the remainder with GETQY.
+
+The quotient is 32 bits, so with a nonzero Src the SETQ value must be less than Src (unsigned). Otherwise neither GETQX nor GETQY returns a usable result; a program tests this before the QDIV.
 
 ```pasm2
         QDIV    ##1000000, #3  ' {0, 1000000} / 3
@@ -76,7 +80,7 @@ QEXP performs logarithm to integer conversion using the P2's 54-stage pipelined 
 
 The instruction takes the logarithm value in the Dest operand, which must be in P2's 5:27 format where bits [31:27] contain the 5-bit whole exponent and bits [26:0] contain the 27-bit fractional exponent. After 55 clocks, the integer result can be retrieved using GETQX.
 
-QEXP converts a logarithm in the format QLOG produces back to an integer.
+QEXP converts a logarithm in the format QLOG produces back to an integer. The last bits of the result are not exact, so a comparison allows a tolerance.
 
 ```pasm2
         QEXP    log_value      ' Begin exponential conversion
@@ -114,7 +118,7 @@ Queue Fractional Divide
 
 QFRAC performs fractional division using the P2's 54-stage pipelined CORDIC solver. It divides a 64-bit numerator by a 32-bit denominator, but differs from QDIV in the operand arrangement: Dest forms the upper 32 bits while SETQ (or 0) forms the lower 32 bits.
 
-The 64-bit numerator is formed as {Dest, SETQ}. The quotient is 32 bits, so it fits only while Dest < Src: QFRAC returns a fraction of 2^32 (a ratio below 1). For a quotient of 1 or more, use QDIV.
+The 64-bit numerator is formed as {Dest, SETQ}. The quotient is 32 bits, so it fits only while Dest < Src: QFRAC returns a fraction of 2^32 (a ratio below 1). With a nonzero Src that is not above Dest, neither GETQX nor GETQY returns a usable result. For a quotient of 1 or more, use QDIV.
 
 ```pasm2
         QFRAC   #1, #3         ' {1, 0} / 3 = 2^32 / 3
@@ -162,7 +166,7 @@ Queue Logarithm
 
 QLOG performs integer to logarithm conversion using the P2's 54-stage pipelined CORDIC solver. It converts a 32-bit unsigned integer into a 5:27-bit logarithm format, where the result contains a 5-bit whole exponent in bits [31:27] and a 27-bit fractional exponent in bits [26:0].
 
-The instruction takes the unsigned integer value in the Dest operand. After 55 clocks, the logarithm result can be retrieved using GETQX.
+The instruction takes the unsigned integer value in the Dest operand. After 55 clocks, the logarithm result can be retrieved using GETQX. The last bits of the result are not exact, so a comparison allows a tolerance.
 
 ```pasm2
         QLOG    ##1000         ' Begin log conversion
@@ -240,7 +244,9 @@ Queue Rotate
 
 QROTATE performs point rotation using the P2's 54-stage pipelined CORDIC solver. It rotates a 32-bit signed (X, Y) coordinate pair around the origin (0, 0) by a specified angle, producing new 32-bit signed (X, Y) results.
 
-The instruction takes the X coordinate from Dest and the Y coordinate from the SETQ value (or 0 if SETQ was not used). The rotation angle is specified in Src using P2's standard angle units.
+The instruction takes the X coordinate from Dest and the Y coordinate from the SETQ value (or 0 if SETQ was not used). The rotation angle is specified in Src using P2's standard angle units. Angles increase counter-clockwise from +X: rotating (1000, 0) by $40000000 gives (0, 1000).
+
+The value $8000_0000 (-2^31^) is not usable for X or Y, because it is taken as 0. A rotated coordinate that does not fit a signed long wraps modulo 2^32^ and changes sign; keeping the length of (X, Y) a little below 2^31^ prevents this for every angle. The last bits of a result are not exact, so a comparison allows a tolerance.
 
 This instruction can also be used for polar to cartesian conversion by setting X (Dest) to the length, Y (SETQ) to 0, and the angle (Src) to the desired angle.
 
@@ -320,11 +326,11 @@ Queue Vector
 
 **Explanation:**
 
-QVECTOR performs cartesian to polar coordinate conversion using the P2's 54-stage pipelined CORDIC solver. It converts a 32-bit signed (X, Y) cartesian coordinate pair into a 32-bit (length, angle) polar coordinate pair.
+QVECTOR performs cartesian to polar coordinate conversion using the P2's 54-stage pipelined CORDIC solver. It converts a 32-bit signed (X, Y) cartesian coordinate pair into a polar pair: an unsigned 32-bit length and a 32-bit angle. With large X and Y the length passes $7FFF_FFFF, which reads as negative in signed arithmetic. The value $8000_0000 (-2^31^) is not usable for X or Y, because it is taken as 0. The last bits of a result are not exact, so a comparison allows a tolerance.
 
 The instruction takes the X coordinate in Dest and Y coordinate in Src, both as 32-bit signed values. After 55 clocks, the results can be retrieved using GETQX for the length and GETQY for the angle.
 
-The angle result uses P2's standard angle units where $00000000 = 0°, $40000000 = 90°, $80000000 = 180°, and $C0000000 = 270°.
+The angle result uses P2's standard angle units where $00000000 = 0°, $40000000 = 90°, $80000000 = 180°, and $C0000000 = 270°, increasing counter-clockwise from +X.
 
 QROTATE with Y = 0 converts polar to cartesian coordinates.
 

@@ -155,7 +155,7 @@ Stephen approves each document's content here. The release still waits for his p
   reworded.
 - I/O & Smart Pins User Guide v1.0.13: approved 2026-12-29 ("smart pins good").
 - Assembly Language Reference Manual v3.1.13: approved 2026-12-29, with §1.4.1 and the `ALIGNL` notes giving the
-  alignment rule by size (row 97). All 18 are approved.
+  alignment rule by size (row 97). All 18 are approved. **Released 2026-12-30.**
 - After approval, on his word (2026-12-29): the shared filter no longer prints ordinary words ("or", "debug", "call")
   in capitals. Eight documents changed, capitals only; the counts are in the roster's Freshness Ledger. The filter is
   staged in those eight outbound folders and in P2AN005 and P2AN006. Each of the eight needs a changelog line at release.

@@ -54,9 +54,9 @@
 \begin{minipage}[t]{0.50\textwidth}
 \textbf{Part II: Language Reference}
 \begin{itemize}[leftmargin=*, itemsep=1pt, topsep=2pt]
+\item Instruction Categories
 \item Instructions (A-Z)
 \item Directives
-\item Constants
 \item Special Registers
 \end{itemize}
 
@@ -125,11 +125,11 @@ This manual serves multiple audiences and use cases. The organization is designe
 
 ## For Different Reader Types
 
-**New to P2**: Start with Part I, Chapters 1-2 to understand the P2 architecture and instruction format fundamentals. These chapters provide essential context for understanding how PASM2 instructions work. Then explore Part II selectively, as the task requires.
+**New to P2**: Start with Part I, Chapters 1-2 to understand the P2 architecture and the instruction format. These chapters provide essential context for understanding how PASM2 instructions work. Then explore Part II selectively, as the task requires.
 
 **Experienced P1 Users**: See "For P1 Developers" below for a specification comparison and overview of new capabilities. Then use Part II as the primary reference—the instruction-by-instruction format will feel familiar.
 
-**Looking Up a Specific Instruction**: Go directly to Part II, which is organized alphabetically by instruction name. Each entry provides complete syntax, encoding, behavior, and examples. Section 2.8 explains how to read an entry.
+**Looking Up a Specific Instruction**: Go directly to Part II, which is organized alphabetically by instruction name. Each entry provides syntax, encoding, and behavior, and many include examples. Section 2.8 explains how to read an entry.
 
 **Quick Reference Needed**: Part III appendices provide dense lookup tables organized by category, encoding pattern, and flag effects for rapid consultation.
 
@@ -148,13 +148,13 @@ The Propeller 2 preserves the core Propeller philosophy—eight symmetric cogs s
 | I/O | 32 pins | 64 Smart Pins |
 | Math | Software | CORDIC |
 | Interrupts | None | 3 per cog |
-| Instructions | ~60 | ~380 |
+| Instructions | ~60 | ~360 |
 
 ¹ The P2 Datasheet's AC Characteristics give the PLL system clock as 3.33 MHz minimum, 180 MHz typical, 320 MHz maximum, with the nominal 180 MHz rating specified up to 105 °C. Beyond the datasheet, the Silicon Documentation notes that the PLL can be pushed to 350 MHz using VCO/1 mode (%PPPP = 15) for fastest overclocking — that figure is an overclock ceiling, not a rated maximum, and stability there is application-dependent. Higher frequencies require adequate thermal management. Chapter 4 covers clock configuration in full.
 
 **Architecture That Transfers**
 
-These P1 fundamentals carry forward unchanged—Chapter 1 covers them in depth:
+These P1 fundamentals carry forward unchanged:
 
 - Eight independent cogs with true parallel execution
 - Shared hub memory with round-robin deterministic access
@@ -165,7 +165,7 @@ These P1 fundamentals carry forward unchanged—Chapter 1 covers them in depth:
 
 **New in P2**
 
-The P2 adds capabilities the P1 lacked: **Smart Pins** (64 autonomous I/O pins with ADC, DAC, PWM, serial protocols, and USB), the **CORDIC** math coprocessor (multiply, divide, square root, trigonometry, logarithms), the **Streamer** for background DMA and HDMI/DVI video, a hardware **FIFO** for high-bandwidth hub streaming, **LUT RAM** and **hub execution** for code beyond the 512-long cog limit, and three-level **interrupts** (plus a hidden debug interrupt) with 16 event sources. New instruction-level features include register indirection (ALTS/ALTD/ALTR), instruction skipping (SKIP/SKIPF/EXECF), and inter-cog signaling (COGATN). Part I introduces these; Chapter 5 covers the hardware subsystems in depth, and the Part II reference documents each instruction.
+The P2 adds capabilities the P1 lacked: **Smart Pins** (64 autonomous I/O pins with ADC, DAC, PWM, serial protocols, and USB), the **CORDIC** math coprocessor (multiply, divide, square root, trigonometry, logarithms), the **Streamer** for background DMA and HDMI/DVI video, a hardware **FIFO** for high-bandwidth hub streaming, **LUT RAM** and **hub execution** for code beyond the 512-long cog limit, and three-level **interrupts** (plus a hidden debug interrupt) and 16 background events. New instruction-level features include register indirection (ALTS/ALTD/ALTR), instruction skipping (SKIP/SKIPF/EXECF), and inter-cog signaling (COGATN). Part I introduces these; Chapter 5 covers the hardware subsystems in depth, and the Part II reference documents each instruction.
 
 **Changed from P1**
 
@@ -202,9 +202,9 @@ Begin with Chapter 1 to understand the P2 execution model. Part II serves as the
 
 **Part II: Language Reference** — Complete documentation of all PASM2 elements:
 
+- Instruction Categories (grouped by function)
 - Instructions (alphabetically organized)
 - Directives (assembly-time commands)
-- Constants (predefined values)
 - Special Registers (hardware registers)
 
 **Part III: Appendices** — Quick reference materials:
@@ -228,11 +228,11 @@ Begin with Chapter 1 to understand the P2 execution model. Part II serves as the
 
 **"I need encoding details"** → Appendix A (encoding summary tables)
 
-**"I need to find instructions by category"** → Appendix C (grouped by function: arithmetic, logic, memory, etc.)
+**"I need to find instructions by category"** → Appendix C (grouped by function: arithmetic, branching, hub memory, etc.)
 
 **"I need to understand condition codes"** → Appendix B (complete IF_x reference with all aliases)
 
-**"I need to know what flags an instruction affects"** → Part II (each instruction entry) or Appendix A (Instruction Encoding Summary — C Effect / Z Effect columns)
+**"I need to know what flags an instruction affects"** → Part II (each instruction entry) or Appendix A (Instruction Encoding Master Table — C Effect / Z Effect columns)
 
 **"I need smart pin configuration values"** → Appendix F (Smart Pin Mode Constants)
 
@@ -262,7 +262,7 @@ label           instruction     D,S             ' Comment
 ```
 
 - Labels are flush left
-- Instructions are indented to column 16 (two tabs or 8 spaces)
+- Instructions are indented 8 or 16 spaces
 - Operands follow the instruction
 - Conditions precede the instruction; effects follow operands (see Chapter 3)
 - Comments start with a single quote (') and explain the operation
@@ -312,7 +312,7 @@ This manual uses consistent cross-reference formats:
 
 **"See Appendix X"** — Reference to Part III appendices for quick reference tables
 
-**"Compare: OTHER_INSTRUCTION"** — Points to related or contrasting instructions
+**"Related: OTHER_INSTRUCTION"** — Points to related or contrasting instructions
 
 
 # About This Manual
@@ -338,7 +338,7 @@ The Propeller 2 microcontroller implements a unique multi-processor architecture
 ```
 
 ::: {.figurecaption #fig:eight-cog-overview}
-Figure 1.1: Eight-Cog Architecture Overview
+Eight-Cog Architecture Overview
 :::
 
 The P2 contains eight identical processors called cogs (Cog Processors). Each cog:
@@ -352,11 +352,11 @@ The P2 contains eight identical processors called cogs (Cog Processors). Each co
 
 Unlike conventional microcontrollers that use time-slicing or task switching, the P2 implements true parallel execution: there is no scheduler, no context-switching overhead, and no need for interrupts to share the processor among tasks.
 
-This architecture provides deterministic timing. The same code executing on a cog takes exactly the same number of clock cycles every time it runs. This predictability supports real-time work where instruction timing must be exact.
+This architecture provides deterministic timing. Another cog's code takes none of a cog's instruction time, and code that does not wait on the hub, a pin or an event takes exactly the same number of clock cycles every time it runs. This predictability supports real-time work where instruction timing must be exact.
 
 One cog can run a tight control loop while another manages communications and a third handles the user interface, with no cog affecting another's timing.
 
-Cogs are independent in execution and timing, but they share one hub; random hub access costs up to seven clocks to align (§1.4.2), so time-critical inner loops keep their working set in cog or LUT RAM.
+Cogs are independent in execution and timing, but they share one hub; random hub access costs up to seven clocks to align when the FIFO is idle (§1.4.2), so time-critical inner loops keep their working set in cog or LUT RAM.
 
 ### 1.1.2 Cog Identification
 
@@ -368,7 +368,7 @@ Cogs can communicate with each other through shared hub memory, hardware locks, 
 
 The `COGINIT` instruction starts a new cog or restarts an existing one. COGINIT specifies which cog to start (0-7), where the code resides in hub memory, and optionally passes a parameter to the new cog. The start address is written to the new cog's PTRB register; the optional parameter—supplied via a `SETQ` executed immediately before COGINIT—is written to the new cog's PTRA register, providing a simple mechanism for initialization data.
 
-The `COGSTOP` instruction halts a running cog. A cog can stop itself or another cog by specifying the target cog number. A stopped cog is clock-gated and draws no dynamic power; it can be restarted later with different code. Any lock that cog was holding is implicitly released when it stops, but the lock number itself stays allocated — see §5.5.
+The `COGSTOP` instruction halts a running cog. A cog can stop itself or another cog by specifying the target cog number. A stopped cog executes nothing and draws much less power; it can be restarted later with different code. Any lock that cog was holding is implicitly released when it stops, but the lock number itself stays allocated — see §5.5.
 
 
 ## 1.2 Cog Memory
@@ -378,7 +378,7 @@ The `COGSTOP` instruction halts a running cog. A cog can stop itself or another 
 ```
 
 ::: {.figurecaption #fig:cog-memory-map}
-Figure 1.2: Cog Memory Map
+Cog Memory Map
 :::
 
 Each cog has 512 longs (2048 bytes) of dedicated RAM addressed from $000 to $1FF. This memory is private to each cog and provides two-clock read and write access, the fastest operand path the cog has. Unlike hub memory, cog memory stores 32-bit longs only and uses long-addressing rather than byte-addressing.
@@ -409,14 +409,14 @@ PASM2 instructions use 9-bit fields to specify source (S) and destination (D) re
 ```
 
 ::: {.figurecaption #fig:lut-memory-map}
-Figure 1.3: LUT Memory Map
+LUT Memory Map
 :::
 
 Each cog has a dedicated 512-long Lookup Table (LUT) providing additional fast memory separate from the main cog RAM space. The LUT serves as auxiliary storage for lookup tables, waveform data, additional code space, or working memory. Because cog RAM doubles as the register file, it is a cog's most constrained resource; the LUT gives each cog a second 512-long fast space for data tables and overflow code, so plan the split between them early in a design.
 
 ### 1.3.1 LUT Characteristics
 
-LUT memory occupies a separate address space from cog RAM, addressed at $200-$3FF relative to cog addressing. Programs access LUT through dedicated RDLUT and WRLUT instructions. RDLUT takes 3 clock cycles and WRLUT takes 2 cycles—both faster than hub access. WRLUT matches the speed of a direct cog-register operation (2 clocks), while RDLUT is one clock slower. This separation doubles the available fast memory per cog from 512 longs to 1024 longs total.
+LUT memory occupies a separate address space from cog RAM. The dedicated RDLUT and WRLUT instructions address it as $000-$1FF, and the program counter addresses it as $200-$3FF. RDLUT takes 3 clock cycles and WRLUT takes 2 cycles—both faster than hub access. WRLUT matches the speed of a direct cog-register operation (2 clocks), while RDLUT is one clock slower. This separation doubles the available fast memory per cog from 512 longs to 1024 longs total.
 
 LUT RAM can also execute code at the same speed as cog RAM (2 clocks per instruction), making it valuable "overflow" code space when programs exceed cog RAM capacity. When the program counter is in the range $200-$3FF, the cog fetches instructions from LUT memory with the same deterministic timing as cog execution.
 
@@ -426,7 +426,7 @@ The streamer can read LUT contents and output them to pins and DACs for waveform
 
 `RDLUT` reads a value from LUT memory to a cog register. `WRLUT` writes a value from a cog register to LUT memory. These instructions work similarly to regular cog memory operations but target the separate LUT address space.
 
-**Pitfall:** A literal LUT address reaches only the lower half—`RDLUT d, #0` through `RDLUT d, #255`. `RDLUT d, #256` and above do not assemble (the compiler reports `Constant must be from 0 to 255`). To reach any of the 512 LUT longs, use a register holding the address, or a `PTRA`/`PTRB` pointer with an optional index: `RDLUT d, addr` or `RDLUT d, PTRB[4]`. The 9-bit address field's top bit selects the pointer form, so a plain literal spans only 8 bits; pointers carry the full range.
+**Pitfall:** A literal LUT address reaches only the lower half—`RDLUT d, #0` through `RDLUT d, #255`. `RDLUT d, #256` and above do not assemble (the compiler reports `Constant must be from 0 to 255`). To reach any of the 512 LUT longs, use a register holding the address, a `##` literal, or a `PTRA`/`PTRB` pointer with an optional index: `RDLUT d, addr` or `RDLUT d, PTRB[4]`. The 9-bit address field's top bit selects the pointer form, so a plain literal spans only 8 bits; pointers carry the full range.
 
 Programs often load the LUT with data from hub memory at initialization using a `SETQ2` block transfer, then access the LUT repeatedly during time-critical operations. `SETQ2 #count-1` followed by `RDLONG 0, hubaddr` loads `count` longs into the LUT starting at its first long; the block form names that long `0`, not `$200`. This pattern keeps frequently-accessed data in fast LUT memory while larger datasets remain in hub memory.
 
@@ -439,10 +439,10 @@ In a cog running the Spin2 interpreter, only LUT `$000`-`$00F` is free. Those 16
 ```
 
 ::: {.figurecaption #fig:eight-cog-lut-sharing}
-Figure 1.4: Eight-Cog Architecture with LUT Write Sharing
+Eight-Cog Architecture with LUT Write Sharing
 :::
 
-The `SETLUTS` instruction activates write-sharing of LUT memory between adjacent cog pairs. When a cog executes `SETLUTS #1`, the paired cog's `WRLUT` writes are copied into this cog's LUT via the LUT's second port. This is one-directional; for two-way mirroring both cogs of the pair must execute `SETLUTS #1`. Adjacent pairs are cogs 0-1, 2-3, 4-5, and 6-7. Each cog retains its own 512-long LUT; SETLUTS activates cross-cog write access rather than expanding LUT size. This supports producer-consumer patterns: one cog writes data the paired cog reads directly, without a hub round-trip.
+The `SETLUTS` instruction activates write-sharing of LUT memory between adjacent cog pairs. When a cog executes `SETLUTS #1`, the paired cog's `WRLUT` writes are copied into this cog's LUT via the LUT's second port. This is one-directional; for two-way mirroring both cogs of the pair must execute `SETLUTS #1`. Adjacent pairs are cogs 0-1, 2-3, 4-5, and 6-7. Each cog retains its own 512-long LUT; SETLUTS activates cross-cog write access rather than expanding LUT size. This supports producer-consumer patterns: one cog writes data the paired cog reads directly, without a hub round-trip. The [SETLUTS](#setluts) entry in Part II describes the instruction, including the limits of sharing.
 
 `COGINIT` can start such a pair: with `%x_1_xxx1` as its first operand, it finds a free even/odd pair and starts both cogs with the same parameters, after which the program must tell the even cog from the odd one. For handshaking across the pair, `SETSE1`-`SETSE4` can raise an event when this cog, or its companion, reads or writes LUT address `%1_1111_11AA` (`$1FC`-`$1FF`).
 
@@ -454,32 +454,32 @@ The `SETLUTS` instruction activates write-sharing of LUT memory between adjacent
 ```
 
 ::: {.figurecaption #fig:hub-memory-map}
-Figure 1.5: Hub Memory Layout: Spin2+PASM vs PASM-Only Programs
+Hub Memory Layout: Spin2+PASM vs PASM-Only Programs
 :::
 
 The hub provides 512KB of shared RAM accessible by all cogs. Unlike cog memory, hub memory is byte-addressable and stores programs, data, and resources shared among cogs.
 
 ### 1.4.1 Hub Address Space
 
-Hub memory spans addresses $00000 through $7FFFF, providing 524,288 bytes of storage. All eight cogs can read and write any location in this space. Hub memory stores bytes, words (16-bit), and longs (32-bit) with appropriate address alignment.
+Hub memory spans addresses $00000 through $7FFFF, providing 524,288 bytes of storage. All eight cogs can read and write any location in this space. Bytes, words (16-bit), and longs (32-bit) can be read and written at any address, in little-endian order. A byte is always read or written whole, and so is a word or long that is aligned to its own size. A word or long that crosses a hub long boundary takes one more clock and is not atomic: another cog can read it half old and half new. Put `ALIGNW` before words that cogs share and `ALIGNL` before longs, or guard them with a lock.
 
 Programs use hub memory to share data between cogs, store large lookup tables, hold program code for hub execution mode, and buffer data for I/O operations. Each cog accesses hub memory through dedicated hub instructions that handle shared access timing.
 
 Hub memory organization is application-defined. Programs allocate space according to their requirements—there is no fixed layout imposed by hardware. Different applications use different organizations: some reserve specific regions for communication buffers, others dedicate areas to code overlays, and boot loaders may use particular addresses for compatibility.
 
-**Pitfall:** Hub addresses below $400 overlap with the region from which cogs load initial code during COGINIT. Writing to this area while cogs are being started can cause unpredictable behavior. Programs that dynamically start cogs should avoid using low hub addresses for shared data storage.
+**Pitfall:** COGINIT can load a new cog from any hub address, and the starting cog continues to run while the load proceeds. Overwriting the image at that address before the load is complete corrupts the new cog's code.
 
 ### 1.4.2 Hub Access Timing
 
 Hub RAM is divided into eight "slices"—one per cog. Each slice holds every eighth long in the composite hub RAM address space. On every clock cycle, each cog can access the "next" RAM slice in sequence. This arrangement supports continuous bidirectional streaming of 32 bits per clock for sequential addresses.
 
-When a cog accesses a specific hub address, it must wait up to 7 clocks to reach the initial RAM slice of interest. Once aligned, subsequent sequential locations can be accessed on every clock thereafter for continuous reading or writing of 32-bit longs. This slice architecture differs fundamentally from P1's rotating hub window and provides substantially higher sustained bandwidth.
+When a cog accesses a specific hub address, it waits up to 7 clocks, with the FIFO idle, to reach the initial RAM slice of interest. Once aligned, subsequent sequential locations can be accessed on every clock thereafter for continuous reading or writing of 32-bit longs. This slice architecture differs fundamentally from P1's rotating hub window and provides substantially higher sustained bandwidth.
 
-The hardware FIFO smooths out data flow for non-sequential or variable-rate access. The FIFO can be configured for hub-RAM-read or hub-RAM-write operation, allowing sequential transfers in any combination of bytes, words, or longs at rates up to one long per clock. The FIFO maintains proper hub slice alignment without programmer intervention.
+The hardware FIFO smooths sequential access at variable rates and mixed data sizes. The FIFO can be configured for hub-RAM-read or hub-RAM-write operation, allowing sequential transfers in any combination of bytes, words, or longs at rates up to one long per clock. The FIFO maintains proper hub slice alignment without programmer intervention.
 
-Hub read instructions (RDBYTE/RDWORD/RDLONG) take 9-16 clocks in cog/LUT execution mode (9-26 in hub execution mode). Hub write instructions (WRBYTE/WRWORD/WRLONG) take 3-10 clocks in cog/LUT mode (3-20 in hub execution mode). All ranges are egg-beater hub-window dependent; RDLONG, RDWORD, WRLONG and WRWORD take 1 more clock when the access crosses a hub long. Hub control instructions (HUBSET, COGINIT, LOCK*, CORDIC) have different timing of 2-9 clocks (LOCKNEW takes 4-11).
+Hub read instructions (RDBYTE/RDWORD/RDLONG) take 9-16 clocks in cog/LUT execution mode (9-26 in hub execution mode). Hub write instructions (WRBYTE/WRWORD/WRLONG) take 3-10 clocks in cog/LUT mode (3-20 in hub execution mode). All ranges are egg-beater hub-window dependent, and the cog/LUT figures apply with the FIFO idle; RDLONG, RDWORD, WRLONG and WRWORD take 1 more clock when the access crosses a hub long. HUBSET, COGINIT, the lock instructions and the CORDIC commands have different timing of 2-9 clocks (LOCKNEW takes 4-11); COGINIT, LOCKTRY and LOCKREL take 2 more when they write a result.
 
-Despite the variable initial wait, hub timing remains deterministic. The maximum wait is always seven clocks, and once aligned, sequential access proceeds at one long per clock. Programs requiring precise timing use cog execution mode for critical sections and hub memory for data storage and inter-cog communication.
+Despite the variable initial wait, hub timing remains deterministic. With the FIFO idle the maximum wait is seven clocks, and once aligned, sequential access proceeds at one long per clock. While the streamer reads hub RAM through the FIFO, a single RDLONG can take longer. Programs requiring precise timing use cog execution mode for critical sections and hub memory for data storage and inter-cog communication.
 
 ### 1.4.3 Hub Instructions
 
@@ -489,15 +489,15 @@ The `SETQ` instruction enhances hub access efficiency by configuring burst trans
 
 For high-bandwidth streaming, `RDFAST` and `WRFAST` configure the hardware FIFO for continuous hub transfers. The FIFO prefetches data in the background, hiding hub access latency from the program. `FBLOCK` provides dynamic control over FIFO buffer boundaries for ping-pong buffering. These streaming instructions are documented in detail in Chapter 4.
 
-Other hub-related instructions include lock instructions (`LOCKNEW`, `LOCKRET`, `LOCKTRY`, `LOCKREL`) for inter-cog synchronization, `HUBSET` for clock and system configuration, and `SETLUTS` for LUT sharing configuration between adjacent cogs.
+Other hub-related instructions include lock instructions (`LOCKNEW`, `LOCKRET`, `LOCKTRY`, `LOCKREL`) for inter-cog synchronization and `HUBSET` for clock and system configuration.
 
-The CORDIC coprocessor also interacts with hub memory. CORDIC operations can read operands from and write results to hub addresses, enabling efficient processing of large datasets stored in hub RAM.
+The CORDIC solver is also in the hub. A cog waits for its hub slot to hand the solver a command, whose operands are registers or immediates, and reads the results with `GETQX` and `GETQY` (§5.1).
 
 ### 1.4.4 Moving Hub Data: the Cog and the Streamer
 
-The hub instructions above are *cog-driven*: the cog issues each RDLONG or WRLONG and waits for its hub window, so the transfer occupies—blocks—the cog while it runs. A SETQ burst (§1.4.3) is the fast cog-driven path, moving one long per clock after the initial window. Wrapping a transfer loop in a `REP` block (Chapter 4) shields it from interrupts: a REP block is automatically shielded from interrupts, including non-stallable debug interrupts, so the whole block runs uninterrupted, at the cost of added interrupt latency for its duration.
+The hub instructions above are *cog-driven*: the cog issues each RDLONG or WRLONG and waits for its hub window, so the transfer occupies—blocks—the cog while it runs. A SETQ burst (§1.4.3) is the fast cog-driven path, moving one long per clock after the initial window. Wrapping a transfer loop in a `REP` block (§5.1.8) shields it from interrupts: a REP block is automatically shielded from interrupts, including non-stallable debug interrupts, so the whole block runs uninterrupted, at the cost of added interrupt latency for its duration.
 
-Alongside this cog-driven path, each cog has its own **streamer**: a small engine that moves data between hub memory and the pins, DACs, or ADC inputs on its own, at a rate the program sets, without the cog's further involvement. The streamer is a close cousin of a DMA channel, with the additions that it paces transfers to an exact rate and can reshape data as it moves. The streamer shares the cog's FIFO with hub execution and the RDFAST/WRFAST instructions, so only one of those uses is active at a time. The streamer is covered in Chapter 4 and, in depth, in the *P2 Streamer Programming Guide*.
+Alongside this cog-driven path, each cog has its own **streamer**: a small engine that moves data between hub memory and the pins, DACs, or ADC inputs on its own, at a rate the program sets, without the cog's further involvement. The streamer is a close cousin of a DMA channel, with the additions that it paces transfers to an exact rate and can reshape data as it moves. The streamer shares the cog's FIFO with hub execution and the RDFAST/WRFAST instructions, so only one of those uses is active at a time. The streamer is covered in Chapter 5 and, in depth, in the *P2 Streamer Programming Guide*.
 
 
 ## 1.5 The Execution Pipeline
@@ -506,13 +506,13 @@ The P2 implements a five-stage pipelined execution architecture. When the pipeli
 
 Most instructions complete in two clock cycles once the pipeline fills. The first instruction through the pipeline takes five clocks to reach completion. Once the pipeline is full, subsequent instructions complete at a rate of one per two clocks, giving an effective throughput of one instruction every two clocks in steady-state execution.
 
-Hub memory instructions add variable delays waiting for hub access windows. The hub access rotation means a hub instruction might execute immediately or wait up to seven clocks for its cog's access slot. This variability affects only hub memory operations; pure cog operations maintain consistent two-clock timing.
+Hub memory instructions add variable delays waiting for hub access windows. The hub access rotation means a hub instruction might execute immediately or, with the FIFO idle, wait up to seven clocks for its cog's access slot. This variability comes from waiting on the hub; math and logic instructions on cog registers keep two-clock timing.
 
 When executing from hub RAM (hub execution mode), the cog uses its FIFO hardware to prefetch instructions rather than rotating hub access. The FIFO queues instructions ahead of execution, providing smoother instruction flow. However, this dedicates the FIFO to instruction fetch, making it unavailable for RDFAST/WRFAST streaming operations during hub execution.
 
-Branch instructions incur additional overhead when taken. A conditional branch that is not taken completes in two clocks like other instructions. A taken branch causes the pipeline to be flushed, so the first instruction following the branch takes at least four clock cycles as the pipeline refills from the branch target address.
+Branch instructions incur additional overhead when taken. A conditional branch that is not taken completes in two clocks like other instructions. A taken branch flushes the pipeline and takes 4 clocks to a cog or LUT target, or 13 to 20 clocks to a hub target; the instruction at the target then takes its normal time.
 
-The P2 handles data dependencies internally through forwarding logic. An instruction that depends on the result of the immediately preceding instruction receives the correct value without requiring explicit programmer intervention or NOP insertion. This hardware forwarding removes a major class of pipeline hazards present in simpler architectures (see Chapter 4 for timing detail).
+The P2 handles data dependencies internally through forwarding logic. An instruction that depends on the result of the immediately preceding instruction receives the correct value without requiring explicit programmer intervention or NOP insertion. This hardware forwarding removes a major class of pipeline hazards present in simpler architectures. Two cases need spacing. A register instruction modified by [SETS](#sets), [SETD](#setd) or [SETR](#setr) executes in its new form only after two instructions have elapsed. A DIR bit changed by a pin instruction such as [DRVH](#drvh) is not forwarded: an instruction that uses DIRA or DIRB as a register goes at least two instructions after it.
 
 Register indirection instructions (ALTS, ALTD, ALTR, ALTB, ALTI) perform dynamic instruction modification within the pipeline. These instructions substitute computed addresses or values into the next instruction's source, destination, or result fields without modifying the actual program code in memory. The next instruction following any ALT instruction is shielded from interrupts, guaranteeing atomic execution of the ALT+target instruction pair. This pipeline-level modification supports indirect addressing patterns while maintaining deterministic timing.
 
@@ -527,7 +527,7 @@ The P2 names three execution modes by the program counter's address range. The f
 | LUT Execution | $00200-$003FF | Fast: 2 clocks/instruction, continuous with cog RAM |
 | Hub Execution | $00400-$FFFFF | Largest capacity, variable timing, uses FIFO |
 
-Cog and LUT execution differ only in which half of the fast space holds the code; they carry no speed or behavioral distinction, and branching freely between them costs nothing. What changes performance is crossing into hub execution: a branch to a hub address takes at least 13 clocks while the FIFO refills and the pipeline reloads. The `REP` instruction sidesteps even ordinary branch overhead—it repeats a block of cog or LUT instructions with no per-iteration branch at all (Chapter 4).
+Cog and LUT execution differ only in which half of the fast space holds the code; they carry no speed or behavioral distinction, and a branch between them costs no more than a branch within either. What changes performance is crossing into hub execution: a branch to a hub address takes at least 13 clocks while the FIFO refills and the pipeline reloads. The `REP` instruction sidesteps even ordinary branch overhead—it repeats a block of cog or LUT instructions with no per-iteration branch at all (see [REP](#rep)).
 
 ### 1.6.1 Cog and LUT Execution
 
@@ -539,17 +539,17 @@ Time-critical inner loops often run in cog or LUT even when the main program liv
 
 ### 1.6.2 Hub Execution Mode
 
-Hub execution mode runs code directly from hub RAM without loading it to cog memory first. The cog fetches instructions from hub memory using the FIFO hardware to prefetch and queue instructions for continuous execution. This is distinct from the hub rotation used for random-access data transfers. The FIFO provides smoother instruction flow but adds variable delay compared to cog mode.
+Hub execution mode runs code directly from hub RAM without loading it to cog memory first. The cog fetches instructions from hub memory using the FIFO hardware to prefetch and queue instructions for continuous execution. This is distinct from the hub rotation used for random-access data transfers. Straight-line math and logic code runs at the same speed as in cog execution; the added, variable clocks come from branches to hub addresses and from hub reads and writes.
 
-Hub execution mode provides access to the full 512KB hub address space, enabling programs far larger than cog memory could hold. In practice, hub-executed code typically resides at addresses $400 and above—the `ORGH` directive defaults to $400, reserving low addresses for cog initialization data. The mode suits applications where code size exceeds available cog RAM and deterministic timing is less critical. User interface code, data processing algorithms, and high-level control logic typically run well in hub execution mode.
+Hub execution mode provides access to the full 512KB hub address space, enabling programs far larger than cog memory could hold. Hub-executed code must be at $400 or above, because lower program counter values select cog and LUT RAM. In a Spin2+PASM program a bare `ORGH` sets $400; in a PASM-only program it continues at the current hub address, so hub code there takes an explicit `ORGH $400`. The mode suits applications where code size exceeds available cog RAM and deterministic timing is less critical. User interface code, data processing algorithms, and high-level control logic typically run well in hub execution mode.
 
 `COGINIT` determines execution mode when starting a cog. The initialization parameter specifies either cog execution (code loaded from hub to cog RAM, then executed) or hub execution (code executed directly from hub RAM). The `ORGH` assembler directive marks code intended for hub execution, while `ORG` marks code for cog execution.
 
-**Pitfall:** While executing from hub RAM, the FIFO hardware is dedicated to instruction prefetch and cannot be used for other purposes. The following instructions are unavailable during hub execution: RDFAST, WRFAST, FBLOCK, RFBYTE, RFWORD, RFLONG, RFVAR, RFVARS, WFBYTE, WFWORD, WFLONG, and the streamer FIFO instructions XINIT, XZERO, and XCONT when the streamer mode engages the FIFO. Code requiring these instructions must execute from cog RAM.
+**Pitfall:** While executing from hub RAM, the FIFO hardware is dedicated to instruction prefetch and cannot be used for other purposes. The following instructions are unavailable during hub execution: RDFAST, WRFAST, FBLOCK, RFBYTE, RFWORD, RFLONG, RFVAR, RFVARS, WFBYTE, WFWORD, WFLONG, GETPTR, and the streamer FIFO instructions XINIT, XZERO, and XCONT when the streamer mode engages the FIFO. Code requiring these instructions must execute from cog or LUT RAM.
 
 ### 1.6.3 Switching Between Modes
 
-Programs switch between execution modes using `CALL` or `JMP` instructions. A cog executing from cog RAM can call or jump to hub addresses, and hub-executing code can call or jump to cog addresses. The program counter determines current mode: addresses $000-$3FF indicate cog/LUT execution, while higher addresses indicate hub execution.
+Programs switch between execution modes using `CALL` or `JMP` instructions. A cog executing from cog RAM can call or jump to hub addresses, and hub-executing code can call or jump to cog addresses. The program counter determines current mode: addresses $000-$3FF indicate cog/LUT execution, while higher addresses indicate hub execution. Hub execution is entered only by a branch: the program counter rolling from $3FF to $400 does not start it.
 
 The hardware handles mode transitions transparently. The programmer specifies the target address, and the cog switches to the appropriate execution mode based on the address range. This lets hybrid programs place performance-critical code in cog RAM while keeping larger program logic in hub RAM.
 
@@ -603,10 +603,12 @@ The three bits at positions 20-18 control flag behavior and operand mode:
 
 When WC is specified in source code, the assembler sets bit 20 to 1. When WZ is specified, bit 19 is set. When # prefixes the source operand, bit 18 is set.
 
+Some instructions also accept a literal destination operand. Their encoding marks one of these three positions L, which is 1 when D carries #; the position varies by instruction (§2.3.3).
+
 
 ## 2.2 Condition Codes (EEEE Field)
 
-The condition field enables conditional execution of any instruction. The instruction executes only if the specified condition is true based on the current C and Z flags.
+The condition field enables conditional execution of any instruction except NOP, which is the all-zero long. The instruction executes only if the specified condition is true based on the current C and Z flags.
 
 ### 2.2.1 Condition Code Summary
 
@@ -663,7 +665,7 @@ toggle_pin0                             ' Subroutine: toggle pin 0
 
 This is faster than a separate instruction followed by RET, which costs two additional clocks.
 
-**Timing:** The `_RET_` prefix triggers a RET (stack-pop) return: +2 cycles incremental return cost in cog/LUT mode. In hub-exec mode the embedded return costs more due to FIFO refill on the branch — the RET hub-exec range is 13...20 cycles.
+**Timing:** The `_RET_` prefix adds 2 clocks when it returns from cog or LUT code to cog or LUT RAM, and 11...18 clocks when it returns to hub RAM, including from a cog routine that hub code called.
 
 > **Complete Reference:** For advanced `_RET_` usage including branch behavior, XBYTE bytecode interpreter patterns, and SKIP/SKIPF combinations, see **Appendix B: Condition Code Reference**.
 
@@ -680,7 +682,7 @@ When comparing values with CMP, CMPS, SUB, or similar instructions, the resultin
 | Equal | Z == 1 | IF_E | IF_E |
 | Not equal | Z == 0 | IF_NE | IF_NE |
 
-Both styles encode to identical condition codes—the choice is purely stylistic. Either terminology reads equally well in the source.
+Both styles encode to identical condition codes. The alias does not make a test signed or unsigned: the instruction that wrote the flags does, CMPS for signed values and CMP for unsigned ones.
 
 **Magnitude terminology** (A = Above, B = Below) reads naturally with values like addresses, counts, and sizes:
 
@@ -787,11 +789,11 @@ The left five columns show the 32-bit instruction encoding:
 
 | Column | Content | Description |
 |:-------|:-------------|:---------------------------------------------------------------|
-| COND | EEEE | Condition field (4 bits, always EEEE for conditional instructions) |
-| INSTR | 7 bits | The instruction's unique opcode (positions 27-21) |
-| FX | CZI variant | Flag modification and immediate bits (positions 20-18) |
-| DEST | DDDDDDDDD | Destination field pattern (positions 17-9) |
-| SRC | SSSSSSSSS | Source field pattern (positions 8-0) |
+| EEEE | EEEE | Condition field (4 bits, positions 31-28) |
+| Opcode | 7 bits | The instruction's opcode (positions 27-21) |
+| CZI | CZI variant | Flag modification and immediate bits (positions 20-18) |
+| Dest | DDDDDDDDD | Destination field pattern (positions 17-9) |
+| Src | SSSSSSSSS | Source field pattern (positions 8-0) |
 
 ### 2.3.2 Result Columns (Right Four)
 
@@ -799,16 +801,16 @@ The right four columns describe instruction effects:
 
 | Column | Content | Description |
 |:-------|:---------------|:----------------------------------------------------|
-| Write | What's written | Which register(s) receive output (D, PC, etc.) |
-| C Flag | C behavior | How C flag is affected, or "---" for no change |
-| Z Flag | Z behavior | How Z flag is affected, or "---" for no change |
-| Clocks | Cycle count | Execution time in clock cycles |
+| C | C behavior | How C flag is affected, or "---" for no change |
+| Z | Z behavior | How Z flag is affected, or "---" for no change |
+| Result | What's written | Which register(s) receive output (D, PC, etc.) |
+| Clks | Cycle count | Execution time in clock cycles |
 
-### 2.3.3 The FX Field Variations
+### 2.3.3 The CZI Field Variations
 
-The FX column shows which flag and immediate options are available:
+The CZI column shows which flag and immediate options are available:
 
-| FX Pattern | Meaning |
+| CZI Pattern | Meaning |
 |:-----------|:----------------------------------------------------------------------------|
 | CZI | C modifiable (WC), Z modifiable (WZ), Immediate allowed (#) |
 | 0ZI | C not modifiable, Z modifiable, Immediate allowed |
@@ -816,13 +818,15 @@ The FX column shows which flag and immediate options are available:
 | 00I | Neither flag modifiable, Immediate allowed |
 | CZ0 | Flags modifiable, Immediate not allowed (register only) |
 | NNI | NN bits encode sub-function (e.g., byte number), Immediate allowed |
-| LLI | LL bits encode sub-function, Immediate allowed |
+| CZL, C0L, 00L, CLI, 1LI | L marks a literal destination (#D); its position varies |
+| RAA | R selects relative (1) or absolute (0) addressing; AA are the top two bits of the 20-bit address |
+| WW (in Opcode) | Selects the register written: 00 = PA, 01 = PB, 10 = PTRA, 11 = PTRB |
 
-When FX shows fixed bits (like `000` or `01I`), those bits have fixed values and the corresponding options are not available.
+When CZI shows fixed bits (like `000` or `01I`), those bits have fixed values and the corresponding options are not available.
 
 ### 2.3.4 Special Values in Columns
 
-**Write column:**
+**Result column:**
 
 | Value | Meaning |
 |-------|---------|
@@ -850,8 +854,8 @@ When FX shows fixed bits (like `000` or `01I`), those bits have fixed values and
 | `2` | Always 2 clock cycles |
 | `2+` | Minimum 2 cycles, may be more |
 | `2 or 4` | 2 if condition false/not taken, 4 if true/taken |
-| `2 / 8-23` | Cog mode cycles / Hub mode cycles |
-| `9..35` | Variable range depending on operands |
+| `4 / 13...20` | Cog or LUT execution count / hub count |
+| `9...16` | Range; for hub instructions it depends on hub phase |
 
 
 ## 2.4 Understanding Multiple Encoding Rows
@@ -867,8 +871,8 @@ When related instructions share an entry (e.g., DIRZ/DIRNZ), each instruction ge
 
 | EEEE | Opcode | CZI | D | S | C | Z | Result | Clks |
 |:----:|:------:|:---:|:-:|:-:|:-:|:-:|:------:|:----:|
-| EEEE | 1101011 | CZL | DDDDDDDDD | 001000100 | DIRx | DIRx | DIR bit | 2 |
-| EEEE | 1101011 | CZL | DDDDDDDDD | 001000101 | DIRx | DIRx | DIR bit | 2 |
+| EEEE | 1101011 | CZL | DDDDDDDDD | 001000100 | DIR bit | DIR bit | DIRx | 2 |
+| EEEE | 1101011 | CZL | DDDDDDDDD | 001000101 | DIR bit | DIR bit | DIRx | 2 |
 
 
 The first row is DIRZ (S = 001000100), the second is DIRNZ (S = 001000101). Both share the same opcode but differ in the SRC field.
@@ -909,8 +913,9 @@ The 9-bit D field (bits 17-9) addresses a cog register from $000 to $1FF:
 
 The D field can also specify:
 
-- Indirect cog/LUT register addresses (for ALTD-modified instructions, which rewrite the next instruction's 9-bit D field to a value masked to $1FF — a register address, not a 20-bit Hub address)
-- LUT addresses (for LUT instructions)
+- Indirect cog register addresses (for ALTD-modified instructions, which rewrite the next instruction's 9-bit D field to a value masked to $1FF — a register address, not a 20-bit Hub address)
+- The first LUT long of a block transfer (RDLONG, WRLONG or WMLONG after SETQ2)
+- A literal value (`#D`), in instructions whose encoding has an L bit, such as `WRLONG #0, addr`
 - Pin numbers (for certain I/O instructions)
 
 ### 2.5.2 The Source Field (S)
@@ -969,16 +974,19 @@ When `#` is used:
 
 For data instructions the 9-bit immediate field is always zero-extended; sign extension applies only to relative-branch instructions (see Section 6.2.2). Values outside this range require augmentation (see Section 2.7).
 
+Addresses have a smaller range. As the hub address of RDBYTE, RDWORD, RDLONG, WRBYTE, WRWORD, WRLONG or WMLONG, or the LUT address of RDLUT or WRLUT, a `#` literal reaches only 0 to 255; a higher address takes `##`, a register or a pointer.
+
 ### 2.6.3 The $ Prefix for Current Address
 
-The `$` symbol represents the current assembly address:
+The `$` symbol represents the current assembly address. Under ORG it is a cog register address, which steps by 1 per instruction; under ORGH it is a hub address, which steps by 4.
 
 ```pasm2
+' Cog code (ORG)
 loop    add     counter, #1
         djnz    count, #$-1             ' Jump back one instruction
 ```
 
-When used with `#`, it becomes an immediate representing the address.
+When used with `#`, it becomes an immediate representing the address. A label is the safer branch target, since an augmented instruction occupies two longs.
 
 
 ## 2.7 Augmented Immediates
@@ -1023,7 +1031,9 @@ The assembler emits the AUG instruction immediately before the instruction it au
 3. The combined 32-bit value is used for that one instruction only
 4. That instruction consumes (cancels) the augmentation (one-shot)
 
-An intervening instruction that has no matching immediate operand does not consume the queued value — the augmentation survives to the next instruction that does supply the matching immediate. (Caution: an intervening ALTx instruction that itself carries a matching immediate operand *will* pick up the augmented value early — corrupting the ALTx — even though it does not cancel the augment for the true target. Give such an ALTx a register operand, not an immediate, to avoid this.)
+An intervening instruction that has no matching immediate operand does not consume the queued value — the augmentation survives to the next instruction that does supply the matching immediate.
+
+**Pitfall:** An ALTx is not placed before an instruction with a `##` operand: it acts on the AUGS or AUGD that `##` adds, and the instruction keeps its own fields. Load the long value into a register and use that register as the operand. Similarly, an ALTx with an immediate S between a written AUGS and its target picks up the augmented value, although the target still receives it; give such an ALTx a register S.
 
 **Timing Overhead:**
 
@@ -1048,12 +1058,12 @@ Each AUG instruction adds **+2 clock cycles** to the total execution time. When 
 Augmentation is needed when:
 
 - Values exceed 9 bits (> 511 for unsigned)
-- Hub addresses are used (20-bit address space)
+- A hub or LUT address literal exceeds 255 (§2.6.2)
 - 32-bit constants are needed
 - Pin masks exceed 9 bits
 
 ```pasm2
-        wrlong  value, ##$1000          ' Hub address $1000 (> 511)
+        wrlong  value, ##$1000          ' Hub address $1000 (> 255)
         mov     mask, ##$FFFF0000       ' 32-bit mask
         waitx   ##1000000               ' Delay > 511 cycles
 ```
@@ -1073,7 +1083,7 @@ Augmentation is needed when:
 
 ### 2.8.2 Visual Anchors: Color Bars
 
-Each entry in Part II has a colored bar on the left edge of its header block. These color bars serve as visual anchors, making it easy to locate entry boundaries when scanning through pages.
+Each entry in Part II and Appendix E has a colored bar on the left edge of its header block. These color bars serve as visual anchors, making it easy to locate entry boundaries when scanning through pages.
 
 The colors indicate entry type:
 
@@ -1081,7 +1091,7 @@ The colors indicate entry type:
 |:----------|:-----------|:--------------------------------------------------------|
 | **Red** | Instruction | PASM2 machine instructions (the majority of entries) |
 | **Amber** | Directive | Assembler directives like ORG, BYTE, LONG |
-| **Violet** | Constant | Pre-defined constants like smart pin mode values |
+| **Violet** | Constant | Pre-defined constants like TRUE and PI (Appendix E) |
 
 The color bar spans the three-line identity block at the top of each entry:
 
@@ -1089,14 +1099,14 @@ The color bar spans the three-line identity block at the top of each entry:
 2. **Expansion** --- What the mnemonic stands for (e.g., "Add Signed, Extended")
 3. **Category** --- The functional category with a brief description
 
-When flipping through Part II, these color bars make it easy to quickly identify entry boundaries and distinguish between instructions, directives, and constants.
+When flipping through Part II and Appendix E, these color bars make it easy to quickly identify entry boundaries and distinguish between instructions, directives, and constants.
 
 ### 2.8.3 Example: Understanding ADD
 
 Consider the ADD instruction entry:
 
 ::: {.notebox}
-**ADD** --- Math Instruction --- Add two unsigned values.
+**ADD** --- Arithmetic Operations --- Add two unsigned values.
 
 `ADD  Dest, {#}Src  {WC|WZ|WCZ}`
 
@@ -1108,17 +1118,17 @@ Consider the ADD instruction entry:
 :::
 
 
-| EEEE | Opcode | CZI | D | S | C | Z | Result | Clks |
+| EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
 |:----:|:------:|:---:|:-:|:-:|:-:|:-:|:------:|:----:|
 | EEEE | 0001000 | CZI | DDDDDDDDD | SSSSSSSSS | carry of (D + S) | Result == 0 | D | 2 |
 
 
 From this entry:
 
-- **Category:** Math Instruction - this is arithmetic
+- **Category:** Arithmetic Operations
 - **Syntax:** `{#}Src` means Src can be register or immediate; `{WC|WZ|WCZ}` means flag effects are optional
 - **Result:** The sum goes into Dest (Dest is modified)
-- **Encoding:** Opcode is 0001000 (7 bits); FX is CZI meaning all options available; takes 2 cycles
+- **Encoding:** Opcode is 0001000 (7 bits); the CZI field reads CZI, so all options are available; takes 2 cycles
 - **C flag:** Set if addition overflows (unsigned carry)
 - **Z flag:** Set if result is zero
 
@@ -1128,12 +1138,11 @@ Some entries include one element this one does not: an **Operation:** line — e
 
 Instructions are grouped by category in Appendix C. When looking for "an instruction that does X," consult the categorical index:
 
-- **Math Instructions:** ADD, SUB, MUL, etc.
-- **Logic Instructions:** AND, OR, XOR, etc.
-- **Branch/Jump Instructions:** JMP, CALL, DJNZ, etc.
-- **Hub Memory Instructions:** RDLONG, WRLONG, etc.
+- **Arithmetic Operations:** ADD, SUB, MUL, AND, OR, XOR, etc.
+- **Branching and Flow Control:** JMP, CALL, DJNZ, etc.
+- **Hub Memory Access:** RDLONG, WRLONG, etc.
 
-**Tip:** In the PDF version, the category name in each entry's header block is a clickable link that jumps directly to that category's listing in Appendix C.
+**Tip:** In the PDF version, the category name in each entry's header block is a clickable link that jumps directly to that category in Instruction Categories, at the start of Part II.
 
 ### 2.8.5 Navigating with Links
 
@@ -1141,7 +1150,7 @@ The PDF version of this manual includes extensive cross-reference links for effi
 
 **In the entry header block:**
 
-- The **Category name** links to Appendix C's categorical listing
+- The **Category name** links to that category in Instruction Categories, at the start of Part II
 
 **In the Related line:**
 
@@ -1173,9 +1182,29 @@ Constant expressions can appear in:
 
 ### 2.9.2 Operator Reference
 
-Operators are listed from highest to lowest precedence within each category.
+The operators follow the Spin2 precedence levels, where a lower level number binds tighter and operators of one level group left to right. Unlike C, the shifts and `&`, `^` and `|` bind tighter than multiplication and addition: `1 << 8 + 1` is `$101`, and `2 * 6 & 3` is `4`.
 
-**Unary Operators** (highest precedence)
+| Level | Operators | Kind |
+|:-----:|:-----------------------------------|:------------------------|
+| 2 | `!` `-` `+` `ABS` `ENCOD` `DECOD` `BMASK` `ONES` `SQRT` `QLOG` `QEXP` | Unary |
+| 3 | `>>` `<<` `SAR` `ROR` `ROL` `REV` `ZEROX` `SIGNX` | Shift and rotate |
+| 4 | `&` | Bitwise AND |
+| 5 | `^` | Bitwise XOR |
+| 6 | `|` | Bitwise OR |
+| 7 | `*` `/` `+/` `//` `+//` `SCA` `SCAS` `FRAC` | Multiply, divide, scale |
+| 8 | `+` `-` | Add and subtract |
+| 9 | `#>` `<#` | Limit |
+| 10 | `ADDBITS` `ADDPINS` | Bit field and pin field |
+| 11 | `<=>` `<` `+<` `>` `+>` `<=` `+<=` `>=` `+>=` `==` `<>` | Comparison |
+| 12 | `!!` `NOT` | Boolean NOT |
+| 13 | `&&` `AND` | Boolean AND |
+| 14 | `^^` `XOR` | Boolean XOR |
+| 15 | `||` `OR` | Boolean OR |
+| 16 | `? :` | Ternary |
+
+The tables below describe the common operators by kind.
+
+**Unary Operators**
 
 | Operator | Description | Example |
 |----------|-------------|---------|
@@ -1239,7 +1268,7 @@ Comparison operators return -1 (true, all bits set) or 0 (false). The three-way 
 | `^^` | Boolean XOR | `(a > 0) ^^ (b > 0)` |
 | `||` | Boolean OR | `(a == 0) || (b == 0)` |
 
-**Ternary Operator** (lowest precedence)
+**Ternary Operator**
 
 | Operator | Description | Example |
 |----------|-------------|---------|
@@ -1300,7 +1329,7 @@ labelname       instruction     operands        ' comment
 
 Global labels have these characteristics:
 
-- Visible throughout the entire DAT block
+- Visible to every DAT block and method in the file, and unique in the file
 - Can be referenced from Spin2 code using `@labelname`
 - Defining a new global label resets the local label scope
 - Must begin with a letter (A-Z, a-z) or underscore (_)
@@ -1311,7 +1340,7 @@ Global labels have these characteristics:
 ```pasm2
 DAT             org
 
-' Global labels - visible everywhere in DAT block
+' Global labels - visible everywhere in the file
 init_routine    mov     x, #0                   ' Routine entry point
                 add     x, #1
                 ret
@@ -1339,32 +1368,34 @@ Local labels have these characteristics:
 - Scope ends when the next global label is defined
 - The same local name can be reused under different global labels
 - Internally mangled by the compiler (e.g., `loop'0001`) for uniqueness
-- Must begin with a letter or underscore after the prefix
+- Begins with a letter or underscore after the prefix (a name made only of digits, such as `.1`, also assembles)
 
 **Example:**
 ```pasm2
+' tx_pin and rx_pin: async serial smart pins, already set up for 8 bits
 DAT             org
 
-send_byte       rdbyte  x, ptr                  ' Global: send_byte
-                call    #.wait                  ' Reference local .wait
-.loop           testp   tx_pin          wc      ' Local .loop in send_byte
-        if_nc   jmp     #.loop
-                wypin   x, tx_pin
-.wait           testp   tx_pin          wc      ' Local .wait in send_byte
-        if_c    jmp     #.wait
+send_bytes                                      ' Global: send_bytes
+.loop           rdbyte  x, ptra++               ' Local .loop in send_bytes
+                wypin   x, tx_pin               ' Start sending
+                waitx   #1                      ' Let the busy flag rise
+.wait           rdpin   busy, tx_pin    wc      ' Local .wait in send_bytes
+        if_c    jmp     #.wait                  ' C = 1 while sending
+                djnz    count, #.loop
                 ret
 
-recv_byte       testp   rx_pin          wc      ' Global: recv_byte
-                                                '  (new scope begins)
-        if_nc   jmp     #.wait                  ' Different .wait, new scope
-.wait           testp   rx_pin          wc      ' Local .wait in recv_byte
-        if_nc   jmp     #.wait
+recv_bytes                                      ' Global: new scope
+.loop                                           ' A different .loop
+.wait           testp   rx_pin          wc      ' A different .wait
+        if_nc   jmp     #.wait                  ' Wait for a received byte
                 rdpin   x, rx_pin
-.loop           shr     x, #24                  ' Local .loop in recv_byte
+                shr     x, #24                  ' Right-justify the byte
+                wrbyte  x, ptra++
+                djnz    count, #.loop
                 ret
 ```
 
-The example demonstrates how `.loop` and `.wait` can be reused in both `send_byte` and `recv_byte` without collision. Each global label creates a new local scope.
+The example reuses `.loop` and `.wait` in both `send_bytes` and `recv_bytes` without collision. Each global label creates a new local scope.
 
 ### 2.10.3 Label Reference Operators
 
@@ -1377,7 +1408,7 @@ PASM2 provides several operators for referencing labels in different contexts:
 | `#\label` | Absolute address (non-PC-relative) | Forces the branch's 20-bit address field to be absolute rather than PC-relative |
 | `@label` | Hub address of label; in a Spin2 object's DAT block, the offset from the start of the object (§2.7.1) | Spin2 methods, PASM |
 | `@@x` | Hub address of this object + x, where x is a stored object offset | Spin2 methods only |
-| `$` | Current assembly address | PASM (ORG → Cog address, ORGH → Hub address) |
+| `$` | Current assembly address | PASM (ORG → Cog address, ORGH → Hub address, stepping by 4) |
 
 **Example:**
 ```pasm2
@@ -1400,11 +1431,9 @@ hub_routine     long    @routine                ' PASM-only: hub address
 
 ### 2.10.4 Scope Boundary Rules
 
-Three events create scope boundaries:
+A global label is the only scope boundary, whether it stands on an instruction or on a storage directive (BYTE, WORD, LONG, RES). A local label on a storage directive does not end the scope.
 
-1. **Global label definition** — Starts a new local scope
-2. **Storage directives** (BYTE, WORD, LONG, RES with a label) — Also start a new local scope
-3. **End of DAT block** — Terminates all label scopes
+The end of a DAT block does not end the scope either. A local label defined under a global label in one DAT block can be referenced from the next DAT block, even across a PUB method, and cannot be defined again there. Beginning each DAT block's code with a global label avoids the collision.
 
 **Example:**
 ```pasm2
@@ -1442,12 +1471,12 @@ func_b          mov     y, #2                   ' Global: func_b,
 \item Every instruction is exactly 32 bits: 4-bit condition, 7-bit opcode, 3-bit flags, 9-bit D, 9-bit S
 \item The EEEE condition field enables conditional execution based on C and Z flags
 \item The I bit (position 18) determines whether S is a register address (0) or immediate value (1)
-\item 9-bit immediates range 0-511; larger values require \#\# augmentation
+\item 9-bit immediates range 0-511 (0-255 as a hub or LUT address); larger values require \#\# augmentation
 \item AUGS/AUGD extend immediates to full 32 bits by inserting an extra instruction before the target
 \item Encoding tables show both the bit pattern (left 5 columns) and the effects (right 4 columns)
 \item Multiple table rows indicate instruction families or syntax variants with different encodings
-\item The \_RET\_ condition (EEEE=0000) transforms any instruction into a subroutine return
-\item Global labels are visible throughout a DAT block; local labels (.name or :name) are scoped to the preceding global label
+\item The \_RET\_ condition (EEEE=0000) returns after the instruction, if the instruction does not branch
+\item Global labels are visible throughout the file; local labels (.name or :name) are scoped to the preceding global label
 \end{keyconcepts}
 ```
 
@@ -1456,7 +1485,7 @@ func_b          mov     y, #2                   ' Global: func_b,
 
 The P2 has two status flags that enable conditional execution and multi-precision arithmetic. Understanding flag behavior is essential for writing efficient, branching-free code.
 
-The P2's flag system differs from many processors in two important ways. First, flags persist until explicitly modified—an instruction without WC or WZ effects leaves flags unchanged, allowing flag values to be used by multiple subsequent instructions. Second, any instruction can be made conditional using IF_x prefixes, enabling deterministic branchless programming where instruction timing remains constant regardless of data values.
+The P2's flag system differs from many processors in two important ways. First, flags persist until explicitly modified—an instruction without WC or WZ effects leaves flags unchanged, allowing flag values to be used by multiple subsequent instructions. Second, any instruction except NOP can be made conditional using IF_x prefixes, enabling deterministic branchless programming: with 2-clock instructions, timing remains constant regardless of data values.
 
 Together these let complex decision logic be expressed without branches, reducing code size and improving readability.
 
@@ -1471,7 +1500,7 @@ The C flag serves multiple purposes depending on instruction context:
 
 **For arithmetic operations**, C indicates **unsigned overflow** after addition (carry out of bit 31) or **unsigned borrow** after subtraction (when the subtrahend exceeds the minuend). This enables multi-precision arithmetic where carries or borrows propagate between 32-bit operations.
 
-**For shift and rotate operations**, C captures the **bit value shifted out** of the result. A left shift stores bit 31 in C; a right shift stores bit 0 in C. This enables implementing shifts wider than 32 bits by chaining operations.
+**For shift and rotate operations**, C captures the **last bit shifted out**. With a count of 0, C receives the original bit 31 for a left shift or bit 0 for a right shift. This enables implementing shifts wider than 32 bits by chaining operations.
 
 **For comparison operations**, C indicates the **relationship between operands**. After an unsigned comparison (CMP), C=1 means the first operand is below (less than) the second. After a signed comparison (CMPS), C=1 means the first operand is less than the second using signed interpretation.
 
@@ -1505,7 +1534,7 @@ Each cog maintains its own C and Z flags completely independently. Flag values i
 
 ## 3.2 Flag Modification Effects
 
-Every instruction can optionally specify which flags to update using effect modifiers. These modifiers—WC, WZ, and WCZ—control whether the instruction modifies the C flag, the Z flag, both flags, or neither flag. The operation always executes; effects only determine whether flags are updated.
+Many instructions can optionally specify which flags to update using effect modifiers. These modifiers—WC, WZ, and WCZ—control whether the instruction modifies the C flag, the Z flag, both flags, or neither flag. The operation always executes; effects only determine whether flags are updated.
 
 ### 3.2.1 The WC Effect
 
@@ -1555,7 +1584,7 @@ Without this AND behavior, the final Z flag would only reflect the last 32-bit o
         add     result, value   wcz     ' Update both flags
 ```
 
-When WCZ (Write C and Z) is specified, both flags are updated according to their respective conditions. WC updates only C, WZ updates only Z, and WCZ updates both—these are the three valid effect options.
+When WCZ (Write C and Z) is specified, both flags are updated according to their respective conditions. WC updates only C, WZ updates only Z, and WCZ updates both—these are the three standard effect options.
 
 WCZ is common after comparisons where both the ordering (C) and equality (Z) matter, or after arithmetic operations where both carry detection and zero detection are needed.
 
@@ -1627,7 +1656,7 @@ Not all instructions support all effect modifiers. Each instruction defines whic
 
 - **Full support (WC, WZ, WCZ):** Most ALU instructions—ADD, SUB, CMP, AND, OR, MOV, etc.—support all three effects because both flags have independent, meaningful interpretations.
 
-- **WCZ only:** Pin and bit manipulation instructions (DRV*, BIT*, DIR*, FLT*, OUT*) set both flags to the same value—the original state before modification. Using WC or WZ alone is not allowed; use WCZ or omit effects entirely.
+- **WCZ only:** Pin and bit manipulation instructions (DRVx, BITx, DIRx, FLTx, OUTx) set both flags to the same value—the original state before modification. Using WC or WZ alone is not allowed; use WCZ or omit effects entirely.
 
 - **WC only or WZ only:** Some instructions produce meaningful output for only one flag. For example, LOCKTRY sets C to indicate lock acquisition but has no meaningful Z output.
 
@@ -1646,11 +1675,11 @@ Each instruction entry in Part II documents its allowed effects in the encoding 
 
 ## 3.3 Conditional Execution
 
-The P2 allows any instruction to execute conditionally based on the current flag values. This conditional execution mechanism enables branchless programming—expressing decision logic without jump instructions—which maintains deterministic timing and often reduces code size.
+The P2 allows any instruction except NOP to execute conditionally based on the current flag values. This conditional execution mechanism enables branchless programming—expressing decision logic without jump instructions—which maintains deterministic timing and often reduces code size.
 
 ### 3.3.1 The IF_x Prefix
 
-Any instruction can be made conditional by prefixing with an IF_x condition. When the condition is false, the instruction does not execute, but still consumes its normal execution time (2 clock cycles). When the condition is true, the instruction executes normally:
+Any instruction except NOP can be made conditional by prefixing with an IF_x condition. When the condition is false, the instruction does not execute and takes 2 clock cycles, whatever its normal time. When the condition is true, the instruction executes normally:
 
 ```pasm2
                 cmp     a, b            wcz     ' Compare, set flags
@@ -1660,7 +1689,7 @@ Any instruction can be made conditional by prefixing with an IF_x condition. Whe
 
 This three-instruction sequence sets `result` to 1 if `a` equals `b`, or 0 if they differ. It takes exactly six clock cycles (three instructions × 2 clocks each) regardless of the comparison result. The unconditional CMP always executes, then exactly one of the two conditional MOVs executes—but the cancelled MOV still occupies its 2-clock slot.
 
-The timing predictability is crucial. Traditional branch-based code has variable timing depending on which path is taken. Conditional execution eliminates this variation—the instruction stream is fixed, and timing is constant.
+The timing predictability is crucial. Traditional branch-based code has variable timing depending on which path is taken. Conditional execution of 2-clock instructions eliminates this variation—the instruction stream is fixed, and timing is constant. A longer instruction, such as RDLONG or WAITX, takes its normal time when executed and 2 clocks when cancelled.
 
 ### 3.3.2 Conditional Execution Timing
 
@@ -1697,7 +1726,7 @@ The most commonly used conditions are:
 - **IF_C** / **IF_NC** — Test the C flag (set / clear)
 - **IF_Z** / **IF_NZ** — Test the Z flag (set / clear)
 - **(no condition)** — When omitted, instructions execute unconditionally (encodes as EEEE=1111)
-- **_RET_** — Execute instruction, then return
+- **_RET_** — Execute instruction, then return if the instruction did not branch
 
 > **Complete Reference:** For the full table of all sixteen conditions with their EEEE encodings, flag state patterns, and complete alias listings (comparison aliases, flag state aliases, logical aliases, and commutative forms), see **Appendix B: Condition Code Reference**.
 
@@ -1714,7 +1743,7 @@ After a comparison instruction (CMP or CMPS), the C and Z flags can be tested wi
 | IF_NC_AND_NZ | IF_A | IF_GT | > | a is greater than b |
 | IF_C_OR_Z | IF_BE | IF_LE | <= | a is less or equal to b |
 
-**Both styles encode to identical condition codes**—the choice is purely stylistic. Either terminology reads equally well in the source:
+**Both styles encode to identical condition codes.** The alias tells the reader what kind of value is compared; it does not change the test:
 
 - **Magnitude terminology** (A = Above, B = Below) reads naturally with addresses, counts, and sizes
 - **Arithmetic terminology** (GT = Greater Than, LT = Less Than) reads naturally with temperatures, positions, and deltas
@@ -1767,16 +1796,16 @@ The Z flag behavior is straightforward: Z=1 when the entire 32-bit result is zer
 
 ### 3.4.3 Shift and Rotate Instructions
 
-Shift and rotate instructions capture the bit shifted or rotated out in the C flag:
+Shift and rotate instructions capture the last bit shifted or rotated out in the C flag:
 
 | Instruction | C Flag (with WC) | Z Flag (with WZ) |
 |-------------|------------------|------------------|
-| SHL | Bit 31 (MSB shifted out) | Result == 0 |
-| SHR | Bit 0 (LSB shifted out) | Result == 0 |
-| ROL | Bit 31 (MSB rotated out) | Result == 0 |
-| ROR | Bit 0 (LSB rotated out) | Result == 0 |
+| SHL | Last bit shifted out (bit 31 if count is 0) | Result == 0 |
+| SHR | Last bit shifted out (bit 0 if count is 0) | Result == 0 |
+| ROL | Last bit rotated out (bit 31 if count is 0) | Result == 0 |
+| ROR | Last bit rotated out (bit 0 if count is 0) | Result == 0 |
 
-For left operations (SHL, ROL), the most significant bit (bit 31) moves into C. For right operations (SHR, ROR), the least significant bit (bit 0) moves into C. This enables multi-precision shifts where the bit shifted out of one word becomes the bit shifted into the next word.
+With a count of 1, C receives the original bit 31 (SHL, ROL) or bit 0 (SHR, ROR). This enables multi-precision shifts by one bit, where RCL or RCR carries that bit into the next word.
 
 The difference between shift and rotate: shifts fill the vacated bit position with 0, while rotates fill it with the bit shifted out (creating a circular rotation). Both capture the bit that exits the register in C.
 
@@ -1976,7 +2005,25 @@ This pattern extracts and repositions bits based on flag tests, enabling bit-fie
 
 ### 3.6.3 Flag Preservation Patterns
 
-Flag values sometimes need to be preserved across operations that might modify them. The P2 does not provide a dedicated flag save/restore mechanism, but register operations serve the purpose:
+Flag values sometimes need to be preserved across operations that might modify them. Across a subroutine, no save instruction is needed: CALL stores C and Z with the return address, and `RET WCZ` restores them.
+
+```pasm2
+                call    #helper
+                ' C and Z hold the values they had at the CALL
+
+helper          add     x, #1           wcz     ' Modifies the flags
+                ret             wcz             ' Restore C and Z
+```
+
+Within a routine, RCZL shifts C and Z into the low two bits of a register, and `RCZR` with WCZ takes them back out:
+
+```pasm2
+        rczl    saved           ' saved[1] = C, saved[0] = Z
+        ' ... operations that modify flags ...
+        rczr    saved   wcz     ' Restore C and Z
+```
+
+Where the two flags are wanted as separate values, WRC and WRZ save them and TESTB restores them:
 
 ```pasm2
         ' Save flags
@@ -1991,8 +2038,6 @@ Flag values sometimes need to be preserved across operations that might modify t
 ```
 
 WRC sets the destination register to {31'b0, C} — C in bit 0, all other bits cleared — overwriting the whole register; WRZ does the same with Z (also in bit 0). Neither takes a bit-select operand. Because each overwrites the entire register, save C and Z into separate registers (or combine them explicitly, e.g. wrc tmp then shl/or with Z) rather than into two bits of one register. TESTB tests a specific bit and sets C or Z accordingly, effectively restoring the saved flag values.
-
-An alternative approach uses MODCZ with computed values, but the TESTB pattern is more common and more readable.
 
 ### 3.6.4 Flag-Driven State Machines
 
@@ -2170,10 +2215,10 @@ Both terminology styles encode to identical condition codes—either reads equal
 \item The Z flag indicates a zero result or equality across nearly all instructions
 \item Flags persist until explicitly modified—instructions without WC/WZ/WCZ preserve flag values
 \item WC, WZ, and WCZ effects control which flags are updated; the operation always executes
-\item Special effects ANDC/ANDZ/ORC/ORZ/XORC/XORZ combine tested bits with existing flags (TESTx instructions only)
-\item Any instruction can be conditional using IF_x prefixes for deterministic branchless programming
+\item Special effects ANDC/ANDZ/ORC/ORZ/XORC/XORZ combine tested bits with existing flags (TESTB, TESTBN, TESTP and TESTPN only)
+\item Any instruction except NOP can be conditional using IF_x prefixes for deterministic branchless programming
 \item 16 conditions cover all combinations of C and Z states, with comparison-friendly aliases
-\item Conditional instructions consume 2 clock cycles whether they execute or not, maintaining deterministic timing
+\item A cancelled conditional instruction takes 2 clock cycles, whatever its normal time; 2-clock instructions therefore keep constant timing
 \item Multi-precision arithmetic chains flag results between instructions using ADDX and SUBX
 \item Flag-based bit manipulation (MUXC, MUXZ) enables building bit patterns from sequential flag tests
 \item Each cog maintains independent C and Z flags with no cross-cog interaction
@@ -2196,7 +2241,7 @@ The P2 provides four clock source options, each suited to different application 
 
 **RCFAST** is the internal fast RC oscillator, running at 20 MHz or higher (nominally ~24 MHz, characterized 20-30 MHz across process, voltage, and temperature). This is the default clock source at power-on and reset. RCFAST requires no external components and provides immediate operation, though its frequency varies with temperature and process. Use RCFAST for applications where precise timing is not critical or as a bootstrap clock while configuring a more accurate source.
 
-**RCSLOW** is the internal slow RC oscillator, running at approximately 20 kHz. This ultra-low-power clock serves sleep modes and real-time clock applications. RCSLOW frequency varies significantly with temperature (±50%), making it unsuitable for precision timing but usable where power draw is the constraint.
+**RCSLOW** is the internal slow RC oscillator, running at approximately 20 kHz. This clock is intended for low-power operation. Its frequency lies anywhere from 12 kHz to 30 kHz, making it unsuitable for precision timing but usable where power draw is the constraint.
 
 **Crystal oscillator** mode connects an external crystal (typically 10-20 MHz) between the XI and XO pins. The P2 includes internal feedback resistors and programmable loading capacitors, simplifying crystal circuit design. Crystal sources hold a far tighter frequency tolerance than either RC oscillator.
 
@@ -2219,6 +2264,7 @@ The VCO operates optimally between 100-200 MHz for stability. For overclocking, 
 ### 4.1.3 The HUBSET Instruction
 
 **Note for Spin2 Programs:** Spin2 programs typically configure the clock using CON constants (`_clkfreq`, `_xtlfreq`, `_xinfreq`). The compiler automatically generates the appropriate HUBSET calls at program initialization. Direct HUBSET use is primarily for:
+
 - Pure PASM2 programs without Spin2
 - Dynamic clock changes at runtime
 - Advanced clock configurations not supported by CON constants
@@ -2253,19 +2299,19 @@ Switching clock sources requires a careful sequence to ensure glitch-free transi
 ```pasm2
         ' Enable xtal (CC=%10), stay on RCFAST (SS=%00)
         hubset  ##%0000_0000_0000_0000_0000_0000_0000_1000
-        waitx   ##20_000_000/100                            ' Wait ~10ms
+        waitx   ##20_000_000/100                            ' At least 5ms
         ' Switch source to crystal (SS=%10=XI)
         hubset  ##%0000_0000_0000_0000_0000_0000_0000_1010
 ```
 
-The P2 has no runtime clock-failure monitor and no automatic fallback. RCFAST is only the power-on/reset default source, not a runtime failsafe. An unsafe clock switch can produce a glitch that hangs the P2 until a reset occurs, so when switching away from the PLL always switch to an internal RC oscillator (%SS = %00 or %01) first, then to the new source.
+The P2 has no runtime clock-failure monitor and no automatic fallback. RCFAST is only the power-on/reset default source, not a runtime failsafe. An unsafe clock switch can produce a glitch that hangs the P2 until a reset occurs, so when switching away from the PLL, first HUBSET the current mode word with only %SS cleared to %00 (RCFAST), keeping %PPPP, %CC, E and the dividers, then give the new setting.
 
 ### 4.1.5 Power Considerations
 
 Clock frequency directly affects power consumption. Lower frequencies reduce power but also reduce performance. For battery-powered applications, consider:
 
-- Use RCSLOW during sleep periods when only basic timekeeping is needed
-- Disable the PLL when not required—it consumes power even when not selected
+- Use RCSLOW during periods that need little processing
+- Disable the PLL when not required
 - Run at the lowest frequency that meets timing requirements
 - Stop unused cogs to eliminate their clock-related power consumption
 
@@ -2312,7 +2358,7 @@ The instruction encoding table in the P2 documentation provides precise cycle co
 | 2 | Always 2 cycles |
 | 2+ | Minimum 2 cycles, may be more |
 | 2 or 4 | 2 if not taken, 4 if taken |
-| 4 (cog) / 13-20 (hub-exec) | Taken branch: Cog mode / hub-execution mode |
+| 4 / 13-20 | Taken branch: cog or LUT target / hub target |
 | 4...11 | Variable range (bounded) |
 
 A simple "2" means the instruction always takes exactly 2 cycles regardless of operands or conditions. This applies to most arithmetic, logical, and data movement instructions.
@@ -2321,7 +2367,7 @@ The "2+" notation indicates a base time of 2 cycles plus additional variable tim
 
 Branch instructions show "2 or 4" to reflect their dual timing behavior. When the branch condition is false, the processor continues to the next instruction in 2 cycles. When the condition is true, the processor loads a new program counter and takes 4 cycles total.
 
-The slash notation—shown here as "4 (cog) / 13-20 (hub-exec)"—separates cog-execution timing (left) from hub-execution timing (right) for instructions whose timing genuinely differs between the two modes. This is **not** a per-instruction fetch penalty. In hub-execution mode the prefetch FIFO streams sequential instructions ahead of execution, so straight-line code runs at the same 2 cycles per instruction as cog mode (see §4.8). The two modes diverge at **taken branches**: hub execution must refill the FIFO from the new address, costing a minimum of 13 clocks (13-20 including the refill's hub-window wait) versus 4 clocks in cog mode. Hub data-access instructions (RDLONG and friends) likewise carry a two-mode entry because the access pipeline is longer in hub-execution mode. CALLA/CALLB and RETA/RETB are other instructions documented with a `cog / hub-exec` pair.
+The slash notation—shown here as "4 / 13-20"—separates two figures for instructions whose timing genuinely differs between cog and hub. This is **not** a per-instruction fetch penalty. In hub-execution mode the prefetch FIFO streams sequential instructions ahead of execution, so straight-line code runs at the same 2 cycles per instruction as cog mode (see §4.8). The figures diverge at **taken branches**, where the target decides: a branch to a hub address must fill the FIFO from that address, costing a minimum of 13 clocks (13-20 including the hub-window wait), versus 4 clocks to a cog or LUT target. Hub data-access instructions (RDLONG and friends) likewise carry a two-mode entry because the access pipeline is longer in hub-execution mode. CALLA/CALLB and RETA/RETB are other instructions documented with a `cog / hub-exec` pair.
 
 Variable range notation like "4...11" indicates that execution time varies within fixed bounds depending on the processor state when the instruction runs. LOCKNEW, for example, is listed as "4...11" clocks: the hub's shared locks are a hub resource, so allocating one is serviced by the hub and the exact cycle count depends on where the cog sits in the hub rotation at that moment. (By contrast REP, despite governing a repeated block, is itself a fixed 2-cycle instruction—it only loads the hardware repeat counter; the variable time is spent in the repeated instructions, not in REP.)
 
@@ -2335,7 +2381,7 @@ Variable range notation like "4...11" indicates that execution time varies withi
 ```
 
 ::: {.figurecaption #fig:egg-beater}
-Figure 4.1: Hub Access Rotation ("Egg Beater")
+Hub Access Rotation ("Egg Beater")
 :::
 
 Hub memory access uses the round-robin "egg beater" arbitration introduced in §1.4.2: each cog gets one hub-access window per eight-cycle rotation, and the pattern runs continuously and never changes. What matters for timing is the consequence—when a cog executes a hub instruction (RDLONG, WRLONG, RDWORD, WRWORD, RDBYTE, or WRBYTE), it waits until its cog's window arrives, so the access cost depends on the program's phase relative to the rotation.
@@ -2348,7 +2394,7 @@ When a cog executes a hub instruction, the actual wait time depends on timing re
 
 **Best case:** The instruction executes just as the cog's hub window arrives, with zero slot-wait. A standalone RDLONG in cog mode then completes in 9 clocks total. The 0-cycle figure is only the slot-wait *component*; the 9-clock floor reflects the hub-access pipeline (FIFO arbitration plus read latency), which a simple "2 base + 1 access" model omits.
 
-**Worst case:** The instruction executes just after the cog's hub window has passed. The instruction must wait for the rotation to complete—seven more cogs take their turns before this cog's window comes around again. This adds 7 cycles of slot-wait, for 16 clocks total (a standalone RDLONG in cog mode). In hub-execution mode the same access ranges 9...26 clocks.
+**Worst case:** The instruction executes just after the cog's hub window has passed. The instruction must wait for the rotation to complete—seven more cogs take their turns before this cog's window comes around again. This adds 7 cycles of slot-wait, for 16 clocks total (a standalone RDLONG in cog mode, with the FIFO idle). In hub-execution mode the same access ranges 9...26 clocks.
 
 **Average case:** On average, an instruction that executes at a random time relative to the hub rotation waits 3.5 cycles of slot-wait for its hub window, landing mid-range in the 9...16 span. This average assumes no deliberate scheduling to align with windows.
 
@@ -2377,7 +2423,7 @@ The P2 includes a hardware FIFO (First In, First Out) buffer that provides the h
 
 **FIFO Architecture:**
 
-Each cog has access to a shared FIFO buffer that can operate in either read mode or write mode (not both simultaneously). The FIFO contains (cogs+11) stages—with all 8 cogs active, this provides 19 stages of buffering. When in read mode, the FIFO loads continuously whenever fewer than (cogs+7) stages are filled, after which up to 5 more longs may stream in, potentially filling all stages. The FIFO refills before it can empty under continuous reading.
+Each cog has its own FIFO, which operates in either read mode or write mode (not both simultaneously) and serves only one of hub execution, the streamer or software at a time. The FIFO contains (cogs+11) stages—with all 8 cogs active, this provides 19 stages of buffering. When in read mode, the FIFO loads continuously whenever fewer than (cogs+7) stages are filled, after which up to 5 more longs may stream in, potentially filling all stages. The FIFO refills before it can empty under continuous reading.
 
 **Setting Up the Read FIFO:**
 
@@ -2403,6 +2449,8 @@ RDFAST and WRFAST each have two modes controlled by bit 31 of the D operand:
 | 1 | No-wait mode—takes only 2 clocks. Code must allow sufficient time before accessing FIFO data: allow at least 15 clocks before the first FIFO read; an earlier read returns zero. |
 
 The no-wait mode is useful when the FIFO must be reconfigured quickly and enough cycles can be guaranteed to pass before the first FIFO access.
+
+[Rev C]{.silicon-note topic="No-wait RDFAST and the next hub instruction"} After a no-wait RDFAST, start no hub instruction for 16 clocks, or use the waiting form. A hub instruction started sooner can return stale data, lose a write or overwrite cog registers, and nothing flags it. `WAITX #12` directly after the RDFAST is sufficient (see [RDFAST](#rdfast)).
 
 **Setting Up the Write FIFO:**
 
@@ -2462,7 +2510,7 @@ The FIFO generates events that programs can monitor for buffer management:
 
 - **EVENT_FBW** (FIFO Block Wrap) signals when the FIFO wraps around in circular buffer mode. Programs use this event to know when to refill the next section of a circular buffer or to synchronize with buffer boundaries.
 
-Programs can wait for this event using WAITSE or poll it using POLLSE after configuring a selectable event source. This enables efficient ping-pong buffering where one cog fills buffers while another consumes them.
+Programs wait for this event with WAITFBW or poll it with POLLFBW; JFBW and JNFBW branch on it. This enables efficient ping-pong buffering where one cog fills buffers while another consumes them.
 
 **Hub Execution Restriction:**
 
@@ -2471,13 +2519,14 @@ The FIFO cannot be used while the cog is executing from hub RAM. During hub exec
 - RDFAST / WRFAST / FBLOCK
 - RFBYTE / RFWORD / RFLONG / RFVAR / RFVARS
 - WFBYTE / WFWORD / WFLONG
+- GETPTR
 - XINIT / XZERO / XCONT (when streamer mode engages the FIFO)
 
 FIFO operations require execution from cog or LUT RAM.
 
 **FIFO and the streamer:**
 
-The streamer subsystem (described in Chapter 5) uses the FIFO for high-bandwidth data transfer to and from I/O pins. When the streamer is active, it shares the FIFO with FIFO access instructions. RDFAST/WRFAST configure the FIFO source or destination in hub memory; the streamer then moves data between the FIFO and pins at the system clock rate, without per-sample cog intervention.
+The streamer subsystem (described in Chapter 5) uses the FIFO for high-bandwidth data transfer to and from I/O pins. While a streamer mode that uses the FIFO is active, the FIFO is not available to the RFxxxx and WFxxxx instructions. RDFAST/WRFAST configure the FIFO source or destination in hub memory; the streamer then moves data between the FIFO and pins at the system clock rate, without per-sample cog intervention.
 
 **Performance Considerations:**
 
@@ -2496,7 +2545,7 @@ Determinism provides several critical benefits for embedded systems programming:
 
 **Predictable performance:** When a routine takes 1,000 cycles during testing, it takes 1,000 cycles in production. Performance measurements made during development remain accurate in the deployed system.
 
-**Reliable timing:** Real-time systems can meet hard timing deadlines because worst-case execution time equals actual execution time. Worst-case execution time equals actual execution time for any path whose hub-access phase is fixed; where a path contains an unaligned hub access, the 0...7 cycle slot-wait bounds the variation, and the worst case is the measured time plus that wait per access (§4.4.2).
+**Reliable timing:** Real-time systems can meet hard timing deadlines because worst-case execution time equals actual execution time for any path whose hub-access phase is fixed; where a path contains an unaligned hub access, the 0...7 cycle slot-wait bounds the variation, and the worst case is the measured time plus that wait per access (§4.4.2).
 
 **Reproducible behavior:** Timing-related bugs are reproducible because timing is consistent. A race condition that appears during development will appear in the same way in production, making debugging practical.
 
@@ -2512,14 +2561,14 @@ While the P2 provides deterministic timing, four sources of variation exist. The
 |--------|-----------|------------|
 | Hub access wait | 0-7 cycles | Loop alignment, careful scheduling |
 | Branches | 2 vs 4 cycles | Conditional execution instead |
-| CORDIC wait | Up to 55 clocks | Interleave other work |
+| CORDIC wait | 2 to 58 clocks | Interleave other work |
 | WAITX | Variable | Intentional delays |
 
-**Hub access wait** varies from 0 to 7 cycles depending on when a hub instruction executes relative to the hub rotation. This variation is deterministic—if a program executes a hub instruction at the same point in the rotation cycle, the wait time is identical. Programs can eliminate this variation by scheduling hub access to occur at aligned points in loops, ensuring the loop body is a multiple of 8 cycles so hub access always occurs at the same phase of the rotation.
+**Hub access wait** varies from 0 to 7 cycles depending on when a hub instruction executes relative to the hub rotation. This variation is deterministic—if a program executes a hub instruction at the same point in the rotation cycle, the wait time is identical. Programs can eliminate this variation by scheduling hub access at the same phase of the rotation on every pass. A loop that repeatedly accesses one long does so when a pass is a multiple of 8 clocks; a loop that steps to the next long on each pass does so when a pass is a multiple of 8 clocks plus 1 (§4.6.1).
 
 **Branch timing** varies because taken branches require 4 cycles while not-taken branches require only 2 cycles. This variation is completely predictable—the same branch decision always takes the same time. Programs can eliminate this variation by using conditional execution instead of branches, trading the variable 2-or-4-cycle branch for a fixed 2-cycle conditional instruction.
 
-**CORDIC wait** varies because different CORDIC operations take different amounts of time to compute. Multiplication, division, square root, and trigonometric functions each have specific completion times. The variation is deterministic—the same operation always takes the same time. Programs hide CORDIC latency by issuing the operation early and performing other work during the computation period.
+**CORDIC wait** depends on how early GETQX or GETQY executes. Every CORDIC operation takes the same 55 clocks from command to result, and GETQX or GETQY waits for whatever part of that time remains. Programs hide CORDIC latency by issuing the operation early and performing other work during the computation period.
 
 **WAITX** provides intentional variable delay. This is the only case where variation is desired rather than avoided—WAITX exists specifically to introduce precise, controlled timing delays for applications like bit-banging protocols or pulse generation.
 
@@ -2530,7 +2579,7 @@ Conditional execution (§3.3) doubles as a timing tool: replacing a branch with 
 The branching approach introduces timing variation:
 
 ```pasm2
-' With branch (2 or 4 cycles):
+' With branch (4 or 6 cycles):
         cmp     a, b            wz
         if_z    jmp     #equal_case
         ' Not-equal path continues here
@@ -2541,7 +2590,7 @@ When `a` equals `b`, this code takes 2 (CMP) + 4 (JMP taken) = 6 cycles. When `a
 The conditional execution approach provides constant timing:
 
 ```pasm2
-' Without branch (2 cycles always):
+' Without branch (6 cycles always):
         cmp     a, b            wz
         if_z    mov     result, #1
         if_nz   mov     result, #0
@@ -2561,10 +2610,10 @@ Conditional execution works for simple cases where both branches are short. For 
 WAITX provides precise, cycle-accurate delays by pausing execution for a specified number of clock cycles:
 
 ```pasm2
-        waitx   ##100  ' Pause 100 clocks (102 total with WAITX's own 2)
+        waitx   #100   ' Pause 100 clocks (102 total with WAITX's own 2)
 ```
 
-The instruction accepts a value D specifying the delay duration. WAITX consumes 2 + D clocks—the D-clock pause plus the instruction's own 2-clock cost—so `waitx ##100` occupies 102 clocks, not 100. For an exact N-clock delay, load N − 2 (for example, `waitx ##98` for 100 clocks). This precision makes WAITX suited to timing-critical operations such as bit-banging communication protocols, generating precise pulse widths, or synchronizing with external events.
+The instruction accepts a value D specifying the delay duration. WAITX consumes 2 + D clocks—the D-clock pause plus the instruction's own 2-clock cost—so `waitx #100` occupies 102 clocks, not 100. For an exact N-clock delay, load N − 2 (for example, `waitx #98` for 100 clocks). A delay above 511 needs `##`, whose AUGD adds 2 more clocks. This precision makes WAITX suited to timing-critical operations such as bit-banging communication protocols, generating precise pulse widths, or synchronizing with external events.
 
 WAITX delays are relative to when the instruction executes. If a program needs to generate a pulse every 1,000 cycles, using WAITX alone accumulates timing drift because the WAITX instruction itself consumes time, and the instructions between WAITX calls add additional cycles. For precise periodic timing without drift, the counter-based wait instructions provide better alternatives.
 
@@ -2600,13 +2649,13 @@ WAITCT1/2/3 block until the deadline is reached. When a cog must keep working in
 
 ### 4.5.3 Pin-Based Synchronization
 
-Several instructions synchronize with pin state changes, enabling precise timing relative to external events:
+Several instructions synchronize with pin states and other events, enabling precise timing relative to external events:
 
-**WAITATN** waits for the ATN (attention) event, which another cog raises with COGATN. This is a cog-to-cog signalling mechanism, not a pin function—it lets one cog block until another cog strobes its attention. Pin-edge and pin-level waits use the selectable events (WAITSE1-4, below) or WAITPAT.
+**WAITATN** waits for the ATN (attention) event, set when any cog, this one included, requests this cog's attention with COGATN. This is a cog-to-cog signalling mechanism, not a pin function—it lets one cog block until another cog strobes its attention. Pin-edge and pin-level waits use the selectable events (WAITSE1-4, below) or WAITPAT.
 
-**WAITSE1, WAITSE2, WAITSE3, WAITSE4** wait for selectable events SE1-SE4. Each is configured via the corresponding SETSE1-SETSE4 instruction to fire on a chosen source—a pin edge or level, a LUT-address access, or a hub-lock event. A selected event can also be polled (POLLSE1-4), branched on (JSE1-4/JNSE1-4), or used as an interrupt source. (streamer-driven activity such as a FIFO block-wrap is observed by routing it through one of these selectable event sources, not by a streamer-specific wait.)
+**WAITSE1, WAITSE2, WAITSE3, WAITSE4** wait for selectable events SE1-SE4. Each is configured via the corresponding SETSE1-SETSE4 instruction to fire on a chosen source—a pin edge or level, a LUT-address access, or a hub-lock event. A selected event can also be polled (POLLSE1-4), branched on (JSE1-4/JNSE1-4), or used as an interrupt source. The FIFO block wrap and the streamer events are not selectable sources; they have their own instructions: WAITFBW, WAITXMT, WAITXFI, WAITXRO and WAITXRL, with matching POLL forms.
 
-**WAITPAT** waits for a pin pattern match. Programs configure a pattern and mask, then WAITPAT suspends execution until the pin states match the specified pattern. This enables synchronization with parallel interfaces or detection of specific pin combinations.
+**WAITPAT** waits for the pin pattern event. SETPAT sets the mask, the pattern and whether a match or a mismatch is wanted; WAITPAT then suspends execution until the event occurs. The event is set when the condition *becomes* true. A condition already true when SETPAT executes does not set it, so a program reads INA or INB for the present state. WAITPAT serves synchronization with parallel interfaces and detection of specific pin combinations.
 
 **POLLATN, POLLCT1, POLLCT2, POLLCT3** provide polling-based alternatives to waiting. Instead of blocking until a condition occurs, these instructions check whether an event has occurred and set flags accordingly. This allows code to perform useful work while watching for events, rather than waiting idly.
 
@@ -2626,7 +2675,7 @@ loop
         djnz    count, #loop            ' 4 cycles (taken)
 ```
 
-This loop body must account for hub access timing variation. If the loop starts aligned with the cog's hub window, RDLONG incurs 0 slot-wait (9 cycles) and the loop takes 9 + 2 + 4 = 15 cycles. If the loop starts just after the hub window, RDLONG incurs 7 cycles of slot-wait (16 cycles) and the loop takes 16 + 2 + 4 = 22 cycles.
+The first RDLONG takes 9...16 clocks depending on the loop's phase relative to the hub rotation, so the first pass takes 9 + 2 + 4 = 15 to 16 + 2 + 4 = 22 clocks. With a long-aligned `ptr`, each later pass takes 17 clocks, for the reason given below.
 
 For truly cycle-exact timing, loops must either eliminate hub access or align hub access with the hub rotation. One approach uses cog RAM for all data, avoiding hub access entirely:
 
@@ -2637,19 +2686,18 @@ loop
         ' Exactly 6 cycles per iteration
 ```
 
-Another approach aligns the loop body to an 8-cycle boundary and ensures hub access occurs at the same phase each iteration:
+A loop that does use hub RAM settles to a fixed period when its work between hub accesses is fixed:
 
 ```pasm2
 loop
-        rdlong  data, ptr               ' 9...16; settles to 14 once aligned
+        rdlong  data, ptr               ' 9...16 first pass, then 9
         add     result, data            ' 2 cycles
         add     ptr, #4                 ' 2 cycles
         djnz    count, #loop            ' 4 cycles (taken)
-        nop                             ' 2 cycles - padding
-        ' Loop body = 24 cycles (3× hub period)
+        ' Every pass after the first = 17 clocks
 ```
 
-Once the loop stabilizes—after its first iteration—RDLONG sees a constant 5 cycles of slot-wait every pass, because the 24-cycle loop body is a whole multiple of the 8-cycle hub period and so re-presents RDLONG to the rotation at the same phase each time. Every iteration after the first then takes exactly 24 cycles. (Determinism here does not actually depend on the padding NOP: a loop containing a single hub access always self-aligns to the next multiple of the hub period after one iteration—the NOP only shifts the constant slot-wait, in this case from 7 cycles down to 5.)
+A RDLONG completes at a point in the rotation set by the long it reads. Here each pass reads the following long, which lies in the next hub RAM slice, and 8 clocks of other instructions separate the reads. That slice is available just as the next RDLONG starts, so every pass after the first takes 9 + 8 = 17 clocks. With 1 to 8 clocks of other instructions the period is 17 clocks, and with 9 to 16 it is 25. These figures apply to cog execution with the FIFO idle and a long-aligned `ptr`.
 
 ### 4.6.2 Hiding Hub Access Latency
 
@@ -2678,15 +2726,15 @@ For maximum efficiency, interleave multiple CORDIC operations with other work:
         qmul    a1, b1                  ' Start first multiply
         ' ... some work ...
         qmul    a2, b2                  ' Start second multiply
-        ' ... more work ...
-        getqx   result1                 ' Get first result
+        ' ... under 50 clocks of work ...
+        getqx   result1                 ' Before the second result arrives
         ' ... more work ...
         getqx   result2                 ' Get second result
 ```
 
-GETQX returns in 2 clocks if the CORDIC result is already available (or the CORDIC is empty); otherwise it automatically stalls the cog until the result is ready—it never returns a partial result (worst case approaching the 55-clock latency). To test readiness without stalling, poll the CORDIC-empty (QMT) event rather than calling GETQX blindly. If GETQX executes later than the result, the result remains available—CORDIC results persist until the next CORDIC operation starts.
+GETQX takes 2 clocks if the result has already arrived, or if no operation is in progress; otherwise it waits for the result, 2 to 58 clocks. No instruction tests whether a result is ready.
 
-Multiple CORDIC operations can be in flight simultaneously, with results retrieved in order. Starting a new CORDIC operation does not invalidate results from previous operations until their results have been read.
+Results are not queued: each of the X and Y results holds the latest to arrive, and one not read before the next arrives is overwritten. In the example, `result1` is therefore read before the second result arrives, 55 clocks after the second QMUL. Deeper overlap is covered in §5.1.4, and protection from interrupts in §5.1.8.
 
 ### 4.6.4 Deterministic I/O
 
@@ -2705,18 +2753,18 @@ A WS2812 LED protocol example demonstrates the precision required:
 send_bit
         testb   data, #31       wc      ' Get high bit (bit 31) into C flag
         drvh    pin                     ' Start pulse (high)
-        if_c    waitx   ##160-K_HI      ' 1-bit: 160-cycle high phase
-        if_nc   waitx   ##80-K_HI       ' 0-bit: 80-cycle high phase
+        if_c    waitx   #160-K_HI       ' 1-bit: 160-cycle high phase
+        if_nc   waitx   #80-K_HI        ' 0-bit: 80-cycle high phase
         drvl    pin                     ' End pulse (low)
-        if_c    waitx   ##90-K_LO       ' 1-bit: 90-cycle low phase
-        if_nc   waitx   ##170-K_LO      ' 0-bit: 170-cycle low phase
+        if_c    waitx   #90-K_LO        ' 1-bit: 90-cycle low phase
+        if_nc   waitx   #170-K_LO       ' 0-bit: 170-cycle low phase
         rol     data, #1                ' Shift to next bit
         djnz    count, #send_bit
 ```
 
 This code generates the pulse widths using WAITX for the delays and conditional execution to avoid branch timing variation. The DRVH and DRVL instructions change pin states, and because every path through the loop issues the same instructions, the phase lengths do not vary from bit to bit.
 
-The `K_HI` and `K_LO` terms are what makes the phases come out at their stated lengths. A WAITX occupies 2 + D clocks, not D (§4.5.1), a conditionally cancelled instruction still costs its 2 clocks, and the DRVH, DRVL, ROL and DJNZ that bracket the waits cost their own. Each phase therefore runs longer than its WAITX value by a fixed amount, and that amount is what the constant subtracts. Count the instructions on each phase's path for the loop as written, and confirm the resulting widths against the device's timing window before relying on them.
+The `K_HI` and `K_LO` terms are what makes the phases come out at their stated lengths. A WAITX occupies 2 + D clocks, not D (§4.5.1), a conditionally cancelled instruction still costs its 2 clocks, and the TESTB, DRVH, DRVL, ROL and DJNZ that bracket the waits cost their own. Each phase therefore runs longer than its WAITX value by a fixed amount, and that amount is what the constant subtracts. Count the instructions on each phase's path for the loop as written, and confirm the resulting widths against the device's timing window before relying on them.
 
 Deterministic timing removes the jitter that caches and interrupts introduce: each phase is the WAITX value plus the fixed cost of the instructions bracketing it, and that cost is identical on every iteration.
 
@@ -2754,7 +2802,7 @@ Subtraction using unsigned arithmetic naturally handles wrap-around. When end_ti
         sub     end_time, start_time      ' Result: $20 (32 cycles)
 ```
 
-Unsigned subtraction returns the correct elapsed count for any interval shorter than 2³² cycles. Beyond that the difference is ambiguous, so longer measurements must count wrap-around events explicitly or read the upper 32 bits with `GETCT WC`.
+Unsigned subtraction returns the correct elapsed count for any interval shorter than 2³² cycles. Beyond that the difference is ambiguous, so longer measurements must count wrap-around events explicitly or read the 64-bit count with `GETCT WC` followed directly by `GETCT` (see [GETCT](#getct), including its condition on idle cog groups).
 
 ### 4.7.3 Profiling Techniques
 
@@ -2799,7 +2847,7 @@ Profiling can reveal unexpected timing variations. If a loop shows inconsistent 
 
 ### 4.8.1 Cog Execution Mode
 
-Cog mode (§1.6.1) executes from the cog's local RAM, so instruction fetch never contends for the hub. Most instructions complete in exactly 2 clock cycles with no arbitration, cache, or bus delays—the fastest and most predictable timing the P2 offers, which is why timing-critical code runs here. The trade-off is size: only 512 longs for code and data combined, so larger programs must use hub execution mode or manage code overlays.
+Cog mode (§1.6.1) executes from the cog's local RAM, so instruction fetch never contends for the hub. Most instructions complete in exactly 2 clock cycles with no arbitration, cache, or bus delays—the fastest and most predictable timing the P2 offers, which is why timing-critical code runs here. The trade-off is size: only 512 longs for code and data combined, so larger programs use LUT execution, hub execution mode or code overlays.
 
 ### 4.8.2 Hub Execution Mode
 
@@ -2807,11 +2855,11 @@ Hub mode (§1.6.2) executes from hub RAM, lifting the 512-long cog limit at the 
 
 Despite that penalty, hub mode remains the right choice in several cases:
 
-**Large programs:** When code exceeds 512 longs, hub mode is the only option short of implementing code overlays.
+**Large programs:** When code exceeds cog RAM, LUT execution ($200-$3FF) adds 512 longs at cog-execution speed. Beyond that, hub mode is the alternative to code overlays.
 
 **Non-critical code:** Initialization routines, background tasks, and other code without tight timing requirements run acceptably in hub mode.
 
-**Mixed execution:** Programs can start in hub mode and copy time-critical sections to cog RAM for execution at full speed. COGINIT can switch a running cog between hub and cog mode dynamically.
+**Mixed execution:** Programs can start in hub mode and copy time-critical sections to cog RAM for execution at full speed. A branch moves a running cog between the two modes; COGINIT instead restarts the cog with a new program.
 
 ### 4.8.3 Timing Comparison
 
@@ -2857,11 +2905,11 @@ The P2 includes specialized hardware subsystems that extend beyond basic instruc
 
 ## 5.1 CORDIC Coprocessor {#cordic-overview}
 
-The CORDIC (Coordinate Rotation Digital Computer) coprocessor provides hardware-accelerated mathematical operations. While the P2's instruction set includes basic arithmetic, the CORDIC handles operations that would otherwise require hundreds of instructions: 32×32-bit multiplication producing 64-bit results, division with quotient and remainder, square root extraction, trigonometric computations, and logarithmic functions. The CORDIC operates as a queue-based coprocessor—code initiates an operation, performs other useful work for 55 clock cycles while the CORDIC computes, then retrieves the results.
+The CORDIC (Coordinate Rotation Digital Computer) coprocessor provides hardware-accelerated mathematical operations. While the P2's instruction set includes basic arithmetic, the CORDIC handles operations that would otherwise require hundreds of instructions: 32×32-bit multiplication producing 64-bit results, division with quotient and remainder, square root extraction, trigonometric computations, and logarithmic functions. The CORDIC operates as a pipelined coprocessor—code initiates an operation, performs other useful work for 55 clock cycles while the CORDIC computes, then retrieves the results.
 
 ### 5.1.1 CORDIC Capabilities
 
-The CORDIC provides eight categories of operations, each accessed through dedicated queue instructions:
+The CORDIC provides eight categories of operations, each accessed through dedicated instructions:
 
 | Operation | Instruction | Output |
 |-----------|-------------|--------|
@@ -2878,7 +2926,7 @@ Each operation produces one or two 32-bit results, retrieved through [GETQX](#ge
 
 ### 5.1.2 CORDIC Operation Flow
 
-CORDIC operations follow a three-step pattern: queue the operation, wait for computation, retrieve results. The critical timing constraint is the 55-clock computation period—if GETQX or GETQY executes before the queued result is ready, the cog stalls until it becomes available (see §5.1.5). An empty/undefined return occurs only when no operation is in progress at all.
+CORDIC operations follow a three-step pattern: issue the operation, wait for computation, retrieve results. The critical timing constraint is the 55-clock computation period—if GETQX or GETQY executes before the result is ready, the cog stalls until it becomes available (see §5.1.5). An empty/undefined return occurs only when no operation is in progress at all.
 
 ```pasm2
         qmul    multiplicand, multiplier    ' Start 32x32 multiply
@@ -2891,133 +2939,124 @@ Efficient code interleaves CORDIC computations with other processing, keeping th
 
 ### 5.1.3 CORDIC Pipelining
 
-The CORDIC is a fully pipelined, shared resource accessed through hub rotation—the same arbitration mechanism used for hub RAM. Each cog receives a CORDIC access slot every 8 clocks. The pipeline is 54 stages deep; results are available 55 clocks after queuing (1 clock to enter the pipeline, 54 clocks to process). With 8-clock access intervals, a single cog can have 6-7 operations in flight simultaneously (54 ÷ 8 ≈ 6.75). This deep pipelining enables sustained high throughput when processing multiple values.
+The CORDIC is a fully pipelined, shared resource accessed through hub rotation—the same arbitration mechanism used for hub RAM. Each cog receives a CORDIC access slot every 8 clocks. The pipeline is 54 stages deep; results are available 55 clocks after the command (1 clock to enter the pipeline, 54 clocks to process). A cog can therefore have several operations in flight: with commands 8 clocks apart, up to 7 in a batch that is filled and then read out, and 8 in a continuous stream. This deep pipelining enables sustained high throughput when processing multiple values.
+
+Results are not queued. Each of the X and Y results holds the latest to arrive, and one not read before the next arrives is overwritten, with no flag.
 
 ### 5.1.4 The Pipeline Phases
 
 Effective CORDIC usage follows a three-phase pattern: fill, steady-state, and drain.
 
-**Fill Phase:** Submit multiple operations before expecting any results. During this phase, operations are queued without retrieving results, filling the pipeline:
+The three listings below form one routine that multiplies each long in a cog-register array by `gain` and totals the low 32 bits of the products. `index` starts at 0, `total` starts at 0, `value_step` holds `(1 << 9) + values`, and `count` holds the array length minus 6, which is at least 1.
+
+**Fill Phase:** Submit multiple operations before expecting any results:
 
 ```pasm2
-        ' Fill phase - queue first 6 operations
-        qmul    a0, b0                      ' Operation 0 enters pipeline
-        qmul    a1, b1                      ' Operation 1 (8 clocks later)
-        qmul    a2, b2                      ' Operation 2
-        qmul    a3, b3                      ' Operation 3
-        qmul    a4, b4                      ' Operation 4
-        qmul    a5, b5                      ' Operation 5
-        ' Pipeline now filling, first result not ready yet
+        ' Fill phase - issue the first 6 operations
+        rep     @.fill_end, #6
+        alts    index, value_step           ' Next S = values[index++]
+        qmul    gain, 0-0
+.fill_end
 ```
 
-**Steady-State Phase:** Once the pipeline fills, retrieve one result and submit one new operation each access slot. This phase achieves maximum throughput—one result per 8 clocks:
+**Steady-State Phase:** Retrieve one result and submit one new operation on each pass. This phase achieves maximum throughput—one result per 8 clocks:
 
 ```pasm2
-        ' Steady state - retrieve previous, submit next
-.loop   getqx   result_lo                   ' Get result from ~55 clocks ago
-        getqy   result_hi
-        qmul    a_next, b_next              ' Submit next operation
-        ' ... process result, prepare next operands ...
-        djnz    count, #.loop
+        ' Steady state - retrieve oldest, submit next
+        rep     @.steady_end, count
+        getqx   result_lo
+        add     total, result_lo
+        alts    index, value_step
+        qmul    gain, 0-0
+.steady_end
 ```
 
-**Drain Phase:** After submitting the final operation, continue retrieving remaining results without submitting new operations:
+**Drain Phase:** After submitting the final operation, retrieve the remaining results without submitting new operations:
 
 ```pasm2
-        ' Drain phase - retrieve final results
-        getqx   result_lo                   ' Get remaining results
-        getqy   result_hi
-        ' ... repeat for each operation still in pipeline ...
+        ' Drain phase - retrieve the last 6 results
+        rep     @.drain_end, #6
+        getqx   result_lo
+        add     total, result_lo
+.drain_end
 ```
+
+A steady-state pass must use no more than 8 instruction clocks, counting the command as 2. A pass of 10 or more clocks takes 16, and results of commands given 8 clocks apart are then lost. REP adds no clocks per pass in cog or LUT execution, whereas DJNZ takes 4 clocks when it jumps. When reading a result and issuing the next command takes more than 8 clocks, work in batches (§5.1.6). With interrupts enabled, the whole routine is shielded (§5.1.8).
 
 ### 5.1.5 Result Retrieval Timing
 
-The GETQX and GETQY instructions retrieve results in submission order. If a result is not yet ready when GETQX or GETQY executes, the cog stalls until the result becomes available. This automatic stalling simplifies programming—precise cycle counting is unnecessary—but can impact performance if results are retrieved too early.
+If a result has not arrived when GETQX or GETQY executes, the cog stalls for 2 to 58 clocks until it does. Results arrive in the order the commands were issued, but each is held only until the next one arrives. With several commands in flight, each command's results are read before the next command's results arrive, so the clocks between the reads are counted.
 
 POLLQMT reads and clears the QMT event flag. QMT is set only *after* a GETQX or GETQY has already executed with no result available and none in progress—it records an erroneous early read rather than forecasting whether a pending result is ready, so it cannot be polled before a read to avoid stalling. To keep the cog from stalling, structure the pipeline explicitly using the fill/steady/drain pattern shown above.
 
-The CORDIC generates event 15 when GETQX or GETQY executes with no results available. This event can trigger an interrupt or be polled, useful for detecting programming errors where retrieval occurs before any operations were queued.
+The CORDIC generates event 15 when GETQX or GETQY executes with no results available. This event can trigger an interrupt or be polled, useful for detecting programming errors where retrieval occurs before any operations were issued.
 
 ### 5.1.6 Practical Pipelining Example
 
-This example processes an array of coordinate pairs, rotating each by a fixed angle. The pipeline keeps multiple rotations in flight:
+This example rotates an array of coordinate pairs by a fixed angle. A rotation takes a pair of operands and returns a pair of results, too much work to read one result and issue the next command within 8 clocks, so the pipeline works in batches of up to seven:
 
 ```pasm2
-' Rotate 16 coordinate pairs by a fixed angle.
+' Rotate 16 coordinate pairs by a fixed angle (cog or LUT execution).
 ' Input:  point_array (16 pairs of X,Y longs), angle
 ' Output: rotated coordinates written back to the same array
 '
 ' THE RULE: no hub access inside either CORDIC loop. Block-read the
-' inputs into cog registers, keep fill and drain register-only, then
+' inputs into cog registers, keep fill and read register-only, then
 ' block-write the results back.
 rotate_points
         setq    #32-1                       ' 16 pairs = 32 longs
         rdlong  pts, ##point_array          ' one burst: hub -> cog
 
-        mov     ii, #0                      ' input cursor (cog)
-        mov     kk, #0                      ' output cursor (cog)
-        mov     count, #16-6
+        mov     src, #0                     ' input cursor (cog)
+        mov     dst, #0                     ' output cursor (cog)
+        mov     left, #16                   ' pairs still to rotate
+.batch
+        mov     n, left
+        fle     n, #7                       ' at most 7 per batch
+        stalli                              ' no interrupts in a batch
 
-        ' Fill - queue the first 6 rotations. Register-only.
-        rep     @.fill_end, #6
-        alts    ii, #pts
-        mov     x, 0-0
-        add     ii, #1
-        alts    ii, #pts
-        mov     y, 0-0
-        add     ii, #1
-        setq    y                           ' Y to the Q register
-        qrotate x, angle
+        ' Fill - one rotation every 8 clocks. Register-only.
+        rep     @.fill_end, n
+        altd    src, ystep                  ' D = this pair's Y
+        setq    0-0                         ' Y to the Q register
+        altd    src, xstep                  ' D = this pair's X, src += 2
+        qrotate 0-0, angle
 .fill_end
-
-        ' Steady - retrieve one pair, queue the next. Register-only.
-        rep     @.steady_end, count
-        altd    kk, #pts
-        getqx   0-0
-        add     kk, #1
-        altd    kk, #pts
-        getqy   0-0
-        add     kk, #1
-        alts    ii, #pts
-        mov     x, 0-0
-        add     ii, #1
-        alts    ii, #pts
-        mov     y, 0-0
-        add     ii, #1
-        setq    y
-        qrotate x, angle
-.steady_end
-
-        ' Drain - retrieve the final 6 results. Register-only.
-        rep     @.drain_end, #6
-        altd    kk, #pts
-        getqx   0-0
-        add     kk, #1
-        altd    kk, #pts
-        getqy   0-0
-        add     kk, #1
-.drain_end
+        ' Read - one result pair every 8 clocks. Register-only.
+        rep     @.read_end, n
+        altd    dst, rstep
+        getqx   0-0                         ' rotated X, dst += 1
+        altd    dst, rstep
+        getqy   0-0                         ' rotated Y, dst += 1
+.read_end
+        allowi
+        sub     left, n         wz
+  if_nz jmp     #.batch
 
         setq    #32-1                       ' one burst: cog -> hub
         wrlong  pts, ##point_array
         ret
+
+ystep   long    pts + 1                     ' base = pts+1, no step
+xstep   long    (2 << 9) + pts              ' base = pts, step 2
+rstep   long    (1 << 9) + pts              ' base = pts, step 1
 ```
 
-Results overwrite the input buffer in place, which is safe because the output cursor `kk` trails the input cursor `ii` by six pairs for the whole run — every long is read before it is rewritten.
+The routine is called from cog or LUT code, and `pts` reserves 32 longs. The `##point_array` hub address assumes a PASM-only program. Results overwrite the input buffer in place, which is safe because each batch reads all its inputs before writing its results.
 
 ::: hardware
-**Keep hub access out of both CORDIC loops.** This is the difference between a pipeline that works and one that silently returns wrong numbers. Measured on P2 silicon at 200 MHz: a `RDLONG` inside the fill loop began losing results at a fill depth of **2**; a register-only fill with a `WRLONG` in the drain began losing them at **3**; register-only fill *and* drain, with hub I/O batched outside, stayed correct through a depth of **7**.
+**Keep hub access out of both CORDIC loops.** This is the difference between a pipeline that works and one that silently returns wrong numbers. Measured on P2 silicon at 200 MHz: a `RDLONG` inside the fill loop began losing results at a fill depth of **2**; a register-only fill with a `WRLONG` in the drain began losing them at **3**; register-only REP loops of at most 8 instruction clocks per pass, with hub I/O batched outside, stayed correct through a depth of **7**.
 
 The failure is silent and it is not a missing result — it is a *wrong* one. The result is a full array of plausible-looking coordinates, some fraction of which are stale. Nothing faults, no flag is set, and `QMT` does not help: it records an erroneous early read after the fact rather than warning of it in advance.
 
-The cause is throughput, not a hardware limit on results in flight. Deep pipelining genuinely works — six or seven operations in flight is real. What breaks is a fill or drain loop that cannot keep up with the CORDIC's cadence, so issue and retrieve back-to-back and do the hub work outside the loops.
+The cause is timing: each result must be read before the next one arrives. A fill or read loop that cannot keep that pace loses results, so both loops stay within 8 instruction clocks per pass and the hub work stays outside them.
 :::
 
-The payoff is that the CORDIC's 55-clock latency is paid once for the whole array rather than once per point: while one rotation is being retrieved, several more are already in flight. The hub traffic costs two burst transfers for all 16 points instead of a read and a write per point.
+The payoff is that the CORDIC's 55-clock latency is paid once per batch rather than once per point: while one rotation is being retrieved, others are already in flight. The hub traffic costs two burst transfers for all 16 points instead of a read and a write per point.
 
 ### 5.1.7 CORDIC Instructions Reference
 
-**Queue Operations:** [QMUL](#qmul), [QDIV](#qdiv), [QFRAC](#qfrac), [QSQRT](#qsqrt), [QROTATE](#qrotate), [QVECTOR](#qvector), [QLOG](#qlog), [QEXP](#qexp)
+**Command Instructions:** [QMUL](#qmul), [QDIV](#qdiv), [QFRAC](#qfrac), [QSQRT](#qsqrt), [QROTATE](#qrotate), [QVECTOR](#qvector), [QLOG](#qlog), [QEXP](#qexp)
 
 **Result Retrieval:** [GETQX](#getqx), [GETQY](#getqy)
 
@@ -3027,7 +3066,7 @@ Full instruction details, including operand formats and result interpretations, 
 
 **Note:** This section applies to PASM2 code with interrupts enabled.
 
-The 55-clock delay between queuing a CORDIC operation and retrieving its result creates a timing window. In PASM2 applications using interrupts, an interrupt that fires during this window could delay result retrieval or queue additional operations that interfere with the expected sequence.
+With interrupts enabled, an interrupt routine can take enough clocks that an overlapped result is overwritten before it is read, or can issue CORDIC commands whose results replace a pending one.
 
 The P2 provides a simple protection mechanism using REP with a single iteration:
 
@@ -3035,7 +3074,7 @@ The P2 provides a simple protection mechanism using REP with a single iteration:
 ' Protect CORDIC operation from interrupts
         rep     @.protect, #1         ' Block is shielded from interrupts
         qmul    multiplicand, multiplier
-        ' ... other CORDIC work (up to 55 clocks) ...
+        ' ... other work (up to 55 clocks) ...
         getqx   result_lo
         getqy   result_hi
 .protect
@@ -3043,32 +3082,31 @@ The P2 provides a simple protection mechanism using REP with a single iteration:
 
 This idiom works because a REP block is automatically shielded from interrupts, including non-stallable debug interrupts—even with just one iteration. The entire sequence from QMUL through GETQY executes without interruption. A pending interrupt is allowed to branch once REP is no longer active and the other branch conditions are met.
 
-**When to use interrupt protection:**
+**When protection is necessary** (interrupts enabled):
 
-- **DSP inner loops:** Where CORDIC operations must maintain precise timing relationships
-- **Fixed-point arithmetic chains:** Where one CORDIC result feeds immediately into another calculation
-- **Real-time control:** Where interrupt latency could cause result retrieval timing errors
+- **Overlapped commands:** Several commands in flight, including batches and fill-steady-drain sequences
+- **CORDIC use in an interrupt routine:** Any operation in that cog, because one result pair serves both the routine and the interrupted code
 
 **When protection is unnecessary:**
 
-- **PASM2 without interrupts:** When no interrupts are enabled (SETINT not used)
-- **Background calculations:** Where the 55-clock window has explicit NOP padding or other work
-- **Pipelined processing:** Where the fill-steady-drain pattern naturally handles timing
+- **No interrupts enabled:** SETINTx not used
+- **Single operations:** One command whose results are read before the next, in a cog whose interrupt routines do not use the CORDIC
 
 For longer critical sequences, use a large REP block count with one iteration:
 
 ```pasm2
-' Extended interrupt-free zone
-        rep     #99, #1               ' 99 instructions, 1 iteration
-        qsqrt   value, #0             ' CORDIC operations
+' Extended interrupt-shielded block
+        rep     #99, #1               ' Up to 99 instructions, 1 iteration
+        qsqrt   value, #0             ' Each result is read before the
+        getqx   root                  '  next command
         qlog    value
+        getqx   log_value
         qexp    value
-        ' ... up to 99 total instructions ...
-        getqx   result
-_ret_   mov     output, result        ' REP exits at _ret_
+        getqx   exp_value
+_ret_   mov     output, root          ' REP ends at _ret_
 ```
 
-The large instruction count (99) creates an interrupt-free zone that terminates at the first `ret`, `_ret_`, or branch instruction encountered.
+The count of 99 exceeds the instructions present, and the block, with its interrupt shield, ends at the first `ret`, `_ret_`, or branch instruction. A REP inside a REP block replaces the outer block, so a sequence built from REP loops is shielded with STALLI and ALLOWI instead, as in §5.1.6.
 
 
 ## 5.2 Smart Pins
@@ -3096,10 +3134,10 @@ Smart pins support 32 distinct modes organized into functional categories. Each 
 
 | Category | Example Modes | Typical Applications |
 |----------|---------------|----------------------|
-| Digital I/O | Repository mode, registered input, long pulse accumulator | Debounced buttons, event counting, pulse measurement |
-| Serial | UART transmit/receive, synchronous serial, SPI | Communication with peripherals and other systems |
-| PWM | PWM/duty mode, triangle/sawtooth mode, incremental mode | Motor control, LED dimming, audio generation |
-| Analog | DAC output, ADC sampling, comparator | Sensor interfacing, analog signal generation |
+| Digital I/O | Long repository, pulse/cycle output, A-input edge counting | Holding values, pulse bursts, event counting |
+| Serial | Asynchronous and synchronous serial transmit/receive, USB | Communication with peripherals and other systems |
+| PWM | PWM triangle, PWM sawtooth, PWM SMPS | Motor control, LED dimming, audio generation |
+| Analog | DAC noise and dither, ADC sample/filter, ADC scope | Sensor interfacing, analog signal generation |
 | Timing | Period measurement, pulse width measurement, timeout | Frequency measurement, event timing, watchdog |
 | Quadrature | Quadrature encoder input | Rotary encoder reading, motor position feedback |
 
@@ -3119,6 +3157,8 @@ Configuration establishes the smart pin's operating mode and parameters:
 
 The three-register configuration pattern (mode, X, Y) provides each mode with sufficient parameters. For example, UART mode uses X for bit timing and Y for transmit data; PWM mode uses X for period and Y for duty cycle.
 
+A smart pin is configured while its DIR bit is low, which holds it in reset: DIRL, then WRPIN, WXPIN and WYPIN, then DIRH. A WRPIN while DIR is high gives unpredictable behavior. Some modes take WXPIN or WYPIN only after DIRH.
+
 **Communication Instructions:**
 
 Communication instructions transfer data between the cog and smart pin:
@@ -3133,7 +3173,7 @@ The read-and-acknowledge pattern prevents missing data. A smart pin sets its rea
 
 Direction and output control manage the physical pin state. The P2 provides four instruction families (DIR, OUT, FLT, DRV), each with eight suffix variants (L, H, C, NC, Z, NZ, NOT, RND):
 
-- **DIR** family - Set pin direction (input vs. output)
+- **DIR** family - Set pin direction (input vs. output); on a smart pin, DIR low holds it in reset and DIR high enables it
 - **OUT** family - Set output value (when pin is output)
 - **FLT** family - Float pin to high-impedance (tri-state)
 - **DRV** family - Drive pin (opposite of float)
@@ -3168,13 +3208,13 @@ Streamer operation involves configuration, initiation, and control. The instruct
 
 **Configuration and Control:**
 
-- **SETXFRQ** - Set streamer frequency (controls output sample rate)
+- **SETXFRQ** - Set streamer frequency as a fraction of the system clock (controls output sample rate; see [SETXFRQ](#setxfrq))
 - **XINIT** - Initialize streamer transfer (configures mode and starts first transfer)
 - **XCONT** - Buffer a new streamer command to issue on the current command's final NCO rollover, continuing the phase accumulator
 - **XZERO** - Buffer a new streamer command to issue on the current command's final NCO rollover, zeroing the phase accumulator
 - **XSTOP** - Stop streamer (halts transfer operation)
 
-The typical pattern initializes the streamer with XINIT for the first buffer, then uses XCONT to chain subsequent buffers. SETXFRQ establishes the output timing, critical for audio sample rates or display refresh timing. XZERO resets the NCO phase at a command boundary, which keeps line-to-line timing identical when the NCO fraction is inexact — at 1/3 of the system clock the fraction `%5555_5555` is not exact, and clearing the phase each line prevents the one-clock glitch that would otherwise appear as the error accumulates. XCONT is used for segments within a line.
+The typical pattern initializes the streamer with XINIT for the first buffer, then uses XCONT to chain subsequent buffers. SETXFRQ establishes the output timing, critical for audio sample rates or display refresh timing. XZERO resets the NCO phase at a command boundary, which keeps line-to-line timing identical when the NCO fraction is inexact — at 1/3 of the system clock the SETXFRQ value `$2AAA_AAAB` is not exact, and clearing the phase each line prevents the one-clock glitch that would otherwise appear as the error accumulates. XCONT is used for segments within a line.
 
 ### 5.3.3 Streamer Modes
 
@@ -3211,7 +3251,7 @@ The naming pattern `X_[source][size]_[pins]P_[dacs]DAC[bits]` describes the comp
 
 ## 5.4 Events and Interrupts
 
-The P2 supports event-driven programming through a comprehensive event system. Events notify code when specific conditions occur: the System Counter passes target values, I/O pins match patterns, the streamer completes transfers, the CORDIC finishes computations, or other cogs request attention. The P2 provides two response mechanisms: polling (checking event flags in code) and interrupts (automatic vectoring to handler code). The architecture favors polling—with 8 cogs available, dedicating one cog to event monitoring often provides better response than interrupt overhead. Interrupts remain available when needed, offering three priority levels for nested interrupt handling.
+The P2 supports event-driven programming through a comprehensive event system. Events notify code when specific conditions occur: the System Counter passes target values, I/O pins match patterns, the streamer completes transfers, a CORDIC result is read when none is pending, or other cogs request attention. The P2 provides two response mechanisms: polling (checking event flags in code) and interrupts (automatic vectoring to handler code). The architecture favors polling—with 8 cogs available, dedicating one cog to event monitoring often provides better response than interrupt overhead. Interrupts remain available when needed, offering three priority levels for nested interrupt handling.
 
 ### 5.4.1 Event Sources
 
@@ -3224,14 +3264,16 @@ A cog monitors sixteen background events, numbered 0 through 15. The numbers mat
 | 4-7 — SE1, SE2, SE3, SE4 | Selectable events | INA/INB pin bits, hub locks, LUT reads and writes |
 | 8 — PAT | Pattern match on pins | Multi-pin state detection, port monitoring |
 | 9 — FBW | FIFO block wrap | Set up next FIFO block at circular-buffer boundary (via FBLOCK) |
-| 10 — XMT | Streamer ready for new command | Command-buffer-empty (streamer-empty) notification |
-| 11 — XFI | Streamer finished (no pending command) | Wait for streamer completion / streamer idle |
+| 10 — XMT | Streamer took an XCONT or XZERO | Queue the next streamer command |
+| 11 — XFI | Streamer finished (out of commands) | Wait for streamer completion |
 | 12 — XRO | Streamer NCO rollover | Waveform/DDS timing (phase-accumulator overflow) |
 | 13 — XRL | Streamer read LUT $1FF | LUT-wrap timing event |
-| 14 — ATN | Attention from another cog | Inter-cog communication |
+| 14 — ATN | Attention requested with COGATN | Inter-cog communication |
 | 15 — QMT | CORDIC read with no result available (pipeline-empty) | Detecting a premature/erroneous GETQX/GETQY read |
 
-Only events 4-7 are programmable—those are the selectable events, configured by SETSE1-SETSE4. Events 0-3 and 8-15 are fixed sensors wired to specific hardware conditions.
+Only events 4-7 are programmable—those are the selectable events, configured by SETSE1-SETSE4. Events 0-3 and 8-15 have fixed meanings; the CT events 1-3 are set up with ADDCT1-ADDCT3 and the pattern event with SETPAT.
+
+The XMT event is set when the streamer takes an XCONT or XZERO command. A lone XINIT, an idle streamer or an empty command buffer is not a dependable source: issue an XCONT or XZERO before relying on it. A perpetual ($FFFF) command with nothing buffered does not run out, so a program does not wait for XFI after XSTOP or after any other XINIT with a count of 0.
 
 **Pitfall:** Event 0 and interrupt-source code 0 are not the same thing. As an *event*, 0 means "an interrupt occurred" and is pollable with POLLINT. As a *SETINTx source code*, 0 means `<off>`—the default on cog start for all three levels. Codes 1-15 map to events 1-15 exactly; only code 0 diverges.
 
@@ -3257,7 +3299,7 @@ Interrupt setup selects the event source and sets the handler address. Interrupt
 - **STALLI** - Stall interrupt branches indefinitely until ALLOWI executes
 - **ALLOWI** - Allow any stalled and future interrupt branches to occur (default on cog start)
 
-Each interrupt level (1, 2, 3) has independent configuration. Level 1 (INT1) has the highest priority and can interrupt levels 2 and 3; level 2 can interrupt level 3; level 3 (INT3), the lowest priority, can only interrupt normal (non-interrupt) execution. This provides priority-based interrupt handling when multiple urgent events require service.
+Each interrupt level (1, 2, 3) has independent configuration. Level 1 (INT1) has the highest priority and can interrupt levels 2 and 3; level 2 can interrupt level 3; level 3 (INT3), the lowest priority, can only interrupt normal (non-interrupt) execution. This provides priority-based interrupt handling when multiple urgent events require service. While an interrupt is waiting to branch and while its handler runs, further events at the same level are ignored, not held.
 
 ### 5.4.3 Event Waiting
 
@@ -3266,8 +3308,10 @@ Wait instructions block execution until the specified event occurs. The cog halt
 - **WAITSE1, WAITSE2, WAITSE3, WAITSE4** - Wait for selectable event
 - **WAITINT** - Wait for any interrupt to occur
 - **WAITCT1, WAITCT2, WAITCT3** - Wait for counter event
-- **WAITATN** - Wait for attention from another cog
-- **WAITPAT** - Wait for pin pattern match
+- **WAITATN** - Wait for attention (COGATN)
+- **WAITPAT** - Wait for the pin pattern condition to become true (§4.5.3)
+- **WAITFBW** - Wait for FIFO block wrap
+- **WAITXMT, WAITXFI, WAITXRO, WAITXRL** - Wait for streamer event
 
 Wait instructions provide deterministic event response—the next instruction executes immediately after the event occurs. This pattern works well for cogs dedicated to event handling, where blocking behavior is acceptable.
 
@@ -3280,11 +3324,14 @@ Poll instructions test event flags without blocking. If the event has occurred, 
 - **POLLCT1, POLLCT2, POLLCT3** - Poll counter event status
 - **POLLATN** - Poll attention status
 - **POLLPAT** - Poll pattern match status
+- **POLLFBW** - Poll FIFO block wrap status
+- **POLLXMT, POLLXFI, POLLXRO, POLLXRL** - Poll streamer event status
+- **POLLQMT** - Poll CORDIC read-with-no-result status
 
 Polling enables responsive event handling within loops. Code can check multiple events in sequence, responding to whichever occurred, without blocking on any single event:
 
 ```pasm2
-                pollse1         wc          ' Test event 1, C if occurred
+                pollse1         wc          ' Test event SE1, C if occurred
         if_c    jmp     #handler                ' Branch to handler only if
                                                 '  event fired
 ```
@@ -3319,13 +3366,13 @@ Four instructions manage the complete lock lifecycle: allocation, acquisition, r
 | LOCKTRY | Try to acquire a lock | C=0 if already held/failed, C=1 if now acquired |
 | LOCKREL | Release a held lock | Lock becomes available for other cogs |
 
-The allocation model prevents lock ID conflicts. LOCKNEW returns a lock ID from the pool of available locks; LOCKRET returns the lock for reuse. This ensures lock IDs remain valid—if cog A uses lock 5, no other cog receives lock 5 from LOCKNEW until cog A returns it via LOCKRET.
+The allocation model prevents lock ID conflicts. LOCKNEW returns a lock ID from the pool of available locks; LOCKRET returns the lock for reuse. This ensures lock IDs remain valid—if cog A allocates lock 5, no cog receives lock 5 from LOCKNEW until LOCKRET returns it.
 
-A lock's *held* state and its *allocation* are separate, and different things clear them. The held state ends when the owner executes LOCKREL, or when the owner cog goes inactive for any reason, including COGSTOP and COGINIT. The allocation ends only at LOCKRET. A cog that allocates a lock and then stops without LOCKRET therefore leaves the lock free to take but permanently unallocatable: the number is leaked. Sixteen such leaks and LOCKNEW has nothing left to hand out. Every LOCKNEW needs a matching LOCKRET on every path out of the cog, error and shutdown paths included.
+A lock's *held* state and its *allocation* are separate, and different things clear them. The held state ends when the owner executes LOCKREL, when the owner cog is stopped or restarted (COGSTOP, COGINIT), or when any cog executes LOCKRET for the lock. The allocation ends only at LOCKRET, which any cog can execute. A cog that allocates a lock and then stops without LOCKRET therefore leaves the lock free to take but still allocated: the number stays unavailable to LOCKNEW until some cog returns it. Sixteen such leaks and LOCKNEW has nothing left to hand out. Every LOCKNEW needs a matching LOCKRET on every path out of the cog, error and shutdown paths included.
 
 ### 5.5.2 Lock Usage Pattern
 
-Typical lock usage follows a four-phase pattern: allocate, acquire-use-release loop, deallocate:
+Typical lock usage follows a three-phase pattern: allocate, acquire-use-release loop, deallocate:
 
 ```pasm2
                 locknew lock_id         wc      ' Allocate lock from pool
@@ -3341,9 +3388,9 @@ critical_section
                 lockrel lock_id                 ' Release for other cogs
 
                 ' ... additional work ...
-                jmp     #critical_section       ' Repeat access cycle
+                djnz    passes, #critical_section  ' Repeat access cycle
 
-done            lockret lock_id                 ' Return lock to pool
+                lockret lock_id                 ' Return lock to pool
 ```
 
 The LOCKTRY/LOCKREL pair forms the critical section boundary. Between LOCKTRY success and LOCKREL, this cog has exclusive access—all other cogs executing LOCKTRY on the same lock will fail (C=0) until LOCKREL executes. The retry loop (`if_nc jmp #critical_section`) implements busy-waiting, appropriate when lock hold times are short.
@@ -3435,6 +3482,7 @@ Smaller modes conserve LUT space. A compressed mode allows mixing individual and
 - **Location:** Cog RAM ($000-$1FF) or LUT RAM ($200-$3FF)
 - **Exit:** Must end with RET or _RET_
 - **Registers:** PA contains bytecode value; PB contains FIFO pointer
+- **FIFO:** The bytecodes arrive through the FIFO, which hub execution and any other FIFO use take over. A handler that does either, or that changes the stream, restarts it with `RDFAST #0` at the next bytecode address.
 
 **See:** SETQ, SETQ2 for configuration; EXECF, SKIPF for dispatch mechanism; RFBYTE, RDFAST for FIFO operations; GETBRK for debugging state
 
@@ -3449,7 +3497,7 @@ At reset, the P2 initializes to a known state before any user code executes:
 
 | Resource | Initial State |
 |----------|---------------|
-| Clock source | RCFAST (~20 MHz+ (nominally ~24 MHz) internal RC oscillator) |
+| Clock source | RCFAST (internal RC oscillator, 20 to 30 MHz, nominally ~24 MHz) |
 | All cogs | Stopped (except cog 0) |
 | Hub RAM | Undefined contents |
 | I/O pins | High-impedance (floating) |
@@ -3458,22 +3506,25 @@ At reset, the P2 initializes to a known state before any user code executes:
 
 The internal RC oscillator (RCFAST) provides the initial clock. This oscillator is guaranteed to run at least 20 MHz under all conditions, ensuring reliable serial communication during boot. The exact frequency varies with temperature and manufacturing, typically ~24 MHz. Programs requiring precise timing must configure an external crystal or the PLL after boot.
 
-The boot ROM seeds the Xoroshiro128** pseudo-random number generator with true random data. The ROM reads thermal noise from pin 63 (configured in ADC calibration mode) fifty times, using each 31-bit sample to seed the PRNG through HUBSET. This establishes high-quality randomness available immediately when user code starts—there is no need to seed the PRNG again, though programs may do so if desired.
+The boot ROM seeds the Xoroshiro128** pseudo-random number generator. The ROM reads thermal noise from pin 63 (configured in ADC calibration mode) fifty times, using each 31-bit sample to seed the PRNG through HUBSET. The generator is therefore seeded before user code starts, and a program need not seed it again.
 
 ### 5.7.2 Boot Source Selection
 
-The P2 determines its boot source by sensing external pull-up resistors on pins P59-P61. This hardware detection occurs automatically and requires no software configuration.
+The P2 determines its boot source from external resistors on pins P59-P61. The resistors alone set the choice; no program configuration is involved.
 
 | P61 | P60 | P59 | Boot Behavior |
 |-----|-----|-----|---------------|
-| none | none | none | Serial only (60s window) |
-| pull-up | any | none | Serial 100 ms window, then SPI flash; serial 60s on flash failure |
-| pull-up | any | pull-down | SPI flash only (fast boot), no serial; shutdown on failure |
-| none | pull-up | none | SD card, then serial (60s) on failure |
-| none | pull-up | pull-down | SD card only, shutdown on failure |
+| none | none | none | Serial only (60s window), then shutdown |
+| none | none | pull-down | Shutdown at once: no serial, no boot memory |
+| pull-up | any | none | Serial 100 ms window or SPI flash; if flash fails, SD card (P60 pull-up) or serial 60s |
+| pull-up | any | pull-down | SPI flash (fast boot), no serial; if flash fails, SD card (P60 pull-up) or shutdown |
+| none | pull-up | none | SD card; serial 60s on failure |
+| none | pull-up | pull-down | SD card; shutdown on failure |
 | any | any | pull-up | Serial only (60s window); no flash or SD boot |
 
-The pull-up detection uses internal sensing—no software reads these pins. The boot ROM checks pin states immediately after reset and branches to the appropriate loader. Development boards typically include jumpers or switches to select boot mode; production designs hard-wire the appropriate resistor configuration.
+In the P61 and P60 columns only a pull-up matters; "none" includes a pull-down. After a flash failure, a failed SD card boot is followed by the same outcome as no card.
+
+The boot ROM tests the resistors in software. At every reset it drives P59 low for more than 1 µs, floats it, and samples it more than 5 µs later; without a pull-up there, it tests P61 the same way, and P60 when P61 has no pull-up or the flash holds no program. A device wired to P59 therefore sees a low pulse at every reset, and a pull-up on P61 also causes the ROM to probe the flash on P58-P61. Development boards typically include jumpers or switches to select boot mode; production designs hard-wire the appropriate resistor configuration.
 
 ### 5.7.3 Boot Pin Assignments
 
@@ -3516,7 +3567,11 @@ The pins are available for user code to configure and use—but practical usage 
 
 After reset, cog 0 loads and executes the boot ROM program (ROM_Booter.spin2). The boot sequence proceeds as follows:
 
-**Step 1: Check for SPI Flash**
+**Step 1: Check P59**
+
+A pull-up on P59 selects the serial loader (Step 4); flash and SD card are skipped.
+
+**Step 2: Check for SPI Flash**
 
 If an external pull-up is detected on P61, the booter attempts SPI flash boot:
 
@@ -3527,24 +3582,28 @@ If an external pull-up is detected on P61, the booter attempts SPI flash boot:
    - If P59 is pulled down: execute immediately (`JMP #$000`)
    - Otherwise: wait for serial commands (100ms timeout), then execute
 
-**Step 2: Serial Loader Window**
+**Step 3: SD Card**
 
-If SPI boot is not configured or fails checksum validation, the booter enters serial loader mode:
+If no program loads from flash and P60 is pulled up, the booter attempts SD card boot.
+
+**Step 4: Serial Loader Window**
+
+If nothing has loaded and P59 is not pulled down, or P59 is pulled up, the booter enters serial loader mode; with P59 pulled down it shuts down instead:
 
 1. Wait for serial commands on P63 (RX pin)
 2. Auto-detect baud rate from incoming data (9600 to 2,000,000 baud)
 3. Accept commands for up to 60 seconds
-4. If a valid program loads: execute via `COGINIT #0,#0`
-5. If timeout expires with no valid program: switch to RCSLOW (~20 kHz) and halt cog 0
+4. If a program loads: execute via `COGINIT #0,#0`
+5. If timeout expires with no program: switch to RCSLOW (~20 kHz) and halt cog 0
 
-**Step 3: Program Execution**
+**Step 5: Program Execution**
 
-Once valid code is loaded, the booter launches it:
+Once code is loaded, the booter launches it:
 
 - For SPI/SD boot: `JMP #$000` executes code now in cog 0's registers
 - For serial boot: `COGINIT #0,#0` relaunches cog 0 from hub address $00000
 
-In both cases, user code begins executing with the clock still in RCFAST mode. The program must configure the desired clock source if different timing is required.
+User code begins executing with the clock still in RCFAST mode, except code the serial loader starts after a `Prop_Clk` command, which starts at the clock that command set. The program must configure the desired clock source if different timing is required.
 
 ### 5.7.5 Serial Loading Protocol
 
@@ -3567,26 +3626,26 @@ Each command includes mask fields for selecting specific chips when multiple P2s
 
 **Data Validation:**
 
-Loaded programs must include a validation header. The loader computes a 32-bit sum of all loaded longs; if the sum equals "Prop" ($706F7250), the data is considered valid and execution proceeds. Compilers and loaders automatically generate this checksum.
+A `Prop_Hex` or `Prop_Txt` command ends with `~`, which runs the loaded data without verification, or with `?`, which first verifies a checksum: the loader replies `.` and runs the code, or replies `!` and waits for another command. The checksum is optional for a `~` load. It is one long, equal to "Prop" ($706F7250) minus the sum of all the data longs, placed anywhere in the data on a long boundary.
 
 ### 5.7.6 Clock Configuration After Boot
 
-User code starts executing with the RCFAST clock source—an internal RC oscillator running at 20 MHz or more (nominally ~24 MHz). For applications requiring precise timing, configure an external crystal or the PLL early in the program:
+Except after a `Prop_Clk` command (§5.7.4), user code starts executing with the RCFAST clock source—an internal RC oscillator running at 20 MHz or more (nominally ~24 MHz). For applications requiring precise timing, configure an external crystal or the PLL early in the program. The following sequence assumes the chip is running on RCFAST:
 
 ```pasm2
 ' Configure 20 MHz crystal + PLL for 160 MHz operation
 ' Config word %1_DDDDDD_MMMMMMMMMM_PPPP_CC_SS:
-'   enable=1, DDDDDD=div-1 (÷1), MMMMMMMMMM=mult-1 (×8),
+'   enable=1, DDDDDD=div-1 (/1), MMMMMMMMMM=mult-1 (×8),
 '   PPPP=%1111 (VCO/1), CC=%10 (15pF caps), SS=source (%00=RCFAST / %11=PLL)
                 ' Enable crystal + PLL, stay in RCFAST while they stabilize
                 hubset  ##%1_000000_0000000111_1111_10_00
-                ' Wait ~10ms for crystal + PLL to stabilize
-                waitx   ##20_000_000/100
+                ' Wait at least 10ms for crystal + PLL to stabilize
+                waitx   ##30_000_000/100
                 ' Switch clock source to PLL output (now 160 MHz)
                 hubset  ##%1_000000_0000000111_1111_10_11
 ```
 
-The ASMCLK directive provides a convenient shorthand when using standard crystal configurations. It generates the appropriate HUBSET sequence based on the _clkfreq and _clkmode constants defined in the program.
+The ASMCLK pseudo-instruction provides a convenient shorthand when using standard crystal configurations. It generates the appropriate HUBSET sequence based on the clock setup symbols the program defines (`_clkfreq`, `_xtlfreq`, `_xinfreq`, `_rcslow`, `_rcfast`).
 
 **Why Clock Setup Is Required:**
 
@@ -3606,7 +3665,7 @@ This performs a full hardware reset—all cogs stop, all I/O returns to high-imp
 
 ## 5.8 DEBUG Output
 
-DEBUG is a compile-time directive that generates serial output code. When enabled, DEBUG statements transmit formatted data over the serial connection to the development host, where the debug window displays values, text, and graphical visualizations.
+DEBUG is a compile-time directive that generates serial output code. When enabled, DEBUG statements transmit formatted data over the serial connection to the development host, where the debug window displays values, text, and graphical visualizations. A DEBUG build needs a clock of at least 10 MHz from a crystal or external input; it cannot run from RCFAST or RCSLOW.
 
 ### 5.8.1 Basic Usage
 
@@ -3627,7 +3686,7 @@ DEBUG provides formatters for numeric display. Each has unsigned (U prefix) and 
 | Base | Formatters | Output Example |
 |------|------------|----------------|
 | Decimal | UDEC, SDEC | `counter = 42` |
-| Hexadecimal | UHEX, SHEX | `addr = $0400` |
+| Hexadecimal | UHEX, SHEX | `addr = $400` |
 | Binary | UBIN, SBIN | `flags = %10110` |
 
 Underscore suffix (UDEC_, UHEX_, etc.) outputs only the value, omitting the variable name.
@@ -3637,6 +3696,7 @@ Size suffixes (_BYTE, _WORD, _LONG) control display width. Array variants (_BYTE
 ### 5.8.3 Visual Debug Displays
 
 DEBUG supports graphical display windows including:
+
 - **SCOPE** — Oscilloscope waveform display
 - **PLOT** — Data plotting and charts
 - **LOGIC** — Logic analyzer view
@@ -3655,7 +3715,7 @@ When multiple cogs execute DEBUG statements, the system automatically prefixes e
 
 For production builds, disable DEBUG via compiler option. Statements compile to nothing—zero runtime impact.
 
-**See:** DEBUG instruction in Part II for complete syntax; P2 Debug Window Manual for visual display configuration, advanced formatters, and professional debugging techniques.
+**See:** P2 Debug Window Manual for visual display configuration, advanced formatters, and professional debugging techniques.
 
 
 ### 5.8.6 Debug Configuration
@@ -3666,7 +3726,7 @@ The debug system operates at three distinct levels, each controlled by CON const
 - **Output Infrastructure (Runtime):** DEBUG_COGS, DEBUG_BAUD, and related constants configure the debug serial system
 - **Breakpoint Configuration:** DEBUG_MAIN and DEBUG_COGINIT configure automatic breaks for single-step debugging
 
-**Selective Debug with debug[N]():**
+**Selective Debug with `debug[N]()`:**
 
 The `debug[N]()` form categorizes debug statements into channels (0-31) that compile selectively based on DEBUG_MASK:
 
@@ -3707,7 +3767,7 @@ For a debug statement to produce output, both conditions must be met: the statem
 \item Events provide non-interrupt notification; interrupts are available when needed
 \item 16 hardware locks enable safe inter-cog synchronization
 \item XBYTE provides 6-cycle bytecode dispatch for interpreters and VMs
-\item The P2 boots from RCFAST (\textasciitilde20 MHz) and detects boot source via pin pull-ups
+\item The P2 boots from RCFAST (nominally \textasciitilde24 MHz, at least 20 MHz) and detects boot source via pin pull-ups
 \item User code must configure the desired clock source after boot
 \item DEBUG provides serial output with formatters; can be disabled for production
 \item The 8-cog architecture often removes the need for interrupts (see Chapter 4: each cog runs deterministically; dedicate a cog to a task instead of interrupting one)
@@ -3794,7 +3854,7 @@ When `#` is used:
 
 ### 6.2.2 Immediate Range and Signedness
 
-For data instructions the 9-bit immediate field is always zero-extended and treated as unsigned (0-511). Sign-extension of the 9-bit immediate applies only to relative-branch instructions, where the immediate is a signed offset in the range -256..+255:
+For data instructions the 9-bit immediate field is always zero-extended and treated as unsigned (0-511). Sign-extension of the 9-bit immediate applies only to branches that carry a 9-bit offset, such as DJNZ, TJZ and CALLPA, where the range is -256..+255 instructions:
 
 ```pasm2
         mov     x, #$1FF                ' x = 511 (9-bit, zero-extended)
@@ -3802,11 +3862,14 @@ For data instructions the 9-bit immediate field is always zero-extended and trea
         sub     x, #10                  ' Subtract 10
 ```
 
-For relative branches, the same 9-bit immediate is interpreted as a signed offset:
+For these branches, the 9-bit immediate is a signed offset counted from the following instruction:
 
 ```pasm2
-        jmp     #$-1                    ' Relative branch back 1 (signed)
+loop    add     counter, #1
+        djnz    count, #loop            ' Encoded offset is -2
 ```
+
+JMP and CALL carry a 20-bit immediate address instead and are not limited to this range.
 
 Values outside the 0-511 range require augmentation (see Section 6.3).
 
@@ -3951,6 +4014,7 @@ Post-modify modes use the current pointer value for the memory access, then upda
 ```
 
 **Execution sequence for `RDLONG x, PTRA++`:**
+
 1. Read long from hub address in PTRA
 2. Store value in register x
 3. Add 4 (SCALE for long) to PTRA
@@ -3984,6 +4048,7 @@ Pre-modify modes update the pointer first, then use the new value for memory acc
 ```
 
 **Execution sequence for `RDLONG x, ++PTRA`:**
+
 1. Add 4 (SCALE for long) to PTRA
 2. Read long from hub address in updated PTRA
 3. Store value in register x
@@ -4032,9 +4097,18 @@ Indexed mode addresses structure fields or array elements at a fixed offset:
         rdlong  flags, ptra[1]          ' Second field (offset 4)
         rdlong  data, ptra[2]           ' Third field (offset 8)
 
-' Access array element
+' Access array element with a constant index
         mov     ptra, ##long_array
-        rdlong  x, ptra[index]          ' Read array[index]
+        rdlong  x, ptra[3]              ' Read element 3
+```
+
+The index is a constant assembled into the instruction. For an index held in a register, compute the address in a register:
+
+```pasm2
+        mov     addr, index
+        shl     addr, #2                ' Index * 4 bytes
+        add     addr, ##long_array
+        rdlong  x, addr                 ' Read array[index]
 ```
 
 ### 6.4.6 Indexed Pointer with Update (Compound Forms)
@@ -4048,7 +4122,7 @@ Compound forms combine indexing with pointer update:
         rdlong  w, --ptra[3]            ' PTRA -= 3*4, then read at new PTRA
 ```
 
-**Index Range (updating):** -16 to +16 (positive 1-16 for `++`/`++[]`, negative -16 to -1 for `--`/`--[]`; value 16 encoded as 0)
+**Index Range (updating):** 1 to 16, added by the `++` forms and subtracted by the `--` forms (16 is encoded as 0)
 
 These forms enable strided access patterns:
 
@@ -4116,7 +4190,7 @@ The SETQ instruction enables efficient multi-long transfers between hub memory a
         rdlong  first_reg, ptra         ' Read 16 consecutive longs
 ```
 
-SETQ specifies the count minus one. The transfer moves `count+1` longs at one long per clock cycle.
+SETQ specifies the count minus one. The transfer moves one more long than the SETQ value, at one long per clock cycle.
 
 ### 6.5.2 Block Transfer with Pointer Update
 
@@ -4162,7 +4236,7 @@ In the SETQ2 block form the D operand names the first LUT long directly, countin
 ### 6.5.4 Hardware Bug: ALTx/AUGS Between SETQ and Transfer
 
 ::: {.warningbox}
-**SILICON BUG:** Do not place ALTx, AUGS, or AUGD instructions between SETQ/SETQ2 and the block transfer instruction when using PTRx expressions.
+**SILICON BUG:** Do not place ALTx, AUGS, or AUGD instructions between SETQ/SETQ2 and the block transfer instruction when using PTRx expressions. This includes the AUGS or AUGD that a `##` operand on the transfer adds.
 :::
 
 ```pasm2
@@ -4178,14 +4252,16 @@ In the SETQ2 block form the D operand names the first LUT long directly, countin
 
 **Impact:** The data transfer completes correctly (16 longs are read), but PTRA takes the plain expression's own step (+4 for `ptra++`, +12 for `ptra++[3]`) instead of the block amount (64 bytes here).
 
-**Workaround:** Never place ALTx, AUGS, or AUGD between SETQ/SETQ2 and the subsequent RDLONG/WRLONG/WMLONG when using PTRx expressions; keep the SETQ and the transfer adjacent.
+**Workaround:** Never place ALTx, AUGS, or AUGD between SETQ/SETQ2 and the subsequent RDLONG/WRLONG/WMLONG when using PTRx expressions; keep the SETQ and the transfer adjacent. Put no `##` operand on such a transfer: use plain PTRA or PTRB and ADD the block size to the pointer afterwards.
 
 
 ## 6.6 ALTx Modified Addressing
 
 The ALT instructions modify how the following instruction interprets its operands, enabling computed addresses and self-modifying code patterns.
 
-**Hub-Exec Compatibility:** All ALTx instructions (ALTI, ALTS, ALTD, ALTR, ALTB, ALTSN, ALTSB, ALTSW, ALTGN, ALTGB, ALTGW) operate identically in cog-exec and hub-exec modes. The ALTx mechanism acts on the next pipelined instruction regardless of its source (cog/LUT memory or the hub-prefetch FIFO), enabling dynamic register-substitution patterns in hub-resident code blocks.
+**Hub-Exec Compatibility:** The ALTx instructions (ALTI, ALTS, ALTD, ALTR, ALTB, ALTSN, ALTSB, ALTSW, ALTGN, ALTGB, ALTGW) work in hub execution and take 2 clocks, as in cog execution.
+
+An ALTx is not placed before an instruction with a `##` operand, because it acts on the AUGS or AUGD that `##` adds. The long value goes in a register instead.
 
 ### 6.6.1 ALTD (Alter Destination)
 
@@ -4209,11 +4285,11 @@ ALTS modifies the source field of the next instruction:
 
 ### 6.6.3 ALTI (Alter Both)
 
-ALTI can modify both destination and source fields, plus the instruction opcode:
+ALTI can modify both destination and source fields, plus the instruction opcode. Its D register holds the substitute field values, and its S operand selects which are substituted and how they step:
 
 ```pasm2
-        alti    index, #template        ' Modify D, S, and opcode
-        add     0-0, 0-0                ' Both operands modified
+        alti    ptrs, #%111_111         ' D, S from ptrs; step both
+        add     0-0, 0-0                ' D=ptrs[17:9], S=ptrs[8:0]
 ```
 
 ### 6.6.4 ALTx with AUGS Interaction
@@ -4288,8 +4364,8 @@ Any of the PTRx forms described in Section 6.4:
 | Local variable access | Direct register |
 | Small constants (0-511) | 9-bit immediate (#) |
 | Large constants, Hub addresses | Augmented immediate (##) |
-| Sequential Hub access | PTRx with ++/-- |
-| Random Hub access | PTRx with index |
+| Sequential Hub access | PTRx with `++` or `--` |
+| Random Hub access | Computed address in a register |
 | Structure field access | PTRx with fixed index |
 | Block transfers | SETQ + PTRx |
 | Computed register access | ALTx instructions |
@@ -4307,9 +4383,10 @@ Any of the PTRx forms described in Section 6.4:
 > **Timing Note:** Hub reads require ~9 base clocks plus 0-7 clocks waiting for the hub window (with 8 cogs); hub writes require only ~3 base clocks plus the same 0-7 window wait. In HUB execution mode, the FIFO is busy fetching instructions, adding contention that extends the read maximum to 26 clocks.
 
 For time-critical inner loops:
+
 - Frequently-used values should reside in cog registers
 - Large constants should be pre-loaded before entering the loop
-- Sequential hub access benefits from PTRx with ++/--
+- Sequential hub access benefits from PTRx with `++` or `--`
 - Bulk data movement is most efficient with block transfers (SETQ)
 
 
@@ -4317,12 +4394,12 @@ For time-critical inner loops:
 \begin{keyconcepts}
 \item Direct register addressing uses 9-bit fields to access cog RAM at addresses \$000-\$1FF
 \item The \# prefix creates 9-bit immediates (0-511); \#\# creates 32-bit immediates via AUGS/AUGD
-\item Each AUG instruction adds +2 clock cycles; augmentation is consumed by the next instruction
+\item Each AUG instruction adds +2 clock cycles; augmentation is consumed by the next instruction with a matching immediate
 \item PTRA and PTRB support post-modify (PTRx++), pre-modify (++PTRx), and indexed (PTRx[n]) forms
 \item The SCALE factor (1/2/4) depends on instruction: byte=1, word=2, long=4
-\item Non-updating index range: -32 to +31; updating index range: -16 to +16
+\item Non-updating index range: -32 to +31; updating index range: 1 to 16
 \item SETQ block transfers override the index field; pointer updates by total transfer size
-\item SILICON BUG: ALTx/AUGS between SETQ and PTRx transfer breaks pointer update
+\item SILICON BUG: ALTx/AUGS between SETQ and PTRx transfer, or a \#\# operand on the transfer, breaks pointer update
 \item SILICON BUG: AUGS affects immediate operands in intervening ALTx instructions
 \end{keyconcepts}
 ```
@@ -4334,7 +4411,7 @@ For time-critical inner loops:
 
 This chapter defines the instruction categories used throughout Part II. Each category groups instructions by their primary function. Click any category name in the instruction entries to return here for an overview, or click any instruction mnemonic to jump to its detailed reference.
 
-> **Reading the Encoding Tables:** For help understanding the instruction encoding tables in this section (EEEE condition codes, CZI flag effects, opcode fields), see Chapter 2: The Instruction Format.
+> **Reading the Encoding Tables:** For help understanding the instruction encoding tables in Part II (EEEE condition codes, CZI flag effects, opcode fields), see Chapter 2: The Instruction Format.
 
 ---
 
@@ -4388,7 +4465,7 @@ Arithmetic instructions perform mathematical and logical operations on register 
 
 ## Branching and Flow Control {#branching-and-flow-control}
 
-Branch instructions control program flow by modifying the program counter. This category includes conditional and unconditional jumps, subroutine calls using stack or pointer registers, returns from subroutines and interrupts, and instruction skipping/repeating mechanisms.
+Branch instructions control program flow by modifying the program counter. This category includes conditional and unconditional jumps, subroutine calls using stack or pointer registers, returns from subroutines and interrupts, and mechanisms for skipping and repeating instructions.
 
 [CALL](#call), [CALLA](#calla), [CALLB](#callb), [CALLD](#calld), [CALLPA](#callpa), [CALLPB](#callpb), [LOC](#loc), [DJF](#djf), [DJNF](#djnf), [DJNZ](#djz), [DJZ](#djz), [EXECF](#execf), [IJNZ](#ijz), [IJZ](#ijz), [JMP](#jmp), [JMPREL](#jmprel), [REP](#rep), [RESI0](#resi0), [RESI1](#resi0), [RESI2](#resi0), [RESI3](#resi0), [RET](#ret), [RETA](#reta), [RETB](#retb), [RETI0](#reti0), [RETI1](#reti0), [RETI2](#reti0), [RETI3](#reti0), [SKIP](#skip), [SKIPF](#skipf), [TJF](#tjf), [TJNF](#tjf), [TJNS](#tjs), [TJNZ](#tjz), [TJS](#tjs), [TJV](#tjv), [TJZ](#tjz)
 
@@ -4460,7 +4537,7 @@ Interrupt instructions control the cog's three-level interrupt system (INT1, INT
 
 Cog control instructions manage cog operations including starting and stopping cogs, querying cog identity, and configuring hub-level system settings. Lock instructions provide mutex-style synchronization primitives for safe inter-cog resource sharing.
 
-[COGID](#cogid), [COGINIT](#coginit), [COGSTOP](#cogstop), [HUBSET](#hubset), [LOCKNEW](#locknew), [LOCKREL](#lockrel), [LOCKRET](#lockret), [LOCKTRY](#locktry)
+[ASMCLK](#asmclk), [COGID](#cogid), [COGINIT](#coginit), [COGSTOP](#cogstop), [HUBSET](#hubset), [LOCKNEW](#locknew), [LOCKREL](#lockrel), [LOCKRET](#lockret), [LOCKTRY](#locktry)
 
 ---
 
@@ -4468,7 +4545,7 @@ Cog control instructions manage cog operations including starting and stopping c
 
 CORDIC (Coordinate Rotation Digital Computer) instructions provide hardware-accelerated mathematical operations. The dedicated coprocessor performs multiplication, division, square root, trigonometric functions, logarithms, and coordinate transformations with high precision.
 
-These instructions come in pairs: one queues an operation, and GETQX/GETQY collects its result 55 clocks later. **The two must not be split by an interrupt.** In PASM2 with interrupts enabled, fence the sequence with a REP block, which is automatically shielded from interrupts — see [REP](#rep).
+These instructions come in pairs: one queues an operation, and GETQX/GETQY collects its result 55 clocks later. A PASM2 sequence needs a shield when interrupts are enabled and it overlaps CORDIC commands, or when an interrupt routine in that cog uses the CORDIC. A REP block, which is shielded from interrupts, or a STALLI/ALLOWI pair provides it — see [REP](#rep).
 
 [GETQX](#getqx), [GETQY](#getqy), [QDIV](#qdiv), [QEXP](#qexp), [QFRAC](#qfrac), [QLOG](#qlog), [QMUL](#qmul), [QROTATE](#qrotate), [QSQRT](#qsqrt), [QVECTOR](#qvector)
 
@@ -4476,7 +4553,7 @@ These instructions come in pairs: one queues an operation, and GETQX/GETQY colle
 
 ## Streamer {#streamer}
 
-Streamer instructions control the cog's dedicated DMA engine that autonomously transfers data between hub memory, LUT, and I/O pins. The streamer autonomously transfers data between hub memory, LUT, and I/O pins at high bandwidth.
+Streamer instructions control the cog's dedicated DMA engine, which autonomously transfers data between hub memory, LUT, and I/O pins at high bandwidth.
 
 [GETXACC](#getxacc), [SETXFRQ](#setxfrq), [XCONT](#xcont), [XINIT](#xinit), [XSTOP](#xstop), [XZERO](#xzero)
 
@@ -4492,7 +4569,7 @@ Color space and pixel instructions provide hardware-accelerated graphics process
 
 ## Instruction Modification {#instruction-modification}
 
-Instruction modification instructions (also known as register indirection) dynamically alter subsequent instructions by changing their source, destination, or bit index fields before execution. They enable register arrays, computed addressing, and self-modifying code patterns for register arrays and computed addressing.
+Instruction modification instructions (also known as register indirection) dynamically alter subsequent instructions by changing their source, destination, or bit index fields before execution. They enable register arrays, computed addressing, and self-modifying code patterns.
 
 [ALTB](#altb), [ALTD](#altd), [ALTGB](#altgb), [ALTGN](#altgn), [ALTGW](#altgw), [ALTI](#alti), [ALTR](#altr), [ALTS](#alts), [ALTSB](#altsb), [ALTSN](#altsn), [ALTSW](#altsw)
 
@@ -4626,6 +4703,8 @@ Add and Set Counter Event Trigger
 
 ADDCT1, ADDCT2, and ADDCT3 set their respective hidden counter event trigger registers to the value of Dest + Src. The result is also written to Dest. These instructions are used to schedule time-based events. The event flag is set once the System Counter (CT) has passed the trigger value — specifically, whenever the MSB of (CT - CTn) is 0, so the comparison stays correct across counter wraparound, and not only on the single cycle where CT equals it. A target already in the recent past therefore fires at once rather than waiting for the counter to come round, and a target more than 2^31 clocks ahead reads as already passed and also fires at once.
 
+While CT is less than 2^31^ clocks past the target, the flag is set again at once after POLLCTn, WAITCTn, JCTn or JNCTn clears it. ADDCTn clears the flag by setting a new target, so a periodic interval takes one ADDCTn per period, and one before the first test.
+
 The P2 provides three independent counter event triggers (CT1, CT2, CT3), allowing a cog to manage multiple simultaneous time-based operations. Use the corresponding POLLCTn, WAITCTn, JCTn, and JNCTn instructions to process each counter's time-based events. This enables precise timing control for periodic operations, delays, and synchronized activities.
 
 
@@ -4717,7 +4796,7 @@ Add Signed Extended
 **Result:** Sum of signed Src plus C and signed Dest is stored in Dest.
 
 - Dest is a register containing the value to add Src plus C to, and is where the result is written.
-- Src is a register, 9-bit literal, or 32-bit augmented literal whose value plus C is added into Dest.
+- Src is a register, 9-bit literal, or 32-bit augmented literal whose value plus C is added into Dest. A 9-bit literal is 0 to 511 and is not sign-extended; `##Value` supplies a negative value.
 - WC, WZ, or WCZ are optional effects to update flags.
 
 
@@ -4806,11 +4885,13 @@ Src[5:0] indicates the pin number (0-63). For a range of smart pins, Src[5:0] in
 
 A 9-bit literal Src is enough to express the starting pin (Src[5:0]) and a range of up to 8 contiguous pins (Src[8:6]). If needed, use the augmented literal feature (##Src) to augment Src to the required 11-bit literal value, which automatically inserts an AUGS instruction prior.
 
-When Src is a register, the register's value bits [10:0] are used as-is to form the 11-bit smart pin range, unless a SETQ instruction immediately precedes the AKPIN instruction; in that case, SETQ's Dest[4:0] substitutes for value bits[10:6] for AKPIN's use.
+When Src is a register, the register's value bits [10:0] are used as-is to form the 11-bit smart pin range, unless a SETQ instruction immediately precedes the AKPIN instruction (an ALTx, or the AUGS that `##` adds, may stand between); in that case, SETQ's Dest[4:0] substitutes for value bits[10:6] for AKPIN's use.
 
 The range calculation (from Src[5:0] up to Src[5:0]+Src[10:6]) wraps within the same 32-pin group (DIRA or DIRB); it will not cross the port boundary.
 
 After AKPIN executes, the smart pin takes two clocks to lower its IN signal, so wait before polling the IN flag again (insert one NOP, which takes 2 clocks, or more, before testing it).
+
+Cogs that execute WRPIN, WXPIN, WYPIN, RDPIN or AKPIN on the same smart pin must do so at different times. The pin ORs the write-data and acknowledge buses of all cogs, so simultaneous use corrupts the bus data.
 
 
 
@@ -4883,9 +4964,13 @@ Warning: BITxxx instructions optionally operate on a range of bits, encoded in t
 
 In syntax 1, Src consists of two 9-bit fields: a base address (Src[8:0]) and a signed auto-indexer (Src[17:9]). The base is the register RAM address where the series of bits begins. ALTB adds the long index (Dest[13:5]) to the base (Src[8:0]) to locate the register holding the target bit. The bit ID (Dest[4:0]) identifies the bit's position within that long register. At the end of ALTB execution, the optional auto-indexer value (usually 0, 1, or -1) is added to the 14-bit index (Dest) for a future ALTB+BITxxx iteration.
 
+The next instruction reads the index register already stepped. When that instruction takes its bit number from the index register, as `BITC 0,idx` after `ALTB idx` does, the auto-indexer is left at zero and a separate ADD after the pair steps the index.
+
 In syntax 2, Dest serves as the full bit address. It is the same format as in syntax 1, but represents the target long's absolute address and its bit index instead of the long's relative index (to add to a base) and bit index.
 
 The instruction following ALTB is shielded from interrupt. Field value modification occurs in the instruction pipeline only; code is not altered, values do not persist. SETQ/SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction.
+
+ALTB and its target are skipped together, never one alone, and carry the same `IF_` condition. ALTB is not placed before an instruction with a `##` operand (see [ALTD](#altd)). [Appendix J](#appendix-j) gives the silicon bugs that restrict an ALTx between SETQ/SETQ2 and a block transfer, or between AUGS and its target.
 
 
 
@@ -4923,15 +5008,19 @@ Alter Destination
 
 ALTD modifies the next instruction's Dest value to be (Src + Dest) & $1FF (for syntax 1), or to Dest[8:0] (for syntax 2).
 
-In syntax 1, Src consists of two 9-bit fields: a base value (Src[8:0]) and a signed auto-indexer (Src[17:9]). The base represents a starting point. ALTD adds the offset (Dest[8:0]) to the base (Src[8:0]) to determine the next instruction's Dest value. At the end of ALTD execution, the optional auto-indexer value (usually 0, 1, or -1) is added to the offset (Dest) for a future ALTD+instruction iteration.
+In syntax 1, Src consists of two 9-bit fields: a base value (Src[8:0]) and a signed auto-indexer (Src[17:9]). The base represents a starting point. ALTD adds the offset (Dest[8:0]) to the base (Src[8:0]) to determine the next instruction's Dest value. At the end of ALTD execution, the optional auto-indexer value (usually 0, 1, or -1) is added to the offset (Dest) for a future ALTD+instruction iteration. The next instruction reads the index register already stepped; when it needs the unstepped value, the auto-indexer is left at zero and a separate ADD after it steps the index.
 
 In syntax 2, Dest serves as the full value. It is used as-is for the next instruction's substitute Dest value.
 
 The instruction following ALTD is shielded from interrupt. ALTD alters the next instruction regardless of its kind. Field value modification occurs in the instruction pipeline only; code is not altered, values do not persist. SETQ/SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction.
 
+If the next instruction is skipped, the alteration is lost under SKIP; under SKIPF in cog execution it passes to the next instruction that executes. ALTD and its target are skipped together and carry the same `IF_` condition.
+
+ALTD is not placed before an instruction with a `##` operand. It then acts on the AUGS or AUGD that `##` adds, which changes the long value, and the instruction uses its own D field. The long value is taken from a register instead. Alternatively, a hand-written AUGS precedes ALTD, ALTD takes its S operand from a register, and the instruction takes the value's low 9 bits as `#S`.
+
 [Rev C]{.silicon-note topic="SETQ block transfer: nothing between SETQ and the transfer"} ALTD placed between SETQ/SETQ2 and RDLONG/WRLONG/WMLONG cancels the block-size PTRx delta calculation. The block transfer completes correctly, but PTRx advances only by the plain expression's own step (+4 for `ptra++`, +12 for `ptra++[3]`), not by the block length. Keep the SETQ or SETQ2 and the transfer adjacent.
 
-[Rev C]{.silicon-note topic="AUGS and an intervening immediate ALTx"} When ALTD uses an immediate #S operand and an AUGS is active (targeting a later instruction), ALTD's #S operand also receives the augmented value without canceling it. ALTD's base, S[8:0], is unchanged, but its auto-indexer takes S[17:9] from the augmented value, so ALTD's Dest register moves by that amount. Use a register for ALTD's S operand when AUGS is active.
+[Rev C]{.silicon-note topic="AUGS and an intervening immediate ALTx"} When ALTD uses an immediate #S operand (the one-operand form included) and an AUGS is active (targeting a later instruction), ALTD's #S operand also receives the augmented value without canceling it. ALTD's base, S[8:0], is unchanged, but its auto-indexer takes S[17:9] from the augmented value, so ALTD's Dest register moves by that amount. Use a register for ALTD's S operand when AUGS is active.
 
 ::: instrheader
 ## ALTGB {#altgb}
@@ -4971,11 +5060,13 @@ GETBYTE / ROLBYTE's Src value is changed to (Src + Dest[10:2]) & $1FF (for synta
 
 Iteratively executing ALTGB followed by GETBYTE or ROLBYTE, and each time incrementing ALTGB's 11-bit Dest value by one, effectively reads a stream of byte values from register RAM as if it were all made of byte-sized registers.
 
-In syntax 1, Src consists of two 9-bit fields: a base address (Src[8:0]) and a signed auto-indexer (Src[17:9]). The base is the register RAM address where the series of bytes begins. ALTGB adds the long index (Dest[10:2]) to the base (Src[8:0]) to locate the register holding the target byte. The byte ID (Dest[1:0]) identifies the byte's position within that long register. At the end of ALTGB execution, the optional auto-indexer value (usually 0, 1, or -1) is added to the 11-bit index (Dest) for a future ALTGB+GETBYTE or ROLBYTE iteration.
+In syntax 1, Src consists of two 9-bit fields: a base address (Src[8:0]) and a signed auto-indexer (Src[17:9]). The base is the register RAM address where the series of bytes begins. ALTGB adds the long index (Dest[10:2]) to the base (Src[8:0]) to locate the register holding the target byte. The byte ID (Dest[1:0]) identifies the byte's position within that long register. At the end of ALTGB execution, the optional auto-indexer value (usually 0, 1, or -1) is added to the 11-bit index (Dest) for a future ALTGB+GETBYTE or ROLBYTE iteration. The next instruction reads the index register already stepped; when it needs the unstepped value, the auto-indexer is left at zero and a separate ADD after it steps the index.
 
 In syntax 2, Dest serves as the full byte address. It is the same format as in syntax 1, but represents the target long's absolute address and its byte index instead of the long's relative index (to add to a base) and byte index.
 
 The instruction following ALTGB is shielded from interrupt. Field value modification occurs in the instruction pipeline only; code is not altered, values do not persist. SETQ/SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction.
+
+ALTGB and its target are skipped together, never one alone, and carry the same `IF_` condition. ALTGB is not placed before an instruction with a `##` operand (see [ALTD](#altd)). [Appendix J](#appendix-j) gives the silicon bugs that restrict an ALTx between SETQ/SETQ2 and a block transfer, or between AUGS and its target.
 
 
 
@@ -5017,11 +5108,13 @@ GETNIB / ROLNIB's Src value is changed to (Src + Dest[11:3]) & $1FF (for syntax 
 
 Iteratively executing ALTGN followed by GETNIB or ROLNIB, and each time incrementing ALTGN's 12-bit Dest value by one, effectively reads a stream of nibble values from register RAM as if it were all made of nibble-sized registers.
 
-In syntax 1, Src consists of two 9-bit fields: a base address (Src[8:0]) and a signed auto-indexer (Src[17:9]). The base is the register RAM address where the series of nibbles begins. ALTGN adds the long index (Dest[11:3]) to the base (Src[8:0]) to locate the register holding the target nibble. The nibble ID (Dest[2:0]) identifies the nibble's position within that long register. At the end of ALTGN execution, the optional auto-indexer value (usually 0, 1, or -1) is added to the 12-bit index (Dest) for a future ALTGN+GETNIB or ROLNIB iteration.
+In syntax 1, Src consists of two 9-bit fields: a base address (Src[8:0]) and a signed auto-indexer (Src[17:9]). The base is the register RAM address where the series of nibbles begins. ALTGN adds the long index (Dest[11:3]) to the base (Src[8:0]) to locate the register holding the target nibble. The nibble ID (Dest[2:0]) identifies the nibble's position within that long register. At the end of ALTGN execution, the optional auto-indexer value (usually 0, 1, or -1) is added to the 12-bit index (Dest) for a future ALTGN+GETNIB or ROLNIB iteration. The next instruction reads the index register already stepped; when it needs the unstepped value, the auto-indexer is left at zero and a separate ADD after it steps the index.
 
 In syntax 2, Dest serves as the full nibble address. It is the same format as in syntax 1, but represents the target long's absolute address and its nibble index instead of the long's relative index (to add to a base) and nibble index.
 
 The instruction following ALTGN is shielded from interrupt. Field value modification occurs in the instruction pipeline only; code is not altered, values do not persist. SETQ/SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction.
+
+ALTGN and its target are skipped together, never one alone, and carry the same `IF_` condition. ALTGN is not placed before an instruction with a `##` operand (see [ALTD](#altd)). [Appendix J](#appendix-j) gives the silicon bugs that restrict an ALTx between SETQ/SETQ2 and a block transfer, or between AUGS and its target.
 
 
 
@@ -5063,11 +5156,13 @@ GETWORD / ROLWORD's Src value is changed to (Src + Dest[9:1]) & $1FF (for syntax
 
 Iteratively executing ALTGW followed by GETWORD or ROLWORD, and each time incrementing ALTGW's 10-bit Dest value by one, effectively reads a stream of word values from register RAM as if it were all made of word-sized registers.
 
-In syntax 1, Src consists of two 9-bit fields: a base address (Src[8:0]) and a signed auto-indexer (Src[17:9]). The base is the register RAM address where the series of words begins. ALTGW adds the long index (Dest[9:1]) to the base (Src[8:0]) to locate the register holding the target word. The word ID (Dest[0]) identifies the word's position within that long register. At the end of ALTGW execution, the optional auto-indexer value (usually 0, 1, or -1) is added to the 10-bit index (Dest) for a future ALTGW+GETWORD or ROLWORD iteration.
+In syntax 1, Src consists of two 9-bit fields: a base address (Src[8:0]) and a signed auto-indexer (Src[17:9]). The base is the register RAM address where the series of words begins. ALTGW adds the long index (Dest[9:1]) to the base (Src[8:0]) to locate the register holding the target word. The word ID (Dest[0]) identifies the word's position within that long register. At the end of ALTGW execution, the optional auto-indexer value (usually 0, 1, or -1) is added to the 10-bit index (Dest) for a future ALTGW+GETWORD or ROLWORD iteration. The next instruction reads the index register already stepped; when it needs the unstepped value, the auto-indexer is left at zero and a separate ADD after it steps the index.
 
 In syntax 2, Dest serves as the full word address. It is the same format as in syntax 1, but represents the target long's absolute address and its word index instead of the long's relative index (to add to a base) and word index.
 
 The instruction following ALTGW is shielded from interrupt. Field value modification occurs in the instruction pipeline only; code is not altered, values do not persist. SETQ/SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction.
+
+ALTGW and its target are skipped together, never one alone, and carry the same `IF_` condition. ALTGW is not placed before an instruction with a `##` operand (see [ALTD](#altd)). [Appendix J](#appendix-j) gives the silicon bugs that restrict an ALTx between SETQ/SETQ2 and a block transfer, or between AUGS and its target.
 
 
 
@@ -5103,9 +5198,50 @@ The Dest register contains the ALTI template; a 32-bit value with format similar
 
 In syntax 1, Src consists of six 3-bit fields (%rrr_ddd_sss_RRR_DDD_SSS) that describe field substitution and Dest modification. The mask size fields (%rrr, %ddd, %sss) control increment/decrement masking from unlimited 9-bit (000) to 2-bit (111). The control fields (%RRR, %DDD, %SSS) control field substitution and adjustment.
 
-In syntax 2, Dest serves as the full opcode value. It is executed as-is in place of the next instruction and Dest remains unaltered afterward.
+| %rrr, %ddd, %sss | Bits that increment or decrement |
+|:----:|:------------------------------|
+| 000 | All 9 bits |
+| 001 | 8 LSBs (256-register loop) |
+| 010 | 7 LSBs (128-register loop) |
+| 011 | 6 LSBs (64-register loop) |
+| 100 | 5 LSBs (32-register loop) |
+| 101 | 4 LSBs (16-register loop) |
+| 110 | 3 LSBs (8-register loop) |
+| 111 | 2 LSBs (4-register loop) |
 
-The instruction following ALTI is shielded from interrupt. Field value modification occurs in the instruction pipeline only; code is not altered, values do not persist. SETQ/SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction.
+| %RRR | Effect (R field is Dest[27:19]) |
+|:----:|:----------------------------------------------|
+| 000 | R unchanged; no result substitution |
+| 001 | R unchanged; next result write is cancelled |
+| 010 | R decrements per %rrr; no result substitution |
+| 011 | R increments per %rrr; no result substitution |
+| 100 | R sets the next result register; R unchanged |
+| 101 | Dest[31:18] replaces the next instruction's [31:18] |
+| 110 | R sets the next result register; R decrements |
+| 111 | R sets the next result register; R increments |
+
+| %DDD, %SSS | Effect (D is Dest[17:9], S is Dest[8:0]) |
+|:----:|:----------------------------------------------|
+| 0xx | No substitution into the next instruction |
+| 1xx | Field replaces the next instruction's D or S field |
+| x0x | Field unchanged |
+| x10 | Field decrements per %ddd or %sss |
+| x11 | Field increments per %ddd or %sss |
+
+Dest[18] is the template's I (indirect) bit. Under %RRR = %101 it replaces the next instruction's I bit along with the rest of Dest[31:18]. Under any other %RRR value, Dest[18] is set equal to the next instruction's own I bit. To execute Dest in place of the next instruction, %RRR = %101 is used with %DDD = %1xx and %SSS = %1xx.
+
+For example, the following substitutes both the D and S fields of the next instruction from the template and then increments both template fields:
+
+```pasm2
+        alti    ptrs, #%111_111      ' next D and S come from ptrs
+        add     0-0, 0-0             ' ptrs[17:9] and [8:0] then step
+```
+
+In syntax 2, Dest serves as the full opcode value. It is executed as-is in place of the next instruction and Dest remains unaltered afterward. It is the same as `ALTI Dest,#%101_100_100`.
+
+The instruction following ALTI is shielded from interrupt. Field value modification occurs in the instruction pipeline only; code is not altered, values do not persist. SETQ/SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction. The next instruction reads ALTI's Dest register already stepped; when it needs the unstepped value, a separate instruction after it steps the field instead.
+
+If the next instruction is skipped, the alteration is lost under SKIP; under SKIPF in cog execution it passes to the next instruction that executes. ALTI and its target are skipped together and carry the same `IF_` condition. ALTI is not placed before an instruction with a `##` operand (see [ALTD](#altd)). [Appendix J](#appendix-j) gives the silicon bugs that restrict an ALTx between SETQ/SETQ2 and a block transfer, or between AUGS and its target.
 
 
 
@@ -5143,13 +5279,17 @@ Alter Result
 
 ALTR modifies the next instruction's Result address to be (Src + Dest) & $1FF (for syntax 1), or to Dest[8:0] (for syntax 2).
 
-The Result address is the Dest address by default. It identifies where the result value from the instruction's execution is written at the end of execution. During execution, the pipeline holds an instruction's Dest address and the Result address as two separate entities, normally set to the same location. ALTR causes the next instruction's Result to redirect to a different address; changing an instruction from a destructive (operand overwriting) operation to a non-destructive (operand preserving) operation.
+The Result address is the Dest address by default. It identifies where the result value from the instruction's execution is written at the end of execution. During execution, the pipeline holds an instruction's Dest address and the Result address as two separate entities, normally set to the same location. ALTR causes the next instruction's Result to redirect to a different address, changing an instruction from a destructive (operand overwriting) operation to a non-destructive (operand preserving) operation.
 
-In syntax 1, Src consists of two 9-bit fields: a base value (Src[8:0]) and a signed auto-indexer (Src[17:9]). The base represents a starting point. ALTR adds the offset (Dest[8:0]) to the base (Src[8:0]) to determine the next instruction's Result address. At the end of ALTR execution, the optional auto-indexer value (usually 0, 1, or -1) is added to the offset (Dest) for a future ALTR+instruction iteration.
+In syntax 1, Src consists of two 9-bit fields: a base value (Src[8:0]) and a signed auto-indexer (Src[17:9]). The base represents a starting point. ALTR adds the offset (Dest[8:0]) to the base (Src[8:0]) to determine the next instruction's Result address. At the end of ALTR execution, the optional auto-indexer value (usually 0, 1, or -1) is added to the offset (Dest) for a future ALTR+instruction iteration. The next instruction reads the index register already stepped; when it needs the unstepped value, the auto-indexer is left at zero and a separate ADD after it steps the index.
 
 In syntax 2, Dest serves as the full value. It is used as-is for the next instruction's substitute Result address.
 
 The instruction following ALTR is shielded from interrupt. ALTR alters the next instruction regardless of its kind. Field value modification occurs in the instruction pipeline only; code is not altered, values do not persist. SETQ/SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction.
+
+If the next instruction is skipped, the alteration is lost under SKIP; under SKIPF in cog execution it passes to the next instruction that executes. ALTR and its target are skipped together and carry the same `IF_` condition.
+
+ALTR is not placed before an instruction with a `##` operand. The AUGS or AUGD that `##` adds uses up the ALTR, and the instruction writes its own D register. The long value is taken from a register instead. Alternatively, a hand-written AUGS precedes ALTR, ALTR takes its S operand from a register, and the instruction takes the value's low 9 bits as `#S`. [Appendix J](#appendix-j) gives the silicon bugs that restrict an ALTx between SETQ/SETQ2 and a block transfer, or between AUGS and its target.
 
 
 
@@ -5187,11 +5327,15 @@ Alter Source
 
 ALTS modifies the next instruction's Src value to be (Src + Dest) & $1FF (for syntax 1), or to Dest[8:0] (for syntax 2).
 
-In syntax 1, Src consists of two 9-bit fields: a base value (Src[8:0]) and a signed auto-indexer (Src[17:9]). The base represents a starting point. ALTS adds the offset (Dest[8:0]) to the base (Src[8:0]) to determine the next instruction's Src value. At the end of ALTS execution, the optional auto-indexer value (usually 0, 1, or -1) is added to the offset (Dest) for a future ALTS+instruction iteration.
+In syntax 1, Src consists of two 9-bit fields: a base value (Src[8:0]) and a signed auto-indexer (Src[17:9]). The base represents a starting point. ALTS adds the offset (Dest[8:0]) to the base (Src[8:0]) to determine the next instruction's Src value. At the end of ALTS execution, the optional auto-indexer value (usually 0, 1, or -1) is added to the offset (Dest) for a future ALTS+instruction iteration. The next instruction reads the index register already stepped; when it needs the unstepped value, the auto-indexer is left at zero and a separate ADD after it steps the index.
 
 In syntax 2, Dest serves as the full value. It is used as-is for the next instruction's substitute Src value.
 
 The instruction following ALTS is shielded from interrupt. ALTS alters the next instruction regardless of its kind. Field value modification occurs in the instruction pipeline only; code is not altered, values do not persist. SETQ/SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction.
+
+If the next instruction is skipped, the alteration is lost under SKIP; under SKIPF in cog execution it passes to the next instruction that executes. ALTS and its target are skipped together and carry the same `IF_` condition.
+
+ALTS is not placed before an instruction with a `##` operand. It then acts on the AUGS or AUGD that `##` adds, which changes the long value, and the instruction uses its own S field. The long value is taken from a register instead. For a long Dest value, a hand-written AUGD can instead precede ALTS, with the instruction taking the value's low 9 bits as `#D`. [Appendix J](#appendix-j) gives the silicon bugs that restrict an ALTx between SETQ/SETQ2 and a block transfer, or between AUGS and its target.
 
 
 
@@ -5233,9 +5377,11 @@ SETBYTE's Dest is changed to (Src + Dest[10:2]) & $1FF (syntax 1), or to Dest[10
 
 Iteratively executing ALTSB followed by SETBYTE while incrementing the 11-bit Dest value writes a stream of bytes to register RAM as if it were byte-sized registers.
 
-In syntax 1, Src contains a base address (Src[8:0]) and signed auto-indexer (Src[17:9]). In syntax 2, Dest serves as the full byte address.
+In syntax 1, Src contains a base address (Src[8:0]) and signed auto-indexer (Src[17:9]). The next instruction reads the index register already stepped; when it needs the unstepped value, the auto-indexer is left at zero and a separate ADD after it steps the index. In syntax 2, Dest serves as the full byte address.
 
 The instruction following ALTSB is shielded from interrupt. ALTSB alters the next instruction regardless of its kind (intended for SETBYTE). Field value modification occurs in the instruction pipeline only; code is not altered, values do not persist. SETQ/SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction.
+
+ALTSB and its target are skipped together, never one alone, and carry the same `IF_` condition. ALTSB is not placed before an instruction with a `##` operand (see [ALTD](#altd)). [Appendix J](#appendix-j) gives the silicon bugs that restrict an ALTx between SETQ/SETQ2 and a block transfer, or between AUGS and its target.
 
 
 
@@ -5277,11 +5423,13 @@ SETNIB's Dest value is changed to (Src + Dest[11:3]) & $1FF (for syntax 1), or t
 
 Iteratively executing ALTSN followed by SETNIB, and each time incrementing ALTSN's 12-bit Dest value by one, effectively writes a stream of nibble values to register RAM as if it were all made of nibble-sized registers.
 
-In syntax 1, Src consists of two 9-bit fields: a base address (Src[8:0]) and a signed auto-indexer (Src[17:9]). The base is the register RAM address where the series of nibbles begins. ALTSN adds the long index (Dest[11:3]) to the base (Src[8:0]) to locate the register holding the target nibble. The nibble ID (Dest[2:0]) identifies the nibble's position within that long register. At the end of ALTSN execution, the optional auto-indexer value (usually 0, 1, or -1) is added to the 12-bit index (Dest) for a future ALTSN+SETNIB iteration.
+In syntax 1, Src consists of two 9-bit fields: a base address (Src[8:0]) and a signed auto-indexer (Src[17:9]). The base is the register RAM address where the series of nibbles begins. ALTSN adds the long index (Dest[11:3]) to the base (Src[8:0]) to locate the register holding the target nibble. The nibble ID (Dest[2:0]) identifies the nibble's position within that long register. At the end of ALTSN execution, the optional auto-indexer value (usually 0, 1, or -1) is added to the 12-bit index (Dest) for a future ALTSN+SETNIB iteration. The next instruction reads the index register already stepped; when it needs the unstepped value, the auto-indexer is left at zero and a separate ADD after it steps the index.
 
 In syntax 2, Dest serves as the full nibble address. It is the same format as in syntax 1, but represents the target long's absolute address and its nibble index instead of the long's relative index (to add to a base) and nibble index.
 
 The instruction following ALTSN is shielded from interrupt. ALTSN alters the next instruction regardless of its kind (intended for SETNIB). Field value modification occurs in the instruction pipeline only; code is not altered, values do not persist. SETQ/SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction.
+
+ALTSN and its target are skipped together, never one alone, and carry the same `IF_` condition. ALTSN is not placed before an instruction with a `##` operand (see [ALTD](#altd)). [Appendix J](#appendix-j) gives the silicon bugs that restrict an ALTx between SETQ/SETQ2 and a block transfer, or between AUGS and its target.
 
 
 
@@ -5323,11 +5471,13 @@ SETWORD's Dest value is changed to (Src + Dest[9:1]) & $1FF (for syntax 1), or t
 
 Iteratively executing ALTSW followed by SETWORD, and each time incrementing ALTSW's 10-bit Dest value by one, effectively writes a stream of word values to register RAM as if it were all made of word-sized registers.
 
-In syntax 1, Src consists of two 9-bit fields: a base address (Src[8:0]) and a signed auto-indexer (Src[17:9]). The base is the register RAM address where the series of words begins. ALTSW adds the long index (Dest[9:1]) to the base (Src[8:0]) to locate the register holding the target word. The word ID (Dest[0]) identifies the word's position within that long register. At the end of ALTSW execution, the optional auto-indexer value (usually 0, 1, or -1) is added to the 10-bit index (Dest) for a future ALTSW+SETWORD iteration.
+In syntax 1, Src consists of two 9-bit fields: a base address (Src[8:0]) and a signed auto-indexer (Src[17:9]). The base is the register RAM address where the series of words begins. ALTSW adds the long index (Dest[9:1]) to the base (Src[8:0]) to locate the register holding the target word. The word ID (Dest[0]) identifies the word's position within that long register. At the end of ALTSW execution, the optional auto-indexer value (usually 0, 1, or -1) is added to the 10-bit index (Dest) for a future ALTSW+SETWORD iteration. The next instruction reads the index register already stepped; when it needs the unstepped value, the auto-indexer is left at zero and a separate ADD after it steps the index.
 
 In syntax 2, Dest serves as the full word address. It is the same format as in syntax 1, but represents the target long's absolute address and its word index instead of the long's relative index (to add to a base) and word index.
 
 The instruction following ALTSW is shielded from interrupt. ALTSW alters the next instruction regardless of its kind (intended for SETWORD). Field value modification occurs in the instruction pipeline only; code is not altered, values do not persist. SETQ/SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction.
+
+ALTSW and its target are skipped together, never one alone, and carry the same `IF_` condition. ALTSW is not placed before an instruction with a `##` operand (see [ALTD](#altd)). [Appendix J](#appendix-j) gives the silicon bugs that restrict an ALTx between SETQ/SETQ2 and a block transfer, or between AUGS and its target.
 
 
 
@@ -5439,7 +5589,7 @@ Set Clock Mode
 
 | Clock Mode | Expands To | Instructions |
 |:-----------|:-----------|:------------:|
-| External crystal/oscillator with PLL | HUBSET, WAITX, HUBSET | 6 |
+| External crystal or clock input, with or without PLL | HUBSET, WAITX, HUBSET | 6 |
 | RCSLOW (internal slow RC) | HUBSET #1 | 1 |
 | RCFAST (internal fast RC) | HUBSET #0 | 1 |
 
@@ -5447,9 +5597,11 @@ For external clock modes, the expansion is three instructions, each carrying a `
 
 ```pasm2
                 hubset  ##clkmode_ & !%11       ' Start ext clock, RCFAST
-                waitx   ##20_000_000/100        ' Wait ~10ms for stability
+                waitx   ##20_000_000/100        ' 10ms at 20 MHz RCFAST
                 hubset  ##clkmode_              ' Switch to target mode
 ```
+
+RCFAST runs at 20 to 30 MHz, so this wait lasts 10 ms at 20 MHz and 6.7 ms at 30 MHz. A hand-written switch to the PLL waits with `WAITX ##30_000_000/100`, which gives a crystal and PLL at least 10 ms to stabilize.
 
 **Related:** [HUBSET](#hubset), [WAITX](#waitx)
 
@@ -5463,7 +5615,7 @@ The clock configuration is determined by these CON symbols:
 - `_xtlfreq` — External crystal frequency (for crystal modes)
 - `_xinfreq` — External clock input frequency (for external oscillator modes)
 - `_rcslow` — Use internal slow RC oscillator (~20 kHz)
-- `_rcfast` — Use internal fast RC oscillator (~20 MHz, default)
+- `_rcfast` — Use internal fast RC oscillator (20 to 30 MHz, default)
 
 **Modern Usage (v35v and later):**
 
@@ -5476,10 +5628,15 @@ CON
   _AUTOCLK = 0                  ' Disable automatic clock-setter
 ```
 
+The program then starts in RCFAST mode.
+
+**Pitfall:** ASMCLK must not execute while the chip runs from a PLL setting other than the compiled clock mode. Its first HUBSET would change the PLL settings while the chip runs on the PLL, which can hang it. From RCFAST, RCSLOW or the compiled mode it is safe.
+
 **Example:**
 
 ```pasm2
 CON
+  _AUTOCLK = 0                      ' No automatic clock-setter
   _clkfreq = 200_000_000            ' 200 MHz target
   _xtlfreq = 20_000_000             ' 20 MHz crystal
 
@@ -5524,6 +5681,10 @@ All instructions following AUGD are shielded from interrupt until after the inst
 
 Though AUGD may be manually entered wherever needed, the Parallax P2 compiler supports a convenient way to use this feature. In the target instruction's Dest field, use "##" followed by the desired 32-bit literal (instead of "#" followed by a 9-bit literal); the compiler will automatically invoke AUGD immediately before. When counting clock cycles, make sure to account for 2 extra clock cycles for instructions containing ## augmented literals.
 
+An instruction cancelled by a false condition or by SKIP leaves a pending AUGD in place for the next immediate Dest.
+
+An ALTx is not placed before an instruction with a `##` operand: it acts on the AUGD that `##` adds, and the instruction uses its own fields. The long value goes in a register instead (see [ALTD](#altd)).
+
 [Rev C]{.silicon-note topic="SETQ block transfer: nothing between SETQ and the transfer"} AUGD placed between SETQ/SETQ2 and RDLONG/WRLONG/WMLONG cancels the block-size PTRx delta calculation. The block transfer completes correctly, but PTRx advances only by the plain expression's own step (+4 for `ptra++`, +12 for `ptra++[3]`), not by the block length. Keep the SETQ or SETQ2 and the transfer adjacent.
 
 A pending AUGD survives an intervening ALTx with an immediate #S operand: the target instruction still receives the full augmented value, and the ALTx's Dest register does not move. This was tested with ALTS.
@@ -5561,7 +5722,11 @@ All instructions following AUGS are shielded from interrupt until after the inst
 
 Though AUGS may be manually entered wherever needed, the Parallax P2 compiler supports a convenient way to use this feature. In the target instruction's Src field, use "##" followed by the desired 32-bit literal (instead of "#" followed by a 9-bit literal); the compiler will automatically invoke AUGS immediately before. When counting clock cycles, make sure to account for 2 extra clock cycles for instructions containing ## augmented literals.
 
-[Rev C]{.silicon-note topic="AUGS and an intervening immediate ALTx"} Intervening ALTx instructions with an immediate #S operand between AUGS and its intended target instruction will also receive the augmented value—without canceling it. Both the ALTx and the target instruction use the AUGS value. The ALTx's base, S[8:0], is unchanged, and the target still receives the augmented literal; the damage lands in the ALTx's auto-indexer, which takes S[17:9] from the AUGS value, so the ALTx's Dest register moves by the sign-extended value of those bits. To avoid this, use a register for the ALTx instruction's S operand instead of an immediate.
+Under SKIP and SKIPF, the AUGS that a `##` operand adds takes its own skip-pattern bit. When the augmented instruction is skipped but its AUGS is not, the AUGS stays pending and augments the next instruction with an immediate Src. An instruction cancelled by a false condition likewise leaves the AUGS pending.
+
+An ALTx is not placed before an instruction with a `##` operand: it acts on the AUGS that `##` adds, and the instruction uses its own fields. The long value goes in a register instead (see [ALTD](#altd)).
+
+[Rev C]{.silicon-note topic="AUGS and an intervening immediate ALTx"} Intervening ALTx instructions with an immediate #S operand (the one-operand form included) between AUGS and its intended target instruction will also receive the augmented value—without canceling it. Both the ALTx and the target instruction use the AUGS value. The ALTx's base, S[8:0], is unchanged, and the target still receives the augmented literal; the damage lands in the ALTx's auto-indexer, which takes S[17:9] from the AUGS value, so the ALTx's Dest register moves by the sign-extended value of those bits. To avoid this, use a register for the ALTx instruction's S operand instead of an immediate.
 
 [Rev C]{.silicon-note topic="SETQ block transfer: nothing between SETQ and the transfer"} AUGS placed between SETQ/SETQ2 and RDLONG/WRLONG/WMLONG cancels the block-size PTRx delta calculation. The block transfer completes correctly, but PTRx advances only by the plain expression's own step (+4 for `ptra++`, +12 for `ptra++[3]`), not by the block length. Keep the SETQ or SETQ2 and the transfer adjacent.
 
@@ -5618,7 +5783,7 @@ These instructions set designated bit(s) in Dest to the specified flag value:
 
 BITC and BITZ copy the direct flag state; BITNC and BITNZ copy the inverted flag state.
 
-Src[4:0] indicates the bit number (0-31). For a range, Src[9:5] specifies additional contiguous bits (1-31). A SETQ instruction preceding these can substitute its Dest[4:0] for Src[9:5].
+Src[4:0] indicates the bit number (0-31). For a range, Src[9:5] specifies additional contiguous bits (1-31). A SETQ instruction immediately preceding these (an ALTx, or the AUGS that `##` adds, may stand between) substitutes its Dest[4:0] for Src[9:5].
 
 If WCZ is specified, both C and Z flags are set to the original base bit value—set (1) if the original base bit was set, or cleared (0) if it was clear.
 
@@ -5655,7 +5820,7 @@ BITH sets the Dest bit(s) designated by Src to high (1). All other bits are left
 
 Src[4:0] indicates the bit number (0-31). For a range of bits, Src[4:0] indicates the base bit number and Src[9:5] indicates how many contiguous bits beyond the base should be affected (1-31). A 9-bit literal Src is enough to express the base bit (Src[4:0]) and a range of up to 16 contiguous bits (Src[8:5]). If needed, use the augmented literal feature (##Src) to augment Src to a 10-bit literal value.
 
-When Src is a register, the register's value bits [9:0] are used as-is, unless a SETQ instruction immediately precedes BITH, substituting SETQ's Dest[4:0] in place of value bits[9:5].
+When Src is a register, the register's value bits [9:0] are used as-is, unless a SETQ instruction immediately precedes BITH (an ALTx, or the AUGS that `##` adds, may stand between), substituting SETQ's Dest[4:0] in place of value bits[9:5].
 
 If the WCZ effect is specified, both the C and Z flags are set (1) if the original Dest base bit (before modification) was set, or are cleared (0) if it was clear. This preserves information about the original bit state before it was set high.
 
@@ -5692,7 +5857,7 @@ BITL sets the Dest bit(s) designated by Src to low (0). All other bits are left 
 
 Src[4:0] indicates the bit number (0-31). For a range of bits, Src[4:0] indicates the base bit number and Src[9:5] indicates how many contiguous bits beyond the base should be affected (1-31). A 9-bit literal Src is enough to express the base bit (Src[4:0]) and a range of up to 16 contiguous bits (Src[8:5]). If needed, use the augmented literal feature (##Src) to augment Src to a 10-bit literal value.
 
-When Src is a register, the register's value bits [9:0] are used as-is, unless a SETQ instruction immediately precedes BITL, substituting SETQ's Dest[4:0] in place of value bits[9:5].
+When Src is a register, the register's value bits [9:0] are used as-is, unless a SETQ instruction immediately precedes BITL (an ALTx, or the AUGS that `##` adds, may stand between), substituting SETQ's Dest[4:0] in place of value bits[9:5].
 
 If the WCZ effect is specified, both the C flag and the Z flag are set (1) if the original Dest base bit (before modification) was set, or are cleared (0) if it was clear. This preserves information about the original bit state before it was cleared to low.
 
@@ -5729,7 +5894,7 @@ BITNOT alters the Dest bit(s) designated by Src to their inverse state. All othe
 
 Src[4:0] indicates the bit number (0-31). For a range of bits, Src[4:0] indicates the base bit number and Src[9:5] indicates how many contiguous bits beyond the base should be affected (1-31). A 9-bit literal Src is enough to express the base bit (Src[4:0]) and a range of up to 16 contiguous bits (Src[8:5]). If needed, use the augmented literal feature (##Src) to augment Src to a 10-bit literal value.
 
-When Src is a register, the register's value bits [9:0] are used as-is, unless a SETQ instruction immediately precedes BITNOT, substituting SETQ's Dest[4:0] in place of value bits[9:5].
+When Src is a register, the register's value bits [9:0] are used as-is, unless a SETQ instruction immediately precedes BITNOT (an ALTx, or the AUGS that `##` adds, may stand between), substituting SETQ's Dest[4:0] in place of value bits[9:5].
 
 If the WCZ effect is specified, the C and Z flags are set (1) if the original Dest base bit (before modification) was set, or are cleared (0) if it was clear. This preserves information about the original bit state.
 
@@ -5766,7 +5931,7 @@ BITRND alters the Dest bit(s) designated by Src to each be an independent random
 
 Src[4:0] indicates the bit number (0-31). For a range of bits, Src[4:0] indicates the base bit number and Src[9:5] indicates how many contiguous bits beyond the base should be affected (1-31). A 9-bit literal Src is enough to express the base bit (Src[4:0]) and a range of up to 16 contiguous bits (Src[8:5]). If needed, use the augmented literal feature (##Src) to augment Src to a 10-bit literal value.
 
-When Src is a register, the register's value bits [9:0] are used as-is, unless a SETQ instruction immediately precedes BITRND, substituting SETQ's Dest[4:0] in place of value bits[9:5].
+When Src is a register, the register's value bits [9:0] are used as-is, unless a SETQ instruction immediately precedes BITRND (an ALTx, or the AUGS that `##` adds, may stand between), substituting SETQ's Dest[4:0] in place of value bits[9:5].
 
 If the WCZ effect is specified, the C and Z flags are set (1) if the original Dest base bit (before modification) was set, or are cleared (0) if it was clear. This preserves information about the original state of the base bit before randomization.
 
@@ -5834,7 +5999,7 @@ Bit Mask
 
 BMASK generates an LSB-justified bit mask (all ones) of Src+1 or Dest+1 length and stores it in Dest. The size value, whether specified by Src or Dest, is in the range 0-31 to generate 1 to 32 bits of bit mask.
 
-In effect, Dest becomes (%10 << size) - 1 via the BMASK instruction. A size value of 0 generates a 1-bit mask (%1), a size value of 5 generates a 6-bit mask (%111111), and a size value of 15 generates a 16-bit mask (%1111_1111_1111_1111).
+In effect, Dest becomes `(%10 << size) - 1` via the BMASK instruction. A size value of 0 generates a 1-bit mask (%1), a size value of 5 generates a 6-bit mask (%111111), and a size value of 15 generates a 16-bit mask (%1111_1111_1111_1111).
 
 A bit mask is often useful in bitwise operations (AND, OR, XOR) to filter out or affect special groups of bits. For example:
 
@@ -5874,15 +6039,32 @@ BRK triggers a breakpoint in the current cog and either defines a breakpoint cod
 
 During normal program execution, the BRK instruction is used to generate a debug interrupt with an 8-bit code (from Dest[7:0]) which can be read within the Debug ISR using a GETBRK instruction. This allows the program to communicate debug information or trigger specific breakpoint handlers.
 
-During a Debug ISR, the BRK instruction is used instead to establish the next debug interrupt condition(s) and to select INA/INB, instead of the IJMP0/IRET0 registers exposed during the ISR, so that the pins' inputs states may be read.
+During a Debug ISR, the BRK instruction is used instead to establish the next debug interrupt condition(s) and to select INA/INB, instead of the IJMP0/IRET0 registers exposed during the ISR, so that the pins' input states may be read.
 
-The format of Dest for Debug ISR use is %AAAAAAAAAAAAAAAAAAAA_BCDEFGHIJKLM where A is the 20-bit breakpoint address or 4-bit event code, and bits B-M control various interrupt enable conditions.
+The format of Dest for Debug ISR use is `%aaaaaaaaaaaaaaaaeeee_LKJIHGFEDCBA`, where the 20 `a` and `e` bits together are the breakpoint address, or the four `e` bits alone are the event code. Bit L selects what INA and INB map to, and bits K to A enable debug interrupt conditions.
 
-**Condition caveat:** Regardless of its execution condition, BRK triggers the debug interrupt, if enabled. The condition gates only the writing of the 8-bit code, so a BRK whose condition is false still enters the Debug ISR, and GETBRK there shows the code of the previous BRK whose condition was true. To make a break conditional, place an opposite-condition SKIP #1 before an unconditional BRK, or JMP around it; either form cancels both the break and its code.
+| Bit | When 1 |
+|:---:|:----------------------------------------------------|
+| L | INA/INB map to the pins; 0 maps IJMP0/IRET0 (ISR default) |
+| K | Interrupt on breakpoint address match |
+| J | Interrupt on event `eeee` |
+| I | Interrupt on asynchronous breakpoint (COGBRK) |
+| H | Interrupt on INT3 ISR entry |
+| G | Interrupt on INT2 ISR entry |
+| F | Interrupt on INT1 ISR entry |
+| E | Interrupt on BRK instruction |
+| D | Interrupt on INT3 ISR code (single step) |
+| C | Interrupt on INT2 ISR code (single step) |
+| B | Interrupt on INT1 ISR code (single step) |
+| A | Interrupt on non-ISR code (single step) |
+
+On Debug ISR entry, bits L to A are cleared to 0. A BRK must therefore execute before the ISR exits if another debug interrupt is wanted. If the ISR sets L to 1, it sets it back to 0 before exiting, so that RETI0 can see IJMP0 and IRET0.
+
+**Condition caveat:** Regardless of its execution condition, BRK triggers the debug interrupt, if enabled. The condition gates only the writing of the 8-bit code, so a BRK whose condition is false still enters the Debug ISR, and GETBRK there shows the code of the previous BRK whose condition was true. To make a break conditional in main code, place an opposite-condition SKIP #1 before an unconditional BRK. In an interrupt service routine, where skipping does not work, JMP around an unconditional BRK. Either form cancels both the break and its code.
 
 ```pasm2
         cmp     value, limit    wc     ' C = 1 if value is below limit
-if_c    skip    #1                     ' opposite condition: skip the BRK
+ if_c   skip    #1                     ' opposite condition: skip the BRK
         brk     #1                     ' breaks only when C == 0
 ```
 
@@ -5929,17 +6111,17 @@ Call Subroutine
 
 **Explanation:**
 
-CALL records the current state of the C and Z flags and the address of the next instruction (PC + 1 if cog/LUT execution; PC + 4 if hub execution) by pushing to the stack (K), potentially updates the C and Z flags with new given states, and jumps to the given address or offset. The routine at the new address should eventually execute a RET instruction, or an instruction with a _RET_ condition, to return to the recorded address (the instruction following the CALL) and optionally restore the C and Z flag state as it was prior.
+CALL records the current state of the C and Z flags and the address of the next instruction (PC + 1 if cog/LUT execution; PC + 4 if hub execution) by pushing to the stack (K), potentially updates the C and Z flags with new given states, and jumps to the given address or offset. The routine at the new address returns to the recorded address (the instruction following the CALL) with a RET instruction, or with a _RET_ condition on an instruction that does not branch. RET with WC, WZ or WCZ restores the recorded flags (RET WCZ restores both); plain RET and _RET_ do not.
 
-In the first syntax form, `#Addr` and `#\Addr` encodes the instruction with relative and absolute addressing, respectively. The relative form (the default) is vital for creating relocatable code. In either case, use symbolic references for Addr and the assembler encodes the relative or absolute form. Examples: `CALL #SendBit` or `CALL #\DebugStatus`.
+In the first syntax form, `#Addr` and `#\Addr` encode the instruction with relative and absolute addressing, respectively. The relative form (the default) is vital for creating relocatable code. In either case, use symbolic references for Addr and the assembler encodes the relative or absolute form. Examples: `CALL #SendBit` or `CALL #\DebugStatus`. In a Spin2 object, hub code reaches hub labels only with `CALL #Label`; `CALL #\Label`, and a `CALL #Label` from cog code, do not reach a hub label.
 
-In the second syntax form, the format of the value at Dest is `CZxxxxxx_xxxxAAAA_AAAAAAAA_AAAAAAAA`. C is the new C flag state, Z is the new Z flag state, A is the new 20-bit address to jump to, and x are don't-care bits. This syntax effectively swaps the flags and PC with the value in the Dest register (and RET swaps them back), making it convenient for switching between two threads.
+In the second syntax form, the format of the value at Dest is `CZxxxxxx_xxxxAAAA_AAAAAAAA_AAAAAAAA`. C is the new C flag state, Z is the new Z flag state, A is the new 20-bit address to jump to, and x are don't-care bits.
 
 If the WC or WCZ effect is specified, the C flag is updated to match D[31], after its original state is recorded.
 
 If the WZ or WCZ effect is specified, the Z flag is updated to match D[30], after its original state is recorded.
 
-The instruction takes 4 cycles for cog/LUT execution, or 13-20 cycles for hub execution.
+The instruction takes 4 clocks to a cog or LUT target, or 13 to 20 clocks to a hub target.
 
 
 
@@ -5965,8 +6147,8 @@ Call Subroutine via PTRA
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
 |:----:|:------:|:---:|:-:|:-:|:-:|:-:|:-------|:----:|
-| EEEE | 1101110 | RAA | AAAAAAAAA | AAAAAAAAA | --- | --- | --- | 5-12 / 14-32 |
-| EEEE | 1101011 | CZ0 | DDDDDDDDD | 000101110 | D[31] | D[30] | --- | 5-12 / 14-32 |
+| EEEE | 1101110 | RAA | AAAAAAAAA | AAAAAAAAA | --- | --- | Hub and PC | 5-12 / 14-32 |
+| EEEE | 1101011 | CZ0 | DDDDDDDDD | 000101110 | D[31] | D[30] | Hub and PC | 5-12 / 14-32 |
 
 
 **Related:** [CALL](#call), [CALLB](#callb), [CALLD](#calld), [RETA](#reta)
@@ -5975,7 +6157,7 @@ Call Subroutine via PTRA
 
 CALLA writes the current C and Z flags and the address of the next instruction into the 4-byte hub RAM location at PTRA, then increments PTRA by 4, sets PC to the new relative or absolute address, and optionally updates C and Z to new states.
 
-In the first syntax form, `#Addr` and `#\Addr` encodes the instruction with relative and absolute addressing, respectively. The relative form (the default) is vital for creating relocatable code. In either case, use symbolic references for Addr and the assembler encodes the relative or absolute form.
+In the first syntax form, `#Addr` and `#\Addr` encode the instruction with relative and absolute addressing, respectively. The relative form (the default) is vital for creating relocatable code. In either case, use symbolic references for Addr and the assembler encodes the relative or absolute form.
 
 In the second syntax form, the format of the value at Dest is `CZxxxxxx_xxxxAAAA_AAAAAAAA_AAAAAAAA`. C is the new C flag state, Z is the new Z flag state, A is the new 20-bit address to jump to, and x are don't-care bits.
 
@@ -5984,6 +6166,8 @@ If the WC or WCZ effect is specified, the C flag is set to D[31] after the origi
 If the WZ or WCZ effect is specified, the Z flag is set to D[30] after the original state is recorded.
 
 CALLA is used for subroutine calls when hub RAM is being used as the call stack instead of the hardware stack. This is useful for deep nesting or when preserving the hardware stack for other purposes. The instruction takes 5-12 cycles for cog/LUT execution, or 14-32 cycles for hub execution. The access takes 1 more clock when it crosses a hub long.
+
+CALLA does not suspend a SKIP, SKIPF or EXECF pattern: the subroutine's instructions use up its bits and are skipped by them. Inside a skip sequence, CALL, CALLPA or CALLPB is used instead. In a Spin2 object, hub code reaches hub labels only with `CALLA #Label`; `CALLA #\Label`, and a `CALLA #Label` from cog code, do not reach a hub label.
 
 
 
@@ -6009,8 +6193,8 @@ Call Subroutine via PTRB
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
 |:----:|:------:|:---:|:-:|:-:|:-:|:-:|:-------|:----:|
-| EEEE | 1101111 | RAA | AAAAAAAAA | AAAAAAAAA | --- | --- | --- | 5-12 / 14-32 |
-| EEEE | 1101011 | CZ0 | DDDDDDDDD | 000101111 | D[31] | D[30] | --- | 5-12 / 14-32 |
+| EEEE | 1101111 | RAA | AAAAAAAAA | AAAAAAAAA | --- | --- | Hub and PC | 5-12 / 14-32 |
+| EEEE | 1101011 | CZ0 | DDDDDDDDD | 000101111 | D[31] | D[30] | Hub and PC | 5-12 / 14-32 |
 
 
 **Related:** [CALL](#call), [CALLA](#calla), [CALLD](#calld), [RETB](#retb)
@@ -6019,7 +6203,7 @@ Call Subroutine via PTRB
 
 CALLB writes the current C and Z flags and the address of the next instruction into the 4-byte hub RAM location at PTRB, then increments PTRB by 4, sets PC to the new relative or absolute address, and optionally updates C and Z to new states.
 
-In the first syntax form, `#Addr` and `#\Addr` encodes the instruction with relative and absolute addressing, respectively. The relative form (the default) is vital for creating relocatable code. In either case, use symbolic references for Addr and the assembler encodes the relative or absolute form.
+In the first syntax form, `#Addr` and `#\Addr` encode the instruction with relative and absolute addressing, respectively. The relative form (the default) is vital for creating relocatable code. In either case, use symbolic references for Addr and the assembler encodes the relative or absolute form.
 
 In the second syntax form, the format of the value at Dest is `CZxxxxxx_xxxxAAAA_AAAAAAAA_AAAAAAAA`. C is the new C flag state, Z is the new Z flag state, A is the new 20-bit address to jump to, and x are don't-care bits.
 
@@ -6028,6 +6212,8 @@ If the WC or WCZ effect is specified, the C flag is set to D[31] after the origi
 If the WZ or WCZ effect is specified, the Z flag is set to D[30] after the original state is recorded.
 
 CALLB operates identically to CALLA except it uses PTRB as the stack pointer instead of PTRA. This allows for maintaining separate call stacks or using both pointers for different purposes. The instruction takes 5-12 cycles for cog/LUT execution, or 14-32 cycles for hub execution. The access takes 1 more clock when it crosses a hub long.
+
+CALLB does not suspend a SKIP, SKIPF or EXECF pattern: the subroutine's instructions use up its bits and are skipped by them. Inside a skip sequence, CALL, CALLPA or CALLPB is used instead. In a Spin2 object, hub code reaches hub labels only with `CALLB #Label`; `CALLB #\Label`, and a `CALLB #Label` from cog code, do not reach a hub label.
 
 
 
@@ -6047,9 +6233,9 @@ Call with Destination register
 **Result:** Current C and Z flags and address of the next instruction are written to the specified register (PA, PB, PTRA, PTRB, or Dest), PC is set to the new address, and optionally C and Z are updated to new states.
 
 - PA|PB|PTRA|PTRB is the special register to store the current C and Z flags and next address into.
-- Addr is a symbolic reference to the target subroutine; the location to set PC to. Relative addressing is the default; use '\' to force absolute addressing.
+- Addr is a symbolic reference to the target subroutine; the location to set PC to. Relative addressing is the default; use '\' to force absolute addressing, which a label beyond -256 to +255 instructions requires.
 - Dest is a register to write the current C and Z flags and the address of the next instruction into.
-- Src is a register, 9-bit literal, or 32-bit augmented literal that contains the relative or absolute address to set PC to and optional new C and Z states. Use # for relative addressing; omit # for absolute addressing.
+- Src is a register holding the absolute address and optional new C and Z states, or a 9-bit `#` literal giving a relative offset of -256 to +255 instructions.
 - WC, WZ, or WCZ are optional effects to update the flags from Src's upper bit states.
 
 
@@ -6063,11 +6249,13 @@ Call with Destination register
 
 **Explanation:**
 
-CALLD records the current state of the C and Z flags and the address of the next instruction (PC + 1 if cog/LUT execution; PC + 4 if hub execution) by writing them to the PA, PB, PTRA, PTRB, or Dest register, potentially updates the C and Z flags with new given states, and jumps to the given address or offset. The routine at the new address should eventually execute another CALLD instruction to return to the recorded address (the instruction following the original CALLD), optionally restore the C and Z flag state as it was prior, and optionally prep for another CALLD. CALLD does not use the hardware stack, because the return address goes into the register it writes; RET does not return from a CALLD.
+CALLD records the current state of the C and Z flags and the address of the next instruction (PC + 1 if cog/LUT execution; PC + 4 if hub execution) by writing them to the PA, PB, PTRA, PTRB, or Dest register, potentially updates the C and Z flags with new given states, and jumps to the given address or offset. The routine at the new address returns to the recorded address (the instruction following the CALLD) with a JMP to that register, adding WCZ to restore the C and Z flags, or with another CALLD that saves its own return context for a later switch back. CALLD does not use the hardware stack, because the return address goes into the register it writes; RET does not return from a CALLD.
 
-This instruction is typically used for the P2 DEBUG function.
+The interrupt and debug return instructions, RETI0 to RETI3 and RESI0 to RESI3, are forms of CALLD.
 
-In the first syntax form, `#Addr` and `#\Addr` encodes the instruction with relative and absolute addressing, respectively. The relative form (the default) is vital for creating relocatable code. In either case, use symbolic references for Addr and the assembler encodes the relative or absolute form. Examples: `CALLD PA, #SendBit` or `CALLD PB, #\DebugStatus`.
+In the first syntax form, `#Addr` and `#\Addr` select relative and absolute addressing, respectively. For a label within -256 to +255 instructions, write `#Addr`; it assembles to the second syntax form with a relative literal and counts whole instructions. For a label farther away, write `#\Addr`: the far `#Addr` form holds an instruction count, which `CALLD PA` in hub execution reads as a byte count, so it misses its target. In a Spin2 object, `#\Addr` reaches cog and LUT labels but not hub labels. Examples: `CALLD PA, #SendBit` or `CALLD PB, #\DebugStatus`.
+
+CALLD PA does not suspend a SKIP, SKIPF or EXECF pattern: the subroutine's instructions use up its bits and are skipped by them. Inside a skip sequence, CALL, CALLPA or CALLPB is used instead.
 
 In the second syntax form, the format of the value at Src is `CZxxxxxx_xxxxAAAA_AAAAAAAA_AAAAAAAA`. C is the new C flag state, Z is the new Z flag state, A is the new 20-bit address to jump to, and x are don't-care bits. If Src is a 9-bit literal (immediate), it will be sign-extended to 20 bits and used as a relative offset, giving a range of -256 to +255 instructions relative to the instruction following the CALLD. When relative, PC is adjusted by signed(Src) if cog/LUT execution, or by signed(Src * 4) if hub execution.
 
@@ -6075,7 +6263,7 @@ If the WC or WCZ effect is specified, the C flag is updated to match S[31], afte
 
 If the WZ or WCZ effect is specified, the Z flag is updated to match S[30], after its original state is recorded.
 
-The instruction takes 4 cycles for cog/LUT execution, or 13-20 cycles for hub execution.
+The instruction takes 4 clocks to a cog or LUT target, or 13 to 20 clocks to a hub target.
 
 
 
@@ -6093,7 +6281,7 @@ Call Subroutine with PA Parameter
 **Result:** Current C and Z flags and address of the next instruction are pushed onto the hardware stack, Dest is copied to PA, and PC is set to the address specified by Src.
 
 - Dest is a register, 9-bit literal, or 32-bit augmented literal whose value is copied to PA.
-- Src is a register, 9-bit literal, or 32-bit augmented literal that contains the relative or absolute address to set PC to. Use # for relative addressing; omit # for absolute addressing.
+- Src is a register, 9-bit literal, or 32-bit augmented literal that contains the relative or absolute address to set PC to. Use # for relative addressing; without it, Src is a register holding the absolute address.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
@@ -6105,13 +6293,13 @@ Call Subroutine with PA Parameter
 
 **Explanation:**
 
-CALLPA records the current state of the C and Z flags and the address of the next instruction (PC + 1 if cog/LUT execution; PC + 4 if hub execution) by pushing to the stack (K), copies the value of Dest to PA, and jumps to the address specified by Src. The routine at the new address should eventually execute a RET instruction to return to the recorded address and restore the flags.
+CALLPA records the current state of the C and Z flags and the address of the next instruction (PC + 1 if cog/LUT execution; PC + 4 if hub execution) by pushing to the stack (K), copies the value of Dest to PA, and jumps to the address specified by Src. The routine at the new address returns with a RET instruction, or with a _RET_ condition on an instruction that does not branch. RET with WC, WZ or WCZ restores the recorded flags (RET WCZ restores both); plain RET and _RET_ do not.
 
 This instruction is useful for passing a parameter to a subroutine via the PA register while simultaneously calling that subroutine. The parameter can be an immediate value, making it convenient for subroutines that need a single argument.
 
-The Src operand determines the target address. If Src is preceded by #, it is treated as a relative address; otherwise it is an absolute address. If Src is a register, its lower 20 bits specify the absolute address to jump to.
+The Src operand determines the target address. A register supplies the absolute address in its lower 20 bits. `#Label` gives a relative offset of -256 to +255 instructions from the instruction following the CALLPA. `##Label` reaches farther, at the cost of an AUGS (one more long and 2 more clocks), but in cog or LUT code a backward `##Label` misses its target and lands in hub RAM. There, `MOV PA` with the Dest value followed by `CALL #Label` loads the same register and pushes the same return; an `IF_` condition goes on both lines.
 
-The instruction takes 4 cycles for cog/LUT execution, or 13-20 cycles for hub execution.
+The instruction takes 4 clocks to a cog or LUT target, or 13 to 20 clocks to a hub target.
 
 
 
@@ -6129,7 +6317,7 @@ Call Subroutine with PB Parameter
 **Result:** Current C and Z flags and address of the next instruction are pushed onto the hardware stack, Dest is copied to PB, and PC is set to the address specified by Src.
 
 - Dest is a register, 9-bit literal, or 32-bit augmented literal whose value is copied to PB.
-- Src is a register, 9-bit literal, or 32-bit augmented literal that contains the relative or absolute address to set PC to. Use # for relative addressing; omit # for absolute addressing.
+- Src is a register, 9-bit literal, or 32-bit augmented literal that contains the relative or absolute address to set PC to. Use # for relative addressing; without it, Src is a register holding the absolute address.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
@@ -6141,13 +6329,13 @@ Call Subroutine with PB Parameter
 
 **Explanation:**
 
-CALLPB records the current state of the C and Z flags and the address of the next instruction (PC + 1 if cog/LUT execution; PC + 4 if hub execution) by pushing to the stack (K), copies the value of Dest to PB, and jumps to the address specified by Src. The routine at the new address should eventually execute a RET instruction to return to the recorded address and restore the flags.
+CALLPB records the current state of the C and Z flags and the address of the next instruction (PC + 1 if cog/LUT execution; PC + 4 if hub execution) by pushing to the stack (K), copies the value of Dest to PB, and jumps to the address specified by Src. The routine at the new address returns with a RET instruction, or with a _RET_ condition on an instruction that does not branch. RET with WC, WZ or WCZ restores the recorded flags (RET WCZ restores both); plain RET and _RET_ do not.
 
-This instruction operates identically to CALLPA except it uses the PB register instead of PA. This is useful for passing a parameter to a subroutine via the PB register, or when both PA and PB need to be set by using CALLPA followed by CALLPB, or when the subroutine convention uses PB for parameters.
+This instruction operates identically to CALLPA except it uses the PB register instead of PA. This is useful for passing a parameter to a subroutine via the PB register, or when the subroutine convention uses PB for parameters.
 
-The Src operand determines the target address. If Src is preceded by #, it is treated as a relative address; otherwise it is an absolute address. If Src is a register, its lower 20 bits specify the absolute address to jump to.
+The Src operand determines the target address. A register supplies the absolute address in its lower 20 bits. `#Label` gives a relative offset of -256 to +255 instructions from the instruction following the CALLPB. `##Label` reaches farther, at the cost of an AUGS (one more long and 2 more clocks), but in cog or LUT code a backward `##Label` misses its target and lands in hub RAM. There, `MOV PB` with the Dest value followed by `CALL #Label` loads the same register and pushes the same return; an `IF_` condition goes on both lines.
 
-The instruction takes 4 cycles for cog/LUT execution, or 13-20 cycles for hub execution.
+The instruction takes 4 clocks to a cog or LUT target, or 13 to 20 clocks to a hub target.
 
 
 
@@ -6187,7 +6375,7 @@ If the WZ or WCZ effect is specified, the Z flag is set (1) if Dest equals Src, 
 To compare unsigned multi-long values (64-bit or larger), use CMP for the least significant long, then CMPX for each subsequent long. For example, to compare two 64-bit values:
 
 ```pasm2
-        cmp     value_lo, other_lo  wc    ' Compare low longs
+        cmp     value_lo, other_lo  wcz   ' Compare low longs
         cmpx    value_hi, other_hi  wcz   ' Compare high longs with borrow
         ' C and Z now reflect the 64-bit comparison result
 ```
@@ -6284,7 +6472,7 @@ Compare Signed
 **Result:** Greater/lesser and equality status is optionally written to the C and Z flags.
 
 - Dest is the register containing the value to compare with that of Src.
-- Src is a register, 9-bit literal, or 32-bit augmented literal whose value is compared to Dest.
+- Src is a register, 9-bit literal, or 32-bit augmented literal whose value is compared to Dest. A 9-bit literal is 0 to 511 and is not sign-extended; `##Value` supplies a negative value.
 - WC, WZ, or WCZ are optional effects to update flags.
 
 
@@ -6306,7 +6494,7 @@ If the WZ or WCZ effect is specified, the Z flag is set (1) if Dest equals Src, 
 To compare signed multi-long values (64-bit or larger), use CMP (not CMPS) for the least significant long, optionally followed by CMPX for middle longs, and finally CMPSX for the most significant long. The final CMPSX uses signed interpretation for the most-significant long. For example, to compare two 64-bit signed values:
 
 ```pasm2
-        cmp     value_lo, other_lo  wc    ' Compare low longs unsigned
+        cmp     value_lo, other_lo  wcz   ' Compare low longs unsigned
         cmpsx   value_hi, other_hi  wcz   ' Compare high signed w/borrow
         ' C and Z now reflect the signed 64-bit comparison result
 ```
@@ -6367,7 +6555,7 @@ Compare Signed Extended
 **Result:** Greater/lesser and equality status is optionally written to the C and Z flags.
 
 - Dest is the register containing the value to compare with that of Src.
-- Src is a register, 9-bit literal, or 32-bit augmented literal whose value is compared to Dest.
+- Src is a register, 9-bit literal, or 32-bit augmented literal whose value is compared to Dest. A 9-bit literal is 0 to 511 and is not sign-extended; `##Value` supplies a negative value.
 - WC, WZ, or WCZ are optional effects to update flags.
 
 
@@ -6384,12 +6572,12 @@ CMPSX compares the signed values of Dest and Src plus C by subtracting Src + C f
 
 If the WC or WCZ effect is specified, the C flag is set (1) if Dest is less than Src + C (as multi-long signed values), or is cleared (0) otherwise. Use WC or WCZ on preceding CMP and CMPX instructions for proper final C flag.
 
-If the WZ or WCZ effect is specified, the Z flag is set (1) if Z was previously set and the result of Dest - (Src + C) is zero, or it is cleared (0) if non-zero. This allows the Z flag to cascade through multi-long comparisons, remaining set only if all compared longs are equal.
+If the WZ or WCZ effect is specified, the Z flag is set (1) if Z was previously set and the result of Dest - (Src + C) is zero, or it is cleared (0) if non-zero. Use WZ or WCZ on preceding CMP and CMPX instructions for proper final Z flag. This allows the Z flag to cascade through multi-long comparisons, remaining set only if all compared longs are equal.
 
 For signed multi-long comparisons, use CMP for the least significant long, optionally CMPX for middle longs, and CMPSX for the most significant long:
 
 ```pasm2
-        cmp     value_lo, other_lo  wc    ' Compare low longs
+        cmp     value_lo, other_lo  wcz   ' Compare low longs
         cmpsx   value_hi, other_hi  wcz   ' Compare high signed w/borrow
         ' C=1 if signed value < other, Z=1 if equal
 ```
@@ -6427,12 +6615,12 @@ CMPX compares the unsigned values of Dest and Src plus C by subtracting Src + C 
 
 If the WC or WCZ effect is specified, the C flag is set (1) if Dest is less than Src plus C (unsigned comparison), or is cleared (0) otherwise. Use WC or WCZ on preceding CMP and CMPX instructions for proper final C flag.
 
-If the WZ or WCZ effect is specified, the Z flag is set (1) if Z was previously set and Dest equals Src + C, or it is cleared (0) otherwise. This allows the Z flag to cascade through multi-long comparisons, remaining set only if all compared longs are equal.
+If the WZ or WCZ effect is specified, the Z flag is set (1) if Z was previously set and Dest equals Src + C, or it is cleared (0) otherwise. Use WZ or WCZ on preceding CMP and CMPX instructions for proper final Z flag. This allows the Z flag to cascade through multi-long comparisons, remaining set only if all compared longs are equal.
 
 For unsigned multi-long comparisons, use CMP for the least significant long, then CMPX for each subsequent long:
 
 ```pasm2
-        cmp     value_lo, other_lo  wc    ' Compare low longs
+        cmp     value_lo, other_lo  wcz   ' Compare low longs
         cmpx    value_hi, other_hi  wcz   ' Compare high longs with borrow
         ' C=1 if unsigned value < other, Z=1 if equal
 ```
@@ -6464,7 +6652,7 @@ Cog Attention
 
 **Explanation:**
 
-COGATN strobes the attention signal for one or more cogs. Dest is a 16-bit value in which bits 0..15 represent cogs 0..15; high (1) bits indicate the cog(s) to signal. Because the P2X8C4M64P has 8 cogs, only bits 7:0 (cogs 7 through 0) reach a cog. The receiving cog(s) then latch the signal, setting an internal flag, and can use any of the attention monitor instructions (JATN, JNATN, POLLATN, WAITATN) or interrupts to respond and clear the flag.
+COGATN strobes the attention signal for one or more cogs. Dest is a 16-bit value in which bits 0..15 represent cogs 0..15; high (1) bits indicate the cog(s) to signal. Because the P2X8C4M64P has 8 cogs, only bits 7:0 (cogs 7 through 0) reach a cog. The receiving cog(s) then latch the signal, setting an internal flag that JATN, JNATN, POLLATN and WAITATN test and clear. An interrupt set up on the event also responds, but taking the interrupt does not clear the flag; it stays set until one of those four instructions clears it. The flag is cleared when a cog starts, so a strobe sent before the receiving cog started is lost.
 
 In the intended use case, the cog receiving an attention request knows which other cog is strobing it and how to respond. In cases where multiple cogs may request the attention of a single cog, some messaging structure may need to be implemented in hub RAM to differentiate requests.
 
@@ -6495,7 +6683,7 @@ Cog Breakpoint
 
 **Result:** If in the Debug ISR, trigger an asynchronous breakpoint in cog identified by Dest.
 
-- Dest is the register or 9-bit literal whose value (lower 3-bits) indicates which cog to trigger.
+- Dest is the register or 9-bit literal whose value indicates which cog to trigger; keep Dest in 0..7.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
@@ -6507,7 +6695,7 @@ Cog Breakpoint
 
 **Explanation:**
 
-COGBRK triggers an asynchronous breakpoint in a designated cog. The COGBRK instruction must be executed from within a Debug ISR (interrupt service routine) and the designated cog must already have its asynchronous breakpoint interrupt enabled. Dest[2:0] indicates the ID of the desired cog (0-7).
+COGBRK triggers an asynchronous breakpoint in a designated cog. The COGBRK instruction must be executed from within a Debug ISR (interrupt service routine) and the designated cog must already have its asynchronous breakpoint interrupt enabled. Dest is the ID of the desired cog; keep Dest in 0..7.
 
 This instruction is part of the P2's debugging infrastructure and is typically used by debug monitors or development tools to halt a running cog for inspection. When executed, the target cog will interrupt its current execution and vector to its debug interrupt handler, allowing the debugging system to examine or modify the cog's state.
 
@@ -6530,7 +6718,7 @@ Cog Identification
 
 **COGID**  *{#}Dest*  **{WC}**
 
-**Operation:** if no WC: `D = cog ID in D[3:0]`, upper bits cleared; if WC: `C = 1 if cog D[2:0] is on`
+**Operation:** if no WC: `D = cog ID in D[3:0]`, upper bits cleared; if WC: `C = 1 if cog D[3:0] is on`
 
 **Result:** Current cog's ID is written to Dest or C is set (1) or cleared (0) if the Dest cog is running or stopped.
 
@@ -6548,11 +6736,11 @@ Cog Identification
 
 **Explanation:**
 
-COGID writes the current cog's ID into Dest (if Dest is a register and WC is omitted) or sets/clears the C flag according to the running/stopped state of the cog indicated by Dest[2:0] (if WC is given).
+COGID writes the current cog's ID into Dest (if Dest is a register and WC is omitted) or sets/clears the C flag according to the running/stopped state of the cog indicated by Dest[3:0] (if WC is given).
 
 When used without the WC effect, COGID stores the current cog's ID in Dest[3:0], with the upper bits cleared (cog IDs are 0-7 on the P2X8C4M64P). This is useful when code needs to know which cog it is running on, for example when accessing cog-specific resources or implementing cog-aware algorithms.
 
-When used with the WC effect, COGID checks the status of the cog specified by Dest[2:0]. If the WC effect is specified, the C flag is set (1) if the specified cog is running, or is cleared (0) if stopped (or never started). In this mode, Dest is not written.
+When used with the WC effect, COGID checks the status of the cog specified by Dest[3:0]. The C flag is set (1) if the specified cog is running, or is cleared (0) if stopped (or never started). IDs 8 to 15 are not aliases of 0 to 7 and read as not running. In this mode, Dest is not written.
 
 For example, to get the current cog's ID:
 
@@ -6581,7 +6769,7 @@ Cog Initialize
 
 - Dest is the register or 9-bit literal describing the type of launch and possibly the ID of the desired cog to launch. If Dest is a register and WC is given, Dest is also where the ID of the launched cog will be written.
 - Src is a register, 9-bit literal, or 32-bit augmented literal whose value (lower 20 bits) is the target RAM address (for code) and the new cog's PTRB value.
-- WC is an optional effect to update the C flag with the success (0) or fail (1) status and triggers Dest to be overwritten with new cog's ID.
+- WC is an optional effect. For the free-cog and pair forms, it sets C on failure (no cog or pair free) and clears it on success. With WC, a register Dest is overwritten with the new cog's ID.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
@@ -6598,7 +6786,7 @@ COGINIT starts a new (unused) cog, a new pair of cogs (that may share LUT memory
 
 The format of Dest is `%E_N_xVVV` where:
 
-- E controls loading (0=load from hub, 1=no load/hub exec)
+- E controls loading (0=load from hub, 1=no load, start at Src: register, LUT or hub address)
 - N controls target selection (0=specific cog ID, 1=find free cog)
 - VVV is the cog ID or mode
 
@@ -6606,7 +6794,7 @@ The following predefined constants encode these bit patterns:
 
 | Constant | Target | Execution | Description |
 |----------|--------|-----------|-------------|
-| COGEXEC + id | Specific cog | Cog RAM | Load 496 longs from hub to cog RAM, execute from cog |
+| COGEXEC + id | Specific cog | Cog RAM | Load registers $000-$1F7 (504 longs) from hub, execute from cog |
 | HUBEXEC + id | Specific cog | Hub RAM | Execute directly from hub RAM (no load) |
 | COGEXEC_NEW | Any free cog | Cog RAM | Auto-select available cog, load and execute |
 | HUBEXEC_NEW | Any free cog | Hub RAM | Auto-select available cog, execute from hub |
@@ -6619,7 +6807,9 @@ For specific cog targeting, add the cog ID (0-7) to COGEXEC or HUBEXEC. The _NEW
 
 The lower 20 bits of Src is the code address; the entire 32-bit Src is written to the target cog's PTRB. If COGINIT is preceded by SETQ, that value is written to the target cog's PTRA.
 
-If the WC effect is specified, C is set (1) on failure or cleared (0) on success. When WC is given and Dest is a register, Dest receives the launched cog's ID (or $F on failure).
+If the WC effect is specified with a free-cog or pair form, C is set (1) when no cog or pair was free, or cleared (0) on success. When WC is given and Dest is a register, Dest receives the launched cog's ID (or $F on failure). For a named cog, C is not a success test, and naming a running cog replaces its program. To require that a named cog be free, test it first with `COGID id WC` (C = 1 means running); COGID does not reserve it.
+
+The new cog's attention flag is cleared when it starts, so a COGATN sent to it before it is running is lost.
 
 Common usage examples:
 
@@ -6636,7 +6826,7 @@ Start a free cog:
         if_c    jmp     #no_cog_available       ' Branch if no cog available
 ```
 
-Skip load and execute from hub RAM:
+Execute directly from hub RAM, with no load:
 
 ```pasm2
         coginit #HUBEXEC+3, addr      ' Cog 3 hub exec mode
@@ -6675,7 +6865,9 @@ Cog Stop
 
 COGSTOP terminates the cog identified by Dest[3:0]. In this dormant state, the cog ceases to execute code and power consumption is greatly reduced.
 
-The cog specified by the lower 4 bits of Dest is immediately halted. All registers and state in that cog are lost. The cog can be restarted later using COGINIT, which will reload it with new code and reset its state.
+The cog specified by the lower 4 bits of Dest is immediately halted. Its cog RAM is retained while it is stopped, and it can be restarted later using COGINIT, with or without loading new code.
+
+A COGINIT of a cog that has already run resets DIR, OUT, C, Z, STALLI (to ALLOWI), the interrupt source selectors, the skip pattern and REP, and clears the INT, XRL, ATN and QMT event flags. It does not clear the hardware stack, LUT RAM, or the SE1 to SE4, PAT, FBW, XMT, XFI and XRO event flags, so code initializes whatever it relies on.
 
 For example, to stop cog 4:
 
@@ -6690,7 +6882,9 @@ To stop the current cog (terminate self):
         cogstop myid                  ' Stop myself
 ```
 
-COGSTOP is useful for managing cog resources dynamically, shutting down cogs that are no longer needed, or resetting a cog before restarting it with new code. Stopping a cog does not free any hub memory it may have been using.
+A cog that has been writing to hub RAM through WRFAST executes `WAITX #20` before stopping itself, so that data still in the FIFO reaches hub RAM.
+
+COGSTOP is useful for managing cog resources dynamically, shutting down cogs that are no longer needed, or stopping a cog before restarting it with new code. Stopping a cog does not free any hub memory it may have been using.
 
 Any lock the stopped cog was holding is implicitly released — ownership ends when the cog goes inactive — but the lock's *allocation* is not returned: only LOCKRET returns a lock number to the pool. A cog stopped while holding a lock therefore leaks that lock number, and after sixteen such leaks LOCKNEW can allocate nothing. Execute LOCKRET on every path out of a cog, including error and shutdown paths.
 
@@ -6710,7 +6904,7 @@ CRC Iterate Bit
 **Result:** Dest is updated with the next CRC iteration using the C flag and polynomial in Src.
 
 - Dest is a register containing the current CRC value and is where the updated CRC is written.
-- Src is a register or 9-bit literal containing the CRC polynomial.
+- Src is a register or 9-bit literal containing the bit-reversed CRC polynomial.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
@@ -6724,9 +6918,10 @@ CRC Iterate Bit
 
 CRCBIT iterates the CRC value in Dest using the current C flag and the polynomial in Src. This instruction is designed for computing cyclic redundancy check (CRC) values bit by bit.
 
-The operation performs a single bit iteration of a CRC calculation. The C flag represents the input bit, and Src contains the CRC polynomial. Dest contains the running CRC value and is updated with the result of this iteration.
+The operation performs a single bit iteration of a CRC calculation. The C flag represents the input bit, and Src contains the CRC polynomial. The CRC shifts right, so Src is the bit-reversed form of the polynomial. Dest contains the running CRC value and is updated with the result of this iteration.
 
 The exact algorithm follows the standard CRC bit-wise computation:
+
 1. Shift the CRC value in Dest right by one bit
 2. If the original LSB (D[0]) XOR the input bit (C) is 1, XOR with the polynomial in Src
 
@@ -6757,7 +6952,7 @@ CRC Iterate Nibble
 **Result:** Dest is updated with CRC iterations for a nibble, and Q is shifted left by 4 bits.
 
 - Dest is a register containing the current CRC value and is where the updated CRC is written.
-- Src is a register or 9-bit literal containing the CRC polynomial.
+- Src is a register or 9-bit literal containing the bit-reversed CRC polynomial.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
@@ -6771,19 +6966,25 @@ CRC Iterate Nibble
 
 CRCNIB iterates the CRC value in Dest for a nibble (4 bits) using the polynomial in Src, and shifts the Q register left by 4 bits. This instruction accelerates CRC calculations by processing 4 bits per instruction instead of 1.
 
-CRCNIB performs four CRC bit-iterations in sequence, consuming the input bits from Q[31:28] (the high nibble), then shifts Q left by 4 bits to bring the next nibble into Q[31:28] for the following CRCNIB.
+CRCNIB performs four CRC bit-iterations in sequence, consuming the input bits from Q[31:28] (the high nibble), then shifts Q left by 4 bits to bring the next nibble into Q[31:28] for the following CRCNIB. The bits enter the CRC in the order Q[31] first, down to Q[28]. For data taken bit 0 first, REV reverses the data before SETQ loads it.
 
-The typical usage pattern is:
+One SETQ supplies eight nibbles, and each further long needs another SETQ. An interrupt must not disturb Q between the SETQ and the last CRCNIB, so the sequence is shielded by a REP block or by STALLI and ALLOWI. A REP block also holds off debug interrupts:
 
 ```pasm2
-        setq    data                  ' Load data into Q
         mov     crc, #0               ' Initialize CRC
-.loop   crcnib  crc, poly             ' Process 4 bits from Q[31:28]
-        ' Q is automatically shifted left by 4
-        djnz    count, #.loop         ' Repeat for all nibbles
+        rep     #9, #1                ' Next 9 instructions once, shielded
+        setq    data                  ' Q = 32 bits of data
+        crcnib  crc, poly             ' data[31:28]
+        crcnib  crc, poly
+        crcnib  crc, poly
+        crcnib  crc, poly
+        crcnib  crc, poly
+        crcnib  crc, poly
+        crcnib  crc, poly
+        crcnib  crc, poly             ' data[3:0]
 ```
 
-CRCNIB is more efficient than CRCBIT when processing byte-oriented data, providing a 4x speedup for CRC calculations. The automatic Q shift simplifies the loop logic for multi-nibble processing.
+CRCNIB is more efficient than CRCBIT when processing byte-oriented data, providing a 4x speedup for CRC calculations. The automatic Q shift carries multi-nibble processing from one instruction to the next.
 
 
 
@@ -6792,14 +6993,14 @@ CRCNIB is more efficient than CRCBIT when processing byte-oriented data, providi
 
 This section contains all PASM2 instructions beginning with the letter D.
 
-**Conditional Jump Timing Convention:** Conditional jumps in this section (DJZ, DJNZ, DJF, DJNF) show their `Clks` field as `cog/LUT execution / hub execution`, each side giving the not-taken count and then the taken count. The *taken* value depends on execution context:
+**Conditional Jump Timing Convention:** Conditional jumps in this section (DJZ, DJNZ, DJF, DJNF) show their `Clks` field as `cog/LUT target / hub target`, each side giving the not-taken count and then the taken count. The *taken* value is set by where the jump goes, not by where it executes:
 
-| Context | Clocks when taken |
-|:--------|:----------------:|
-| Cog / LUT execution | 4 |
-| Hub execution | 13...20 |
+| Branch target | Clocks when taken |
+|:--------------|:----------------:|
+| Cog or LUT RAM | 4 |
+| Hub RAM | 13...20 |
 
-So `2 or 4 / 2 or 13-20` reads as: in cog/LUT execution, 2 cycles when the jump is not taken or 4 when taken; in hub execution, 2 cycles when not taken or 13–20 when taken.
+So "2 or 4 / 2 or 13-20" reads as: for a cog or LUT target, 2 cycles when the jump is not taken or 4 when taken; for a hub target, 2 cycles when not taken or 13–20 when taken.
 
 
 
@@ -6868,7 +7069,7 @@ Decode Bit Position
 
 **Explanation:**
 
-DECOD generates a 32-bit value with just one bit high, corresponding to the Src or Dest value (0-31) and stores that result in Dest. In effect, Dest becomes %1 << value via the DECOD instruction, where value is Src[4:0] or Dest[4:0].
+DECOD generates a 32-bit value with just one bit high, corresponding to the Src or Dest value (0-31) and stores that result in Dest. In effect, Dest becomes `%1 << value` via the DECOD instruction, where value is Src[4:0] or Dest[4:0].
 
 Examples of decoded values:
 
@@ -6921,9 +7122,13 @@ Dest[5:0] indicates the pin number (0-63). For a range of pins, Dest[5:0] indica
 
 A 9-bit literal Dest is enough to express the base pin (Dest[5:0]) and a range of up to 8 contiguous pins (Dest[8:6]). If needed, use the augmented literal feature (##Dest) to augment Dest to an 11-bit literal value—this inserts an AUGD instruction prior.
 
-When Dest is a register, the register's value bits [10:0] are used as-is to form the 11-bit ID range, unless a SETQ instruction immediately precedes the DIRC or DIRNC instruction; substituting SETQ's Dest[4:0] in place of value bits[10:6], for DIRC or DIRNC's use.
+When Dest is a register, its value bits [10:0] are used as-is to form the 11-bit ID range. A SETQ that immediately precedes DIRC or DIRNC overrides Dest[10:6] with the low five bits of its value, for a register or literal Dest; an ALTx, or the AUGD that `##Dest` adds, may stand between them. With any other instruction between them, even one cancelled by its condition or by SKIP, DIRC or DIRNC uses its own Dest[10:6].
 
 The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within the same 32-pin group (DIRA or DIRB); it will not cross the port boundary.
+
+Each cog's DIR and OUT bits are ORed with those of the other cogs: clearing DIR clears only this cog's bit, and another cog can still drive the pin. Where two cogs hold DIR high on a pin, a high from either one wins.
+
+On a pin in a smart pin mode, DIR does not set the direction: DIR = 0 holds the smart pin in reset and DIR = 1 runs it. The output enable comes from `%TT` in [WRPIN](#wrpin).
 
 If the WCZ effect is specified, the C and Z flags are updated to the original state of DIRA / DIRB's base bit, identified by Dest.
 
@@ -6962,9 +7167,13 @@ Dest[5:0] indicates the pin number (0-63). For a range of pins, Dest[5:0] indica
 
 A 9-bit literal Dest is enough to express the base pin (Dest[5:0]) and a range of up to 8 contiguous pins (Dest[8:6]). If needed, use the augmented literal feature (##Dest) to augment Dest to an 11-bit literal value—this inserts an AUGD instruction prior.
 
-When Dest is a register, the register's value bits [10:0] are used as-is to form the 11-bit ID range, unless a SETQ instruction immediately precedes the DIRH instruction; substituting SETQ's Dest[4:0] in place of value bits[10:6], for DIRH's use.
+When Dest is a register, its value bits [10:0] are used as-is to form the 11-bit ID range. A SETQ that immediately precedes DIRH overrides Dest[10:6] with the low five bits of its value, for a register or literal Dest; an ALTx, or the AUGD that `##Dest` adds, may stand between them. With any other instruction between them, even one cancelled by its condition or by SKIP, DIRH uses its own Dest[10:6].
 
 The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within the same 32-pin group (DIRA or DIRB); it will not cross the port boundary.
+
+Each cog's DIR and OUT bits are ORed with those of the other cogs: clearing DIR clears only this cog's bit, and another cog can still drive the pin. Where two cogs hold DIR high on a pin, a high from either one wins.
+
+On a pin in a smart pin mode, DIR does not set the direction: DIR = 0 holds the smart pin in reset and DIR = 1 runs it. The output enable comes from `%TT` in [WRPIN](#wrpin).
 
 If the WCZ effect is specified, the C flag is set to the original state of the base direction bit, and Z is set to the same value.
 
@@ -7003,9 +7212,13 @@ Dest[5:0] indicates the pin number (0-63). For a range of pins, Dest[5:0] indica
 
 A 9-bit literal Dest is enough to express the base pin (Dest[5:0]) and a range of up to 8 contiguous pins (Dest[8:6]). If needed, use the augmented literal feature (##Dest) to augment Dest to an 11-bit literal value—this inserts an AUGD instruction prior.
 
-When Dest is a register, the register's value bits [10:0] are used as-is to form the 11-bit ID range, unless a SETQ instruction immediately precedes the DIRL instruction; substituting SETQ's Dest[4:0] in place of value bits[10:6], for DIRL's use.
+When Dest is a register, its value bits [10:0] are used as-is to form the 11-bit ID range. A SETQ that immediately precedes DIRL overrides Dest[10:6] with the low five bits of its value, for a register or literal Dest; an ALTx, or the AUGD that `##Dest` adds, may stand between them. With any other instruction between them, even one cancelled by its condition or by SKIP, DIRL uses its own Dest[10:6].
 
 The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within the same 32-pin group (DIRA or DIRB); it will not cross the port boundary.
+
+Each cog's DIR and OUT bits are ORed with those of the other cogs: clearing DIR clears only this cog's bit, and another cog can still drive the pin. Where two cogs hold DIR high on a pin, a high from either one wins.
+
+On a pin in a smart pin mode, DIR does not set the direction: DIR = 0 holds the smart pin in reset and DIR = 1 runs it. The output enable comes from `%TT` in [WRPIN](#wrpin).
 
 If the WCZ effect is specified, the C flag is set to the original state of the base direction bit, and Z is set to the same value.
 
@@ -7044,9 +7257,13 @@ Dest[5:0] indicates the pin number (0-63). For a range of pins, Dest[5:0] indica
 
 A 9-bit literal Dest is enough to express the base pin (Dest[5:0]) and a range of up to 8 contiguous pins (Dest[8:6]). If needed, use the augmented literal feature (##Dest) to augment Dest to an 11-bit literal value—this inserts an AUGD instruction prior.
 
-When Dest is a register, the register's value bits [10:0] are used as-is to form the 11-bit ID range, unless a SETQ instruction immediately precedes the DIRNOT instruction; substituting SETQ's Dest[4:0] in place of value bits[10:6], for DIRNOT's use.
+When Dest is a register, its value bits [10:0] are used as-is to form the 11-bit ID range. A SETQ that immediately precedes DIRNOT overrides Dest[10:6] with the low five bits of its value, for a register or literal Dest; an ALTx, or the AUGD that `##Dest` adds, may stand between them. With any other instruction between them, even one cancelled by its condition or by SKIP, DIRNOT uses its own Dest[10:6].
 
 The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within the same 32-pin group (DIRA or DIRB); it will not cross the port boundary.
+
+Each cog's DIR and OUT bits are ORed with those of the other cogs: clearing DIR clears only this cog's bit, and another cog can still drive the pin. Where two cogs hold DIR high on a pin, a high from either one wins.
+
+On a pin in a smart pin mode, DIR does not set the direction: DIR = 0 holds the smart pin in reset and DIR = 1 runs it. The output enable comes from `%TT` in [WRPIN](#wrpin).
 
 If the WCZ effect is specified, the C and Z flags are updated to the original state of DIRA / DIRB's base bit, identified by Dest.
 
@@ -7091,9 +7308,13 @@ Dest[5:0] indicates the pin number (0-63). For a range of pins, Dest[5:0] indica
 
 A 9-bit literal Dest is enough to express the base pin (Dest[5:0]) and a range of up to 8 contiguous pins (Dest[8:6]). If needed, use the augmented literal feature (##Dest) to augment Dest to an 11-bit literal value—this inserts an AUGD instruction prior.
 
-When Dest is a register, the register's value bits [10:0] are used as-is to form the 11-bit ID range, unless a SETQ instruction immediately precedes the DIRZ or DIRNZ instruction; substituting SETQ's Dest[4:0] in place of value bits[10:6], for DIRZ or DIRNZ's use.
+When Dest is a register, its value bits [10:0] are used as-is to form the 11-bit ID range. A SETQ that immediately precedes DIRZ or DIRNZ overrides Dest[10:6] with the low five bits of its value, for a register or literal Dest; an ALTx, or the AUGD that `##Dest` adds, may stand between them. With any other instruction between them, even one cancelled by its condition or by SKIP, DIRZ or DIRNZ uses its own Dest[10:6].
 
 The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within the same 32-pin group (DIRA or DIRB); it will not cross the port boundary.
+
+Each cog's DIR and OUT bits are ORed with those of the other cogs: clearing DIR clears only this cog's bit, and another cog can still drive the pin. Where two cogs hold DIR high on a pin, a high from either one wins.
+
+On a pin in a smart pin mode, DIR does not set the direction: DIR = 0 holds the smart pin in reset and DIR = 1 runs it. The output enable comes from `%TT` in [WRPIN](#wrpin).
 
 If the WCZ effect is specified, the C and Z flags are updated to the original state of DIRA / DIRB's base bit, identified by Dest.
 
@@ -7132,9 +7353,13 @@ Dest[5:0] indicates the pin number (0-63). For a range of pins, Dest[5:0] indica
 
 A 9-bit literal Dest is enough to express the base pin (Dest[5:0]) and a range of up to 8 contiguous pins (Dest[8:6]). If needed, use the augmented literal feature (##Dest) to augment Dest to an 11-bit literal value—this inserts an AUGD instruction prior.
 
-When Dest is a register, the register's value bits [10:0] are used as-is to form the 11-bit ID range, unless a SETQ instruction immediately precedes the DIRRND instruction; substituting SETQ's Dest[4:0] in place of value bits[10:6], for DIRRND's use.
+When Dest is a register, its value bits [10:0] are used as-is to form the 11-bit ID range. A SETQ that immediately precedes DIRRND overrides Dest[10:6] with the low five bits of its value, for a register or literal Dest; an ALTx, or the AUGD that `##Dest` adds, may stand between them. With any other instruction between them, even one cancelled by its condition or by SKIP, DIRRND uses its own Dest[10:6].
 
 The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within the same 32-pin group (DIRA or DIRB); it will not cross the port boundary.
+
+Each cog's DIR and OUT bits are ORed with those of the other cogs: clearing DIR clears only this cog's bit, and another cog can still drive the pin. Where two cogs hold DIR high on a pin, a high from either one wins.
+
+On a pin in a smart pin mode, DIR does not set the direction: DIR = 0 holds the smart pin in reset and DIR = 1 runs it. The output enable comes from `%TT` in [WRPIN](#wrpin).
 
 If the WCZ effect is specified, the C and Z flags are updated to the original state of DIRA / DIRB's base bit, identified by Dest, before the random modification occurs.
 
@@ -7154,12 +7379,16 @@ Decrement and Jump If Full
 **Result:** Dest is decremented. If the result equals $FFFF_FFFF (full), PC is set to a new relative (#Src) or absolute (Src) address; otherwise execution continues with the next instruction.
 
 - Dest is a register whose value is decremented and tested for full or not full.
-- Src is a register, 9-bit literal, or 20-bit augmented literal whose value is the absolute or relative address to set PC to. Use # for relative addressing; omit # for absolute addressing.
+- Src is a register, 9-bit literal, or `##` augmented literal that gives the jump target.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
 |:----:|:------:|:---:|:-:|:-:|:-:|:-:|:-------|:----:|
-| EEEE | 1011011 | 10I | DDDDDDDDD | SSSSSSSSS | --- | --- | D | 2 or 4 / 2 or 13-20 |
+| EEEE | 1011011 | 10I | DDDDDDDDD | SSSSSSSSS | --- | --- | D + PC* | 2 or 4 / 2 or 13-20 |
+
+```{=latex}
+*PC is written only when the jump condition is met.
+```
 
 
 **Related:** [DJNF](#djnf), [DJZ](#djz), [DJNZ](#djnz)
@@ -7168,9 +7397,11 @@ Decrement and Jump If Full
 
 DJF decrements the value in Dest, writes the result, and jumps to the address described by Src if the result is full ($FFFF_FFFF, or -1 signed).
 
-This instruction is useful for implementing loops that count down until a register wraps from 0 to -1. Use # prefix on Src for relative addressing; omit # for absolute addressing.
+This instruction is useful for branching when a countdown wraps from 0 to -1.
 
-The instruction executes in 2 clock cycles when the branch is not taken. When taken, it executes in 4 clock cycles during cog/LUT execution, or 13-20 clock cycles during hub execution.
+`#Label` assembles a relative offset of -256 to +255 instructions, counted from the instruction after the DJF. Without `#`, Src is a register that holds the absolute address. In cog or LUT code a backward `##Label` misses its target and lands in hub RAM; a farther target is reached with the inverse branch over a `JMP` (see [DJZ / DJNZ](#djz)).
+
+The instruction executes in 2 clock cycles when the branch is not taken. A taken branch costs 4 clocks to a cog or LUT target and 13 to 20 to a hub target.
 
 
 
@@ -7188,12 +7419,16 @@ Decrement and Jump If Not Full
 **Result:** Dest is decremented. If the result does NOT equal $FFFF_FFFF (not full), PC is set to a new relative (#Src) or absolute (Src) address; otherwise execution continues with the next instruction.
 
 - Dest is a register whose value is decremented and tested for full or not full.
-- Src is a register, 9-bit literal, or 20-bit augmented literal whose value is the absolute or relative address to set PC to. Use # for relative addressing; omit # for absolute addressing.
+- Src is a register, 9-bit literal, or `##` augmented literal that gives the jump target.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
 |:----:|:------:|:---:|:-:|:-:|:-:|:-:|:-------|:----:|
-| EEEE | 1011011 | 11I | DDDDDDDDD | SSSSSSSSS | --- | --- | D | 2 or 4 / 2 or 13-20 |
+| EEEE | 1011011 | 11I | DDDDDDDDD | SSSSSSSSS | --- | --- | D + PC* | 2 or 4 / 2 or 13-20 |
+
+```{=latex}
+*PC is written only when the jump condition is met.
+```
 
 
 **Related:** [DJF](#djf), [DJZ](#djz), [DJNZ](#djnz)
@@ -7202,11 +7437,13 @@ Decrement and Jump If Not Full
 
 DJNF decrements the value in Dest, writes the result, and jumps to the address described by Src if the result is NOT full (not equal to $FFFF_FFFF).
 
-This instruction is useful for implementing loops that continue until a register wraps from 0 to -1 (full). Use # prefix on Src for relative addressing; omit # for absolute addressing.
+This instruction is useful for implementing loops that continue until a register wraps from 0 to -1 (full).
+
+`#Label` assembles a relative offset of -256 to +255 instructions, counted from the instruction after the DJNF. Without `#`, Src is a register that holds the absolute address. In cog or LUT code a backward `##Label` misses its target and lands in hub RAM; a farther target is reached with the inverse branch over a `JMP` (see [DJZ / DJNZ](#djz)).
 
 Dest is always written with the decremented value. PC is written only when the result in Dest is not full.
 
-The instruction executes in 2 clock cycles when the branch is not taken. When taken, it takes 4 clock cycles in cog/LUT execution, or 13–20 clock cycles in hub execution.
+The instruction executes in 2 clock cycles when the branch is not taken. A taken branch costs 4 clocks to a cog or LUT target and 13 to 20 to a hub target.
 
 
 
@@ -7225,7 +7462,7 @@ Decrement and Jump If Zero
 **Result:** Dest is decremented by 1, and conditionally jumps based on the result.
 
 - Dest is a register whose value is decremented and tested.
-- Src is the jump address: use # for relative, omit for absolute.
+- Src is a register, 9-bit literal, or `##` augmented literal that gives the jump target.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
@@ -7258,7 +7495,17 @@ Example loop:
         djnz    count, #.loop           ' Decrement and loop if not zero
 ```
 
-Takes 2 clocks when not jumping; when jumping, 4 clocks in cog/LUT execution or 13–20 clocks during hub execution (pipeline flush).
+`#Label` assembles a relative offset of -256 to +255 instructions, counted from the instruction after the branch. Without `#`, Src is a register that holds the absolute address.
+
+**Pitfall:** In cog or LUT code a backward `##Label` misses its target and lands in hub RAM. For a farther target, the inverse branch steps over a `JMP`; this form replaces `DJNZ count, ##target`, and any `IF_` condition on the original branch goes on both lines:
+
+```pasm2
+        djz     count, #.past           ' Count reached 0: leave the loop
+        jmp     #target                 ' Long-range backward jump
+.past
+```
+
+Takes 2 clocks when not jumping; when jumping, 4 clocks to a cog or LUT target or 13–20 to a hub target (pipeline flush).
 
 
 
@@ -7301,13 +7548,17 @@ Dest[5:0] indicates the pin number (0-63). For a range of pins, Dest[5:0] indica
 
 A 9-bit literal Dest is enough to express the base pin (Dest[5:0]) and a range of up to 8 contiguous pins (Dest[8:6]). If needed, use the augmented literal feature (##Dest) to augment Dest to an 11-bit literal value—this inserts an AUGD instruction prior.
 
-When Dest is a register, the register's value bits [10:0] are used as-is to form the 11-bit ID range, unless a SETQ instruction immediately precedes the DRVC or DRVNC instruction; substituting SETQ's Dest[4:0] in place of value bits[10:6], for DRVC or DRVNC's use.
+When Dest is a register, its value bits [10:0] are used as-is to form the 11-bit ID range. A SETQ that immediately precedes DRVC or DRVNC overrides Dest[10:6] with the low five bits of its value, for a register or literal Dest; an ALTx, or the AUGD that `##Dest` adds, may stand between them. With any other instruction between them, even one cancelled by its condition or by SKIP, DRVC or DRVNC uses its own Dest[10:6].
 
-The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within the same 32-pin group; it will not cross the port boundary.
+The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within the same 32-pin group (DIRA or DIRB and OUTA or OUTB); it will not cross the port boundary.
+
+Each cog's DIR and OUT bits are ORed with those of the other cogs. Where another cog also holds DIR high on a pin, a high from either cog wins: a high written here holds, and a low written here does not reach the pin while that cog drives it high.
+
+On a pin in a smart pin mode, the DIR = 1 written here releases the smart pin from reset and does not enable the output; `%TT` in [WRPIN](#wrpin) does. In some smart pin modes the smart pin drives the output level itself and OUT is ignored.
 
 If the WCZ effect is specified, the C flag is set to the original state of the base OUT bit, and Z is set to the same value.
 
-Note that the new DIRx state is not data-forwarded; the next pipelined instruction sees the old state. Make sure any instruction that reads or modifies DIRx is at least two instructions after a DRVC or DRVNC.
+**Pipeline Note:** The new DIRx state is not data-forwarded. An instruction that uses DIRA or DIRB as a register (such as `OR DIRA,mask` or `MOV x,DIRA`) belongs at least two instructions after DRVC or DRVNC. A DRVx, FLTx, or DIRx pin instruction for another pin may follow directly.
 
 
 
@@ -7344,13 +7595,17 @@ Dest[5:0] indicates the pin number (0-63). For a range of pins, Dest[5:0] indica
 
 A 9-bit literal Dest is enough to express the base pin (Dest[5:0]) and a range of up to 8 contiguous pins (Dest[8:6]). If needed, use the augmented literal feature (##Dest) to augment Dest to an 11-bit literal value—this inserts an AUGD instruction prior.
 
-When Dest is a register, the register's value bits [10:0] are used as-is to form the 11-bit ID range, unless a SETQ instruction immediately precedes the DRVH instruction; substituting SETQ's Dest[4:0] in place of value bits[10:6], for DRVH's use.
+When Dest is a register, its value bits [10:0] are used as-is to form the 11-bit ID range. A SETQ that immediately precedes DRVH overrides Dest[10:6] with the low five bits of its value, for a register or literal Dest; an ALTx, or the AUGD that `##Dest` adds, may stand between them. With any other instruction between them, even one cancelled by its condition or by SKIP, DRVH uses its own Dest[10:6].
 
-The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within the same 32-pin group; it will not cross the port boundary.
+The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within the same 32-pin group (DIRA or DIRB and OUTA or OUTB); it will not cross the port boundary.
+
+Each cog's DIR and OUT bits are ORed with those of the other cogs. Where another cog also holds DIR high on a pin, a high from either cog wins: a high written here holds, and a low written here does not reach the pin while that cog drives it high.
+
+On a pin in a smart pin mode, the DIR = 1 written here releases the smart pin from reset and does not enable the output; `%TT` in [WRPIN](#wrpin) does. In some smart pin modes the smart pin drives the output level itself and OUT is ignored.
 
 If the WCZ effect is specified, the C flag is set to the original state of the base OUT bit, and Z is set to the same value.
 
-Note that the new DIRx state is not data-forwarded; the next pipelined instruction sees the old state. Make sure any instruction that reads or modifies DIRx is at least two instructions after a DRVH.
+**Pipeline Note:** The new DIRx state is not data-forwarded. An instruction that uses DIRA or DIRB as a register (such as `OR DIRA,mask` or `MOV x,DIRA`) belongs at least two instructions after DRVH. A DRVx, FLTx, or DIRx pin instruction for another pin may follow directly.
 
 
 
@@ -7387,13 +7642,17 @@ Dest[5:0] indicates the pin number (0-63). For a range of pins, Dest[5:0] indica
 
 A 9-bit literal Dest is enough to express the base pin (Dest[5:0]) and a range of up to 8 contiguous pins (Dest[8:6]). If needed, use the augmented literal feature (##Dest) to augment Dest to an 11-bit literal value—this inserts an AUGD instruction prior.
 
-When Dest is a register, the register's value bits [10:0] are used as-is to form the 11-bit ID range, unless a SETQ instruction immediately precedes the DRVL instruction; substituting SETQ's Dest[4:0] in place of value bits[10:6], for DRVL's use.
+When Dest is a register, its value bits [10:0] are used as-is to form the 11-bit ID range. A SETQ that immediately precedes DRVL overrides Dest[10:6] with the low five bits of its value, for a register or literal Dest; an ALTx, or the AUGD that `##Dest` adds, may stand between them. With any other instruction between them, even one cancelled by its condition or by SKIP, DRVL uses its own Dest[10:6].
 
-The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within the same 32-pin group; it will not cross the port boundary.
+The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within the same 32-pin group (DIRA or DIRB and OUTA or OUTB); it will not cross the port boundary.
+
+Each cog's DIR and OUT bits are ORed with those of the other cogs. Where another cog also holds DIR high on a pin, a high from either cog wins: a high written here holds, and a low written here does not reach the pin while that cog drives it high.
+
+On a pin in a smart pin mode, the DIR = 1 written here releases the smart pin from reset and does not enable the output; `%TT` in [WRPIN](#wrpin) does. In some smart pin modes the smart pin drives the output level itself and OUT is ignored.
 
 If the WCZ effect is specified, the C flag is set to the original state of the base OUT bit, and Z is set to the same value.
 
-Note that the new DIRx state is not data-forwarded; the next pipelined instruction sees the old state. Make sure any instruction that reads or modifies DIRx is at least two instructions after a DRVL.
+**Pipeline Note:** The new DIRx state is not data-forwarded. An instruction that uses DIRA or DIRB as a register (such as `OR DIRA,mask` or `MOV x,DIRA`) belongs at least two instructions after DRVL. A DRVx, FLTx, or DIRx pin instruction for another pin may follow directly.
 
 
 
@@ -7430,13 +7689,17 @@ Dest[5:0] indicates the pin number (0-63). For a range of pins, Dest[5:0] indica
 
 A 9-bit literal Dest is enough to express the base pin (Dest[5:0]) and a range of up to 8 contiguous pins (Dest[8:6]). If needed, use the augmented literal feature (##Dest) to augment Dest to an 11-bit literal value—this inserts an AUGD instruction prior.
 
-When Dest is a register, the register's value bits [10:0] are used as-is to form the 11-bit ID range, unless a SETQ instruction immediately precedes the DRVNOT instruction; substituting SETQ's Dest[4:0] in place of value bits[10:6], for DRVNOT's use.
+When Dest is a register, its value bits [10:0] are used as-is to form the 11-bit ID range. A SETQ that immediately precedes DRVNOT overrides Dest[10:6] with the low five bits of its value, for a register or literal Dest; an ALTx, or the AUGD that `##Dest` adds, may stand between them. With any other instruction between them, even one cancelled by its condition or by SKIP, DRVNOT uses its own Dest[10:6].
 
 The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within the same 32-pin group (DIRA or DIRB and OUTA or OUTB); it will not cross the port boundary.
 
+Each cog's DIR and OUT bits are ORed with those of the other cogs. Where another cog also holds DIR high on a pin, a high from either cog wins: a high written here holds, and a low written here does not reach the pin while that cog drives it high.
+
+On a pin in a smart pin mode, the DIR = 1 written here releases the smart pin from reset and does not enable the output; `%TT` in [WRPIN](#wrpin) does. In some smart pin modes the smart pin drives the output level itself and OUT is ignored.
+
 If the WCZ effect is specified, the C and Z flags are updated to the original state of OUTA / OUTB's base bit, identified by Dest.
 
-Note that the new DIRx state is not data-forwarded; the next pipelined instruction sees the old state. Make sure any instruction that reads or modifies DIRx is at least two instructions after a DRVNOT.
+**Pipeline Note:** The new DIRx state is not data-forwarded. An instruction that uses DIRA or DIRB as a register (such as `OR DIRA,mask` or `MOV x,DIRA`) belongs at least two instructions after DRVNOT. A DRVx, FLTx, or DIRx pin instruction for another pin may follow directly.
 
 
 
@@ -7479,13 +7742,17 @@ Dest[5:0] indicates the pin number (0-63). For a range of pins, Dest[5:0] indica
 
 A 9-bit literal Dest is enough to express the base pin (Dest[5:0]) and a range of up to 8 contiguous pins (Dest[8:6]). If needed, use the augmented literal feature (##Dest) to augment Dest to an 11-bit literal value—this inserts an AUGD instruction prior.
 
-When Dest is a register, the register's value bits [10:0] are used as-is to form the 11-bit ID range, unless a SETQ instruction immediately precedes the DRVZ or DRVNZ instruction; substituting SETQ's Dest[4:0] in place of value bits[10:6], for DRVZ or DRVNZ's use.
+When Dest is a register, its value bits [10:0] are used as-is to form the 11-bit ID range. A SETQ that immediately precedes DRVZ or DRVNZ overrides Dest[10:6] with the low five bits of its value, for a register or literal Dest; an ALTx, or the AUGD that `##Dest` adds, may stand between them. With any other instruction between them, even one cancelled by its condition or by SKIP, DRVZ or DRVNZ uses its own Dest[10:6].
 
-The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within the same 32-pin group; it will not cross the port boundary.
+The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within the same 32-pin group (DIRA or DIRB and OUTA or OUTB); it will not cross the port boundary.
+
+Each cog's DIR and OUT bits are ORed with those of the other cogs. Where another cog also holds DIR high on a pin, a high from either cog wins: a high written here holds, and a low written here does not reach the pin while that cog drives it high.
+
+On a pin in a smart pin mode, the DIR = 1 written here releases the smart pin from reset and does not enable the output; `%TT` in [WRPIN](#wrpin) does. In some smart pin modes the smart pin drives the output level itself and OUT is ignored.
 
 If the WCZ effect is specified, the C and Z flags are set to the original state of the base OUT bit.
 
-Note that the new DIRx state is not data-forwarded; the next pipelined instruction sees the old state. Make sure any instruction that reads or modifies DIRx is at least two instructions after a DRVZ or DRVNZ.
+**Pipeline Note:** The new DIRx state is not data-forwarded. An instruction that uses DIRA or DIRB as a register (such as `OR DIRA,mask` or `MOV x,DIRA`) belongs at least two instructions after DRVZ or DRVNZ. A DRVx, FLTx, or DIRx pin instruction for another pin may follow directly.
 
 
 
@@ -7524,13 +7791,17 @@ Dest[5:0] indicates the pin number (0-63). For a range of pins, Dest[5:0] indica
 
 A 9-bit literal Dest is enough to express the base pin (Dest[5:0]) and a range of up to 8 contiguous pins (Dest[8:6]). If needed, use the augmented literal feature (##Dest) to augment Dest to an 11-bit literal value—this inserts an AUGD instruction prior.
 
-When Dest is a register, the register's value bits [10:0] are used as-is to form the 11-bit ID range, unless a SETQ instruction immediately precedes the DRVRND instruction; substituting SETQ's Dest[4:0] in place of value bits[10:6], for DRVRND's use.
+When Dest is a register, its value bits [10:0] are used as-is to form the 11-bit ID range. A SETQ that immediately precedes DRVRND overrides Dest[10:6] with the low five bits of its value, for a register or literal Dest; an ALTx, or the AUGD that `##Dest` adds, may stand between them. With any other instruction between them, even one cancelled by its condition or by SKIP, DRVRND uses its own Dest[10:6].
 
 The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within the same 32-pin group (DIRA or DIRB and OUTA or OUTB); it will not cross the port boundary.
 
+Each cog's DIR and OUT bits are ORed with those of the other cogs. Where another cog also holds DIR high on a pin, a high from either cog wins: a high written here holds, and a low written here does not reach the pin while that cog drives it high.
+
+On a pin in a smart pin mode, the DIR = 1 written here releases the smart pin from reset and does not enable the output; `%TT` in [WRPIN](#wrpin) does. In some smart pin modes the smart pin drives the output level itself and OUT is ignored.
+
 If the WCZ effect is specified, the C and Z flags are updated to the original state of OUTA / OUTB's base bit, identified by Dest, before the random modification occurs.
 
-Note that the new DIRx state is not data-forwarded; the next pipelined instruction sees the old state. Make sure any instruction that reads or modifies DIRx is at least two instructions after a DRVRND.
+**Pipeline Note:** The new DIRx state is not data-forwarded. An instruction that uses DIRA or DIRB as a register (such as `OR DIRA,mask` or `MOV x,DIRA`) belongs at least two instructions after DRVRND. A DRVx, FLTx, or DIRx pin instruction for another pin may follow directly.
 
 
 
@@ -7646,8 +7917,8 @@ Set Next FIFO Block
 
 **Result:** The next block parameters are configured for FIFO wraparound operations.
 
-- Dest is a register or 9-bit literal whose value specifies the block size in 64-byte units (0 = maximum size).
-- Src is a register or 9-bit literal whose value specifies the block start address in hub memory.
+- Dest is a register or 9-bit literal whose value specifies the block size in 64-byte units (0 = no wrapping until the entire 1 MB hub map has been sequenced through).
+- Src is a register or 9-bit literal whose value specifies the block start address in hub memory. A wrapping block starts on a long boundary (Src[1:0] = %00).
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
@@ -7661,11 +7932,11 @@ Set Next FIFO Block
 
 FBLOCK configures the parameters for the next hub FIFO block that will be used when the current block wraps around. This instruction is used to set up circular buffering in hub memory for streaming read and write operations.
 
-FBLOCK takes 2 clocks and never waits: it only queues the next start address and block count. They take effect when the current blocks are fully read or written, in place of the prior start address and block count that the FIFO would otherwise have wrapped back to. FBLOCK can be executed after RDFAST, WRFAST, or a FIFO block wrap event.
+FBLOCK takes 2 clocks and never waits: it only queues the next start address and block count. They take effect when the current blocks are fully read or written, in place of the prior start address and block count that the FIFO would otherwise have wrapped back to. FBLOCK can be executed after RDFAST, WRFAST, or a FIFO block wrap event. It is available in cog or LUT execution only; in hub execution the FIFO is in use fetching instructions.
 
-Dest[13:0] specifies the block size in 64-byte units. A value of 0 represents the maximum block size. The block size determines how many bytes can be transferred before the FIFO wraps to the beginning of the block.
+Dest[13:0] specifies the block size in 64-byte units. A value of 0 selects no wrapping until the entire 1 MB hub map has been sequenced through. The block size determines how many bytes can be transferred before the FIFO wraps to the beginning of the block.
 
-Src[19:0] specifies the starting address of the block in hub memory. This is the address at which the FIFO continues once the current blocks have been fully read or written.
+Src[19:0] specifies the starting address of the block in hub memory. This is the address at which the FIFO continues once the current blocks have been fully read or written. When the block wraps, the address must be long-aligned.
 
 FBLOCK is typically used in conjunction with RDFAST/WRFAST for setting up high-throughput data streaming between hub memory and cog/LUT memory. The block configuration takes effect when the current FIFO operation completes and wraps around.
 
@@ -7723,7 +7994,7 @@ Force Greater or Equal Signed
 **Result:** Signed Dest is set to signed Src if Dest was less than Src.
 
 - Dest is a register containing the signed value to limit to a minimum of signed Src, and is where the result is written.
-- Src is a register, 9-bit literal, or 32-bit augmented literal whose signed value is the lower limit to force upon Dest.
+- Src is a register, 9-bit literal, or 32-bit augmented literal whose signed value is the lower limit to force upon Dest. A `#` literal is 0 to 511; a negative limit requires `##Value`.
 - WC, WZ, or WCZ are optional effects to update flags.
 
 
@@ -7798,7 +8069,7 @@ Force Less or Equal Signed
 **Result:** Signed Dest is set to signed Src if Dest was greater than Src.
 
 - Dest is a register containing the signed value to limit to a maximum of signed Src, and is where the result is written.
-- Src is a register, 9-bit literal, or 32-bit augmented literal whose signed value is the upper limit to force upon Dest.
+- Src is a register, 9-bit literal, or 32-bit augmented literal whose signed value is the upper limit to force upon Dest. A `#` literal is 0 to 511; a negative limit requires `##Value`.
 - WC, WZ, or WCZ are optional effects to update flags.
 
 
@@ -7856,7 +8127,7 @@ Float with Output Preset by Flag
 
 **Explanation:**
 
-These instructions set pin(s) to input direction (floating) while pre-setting the output register based on flag state:
+These instructions set pin(s) to input direction while pre-setting the output register based on flag state:
 
 | Instruction | Presets output high when |
 |-------------|--------------------------|
@@ -7867,9 +8138,17 @@ These instructions set pin(s) to input direction (floating) while pre-setting th
 
 When the pin is later driven as output, it will immediately be at the desired level. FLTC and FLTZ preset output high when their flag is set; FLTNC and FLTNZ preset output high when their flag is clear.
 
+When Dest is a register, its value bits [10:0] are used as-is to form the 11-bit ID range. A SETQ that immediately precedes the instruction overrides Dest[10:6] with the low five bits of its value, for a register or literal Dest; an ALTx, or the AUGD that `##Dest` adds, may stand between them. With any other instruction between them, even one cancelled by its condition or by SKIP, the instruction uses its own Dest[10:6].
+
+The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) wraps within the same 32-pin group (DIRA or DIRB and OUTA or OUTB) and will not cross the port boundary.
+
+Each cog's DIR and OUT bits are ORed with those of the other cogs: clearing DIR clears only this cog's bit, and another cog can still drive the pin.
+
+On a pin in a smart pin mode, the DIR = 0 written here holds the smart pin in reset; it does not disable an output that `%TT` in [WRPIN](#wrpin) enables. In some smart pin modes the smart pin drives the output level itself and OUT is ignored.
+
 If WCZ is specified, the C and Z flags are set to the original output state of the base pin.
 
-**Pipeline Note:** The new DIRx state is not data-forwarded to subsequent instructions; only the OUTx state is forwarded (the P2 has only one forwarding path, and OUT was prioritized). Any instruction that reads or modifies DIRx should be placed at least two instructions after a FLT instruction to see the updated direction state.
+**Pipeline Note:** The new DIRx state is not data-forwarded. An instruction that uses DIRA or DIRB as a register (such as `OR DIRA,mask` or `MOV x,DIRA`) belongs at least two instructions after any of these instructions. A DRVx, FLTx, or DIRx pin instruction for another pin may follow directly.
 
 
 
@@ -7900,17 +8179,23 @@ Float High
 
 **Explanation:**
 
-FLTH sets the I/O pin(s) designated by Dest to the input direction (floating) and to a high output level. All other pins are left unchanged. This pre-sets the output register so that when the pin is later driven as output, it will immediately be high.
+FLTH sets the I/O pin(s) designated by Dest to the input direction and to a high output level. All other pins are left unchanged. This pre-sets the output register so that when the pin is later driven as output, it will immediately be high.
 
 Dest[5:0] indicates the pin number (0-63). For a range of pins, Dest[5:0] indicates the base pin number (0-63) and Dest[10:6] indicates how many contiguous pins beyond the base should be affected (1-31).
 
 A 9-bit literal Dest is enough to express the base pin (Dest[5:0]) and a range of up to 8 contiguous pins (Dest[8:6]). If needed, use the augmented literal feature (##Dest) to augment Dest to an 11-bit literal value, which inserts an AUGD instruction prior.
 
-The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) wraps within the same 32-pin group and will not cross the port boundary.
+When Dest is a register, its value bits [10:0] are used as-is to form the 11-bit ID range. A SETQ that immediately precedes the instruction overrides Dest[10:6] with the low five bits of its value, for a register or literal Dest; an ALTx, or the AUGD that `##Dest` adds, may stand between them. With any other instruction between them, even one cancelled by its condition or by SKIP, the instruction uses its own Dest[10:6].
+
+The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) wraps within the same 32-pin group (DIRA or DIRB and OUTA or OUTB) and will not cross the port boundary.
+
+Each cog's DIR and OUT bits are ORed with those of the other cogs: clearing DIR clears only this cog's bit, and another cog can still drive the pin.
+
+On a pin in a smart pin mode, the DIR = 0 written here holds the smart pin in reset; it does not disable an output that `%TT` in [WRPIN](#wrpin) enables. In some smart pin modes the smart pin drives the output level itself and OUT is ignored.
 
 If the WCZ effect is specified, the C and Z flags are set to the original state of the OUTA/OUTB base bit identified by Dest.
 
-**Pipeline Note:** The new DIRx state is not data-forwarded to subsequent instructions; only the OUTx state is forwarded (the P2 has only one forwarding path, and OUT was prioritized). Any instruction that reads or modifies DIRx should be placed at least two instructions after FLTH to see the updated direction state.
+**Pipeline Note:** The new DIRx state is not data-forwarded. An instruction that uses DIRA or DIRB as a register (such as `OR DIRA,mask` or `MOV x,DIRA`) belongs at least two instructions after FLTH. A DRVx, FLTx, or DIRx pin instruction for another pin may follow directly.
 
 
 
@@ -7941,17 +8226,23 @@ Float Low
 
 **Explanation:**
 
-FLTL sets the I/O pin(s) designated by Dest to the input direction (floating) and to a low output level. All other pins are left unchanged. This pre-sets the output register so that when the pin is later driven as output, it will immediately be low.
+FLTL sets the I/O pin(s) designated by Dest to the input direction and to a low output level. All other pins are left unchanged. This pre-sets the output register so that when the pin is later driven as output, it will immediately be low.
 
 Dest[5:0] indicates the pin number (0-63). For a range of pins, Dest[5:0] indicates the base pin number (0-63) and Dest[10:6] indicates how many contiguous pins beyond the base should be affected (1-31).
 
 A 9-bit literal Dest is enough to express the base pin (Dest[5:0]) and a range of up to 8 contiguous pins (Dest[8:6]). If needed, use the augmented literal feature (##Dest) to augment Dest to an 11-bit literal value, which inserts an AUGD instruction prior.
 
-The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) wraps within the same 32-pin group and will not cross the port boundary.
+When Dest is a register, its value bits [10:0] are used as-is to form the 11-bit ID range. A SETQ that immediately precedes the instruction overrides Dest[10:6] with the low five bits of its value, for a register or literal Dest; an ALTx, or the AUGD that `##Dest` adds, may stand between them. With any other instruction between them, even one cancelled by its condition or by SKIP, the instruction uses its own Dest[10:6].
+
+The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) wraps within the same 32-pin group (DIRA or DIRB and OUTA or OUTB) and will not cross the port boundary.
+
+Each cog's DIR and OUT bits are ORed with those of the other cogs: clearing DIR clears only this cog's bit, and another cog can still drive the pin.
+
+On a pin in a smart pin mode, the DIR = 0 written here holds the smart pin in reset; it does not disable an output that `%TT` in [WRPIN](#wrpin) enables. In some smart pin modes the smart pin drives the output level itself and OUT is ignored.
 
 If the WCZ effect is specified, the C and Z flags are set to the original state of the OUTA/OUTB base bit identified by Dest.
 
-**Pipeline Note:** The new DIRx state is not data-forwarded to subsequent instructions; only the OUTx state is forwarded (the P2 has only one forwarding path, and OUT was prioritized). Any instruction that reads or modifies DIRx should be placed at least two instructions after FLTL to see the updated direction state.
+**Pipeline Note:** The new DIRx state is not data-forwarded. An instruction that uses DIRA or DIRB as a register (such as `OR DIRA,mask` or `MOV x,DIRA`) belongs at least two instructions after FLTL. A DRVx, FLTx, or DIRx pin instruction for another pin may follow directly.
 
 
 
@@ -7982,19 +8273,23 @@ Float Not
 
 **Explanation:**
 
-FLTNOT sets the I/O pin(s) designated by Dest to the input direction (floating) and toggles their output level(s) to the opposite state. All other pins are left unchanged. FLTNOT achieves the same effect as two instructions: DIRL followed by OUTNOT.
+FLTNOT sets the I/O pin(s) designated by Dest to the input direction and toggles their output level(s) to the opposite state. All other pins are left unchanged. FLTNOT achieves the same effect as two instructions: DIRL followed by OUTNOT.
 
 Dest[5:0] indicates the pin number (0-63). For a range of pins, Dest[5:0] indicates the base pin number (0-63) and Dest[10:6] indicates how many contiguous pins beyond the base should be affected (1-31).
 
 A 9-bit literal Dest is enough to express the base pin (Dest[5:0]) and a range of up to 8 contiguous pins (Dest[8:6]). If needed, use the augmented literal feature (##Dest) to augment Dest to an 11-bit literal value, which inserts an AUGD instruction prior.
 
-When Dest is a register, the register's value bits \[10:0] are used as-is to form the 11-bit ID range, unless a SETQ instruction immediately precedes the FLTNOT instruction, in which case SETQ's Dest[4:0] substitutes in place of value bits\[10:6] for FLTNOT's use.
+When Dest is a register, its value bits [10:0] are used as-is to form the 11-bit ID range. A SETQ that immediately precedes FLTNOT overrides Dest[10:6] with the low five bits of its value, for a register or literal Dest; an ALTx, or the AUGD that `##Dest` adds, may stand between them. With any other instruction between them, even one cancelled by its condition or by SKIP, FLTNOT uses its own Dest[10:6].
 
 The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) wraps within the same 32-pin group (DIRA or DIRB and OUTA or OUTB) and will not cross the port boundary.
 
+Each cog's DIR and OUT bits are ORed with those of the other cogs: clearing DIR clears only this cog's bit, and another cog can still drive the pin.
+
+On a pin in a smart pin mode, the DIR = 0 written here holds the smart pin in reset; it does not disable an output that `%TT` in [WRPIN](#wrpin) enables. In some smart pin modes the smart pin drives the output level itself and OUT is ignored.
+
 If the WCZ effect is specified, the C and Z flags are updated to the original state of OUTA/OUTB's base bit identified by Dest.
 
-**Pipeline Note:** The new DIRx state is not data-forwarded to subsequent instructions; only the OUTx state is forwarded (the P2 has only one forwarding path, and OUT was prioritized). Any instruction that reads or modifies DIRx should be placed at least two instructions after FLTNOT to see the updated direction state.
+**Pipeline Note:** The new DIRx state is not data-forwarded. An instruction that uses DIRA or DIRB as a register (such as `OR DIRA,mask` or `MOV x,DIRA`) belongs at least two instructions after FLTNOT. A DRVx, FLTx, or DIRx pin instruction for another pin may follow directly.
 
 
 
@@ -8033,13 +8328,17 @@ Dest[5:0] indicates the pin number (0-63). For a range of pins, Dest[5:0] indica
 
 A 9-bit literal Dest is enough to express the base pin (Dest[5:0]) and a range of up to 8 contiguous pins (Dest[8:6]). If needed, use the augmented literal feature (##Dest) to augment Dest to an 11-bit literal value, which inserts an AUGD instruction prior.
 
-When Dest is a register, the register's value bits \[10:0] are used as-is to form the 11-bit ID range, unless a SETQ instruction immediately precedes the FLTRND instruction, in which case SETQ's Dest[4:0] substitutes in place of value bits\[10:6] for FLTRND's use.
+When Dest is a register, its value bits [10:0] are used as-is to form the 11-bit ID range. A SETQ that immediately precedes FLTRND overrides Dest[10:6] with the low five bits of its value, for a register or literal Dest; an ALTx, or the AUGD that `##Dest` adds, may stand between them. With any other instruction between them, even one cancelled by its condition or by SKIP, FLTRND uses its own Dest[10:6].
 
 The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) wraps within the same 32-pin group (DIRA or DIRB and OUTA or OUTB) and will not cross the port boundary.
 
+Each cog's DIR and OUT bits are ORed with those of the other cogs: clearing DIR clears only this cog's bit, and another cog can still drive the pin.
+
+On a pin in a smart pin mode, the DIR = 0 written here holds the smart pin in reset; it does not disable an output that `%TT` in [WRPIN](#wrpin) enables. In some smart pin modes the smart pin drives the output level itself and OUT is ignored.
+
 If the WCZ effect is specified, the C and Z flags are updated to the original state of OUTA/OUTB's base bit identified by Dest.
 
-**Pipeline Note:** The new DIRx state is not data-forwarded to subsequent instructions; only the OUTx state is forwarded (the P2 has only one forwarding path, and OUT was prioritized). Any instruction that reads or modifies DIRx should be placed at least two instructions after FLTRND to see the updated direction state.
+**Pipeline Note:** The new DIRx state is not data-forwarded. An instruction that uses DIRA or DIRB as a register (such as `OR DIRA,mask` or `MOV x,DIRA`) belongs at least two instructions after FLTRND. A DRVx, FLTx, or DIRx pin instruction for another pin may follow directly.
 
 
 
@@ -8066,7 +8365,10 @@ Get Breakpoint Status
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
 |:----:|:------:|:---:|:-:|:-:|:-:|:-:|:-------|:----:|
-| EEEE | 1101011 | CZ0 | DDDDDDDDD | 000110101 | --- | --- | D | 2 |
+| EEEE | 1101011 | CZ0 | DDDDDDDDD | 000110101 | per effect† | per effect†† | D | 2 |
+
+† WC: C = skip pattern LSB. WCZ: C = STALLI mode (in a debug ISR, COGINIT).\
+†† WZ: Z = 1 if no skip pattern is queued. WCZ: Z = 1 if started in hubexec.
 
 
 **Related:** [BRK](#brk), [COGBRK](#cogbrk)
@@ -8075,11 +8377,51 @@ Get Breakpoint Status
 
 GETBRK retrieves cog status or debug information into the Dest register. A flag effect is required — WC, WZ, or WCZ selects which information is returned; GETBRK without a flag effect does not assemble.
 
-With the WCZ effect, GETBRK returns the cog's internal status: C indicates STALLI versus ALLOWI interrupt mode, Z indicates whether the cog started in hubexec or cogexec mode, and Dest reports the active subsystems and interrupt configuration — colorspace-converter and streamer activity, RDFAST/WRFAST mode, the three interrupt selectors (INT1/INT2/INT3) and their states, and the STALLI and hubexec bits. During a debug ISR, WCZ additionally returns the 8-bit break code from the most recent BRK in Dest[31:24] and indicates whether the debug interrupt came from a COGINIT.
+With the WCZ effect, GETBRK returns the cog's internal status. C = 1 if the cog is in STALLI mode and 0 in ALLOWI mode. Z = 1 if the cog started in hubexec and 0 if in cogexec. During a debug ISR, C instead is 1 if the debug interrupt came from a COGINIT. Dest holds the following:
 
-With the WC effect, GETBRK reports skip and execution state: C is the LSB of the current SKIP/SKIPF/EXECF/XBYTE pattern, and Dest holds the CALL depth since that pattern began, the SKIP versus SKIPF/EXECF/XBYTE mode, the LUT-sharing and XBYTE state, and the 16 event-trap flags (CORDIC, attention, streamer, FIFO, pin-pattern, SE1-SE4, CT1-CT3, and interrupt events).
+| Dest bits | Contents (WCZ) |
+|:----------|:---------------|
+| 31:24 | Debug ISR: break code of the last BRK from normal execution; else 0 |
+| 23 | Debug ISR: 1 if the interrupt came from a COGINIT; else 0 |
+| 22 | 1 = colorspace converter active |
+| 21 | 1 = streamer active |
+| 20 | 1 = WRFAST mode, 0 = RDFAST mode |
+| 19:16 | INT3 selector (SETINT3) |
+| 15:12 | INT2 selector (SETINT2) |
+| 11:8 | INT1 selector (SETINT1) |
+| 7:6 | INT3 state |
+| 5:4 | INT2 state |
+| 3:2 | INT1 state |
+| 1 | 1 = STALLI mode, 0 = ALLOWI mode |
+| 0 | 1 = started in hubexec, 0 = cogexec |
 
-With the WZ effect, GETBRK returns the queued skip pattern: Z indicates whether a SKIP/SKIPF/EXECF/XBYTE pattern is queued (Dest == 0 means none), and Dest holds the full 32-bit pattern, consumed LSB-first to skip subsequent instructions.
+Each interrupt state reads %00 or %01 when idle, %10 when an interrupt is pending, and %11 when the ISR is executing.
+
+With the WC effect, GETBRK reports skip and execution state. C is the LSB of the current SKIP/SKIPF/EXECF/XBYTE pattern, and Dest holds the following:
+
+| Dest bits | Contents (WC) |
+|:----------|:--------------|
+| 31:28 | CALL depth since the pattern began; skipping is suspended if not 0 |
+| 27 | 1 = SKIP mode, 0 = SKIPF/EXECF/XBYTE mode |
+| 26 | 1 = LUT sharing enabled (SETLUTS) |
+| 25 | 1 = top of stack is $001FF: XBYTE runs on the next _RET_ or RET |
+| 24:16 | XBYTE mode |
+| 15:0 | Event-trap flags |
+
+The event-trap flags in Dest[15:0] are:
+
+| Bit | Event | Bit | Event |
+|:---:|:------|:---:|:------|
+| 15 | CORDIC read with nothing coming | 7 | SE4 |
+| 14 | Attention requested | 6 | SE3 |
+| 13 | Streamer read LUT location $1FF | 5 | SE2 |
+| 12 | Streamer NCO rolled over | 4 | SE1 |
+| 11 | Streamer finished | 3 | CT passed CT3 |
+| 10 | Streamer ready for a command | 2 | CT passed CT2 |
+| 9 | FIFO loaded block count and start | 1 | CT passed CT1 |
+| 8 | Pin pattern match | 0 | INT1, INT2, or INT3 occurred |
+
+With the WZ effect, GETBRK returns the queued skip pattern. Z = 1 if no SKIP/SKIPF/EXECF/XBYTE pattern is queued (Dest = 0) and 0 if one is queued. Dest holds the full 32-bit pattern, consumed LSB-first to skip subsequent instructions.
 
 GETBRK is essential for implementing debug infrastructure. It works in conjunction with BRK, and with COGBRK to break another cog, to provide breakpoint support.
 
@@ -8152,7 +8494,7 @@ GETCT retrieves the current value of the system counter CT into the Dest registe
 
 The CT counter provides a continuous, monotonic time reference. The lower 32 bits wrap around from $FFFF_FFFF to $0000_0000 approximately every 21.5 seconds at 200 MHz. This counter is shared across all cogs and provides the foundation for timing operations and synchronization.
 
-**64-bit Counter (Rev B/C):** If the WC effect is specified, the upper 32 bits of the 64-bit counter (CT[63:32]) are written to Dest instead of the lower 32 bits. To capture a full 64-bit timestamp, read the upper half first, with `GETCT WC`, and the lower half with a plain `GETCT` directly after it; this pair gets the full counter. `GETCT WC` holds off interrupts until the next instruction, so nothing can run between the two reads.
+**64-bit Counter (Rev B/C):** If the WC effect is specified, the upper 32 bits of the 64-bit counter (CT[63:32]) are written to Dest instead of the lower 32 bits. To capture a full 64-bit timestamp, read the upper half first, with `GETCT WC`, and the lower half with a plain `GETCT` directly after it; this pair gets the full counter. `GETCT WC` holds off interrupts until the next instruction, so no INT1, INT2, or INT3 branch can come between the two reads.
 
 ```pasm2
         getct   high_word wc    ' Get upper 32 bits (CT[63:32])
@@ -8229,7 +8571,9 @@ GETPTR retrieves the current position of the hub FIFO pointer into the Dest regi
 
 The hub FIFO pointer advances automatically as data is read from or written to the hub FIFO using the RFBYTE, RFWORD, RFLONG, WFBYTE, WFWORD, or WFLONG instructions. Each FIFO access increments the pointer by the size of the data transferred (1 byte, 2 bytes, or 4 bytes).
 
-GETPTR is useful for monitoring FIFO transfer progress, calculating how much data has been transferred, or determining the current position within a buffer. The retrieved pointer value represents the hub memory address that will be accessed by the next FIFO read or write operation.
+GETPTR is useful for monitoring FIFO transfer progress, calculating how much data has been transferred, or determining the current position within a buffer. Until a block wrap, the retrieved value is the hub memory address that the next FIFO read or write operation accesses. After a block wrap the value is not a reliable position: it can keep counting linearly past the end of the block.
+
+GETPTR reads the FIFO position of a program running from cog or LUT RAM. In hub execution the FIFO is feeding instructions.
 
 
 
@@ -8259,9 +8603,11 @@ Get CORDIC X Result
 
 **Explanation:**
 
-GETQX retrieves the X result from the CORDIC solver into the Dest register. If the CORDIC computation is not yet complete when GETQX executes, the instruction waits until the result is ready before retrieving it and continuing execution.
+GETQX retrieves the X result from the CORDIC solver into the Dest register. If a CORDIC computation is in progress and its result has not arrived, the instruction waits for it. If no result is available or in progress, the instruction takes two clocks, sets the CORDIC-read-but-empty (QMT) event flag (see [JQMT](#jqmt)), and writes the last X result to Dest.
 
-The CORDIC solver performs various mathematical operations including rotation, vectoring, multiplication, division, square root, logarithm, and exponentiation. Each operation produces two results, X and Y, which are retrieved using GETQX and GETQY respectively.
+CORDIC results are not queued. The X result holds the latest to arrive, and one not read before the next arrives is overwritten.
+
+The CORDIC solver performs various mathematical operations including rotation, vectoring, multiplication, division, square root, logarithm, and exponentiation. Its X results are retrieved with GETQX and its Y results with GETQY.
 
 If the WC or WCZ effect is specified, the C flag is set to X[31], which is the sign bit of the result. This allows immediate determination of whether the result is negative (C = 1) or non-negative (C = 0) when interpreting the result as a signed value.
 
@@ -8297,9 +8643,11 @@ Get CORDIC Y Result
 
 **Explanation:**
 
-GETQY retrieves the Y result from the CORDIC solver into the Dest register. If the CORDIC computation is not yet complete when GETQY executes, the instruction waits until the result is ready before retrieving it and continuing execution.
+GETQY retrieves the Y result from the CORDIC solver into the Dest register. If a CORDIC computation is in progress and its result has not arrived, the instruction waits for it. If no result is available or in progress, the instruction takes two clocks, sets the CORDIC-read-but-empty (QMT) event flag (see [JQMT](#jqmt)), and writes the last Y result to Dest.
 
-The CORDIC solver performs various mathematical operations including rotation, vectoring, multiplication, division, square root, logarithm, and exponentiation. Each operation produces two results, X and Y, which are retrieved using GETQX and GETQY respectively.
+CORDIC results are not queued. The Y result holds the latest to arrive, and one not read before the next arrives is overwritten.
+
+The CORDIC solver performs various mathematical operations including rotation, vectoring, multiplication, division, square root, logarithm, and exponentiation. Its X results are retrieved with GETQX and its Y results with GETQY.
 
 If the WC or WCZ effect is specified, the C flag is set to Y[31], which is the sign bit of the result. This allows immediate determination of whether the result is negative (C = 1) or non-negative (C = 0) when interpreting the result as a signed value.
 
@@ -8317,7 +8665,7 @@ Get Random Value
 :::
 
 **GETRND**  *Dest*  **{WC|WZ|WCZ}**\
-**GETRND**  **{WC|WZ|WCZ}**
+**GETRND**  **WC|WZ|WCZ**
 
 **Operation:** `D = RND[31:0]`; `C = RND[31]`; `Z = RND[30]`
 
@@ -8333,7 +8681,7 @@ Get Random Value
 | EEEE | 1101011 | CZ1 | 000000000 | 000011011 | RND[31] | RND[30], unique per cog | --- | 2 |
 
 
-**Related:** [SETQ](#setq), [SETQ2](#setq2)
+**Related:** [XORO32](#xoro32), [HUBSET](#hubset)
 
 **Explanation:**
 
@@ -8376,11 +8724,11 @@ Get Oscilloscope Samples
 
 **Explanation:**
 
-GETSCP retrieves the current samples from the four-channel digital oscilloscope into the Dest register. The oscilloscope continuously samples four independent channels and packs the 8-bit sample values into a single 32-bit word.
+GETSCP retrieves the current samples from the four-channel digital oscilloscope into the Dest register. The four bytes are the low bytes of the RDPIN values of the four pins in one block, carried by the SCOPE data pipe.
 
 The four samples are arranged in the Dest register with channel 0 in bits [7:0], channel 1 in bits [15:8], channel 2 in bits [23:16], and channel 3 in bits [31:24]. Each channel provides an 8-bit unsigned sample value ranging from 0 to 255.
 
-The oscilloscope is configured using the SETSCP instruction to specify which pins or signals each channel monitors. Once configured, the oscilloscope continuously updates its samples based on the monitored signals, and GETSCP can retrieve the latest samples at any time.
+[SETSCP](#setscp) enables the pipe with D[6] and selects the four-pin block that feeds it with D[5:2]; the pins are not selected individually. A GETSCP immediately after a SETSCP still reads the previous block, so one 2-clock instruction, such as NOP, goes between them. With the pipe disabled, GETSCP returns the last bytes it carried. To capture ADC samples, the pins of the block that are used as ADC inputs are placed in an ADC sample or ADC scope smart pin mode and enabled.
 
 This instruction is useful for real-time signal monitoring, debugging, and creating oscilloscope-like functionality for analyzing digital signals or pin states within the P2 system.
 
@@ -8432,9 +8780,9 @@ Get Goertzel Accumulators
 
 **GETXACC**  *Dest*
 
-**Operation:** `D = Goertzel X accumulator`; the next instruction's S = Y accumulator; both accumulators are cleared
+**Operation:** `D = Goertzel X accumulator`; the next instruction's S = Y accumulator; both accumulators are cleared while a Goertzel command is running
 
-**Result:** The streamer's Goertzel X accumulator is written to Dest, the Y accumulator is written to the next instruction's S field, and both accumulators are cleared.
+**Result:** The streamer's Goertzel X accumulator is written to Dest and the Y accumulator is written to the next instruction's S field. While a Goertzel command is running, both accumulators are cleared.
 
 - Dest is a register where the Goertzel X accumulator value is written.
 
@@ -8450,7 +8798,7 @@ Get Goertzel Accumulators
 
 GETXACC retrieves the two Goertzel accumulators from the streamer, which are used for frequency detection and digital signal processing applications. The Goertzel algorithm accumulates signal correlation data that can be used to detect specific frequencies in an input signal.
 
-The X accumulator value is written directly to the Dest register. The Y accumulator value is written to the S field of the immediately following instruction, utilizing the P2's next-instruction operand modification capability. After both values are retrieved, the X and Y accumulators are automatically cleared to zero.
+The X accumulator value is written directly to the Dest register. The Y accumulator value is written to the S field of the immediately following instruction, utilizing the P2's next-instruction operand modification capability. While a Goertzel command is running, the read also clears the X and Y accumulators to zero.
 
 [Rev C]{.silicon-note topic="GETXACC clears only during a Goertzel burst"} The read clears the accumulators only while a Goertzel command is running. With the streamer idle, or in any other mode, it returns the running total and clears nothing, so a second idle read returns the same numbers and the totals keep growing from one burst to the next. To get one burst's sums, read before the burst and after it, and subtract.
 
@@ -8505,18 +8853,21 @@ HUBSET configures the P2's global hub circuits. The single D operand both select
 The rest of this entry describes the clock generator mode, which controls clock source selection, crystal oscillator settings, and PLL configuration.
 
 **Clock Source Selection (D[1:0]):**
-- `%00` - RCFAST internal oscillator (~20-25 MHz, boot default)
+
+- `%00` - RCFAST internal oscillator (20 to 30 MHz, boot default)
 - `%01` - RCSLOW internal oscillator (~20 kHz, low power mode)
-- `%10` - Crystal or external clock on XI pin
-- `%11` - PLL output
+- `%10` - Crystal or external clock on XI pin (requires CC != %00)
+- `%11` - PLL output (requires CC != %00 and E = 1)
 
 **Crystal Configuration (D[3:2]):**
+
 - `%00` - XI/XO pins disabled (Hi-Z)
-- `%01` - XI/XO with 1MΩ feedback, no capacitors
-- `%10` - XI/XO with 1MΩ feedback, 15pF capacitors
-- `%11` - XI/XO with 1MΩ feedback, 30pF capacitors
+- `%01` - XI/XO with 1MΩ impedance, no capacitors
+- `%10` - XI/XO with 1MΩ impedance, 15pF capacitors per pin
+- `%11` - XI/XO with 1MΩ impedance, 30pF capacitors per pin
 
 **PLL Configuration:**
+
 - D[23:18] - Input divider (DDDDDD field, divides XI input by 1-64; stored as divider-1)
 - D[17:8] - VCO multiplier (MMMMMMMMMM, 10-bit; multiplies by 1-1024; stored as multiplier-1)
 - D[7:4] - Post divider (PPPP field): VCO/2, VCO/4, ..., VCO/30 for PPPP=0..14, and VCO/1 for PPPP=15 (the fast-overclock mode)
@@ -8524,6 +8875,7 @@ The rest of this entry describes the clock generator mode, which controls clock 
   - Note: the XI oscillator is enabled by the crystal-config field CC != %00, not by a dedicated bit.
 
 **Hard Reset and PRNG Seed (other D[31:28] values):**
+
 - D[31:28] == %0001 - hard reset, which reboots the chip: `HUBSET ##$1000_0000`
 - D[31] == 1 - seed the Xoroshiro128** PRNG: `{1'b1, D[30:0]}` is written into 32 bits of its 128-bit state
 
@@ -8533,11 +8885,13 @@ The clock selector controlled by the SS bits has a deglitching circuit: it waits
 
 **Warning:** Incorrectly switching away from the PLL setting (SS == %11 and CC != %00) with PPPP = %1111 can cause a clock glitch that hangs the chip until a reset occurs. To switch away safely, first switch to an internal RC oscillator (SS = %00 or %01) while keeping PPPP = %1111 and the same CC.
 
+The following sequences are for PASM-only programs. A Spin2 program changes the clock with CLKSET(), which also updates `clkmode` and `clkfreq`.
+
 Example: Enable a 20 MHz crystal with 15pF capacitors:
 
 ```pasm2
         hubset  ##%10_00              ' Enable 15pF crystal, stay RCFAST
-        waitx   ##20_000_000/100      ' Wait 10ms for stabilization
+        waitx   ##20_000_000/100      ' 6.7-10ms: covers the crystal's 5ms
         hubset  ##%10_10              ' Switch to crystal clock
 ```
 
@@ -8547,7 +8901,7 @@ Example: Configure the PLL to generate 80 MHz from a 20 MHz crystal:
         ' PLL on, XI /1, VCO x8, post divider /2, 15pF crystal;
         ' stay in RCFAST while the crystal and PLL stabilize:
         hubset  ##%1_000000_0000000111_0000_10_00
-        waitx   ##20_000_000/100  ' Wait ~10ms for crystal+PLL
+        waitx   ##30_000_000/100  ' 10-15ms for crystal+PLL
         ' Switch to PLL output:
         hubset  ##%1_000000_0000000111_0000_10_11
 ```
@@ -8563,14 +8917,14 @@ HUBSET takes 2-9 clock cycles to execute depending on hub window alignment. Swit
 
 This section contains all PASM2 instructions beginning with the letter I.
 
-**Conditional Jump Timing Convention:** Conditional jumps in this section (IJZ, IJNZ) show their `Clks` field as `cog/LUT execution / hub execution`, each side giving the not-taken count and then the taken count. The *taken* value depends on execution context:
+**Conditional Jump Timing Convention:** Conditional jumps in this section (IJZ, IJNZ) show their `Clks` field as `cog/LUT target / hub target`, each side giving the not-taken count and then the taken count. The *taken* value is set by where the jump goes, not by where it executes:
 
-| Context | Clocks when taken |
-|:--------|:----------------:|
-| Cog / LUT execution | 4 |
-| Hub execution | 13...20 |
+| Branch target | Clocks when taken |
+|:--------------|:----------------:|
+| Cog or LUT RAM | 4 |
+| Hub RAM | 13...20 |
 
-So `2 or 4 / 2 or 13-20` reads as: in cog/LUT execution, 2 cycles when the jump is not taken or 4 when taken; in hub execution, 2 cycles when not taken or 13–20 when taken.
+So "2 or 4 / 2 or 13-20" reads as: for a cog or LUT target, 2 cycles when the jump is not taken or 4 when taken; for a hub target, 2 cycles when not taken or 13–20 when taken.
 
 
 
@@ -8589,7 +8943,7 @@ Increment and Jump If Zero
 **Result:** Dest is incremented by 1, and conditionally jumps based on the result.
 
 - Dest is a register whose value is incremented and tested.
-- Src is the jump address: use # for relative, omit for absolute.
+- Src is a register, 9-bit literal, or `##` augmented literal that gives the jump target.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
@@ -8615,7 +8969,9 @@ IJZ and IJNZ increment Dest and conditionally jump based on whether the result i
 
 IJZ is useful for counting until overflow to zero (from $FFFF_FFFF to 0). IJNZ is useful for counting up from a negative value until reaching zero.
 
-Takes 2 clocks when not jumping; when jumping, 4 clocks in cog/LUT execution or 13–20 clocks during hub execution (pipeline flush).
+`#Label` assembles a relative offset of -256 to +255 instructions, counted from the instruction after the branch. Without `#`, Src is a register that holds the absolute address. In cog or LUT code a backward `##Label` misses its target and lands in hub RAM; a farther target is reached with the inverse branch (IJNZ for IJZ) over a `JMP`.
+
+Takes 2 clocks when not jumping; when jumping, 4 clocks to a cog or LUT target or 13–20 to a hub target (pipeline flush).
 
 
 
@@ -8659,13 +9015,16 @@ INCMOD does not limit Dest within the specified range. If Dest begins at a value
 A common usage pattern for INCMOD is managing circular buffers:
 
 ```pasm2
-                ' Increment tail index with modulo for circular buffer
-                incmod  tail_idx, #BUF_SIZE-1  wc
-        if_c    jmp     #buffer_wrapped
+                ' Add a byte to a circular buffer in hub RAM
+                mov     next_idx, tail_idx
+                incmod  next_idx, #BUF_SIZE-1     ' next tail, wrapped
+                cmp     next_idx, head_idx    wz  ' would it reach head?
+        if_z    jmp     #buffer_full              ' full: tail unchanged
 
-                ' Safe to add data at tail
-                add     buffer_ptr, tail_idx
-                wrbyte  new_data, buffer_ptr
+                mov     addr, buffer_base
+                add     addr, tail_idx
+                wrbyte  new_data, addr
+                mov     tail_idx, next_idx        ' publish the new tail
 ```
 
 INCMOD also indexes round-robin scheduling across a fixed number of resources:
@@ -8690,14 +9049,22 @@ INCMOD also indexes round-robin scheduling across a fixed number of resources:
 
 This section contains all PASM2 instructions beginning with the letter J.
 
-**Conditional Jump Timing Convention:** Conditional jumps (including event-jumps and counter-jumps) show their `Clks` field as `cog/LUT execution / hub execution`, each side giving the not-taken count and then the taken count. The *taken* value depends on execution context:
+**Conditional Jump Timing Convention:** Conditional jumps (including event-jumps and counter-jumps) show their `Clks` field as `cog/LUT target / hub target`, each side giving the not-taken count and then the taken count. The *taken* value is set by where the jump goes, not by where it executes:
 
-| Context | Clocks when taken |
-|:--------|:----------------:|
-| Cog / LUT execution | 4 |
-| Hub execution | 13...20 |
+| Branch target | Clocks when taken |
+|:--------------|:----------------:|
+| Cog or LUT RAM | 4 |
+| Hub RAM | 13...20 |
 
-So `2 or 4 / 2 or 13-20` reads as: in cog/LUT execution, 2 cycles when the jump is not taken or 4 when taken; in hub execution, 2 cycles when not taken or 13–20 when taken.
+So "2 or 4 / 2 or 13-20" reads as: for a cog or LUT target, 2 cycles when the jump is not taken or 4 when taken; for a hub target, 2 cycles when not taken or 13–20 when taken.
+
+**Pitfall:** In cog or LUT code a backward `##Label` on these jumps misses its target and lands in hub RAM. A `#Label` reaches -256 to +255 instructions; for a farther target, the inverse jump steps over a `JMP`. This form replaces `JATN ##target`, and any `IF_` condition on the original jump goes on both lines:
+
+```pasm2
+        jnatn   #.past                  ' Inverse test
+        jmp     #target                 ' Long-range backward jump
+.past
+```
 
 
 
@@ -8715,7 +9082,7 @@ Jump If Attention Set / Clear
 
 **Result:** JATN jumps if the ATN event flag is set; JNATN jumps if the ATN event flag is clear.
 
-- S is a register, 9-bit literal, or 20-bit augmented literal specifying the absolute or relative address to jump to. Use # for relative addressing; omit # for absolute addressing.
+- S is a register, 9-bit literal, or `##` augmented literal that gives the jump target.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
@@ -8730,11 +9097,11 @@ PC is written only when the condition is met (flag set for JATN, flag clear for 
 
 **Explanation:**
 
-JATN checks the ATN (attention) event flag and conditionally jumps if the flag is set. JNATN performs the opposite test, jumping if the flag is clear. The ATN event flag indicates that one or more other cogs are requesting this cog's attention via the COGATN instruction.
+JATN checks the ATN (attention) event flag and conditionally jumps if the flag is set. JNATN performs the opposite test, jumping if the flag is clear. The ATN event flag is set when any cog, this one included, requests this cog's attention with the COGATN instruction.
 
-When the # prefix is used with S, the jump is relative to the current PC value. When # is omitted, the jump is to the absolute address specified by S. If the condition is not met, execution continues with the next instruction.
+`#Label` assembles a relative offset of -256 to +255 instructions, counted from the instruction after the jump. Without `#`, S is a register that holds the absolute address. If the condition is not met, execution continues with the next instruction.
 
-The instruction executes in 2 clock cycles if the jump is not taken, or 4 clock cycles if the jump is taken (in cog execution mode). In hub execution mode, taken jumps require 13-20 clock cycles depending on hub timing.
+The instruction executes in 2 clock cycles if the jump is not taken. A taken jump costs 4 clocks to a cog or LUT target and 13 to 20 to a hub target.
 
 Whether or not the jump is taken, the event flag is cleared (unless the event sensor sets it again at the same time).
 
@@ -8761,7 +9128,7 @@ Jump If Counter Event Set / Clear
 
 **Result:** JCTn jumps if the CTn event flag is set; JNCTn jumps if the CTn event flag is clear.
 
-- S is a register, 9-bit literal, or 20-bit augmented literal specifying the absolute or relative address to jump to. Use # for relative addressing; omit # for absolute addressing.
+- S is a register, 9-bit literal, or `##` augmented literal that gives the jump target.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
@@ -8782,13 +9149,13 @@ PC is written only when the condition is met (flag set for JCTn, flag clear for 
 
 JCT1, JCT2, and JCT3 check their respective counter event flags and conditionally jump to the address specified by S if the flag is set. JNCT1, JNCT2, and JNCT3 perform the opposite test, jumping if the flag is clear. Each CTn event flag is set whenever the System Counter has passed the CTn target value configured by the corresponding ADDCTn instruction — that is, whenever the MSB of (CT - CTn) is 0.
 
-When the # prefix is used with S, the jump is relative to the current PC value. When # is omitted, the jump is to the absolute address specified by S. If the condition is not met, execution continues with the next instruction.
+`#Label` assembles a relative offset of -256 to +255 instructions, counted from the instruction after the jump. Without `#`, S is a register that holds the absolute address. If the condition is not met, execution continues with the next instruction.
 
-The instruction executes in 2 clock cycles if the jump is not taken, or 4 clock cycles if the jump is taken (in cog execution mode). In hub execution mode, taken jumps require 13-20 clock cycles depending on hub timing.
+The instruction executes in 2 clock cycles if the jump is not taken. A taken jump costs 4 clocks to a cog or LUT target and 13 to 20 to a hub target.
 
-Whether or not the jump is taken, the CTn event flag is cleared (unless the event sensor sets it again at the same time).
+The jump clears the CTn event flag, but while CT is less than 2^31^ clocks past the target the flag is set again at once; only ADDCTn, by setting a new target, keeps it clear. A target is therefore set with one ADDCTn before the first test, and one ADDCTn follows for each period. The flag can read set at cog start.
 
-The P2 provides three independent hardware counters for timing operations, allowing a cog to manage multiple simultaneous time-based events without software overhead. JCTn instructions are commonly used for timing loops that wait until a counter fires, while JNCTn instructions enable polling loops that continue until a counter event occurs.
+Each cog has three independent CT event targets, allowing it to manage multiple simultaneous time-based events. JNCTn instructions enable polling loops that continue until a counter event occurs, and JCTn instructions branch once it has occurred.
 
 
 
@@ -8806,7 +9173,7 @@ Jump If FIFO Block Wrap Set / Clear
 
 **Result:** JFBW jumps if the FIFO block wrap event flag is set; JNFBW jumps if the flag is clear.
 
-- S is a register, 9-bit literal, or 20-bit augmented literal specifying the absolute or relative address to jump to. Use # for relative addressing; omit # for absolute addressing.
+- S is a register, 9-bit literal, or `##` augmented literal that gives the jump target.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
@@ -8817,15 +9184,15 @@ Jump If FIFO Block Wrap Set / Clear
 PC is written only when the condition is met.
 
 
-**Related:** [RFBYTE](#rfbyte), [WFBYTE](#wfbyte), [SETQ2](#setq2)
+**Related:** [RFBYTE](#rfbyte), [WFBYTE](#wfbyte), [FBLOCK](#fblock)
 
 **Explanation:**
 
-JFBW checks the FIFO interface block wrap event flag and jumps if set. JNFBW performs the opposite test, jumping if clear. This event flag is set when a FIFO read or write operation wraps around the configured block boundary.
+JFBW checks the FIFO interface block wrap event flag and jumps if set. JNFBW performs the opposite test, jumping if clear. This event flag is set when the FIFO exhausts its block count and reloads its block count and start address, and is cleared by RDFAST, WRFAST, and FBLOCK. A COGINIT of a cog that has already run keeps the flag.
 
-When the # prefix is used with S, the jump is relative to the current PC value. When # is omitted, the jump is to the absolute address specified by S. If the condition is not met, execution continues with the next instruction.
+`#Label` assembles a relative offset of -256 to +255 instructions, counted from the instruction after the jump. Without `#`, S is a register that holds the absolute address. If the condition is not met, execution continues with the next instruction.
 
-The instruction executes in 2 clock cycles if the jump is not taken, or 4 clock cycles if the jump is taken (in cog execution mode). In hub execution mode, taken jumps require 13-20 clock cycles depending on hub timing.
+The instruction executes in 2 clock cycles if the jump is not taken. A taken jump costs 4 clocks to a cog or LUT target and 13 to 20 to a hub target.
 
 Whether or not the jump is taken, the event flag is cleared (unless the event sensor sets it again at the same time).
 
@@ -8847,7 +9214,7 @@ Jump If Interrupt Set / Clear
 
 **Result:** JINT jumps if the INT event flag is set; JNINT jumps if the flag is clear.
 
-- S is a register, 9-bit literal, or 20-bit augmented literal specifying the absolute or relative address to jump to. Use # for relative addressing; omit # for absolute addressing.
+- S is a register, 9-bit literal, or `##` augmented literal that gives the jump target.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
@@ -8864,9 +9231,9 @@ PC is written only when the condition is met.
 
 JINT checks the INT (interrupt) event flag and jumps if set. JNINT performs the opposite test, jumping if clear. The INT event flag is set whenever interrupt 1, 2, or 3 occurs (debug interrupts are ignored), and is cleared on cog start.
 
-When the # prefix is used with S, the jump is relative to the current PC value. When # is omitted, the jump is to the absolute address specified by S. If the condition is not met, execution continues with the next instruction.
+`#Label` assembles a relative offset of -256 to +255 instructions, counted from the instruction after the jump. Without `#`, S is a register that holds the absolute address. If the condition is not met, execution continues with the next instruction.
 
-The instruction executes in 2 clock cycles if the jump is not taken, or 4 clock cycles if the jump is taken (in cog execution mode). In hub execution mode, taken jumps require 13-20 clock cycles depending on hub timing.
+The instruction executes in 2 clock cycles if the jump is not taken. A taken jump costs 4 clocks to a cog or LUT target and 13 to 20 to a hub target.
 
 Whether or not the jump is taken, the event flag is cleared (unless the event sensor sets it again at the same time).
 
@@ -8890,7 +9257,7 @@ Jump
 **Result:** PC is set to the address specified by D or A.
 
 - D is a register containing the absolute jump address, and optionally flag values in bits [31:30].
-- A is a 20-bit absolute or PC-relative address. Use \ prefix to force absolute addressing when using #.
+- A is a 20-bit absolute or PC-relative address. Use \ prefix to force absolute addressing when using #. A jump between cog and hub is always absolute.
 - WC, WZ, or WCZ are optional effects to set C flag to D[31] and/or Z flag to D[30].
 
 
@@ -8899,12 +9266,12 @@ Jump
 | EEEE | 1101011 | CZ0 | DDDDDDDDD | 000101100 | D[31] | D[30] | PC | 4 / 13-20 † |
 | EEEE | 1101100 | RAA | AAAAAAAAA | AAAAAAAAA | --- | --- | PC | 4 / 13-20 † |
 
-† **Timing varies by execution context:**
+† **Timing is set by the branch target:**
 
-| Context | Clocks |
-|:--------|:------:|
-| Cog / LUT execution | 4 |
-| Hub execution | 13...20 |
+| Branch target | Clocks |
+|:--------------|:------:|
+| Cog or LUT RAM | 4 |
+| Hub RAM | 13...20 |
 
 
 **Related:** [CALL](#call), [RET](#ret), [JMPREL](#jmprel), [CALLD](#calld)
@@ -8915,11 +9282,13 @@ JMP performs an unconditional jump to a new address, setting the PC to either th
 
 The first syntax form (JMP D) reads the jump address from register D and sets PC to that value. When the WC or WCZ effect is specified, the C flag is set to bit 31 of D. When the WZ or WCZ effect is specified, the Z flag is set to bit 30 of D. This allows flags to be restored as part of a jump, which is useful for return-from-subroutine operations where both PC and flags need to be restored.
 
-The second syntax form (JMP #A) jumps to an immediate address. The R bit in the encoding determines whether the address is PC-relative (R=1) or absolute (R=0). By default, the assembler uses PC-relative addressing for # jumps. The backslash prefix (\) forces absolute addressing: JMP #\address.
+The second syntax form (JMP #A) jumps to an immediate address. The R bit in the encoding determines whether the address is PC-relative (R=1) or absolute (R=0). By default, the assembler uses PC-relative addressing for # jumps that stay within cog code or within hub code. The backslash prefix (`\`) forces absolute addressing: `JMP #\address`. A jump from cog code to a hub label, or from hub code to a cog label, is always assembled in the absolute form.
 
-For PC-relative jumps in cog execution mode, the 20-bit address field is added to PC. For hub execution mode, the lower 18 bits are shifted left by 2 (multiplied by 4) before being added to PC, since hub addresses are long-aligned.
+In a Spin2 object, hub code reaches a hub label with `JMP #label`; neither `JMP #\label` nor a `JMP #label` from cog code reaches a hub label.
 
-The instruction executes in 4 clock cycles in cog execution mode. In hub execution mode, jumps take 13-20 clock cycles depending on hub access timing.
+For a PC-relative jump, the 20-bit field is a signed offset in bytes, in both cog and hub execution, counted from the instruction after the JMP.
+
+A jump to a cog or LUT target takes 4 clock cycles, and a jump to a hub target takes 13 to 20, wherever the JMP executes.
 
 
 
@@ -8936,32 +9305,32 @@ Jump Relative
 
 **Result:** PC is incremented or decremented by the value in D.
 
-- D is a register or 9-bit literal specifying the signed offset in instructions. For cog execution, PC += D[19:0]. For hub execution, PC += D[17:0] << 2.
+- D is a register or 9-bit literal specifying the offset in instructions, counted from the instruction after the JMPREL. A register D can be negative to jump backward; `#D` is a positive 9-bit count and only jumps forward. For cog execution, `PC += D[19:0]`. For hub execution, `PC += D[17:0] << 2`.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
 |:----:|:------:|:---:|:-:|:-:|:-:|:-:|:-------|:----:|
 | EEEE | 1101011 | 00L | DDDDDDDDD | 000110000 | --- | --- | PC | 4 / 13-20 † |
 
-† **Timing varies by execution context:**
+† **Timing is set by the branch target:**
 
-| Context | Clocks |
-|:--------|:------:|
-| Cog / LUT execution | 4 |
-| Hub execution | 13...20 |
+| Branch target | Clocks |
+|:--------------|:------:|
+| Cog or LUT RAM | 4 |
+| Hub RAM | 13...20 |
 
 
 **Related:** [JMP](#jmp), [CALL](#call), [DJNZ](#djnz), [IJMP1/2/3](#ijmp1)
 
 **Explanation:**
 
-JMPREL performs a relative jump by adding or subtracting the value in D to the current PC value. This allows position-independent code that can jump forward or backward by a specified number of instructions without knowing the absolute address.
+JMPREL performs a relative jump by adding the value in D, in instructions, to the address of the instruction after the JMPREL: 0 continues with that instruction, 1 skips one, and -1 returns to the JMPREL itself. This allows position-independent code that can jump by a specified number of instructions without knowing the absolute address.
 
 For cog execution mode, the lower 20 bits of D are added to PC. Positive values jump forward, negative values (in two's complement) jump backward. The offset is in units of instructions (longs).
 
 For hub execution mode, the lower 18 bits of D are shifted left by 2 bits (multiplied by 4) before being added to PC. This accounts for the fact that hub addresses are byte addresses and each instruction occupies 4 bytes. The offset is still conceptually in units of instructions.
 
-The instruction executes in 4 clock cycles in cog execution mode. In hub execution mode, jumps take 13-20 clock cycles depending on hub access timing.
+The instruction takes 4 clock cycles to a cog or LUT target and 13 to 20 to a hub target.
 
 JMPREL is useful for implementing position-independent code, jump tables, and dynamic control flow where the jump offset is computed at runtime.
 
@@ -8991,7 +9360,7 @@ Jump If Selectable Event Set / Clear
 
 **Result:** JSEn jumps if the SEn event flag is set; JNSEn jumps if the SEn event flag is clear.
 
-- S is a register, 9-bit literal, or 20-bit augmented literal specifying the absolute or relative address to jump to. Use # for relative addressing; omit # for absolute addressing.
+- S is a register, 9-bit literal, or `##` augmented literal that gives the jump target.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
@@ -9012,11 +9381,11 @@ PC is written only when the condition is met (flag set for JSEn, flag clear for 
 
 **Explanation:**
 
-JSE1, JSE2, JSE3, and JSE4 check their respective selectable event flags and conditionally jump to the address specified by S if the flag is set. JNSE1, JNSE2, JNSE3, and JNSE4 perform the opposite test, jumping if the flag is clear. Each selectable event can be configured to detect various hardware conditions using the corresponding SETSE instruction.
+JSE1, JSE2, JSE3, and JSE4 check their respective selectable event flags and conditionally jump to the address specified by S if the flag is set. JNSE1, JNSE2, JNSE3, and JNSE4 perform the opposite test, jumping if the flag is clear. Each selectable event can be configured to detect various hardware conditions using the corresponding SETSE instruction, which also clears the flag. A COGINIT of a cog that has already run keeps the flag, so SETSEn comes before the first test. For a LUT write event, a JSEn or JNSEn placed immediately after this cog's own WRLUT is not certain to see the event; a later test does.
 
-When the # prefix is used with S, the jump is relative to the current PC value. When # is omitted, the jump is to the absolute address specified by S. If the condition is not met, execution continues with the next instruction.
+`#Label` assembles a relative offset of -256 to +255 instructions, counted from the instruction after the jump. Without `#`, S is a register that holds the absolute address. If the condition is not met, execution continues with the next instruction.
 
-The instruction executes in 2 clock cycles if the jump is not taken, or 4 clock cycles if the jump is taken (in cog execution mode). In hub execution mode, taken jumps require 13-20 clock cycles depending on hub timing.
+The instruction executes in 2 clock cycles if the jump is not taken. A taken jump costs 4 clocks to a cog or LUT target and 13 to 20 to a hub target.
 
 Whether or not the jump is taken, the SEn event flag is cleared (unless the event sensor sets it again at the same time).
 
@@ -9038,7 +9407,7 @@ Jump If Pattern Match Event Set / Clear
 
 **Result:** PC is set to the address specified by S if the PAT event flag is set (JPAT) or clear (JNPAT).
 
-- S is a register, 9-bit literal, or 20-bit augmented literal specifying the absolute or relative address to jump to. Use # for relative addressing; omit # for absolute addressing.
+- S is a register, 9-bit literal, or `##` augmented literal that gives the jump target.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
@@ -9051,15 +9420,15 @@ Jump If Pattern Match Event Set / Clear
 
 **Explanation:**
 
-JPAT and JNPAT check the PAT (pattern match) event flag and conditionally jump to the address specified by S. JPAT jumps if the flag is set; JNPAT jumps if it is clear. The PAT event flag is set when the I/O pins match a pattern previously configured with the SETPAT instruction.
+JPAT and JNPAT check the PAT (pattern match) event flag and conditionally jump to the address specified by S. JPAT jumps if the flag is set; JNPAT jumps if it is clear. The PAT event flag is set when the pin pattern match or mismatch selected by SETPAT becomes true, and is cleared by SETPAT. A condition already true when SETPAT executes does not set it; the present state is read from INA or INB. A COGINIT of a cog that has already run keeps the flag.
 
-When the # prefix is used with S, the jump is relative to the current PC value. When # is omitted, the jump is to the absolute address specified by S. If the flag is in the opposite state, execution continues with the next instruction and the jump is not taken.
+`#Label` assembles a relative offset of -256 to +255 instructions, counted from the instruction after the jump. Without `#`, S is a register that holds the absolute address. If the flag is in the opposite state, execution continues with the next instruction and the jump is not taken.
 
-The instruction executes in 2 clock cycles if the jump is not taken, or 4 clock cycles if the jump is taken (in cog execution mode). In hub execution mode, taken jumps require 13-20 clock cycles depending on hub timing.
+The instruction executes in 2 clock cycles if the jump is not taken. A taken jump costs 4 clocks to a cog or LUT target and 13 to 20 to a hub target.
 
 Whether or not the jump is taken, the event flag is cleared (unless the event sensor sets it again at the same time).
 
-JPAT is useful for implementing hardware-triggered control flow where code execution branches based on specific pin state patterns. JNPAT is useful for polling loops that wait until a specific pattern appears on the I/O pins.
+JPAT is useful for implementing hardware-triggered control flow where code execution branches based on specific pin state patterns. JNPAT is useful for polling loops that wait until the selected condition next becomes true.
 
 
 
@@ -9077,7 +9446,7 @@ Jump If CORDIC Empty Event Set / Clear
 
 **Result:** PC is set to the address specified by S if the CORDIC-read-but-empty event flag is set (JQMT) or clear (JNQMT).
 
-- S is a register, 9-bit literal, or 20-bit augmented literal specifying the absolute or relative address to jump to. Use # for relative addressing; omit # for absolute addressing.
+- S is a register, 9-bit literal, or `##` augmented literal that gives the jump target.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
@@ -9092,9 +9461,9 @@ Jump If CORDIC Empty Event Set / Clear
 
 JQMT and JNQMT check the CORDIC-read-but-empty event flag and conditionally jump to the address specified by S. JQMT jumps if the flag is set; JNQMT jumps if it is clear. This event flag is set when GETQX or GETQY executes while no CORDIC result is available and none is in progress; it is cleared on cog start.
 
-When the # prefix is used with S, the jump is relative to the current PC value. When # is omitted, the jump is to the absolute address specified by S. If the flag is in the opposite state, execution continues with the next instruction and the jump is not taken.
+`#Label` assembles a relative offset of -256 to +255 instructions, counted from the instruction after the jump. Without `#`, S is a register that holds the absolute address. If the flag is in the opposite state, execution continues with the next instruction and the jump is not taken.
 
-The instruction executes in 2 clock cycles if the jump is not taken, or 4 clock cycles if the jump is taken (in cog execution mode). In hub execution mode, taken jumps require 13-20 clock cycles depending on hub timing.
+The instruction executes in 2 clock cycles if the jump is not taken. A taken jump costs 4 clocks to a cog or LUT target and 13 to 20 to a hub target.
 
 Whether or not the jump is taken, the event flag is cleared (unless the event sensor sets it again at the same time).
 
@@ -9117,7 +9486,7 @@ Jump If Streamer Finished Event Set / Clear
 
 **Result:** PC is set to the address specified by S if the XFI event flag is set (JXFI) or clear (JNXFI).
 
-- S is a register, 9-bit literal, or 20-bit augmented literal specifying the absolute or relative address to jump to. Use # for relative addressing; omit # for absolute addressing.
+- S is a register, 9-bit literal, or `##` augmented literal that gives the jump target.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
@@ -9130,11 +9499,11 @@ Jump If Streamer Finished Event Set / Clear
 
 **Explanation:**
 
-JXFI and JNXFI check the XFI (streamer finished) event flag and conditionally jump to the address specified by S. JXFI jumps if the flag is set; JNXFI jumps if it is clear. The XFI event flag is set whenever the streamer runs out of commands, and is cleared by XINIT, XZERO, and XCONT.
+JXFI and JNXFI check the XFI (streamer finished) event flag and conditionally jump to the address specified by S. JXFI jumps if the flag is set; JNXFI jumps if it is clear. The XFI event flag is set whenever the streamer runs out of commands, and is cleared by XINIT, XZERO, and XCONT. A perpetual ($FFFF) command with nothing buffered does not run out, and a wait for XFI is not used after XSTOP or after any other XINIT with a count of 0. A COGINIT of a cog that has already run keeps the flag.
 
-When the # prefix is used with S, the jump is relative to the current PC value. When # is omitted, the jump is to the absolute address specified by S. If the flag is in the opposite state, execution continues with the next instruction and the jump is not taken.
+`#Label` assembles a relative offset of -256 to +255 instructions, counted from the instruction after the jump. Without `#`, S is a register that holds the absolute address. If the flag is in the opposite state, execution continues with the next instruction and the jump is not taken.
 
-The instruction executes in 2 clock cycles if the jump is not taken, or 4 clock cycles if the jump is taken (in cog execution mode). In hub execution mode, taken jumps require 13-20 clock cycles depending on hub timing.
+The instruction executes in 2 clock cycles if the jump is not taken. A taken jump costs 4 clocks to a cog or LUT target and 13 to 20 to a hub target.
 
 Whether or not the jump is taken, the event flag is cleared (unless the event sensor sets it again at the same time).
 
@@ -9156,7 +9525,7 @@ Jump If Streamer Empty Event Set / Clear
 
 **Result:** PC is set to the address specified by S if the XMT event flag is set (JXMT) or clear (JNXMT).
 
-- S is a register, 9-bit literal, or 20-bit augmented literal specifying the absolute or relative address to jump to. Use # for relative addressing; omit # for absolute addressing.
+- S is a register, 9-bit literal, or `##` augmented literal that gives the jump target.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
@@ -9169,15 +9538,15 @@ Jump If Streamer Empty Event Set / Clear
 
 **Explanation:**
 
-JXMT and JNXMT check the XMT (streamer empty) event flag and conditionally jump to the address specified by S. JXMT jumps if the flag is set; JNXMT jumps if it is clear. The XMT event flag is set whenever the streamer is ready for a new command, and is cleared by XINIT, XZERO, and XCONT.
+JXMT and JNXMT check the XMT (streamer empty) event flag and conditionally jump to the address specified by S. JXMT jumps if the flag is set; JNXMT jumps if it is clear. The XMT event flag is set when the streamer takes an XCONT or XZERO command: a queued command when it takes over, or at once on an idle streamer. A lone XINIT, an idle streamer, or an empty command buffer is not a dependable source; an XCONT or XZERO is issued before the flag is relied upon. The flag is cleared by XINIT, XZERO, and XCONT, but after an XINIT given while a command is still buffered it reads set. A COGINIT of a cog that has already run keeps the flag.
 
-When the # prefix is used with S, the jump is relative to the current PC value. When # is omitted, the jump is to the absolute address specified by S. If the flag is in the opposite state, execution continues with the next instruction and the jump is not taken.
+`#Label` assembles a relative offset of -256 to +255 instructions, counted from the instruction after the jump. Without `#`, S is a register that holds the absolute address. If the flag is in the opposite state, execution continues with the next instruction and the jump is not taken.
 
-The instruction executes in 2 clock cycles if the jump is not taken, or 4 clock cycles if the jump is taken (in cog execution mode). In hub execution mode, taken jumps require 13-20 clock cycles depending on hub timing.
+The instruction executes in 2 clock cycles if the jump is not taken. A taken jump costs 4 clocks to a cog or LUT target and 13 to 20 to a hub target.
 
 Whether or not the jump is taken, the event flag is cleared (unless the event sensor sets it again at the same time).
 
-JXMT is useful for implementing continuous streaming operations where the code needs to reload data into the streamer when the buffer empties. JNXMT is useful for maintaining continuous streamer operation by reloading data only when the streamer buffer still contains data.
+JXMT is useful for continuous streaming: it branches to code that queues the next command once the streamer has taken the previous XCONT or XZERO. JNXMT is useful for loops that run until the streamer has taken that command.
 
 
 
@@ -9195,7 +9564,7 @@ Jump If Streamer LUT Rollover Event Set / Clear
 
 **Result:** PC is set to the address specified by S if the XRL event flag is set (JXRL) or clear (JNXRL).
 
-- S is a register, 9-bit literal, or 20-bit augmented literal specifying the absolute or relative address to jump to. Use # for relative addressing; omit # for absolute addressing.
+- S is a register, 9-bit literal, or `##` augmented literal that gives the jump target.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
@@ -9210,9 +9579,9 @@ Jump If Streamer LUT Rollover Event Set / Clear
 
 JXRL and JNXRL check the XRL (streamer LUT RAM rollover) event flag and conditionally jump to the address specified by S. JXRL jumps if the flag is set; JNXRL jumps if it is clear. The XRL event flag is set whenever the streamer reads location $1FF of the lookup RAM, and is cleared on cog start.
 
-When the # prefix is used with S, the jump is relative to the current PC value. When # is omitted, the jump is to the absolute address specified by S. If the flag is in the opposite state, execution continues with the next instruction and the jump is not taken.
+`#Label` assembles a relative offset of -256 to +255 instructions, counted from the instruction after the jump. Without `#`, S is a register that holds the absolute address. If the flag is in the opposite state, execution continues with the next instruction and the jump is not taken.
 
-The instruction executes in 2 clock cycles if the jump is not taken, or 4 clock cycles if the jump is taken (in cog execution mode). In hub execution mode, taken jumps require 13-20 clock cycles depending on hub timing.
+The instruction executes in 2 clock cycles if the jump is not taken. A taken jump costs 4 clocks to a cog or LUT target and 13 to 20 to a hub target.
 
 Whether or not the jump is taken, the event flag is cleared (unless the event sensor sets it again at the same time).
 
@@ -9234,7 +9603,7 @@ Jump If Streamer NCO Rollover Event Set / Clear
 
 **Result:** PC is set to the address specified by S if the XRO event flag is set (JXRO) or clear (JNXRO).
 
-- S is a register, 9-bit literal, or 20-bit augmented literal specifying the absolute or relative address to jump to. Use # for relative addressing; omit # for absolute addressing.
+- S is a register, 9-bit literal, or `##` augmented literal that gives the jump target.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
@@ -9247,11 +9616,11 @@ Jump If Streamer NCO Rollover Event Set / Clear
 
 **Explanation:**
 
-JXRO and JNXRO check the XRO (streamer NCO rollover) event flag and conditionally jump to the address specified by S. JXRO jumps if the flag is set; JNXRO jumps if it is clear. The XRO event flag is set when the streamer's numerically controlled oscillator (NCO) rolls over, which occurs at regular intervals determined by the NCO frequency setting.
+JXRO and JNXRO check the XRO (streamer NCO rollover) event flag and conditionally jump to the address specified by S. JXRO jumps if the flag is set; JNXRO jumps if it is clear. The XRO event flag is set when the streamer's numerically controlled oscillator (NCO) rolls over, which occurs at regular intervals determined by the NCO frequency setting. The NCO advances only while the streamer is active, so an idle streamer does not set the flag. XINIT, XZERO, and XCONT clear it. A COGINIT of a cog that has already run keeps the flag.
 
-When the # prefix is used with S, the jump is relative to the current PC value. When # is omitted, the jump is to the absolute address specified by S. If the flag is in the opposite state, execution continues with the next instruction and the jump is not taken.
+`#Label` assembles a relative offset of -256 to +255 instructions, counted from the instruction after the jump. Without `#`, S is a register that holds the absolute address. If the flag is in the opposite state, execution continues with the next instruction and the jump is not taken.
 
-The instruction executes in 2 clock cycles if the jump is not taken, or 4 clock cycles if the jump is taken (in cog execution mode). In hub execution mode, taken jumps require 13-20 clock cycles depending on hub timing.
+The instruction executes in 2 clock cycles if the jump is not taken. A taken jump costs 4 clocks to a cog or LUT target and 13 to 20 to a hub target.
 
 Whether or not the jump is taken, the event flag is cleared (unless the event sensor sets it again at the same time).
 
@@ -9282,7 +9651,7 @@ Load Address
 
 - PA, PB, PTRA, or PTRB is the destination pointer register.
 - A is a 20-bit address value.
-- The optional backslash (\) prefix forces absolute addressing (R=0). Without it, relative addressing is used (R=1).
+- The optional backslash (`\`) prefix forces absolute addressing (R=0). Without it, relative addressing is used (R=1), except across the cog/hub boundary (a hub label from cog code, or a cog label from hub code), where the assembler forces the absolute form.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
@@ -9296,7 +9665,9 @@ Load Address
 
 LOC loads an address into one of the four pointer registers: PA, PB, PTRA, or PTRB. These pointer registers are used by various memory operations and call instructions.
 
-The instruction supports two addressing modes, controlled by the R bit in the encoding. By default, LOC uses relative addressing (R=1), where the address is calculated as PC + A. This allows position-independent code, as the address is computed relative to the current program counter. To force absolute addressing (R=0), prefix the address with a backslash (\), making the address equal to A directly.
+The instruction supports two addressing modes, controlled by the R bit in the encoding. By default, LOC uses relative addressing (R=1), where the address is calculated as PC + A. PC is the address of the next instruction, and A counts longs in cog code and bytes in hub code. This allows position-independent code. To force absolute addressing (R=0), prefix the address with a backslash (`\`), making the address equal to A directly.
+
+Across the cog/hub boundary the assembler forces the absolute form. In a Spin2 object the absolute value of a hub label is not its run-time address, so hub code loads the run-time address of its data with `LOC PA,#data_label` (or PB, PTRA, PTRB), without the backslash.
 
 The WW field in the encoding selects which pointer register to load: 00 for PA, 01 for PB, 10 for PTRA, and 11 for PTRB. The address field A is 20 bits wide, providing access to the full hub memory space.
 
@@ -9332,7 +9703,7 @@ Allocate New Lock
 
 LOCKNEW requests a lock from the P2's hardware lock pool. The P2 provides 16 hardware locks (numbered 0-15) for inter-cog synchronization and resource protection. LOCKNEW searches the lock pool for an available lock and, if one is found, returns its number in the D register.
 
-If the WC effect is specified, the C flag is set (1) if no lock is available, or cleared (0) if a lock was successfully allocated. This allows the calling code to detect allocation failure and take appropriate action.
+If the WC effect is specified, the C flag is set (1) if no lock is available, or cleared (0) if a lock was successfully allocated. This allows the calling code to detect allocation failure and take appropriate action. When no lock is free, D is written with $F, with or without WC, and $F is also lock 15's number, so only the C flag, written with WC, shows the failure.
 
 Once a lock is allocated with LOCKNEW, it remains assigned until explicitly returned to the pool with LOCKRET. The allocated lock can then be used with LOCKTRY to acquire exclusive access and LOCKREL to release it. This allocation-try-release-return pattern manages locks across multi-cog systems.
 
@@ -9359,7 +9730,7 @@ Release Lock
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
 |:----:|:------:|:---:|:-:|:-:|:-:|:-:|:-------|:----:|
-| EEEE | 1101011 | C0L | DDDDDDDDD | 000000111 | LOCK status | --- | --- | 2...9, +2 if result |
+| EEEE | 1101011 | C0L | DDDDDDDDD | 000000111 | LOCK status | --- | D (reg + WC only) | 2...9, +2 if result |
 
 
 **Related:** [LOCKTRY](#locktry), [LOCKNEW](#locknew), [LOCKRET](#lockret), [COGID](#cogid)
@@ -9368,7 +9739,7 @@ Release Lock
 
 LOCKREL releases a lock that was previously acquired with LOCKTRY, making it available for other cogs to acquire. The lock to release is specified by the lower 4 bits of D (D[3:0]), allowing lock numbers 0 through 15.
 
-LOCKREL can also be used to query the current lock status. When the WC effect is specified, C indicates whether the lock is currently taken (1) or not (0). If D is a register (not an immediate), it is also written with the cog ID of the lock's current owner (if the lock is held) or last owner (if it is released). The query is not passive: if the cog executing LOCKREL is also the cog holding the lock, the normal LOCKREL behavior still takes place and the lock is released.
+LOCKREL can also be used to query the current lock status. When the WC effect is specified, C indicates whether the lock is currently taken (1) or not (0). If D is a register (not an immediate), it is also written with the cog ID of the lock's current owner (if the lock is held) or last owner (if it is released). The query is not passive: if the cog executing LOCKREL is also the cog holding the lock, the normal LOCKREL behavior still takes place and the lock is released. The holder's own LOCKREL WC gives C = 0, so C = 0 does not show that this LOCKREL released anything. Because the WC form overwrites a register D with a cog ID, a query is made with a copy of the lock number.
 
 Only the cog holding a lock can release it. LOCKREL executed by a cog that does not hold the lock does not release it and has no effect on lock state, so the instruction is safe to issue on an error path without first checking ownership — but a cog cannot use LOCKREL to recover a lock stranded by another cog. LOCKRET does that: any cog may return an allocated lock to the pool, even one it did not allocate.
 
@@ -9441,7 +9812,7 @@ If the WC effect is specified, the C flag is set (1) if the lock was successfull
 
 LOCKTRY implements the critical section entry point in the standard lock pattern: try to acquire the lock, and only proceed if successful. The lock must be released with LOCKREL when the critical section completes. LOCKTRY/LOCKREL bound the critical section so only the holding cog accesses the shared resource.
 
-The instruction is non-blocking and returns immediately regardless of lock availability. For spin-lock behavior (waiting until the lock is acquired), LOCKTRY must be called repeatedly in a loop. Lock 15 is used by the Spin2 debugger: in a DEBUG build it is already allocated and held, so it may not be available to application code at all. Allocate lock numbers with LOCKNEW rather than hard-coding 15. The instruction completes in 2 to 9 clock cycles, with an additional 2 cycles if a result is returned.
+The instruction is non-blocking and returns immediately regardless of lock availability. For spin-lock behavior (waiting until the lock is acquired), LOCKTRY must be called repeatedly in a loop. Lock 15 is used by the Spin2 debugger: in a DEBUG build it is already allocated, and each cog takes it during its debug interrupts, so application code does not use it. Allocate lock numbers with LOCKNEW rather than hard-coding them. The instruction completes in 2 to 9 clock cycles, with an additional 2 cycles if a result is returned.
 
 
 
@@ -9959,7 +10330,7 @@ To keep only the upper 16 bits of the signed 32-bit product:
         sar     temp, #16               ' Arithmetic shift to preserve sign
 ```
 
-For this signed multiply-then-shift pattern, SCAS does signed scaled multiply in one instruction: `signed(D[15:0] * S[15:0]) >> 14`, where `$4000` represents 1.0, substituting the result into the next instruction's S operand.
+SCAS does a signed multiply and shift in one instruction, with a shift of 14 instead of 16: `signed(D[15:0] * S[15:0]) >> 14`, where `$4000` represents 1.0, substituting the result into the next instruction's S operand.
 
 MULS differs from MUL only in that it treats the 16-bit operands as signed values rather than unsigned. The choice between them depends on whether the values being multiplied represent signed or unsigned quantities.
 
@@ -10168,6 +10539,7 @@ MUXQ can update several output pins in one instruction:
         ' Update multiple RGB LED pins
         setq    rgb_mask                ' Mask for RGB pins
         muxq    outa, rgb_data          ' Update all RGB pins together
+        or      dira, rgb_mask          ' Drive them: OUT needs DIR high
 ```
 
 With the mask in Q, MUXQ copies only the masked bits:
@@ -10288,7 +10660,7 @@ These instructions conditionally negate the value in Src (two-operand form) or D
 
 If the condition is true, the value is negated (sign flipped) before being stored in Dest. If the condition is false, the value is stored unchanged.
 
-NEGC and NEGZ negate when their flag is set (1). NEGNC and NEGNZ negate when their flag is clear (0), providing complementary behavior. For absolute value directly, see ABS (and the branchless ABS-plus-conditional-NEG idiom taught in Chapter 3).
+NEGC and NEGZ negate when their flag is set (1). NEGNC and NEGNZ negate when their flag is clear (0), providing complementary behavior. For absolute value directly, see ABS; Chapter 3 shows a conditional NEG that restores the sign afterward.
 
 If the WC or WCZ effect is specified, the C flag is set (1) if the result is negative, or cleared (0) if positive.
 
@@ -10300,13 +10672,13 @@ If the WZ or WCZ effect is specified, the Z flag is set (1) if the result is zer
 ## NIXINT1 / NIXINT2 / NIXINT3 {#nixint1}
 Cancel Interrupt
 
-[Events and Timing](#events-and-timing) - Cancels a triggered interrupt of the specified level that is waiting to branch.
+[Interrupts](#interrupts) - Cancels a triggered interrupt of the specified level that is waiting to branch.
 :::
 
 \hypertarget{nixint2}{}\hypertarget{nixint3}{}
 
-**NIXINT1**
-**NIXINT2**
+**NIXINT1**\
+**NIXINT2**\
 **NIXINT3**
 
 **Result:** The triggered interrupt (INT1, INT2, or INT3) waiting to branch is cancelled.
@@ -10325,7 +10697,11 @@ Cancel Interrupt
 
 NIXINT1, NIXINT2, and NIXINT3 cancel an interrupt of their respective level that has already been triggered and is waiting to branch. Each NIXINT instruction cancels only its corresponding level.
 
-These instructions are useful only in main code after STALLI executes, or in an interrupt service routine that needs to stop a lower-level interrupt from executing after the current routine exits.
+These instructions are useful only in main code after STALLI executes, or in an interrupt service routine that needs to stop a lower-level interrupt from executing after the current routine exits. In main code, NIXINTx belongs between STALLI and ALLOWI.
+
+**Pitfall:** NIXINTx must not be the last instruction to run before the interrupt branch: not directly after TRGINTx or ALLOWI, and not as the last instruction of a REP block. In those places the branch still happens, and the interrupt service routine runs with its level marked idle. Another interrupt of that level can then interrupt the routine and overwrite IRETx, losing the way back to the interrupted code.
+
+A CT event stays asserted while CT is past its target, so NIXINTx alone does not stop a CT interrupt: the interrupt is raised again. The source is turned off first with `SETINTx #0`, followed by one other instruction (a NOP suffices), then NIXINTx.
 
 
 
@@ -10350,7 +10726,7 @@ No Operation
 
 **Explanation:**
 
-NOP consumes two clock cycles without performing any operation. No registers are modified, no flags are affected, and no memory is accessed.
+NOP consumes two clock cycles without performing any operation. No registers are modified, no flags are affected, and no memory is accessed. NOP takes neither an `IF_x` condition nor the `_RET_` prefix; the assembler rejects both.
 
 NOP is used for timing adjustments, creating precise delays, or as a placeholder.
 
@@ -10531,16 +10907,16 @@ Output By Flag State
 
 These instructions set pin output level(s) based on flag state:
 
-| Instruction | Drives high when |
+| Instruction | Sets high when |
 |-------------|------------------|
 | OUTC | C == 1 |
 | OUTNC | C == 0 |
 | OUTZ | Z == 1 |
 | OUTNZ | Z == 0 |
 
-OUTC and OUTZ drive high when their flag is set; OUTNC and OUTNZ drive high when their flag is clear.
+OUTC and OUTZ set the output level bits high when their flag is set; OUTNC and OUTNZ set them high when their flag is clear. None of these instructions sets DIR: on a pin with no smart pin mode, the OUT bit reaches the pin only while this cog's DIR bit for that pin is high.
 
-When Dest is a register, its bits [10:0] form the pin range specification. A SETQ immediately before the instruction overrides D[10:6] with SETQ's Dest[4:0], allowing dynamic control of the pin range.
+When Dest is a register, its bits [10:0] form the pin range specification. A SETQ immediately before the instruction overrides D[10:6] with SETQ's Dest[4:0], allowing dynamic control of the pin range; an ALTx, or the AUGD that `##Dest` adds, may stand between. The range wraps within the same 32-pin group (OUTA or OUTB); it does not cross the port boundary.
 
 If WCZ is specified, both the C flag and the Z flag are set to the original output state of the base pin before modification.
 
@@ -10573,17 +10949,17 @@ Output High
 
 **Explanation:**
 
-OUTH sets the output level of the pin(s) specified by Dest to high (1), driving them to the high voltage level. All other output level bits remain unchanged.
+OUTH sets the output level bit(s) of the pin(s) specified by Dest to high (1). All other output level bits remain unchanged.
 
 Dest[5:0] specifies the base pin number (0-63). For controlling a single pin, only these lower 6 bits matter. For controlling a range of contiguous pins, Dest[10:6] specifies how many additional pins beyond the base should be affected (0-31, where 0 means just the base pin, 1 means base plus one additional pin, etc.).
 
 A 9-bit literal Dest can express the base pin (bits [5:0]) and up to 7 additional pins (bits [8:6]). To specify a wider range, use the augmented literal prefix (##Dest) to provide an 11-bit value, which allows controlling up to 32 contiguous pins.
 
-A prior SETQ overrides D[10:6] with SETQ's Dest[4:0].
+A SETQ immediately before the instruction overrides D[10:6] with SETQ's Dest[4:0]; an ALTx, or the AUGD that `##Dest` adds, may stand between. The range wraps within the same 32-pin group (OUTA or OUTB); it does not cross the port boundary.
 
 If the WCZ effect is specified, the C flag is set to the original state of the output level bit for the base pin, and Z is set to the same value, before the instruction executes.
 
-OUTH is commonly used to turn on LEDs, assert control signals, or drive pins high for any digital output purpose. For the output level change to affect the actual pin voltage, the pin must also be configured as an output using the direction control instructions.
+OUTH is commonly used to turn on LEDs, assert control signals, or drive pins high for any digital output purpose. OUTH does not set DIR: on a pin with no smart pin mode, the OUT bit reaches the pin only while this cog's DIR bit for that pin is high.
 
 
 
@@ -10614,17 +10990,17 @@ Output Low
 
 **Explanation:**
 
-OUTL sets the output level of the pin(s) specified by Dest to low (0), driving them to the low voltage level (typically ground). All other output level bits remain unchanged.
+OUTL sets the output level bit(s) of the pin(s) specified by Dest to low (0). All other output level bits remain unchanged.
 
 Dest[5:0] specifies the base pin number (0-63). For controlling a single pin, only these lower 6 bits matter. For controlling a range of contiguous pins, Dest[10:6] specifies how many additional pins beyond the base should be affected (0-31, where 0 means just the base pin, 1 means base plus one additional pin, etc.).
 
 A 9-bit literal Dest can express the base pin (bits [5:0]) and up to 7 additional pins (bits [8:6]). To specify a wider range, use the augmented literal prefix (##Dest) to provide an 11-bit value, which allows controlling up to 32 contiguous pins.
 
-A prior SETQ overrides D[10:6] with SETQ's Dest[4:0].
+A SETQ immediately before the instruction overrides D[10:6] with SETQ's Dest[4:0]; an ALTx, or the AUGD that `##Dest` adds, may stand between. The range wraps within the same 32-pin group (OUTA or OUTB); it does not cross the port boundary.
 
 If the WCZ effect is specified, the C flag is set to the original state of the output level bit for the base pin, and Z is set to the same value, before the instruction executes.
 
-OUTL is commonly used to turn off LEDs, de-assert control signals, or drive pins low for any digital output purpose. For the output level change to affect the actual pin voltage, the pin must also be configured as an output using the direction control instructions.
+OUTL is commonly used to turn off LEDs, de-assert control signals, or drive pins low for any digital output purpose. OUTL does not set DIR: on a pin with no smart pin mode, the OUT bit reaches the pin only while this cog's DIR bit for that pin is high.
 
 
 
@@ -10655,13 +11031,13 @@ Output Not (Toggle)
 
 **Explanation:**
 
-OUTNOT toggles the output level of the pin(s) specified by Dest to their opposite state. Pins that were high (1) become low (0), and pins that were low become high. All other output level bits remain unchanged.
+OUTNOT toggles the output level bit(s) of the pin(s) specified by Dest. Bits that were high (1) become low (0), and bits that were low become high. All other output level bits remain unchanged. OUTNOT does not set DIR: on a pin with no smart pin mode, the OUT bit reaches the pin only while this cog's DIR bit for that pin is high.
 
 Dest[5:0] specifies the base pin number (0-63). For controlling a single pin, only these lower 6 bits matter. For controlling a range of contiguous pins, Dest[10:6] specifies how many additional pins beyond the base should be affected (0-31, where 0 means just the base pin, 1 means base plus one additional pin, etc.).
 
 A 9-bit literal Dest can express the base pin (bits [5:0]) and up to 7 additional pins (bits [8:6]). To specify a wider range, use the augmented literal prefix (##Dest) to provide an 11-bit value, which allows controlling up to 32 contiguous pins.
 
-A prior SETQ overrides D[10:6] with SETQ's Dest[4:0].
+A SETQ immediately before the instruction overrides D[10:6] with SETQ's Dest[4:0]; an ALTx, or the AUGD that `##Dest` adds, may stand between. The range wraps within the same 32-pin group (OUTA or OUTB); it does not cross the port boundary.
 
 If the WCZ effect is specified, the C flag is set to the original state of the output level bit for the base pin, and Z is set to the same value, before the instruction executes.
 
@@ -10696,13 +11072,13 @@ Output Random
 
 **Explanation:**
 
-OUTRND sets the output level of the pin(s) specified by Dest to random low and high states, using bits from the hardware Xoroshiro128** pseudo-random number generator (PRNG). Each affected pin is set to either low (0) or high (1) based on bits from the PRNG. All other output level bits remain unchanged.
+OUTRND sets the output level of the pin(s) specified by Dest to random low and high states, using bits from the hardware Xoroshiro128** pseudo-random number generator (PRNG). Each affected output level bit is set to either low (0) or high (1) based on bits from the PRNG. All other output level bits remain unchanged. OUTRND does not set DIR: on a pin with no smart pin mode, the OUT bit reaches the pin only while this cog's DIR bit for that pin is high.
 
 Dest[5:0] specifies the base pin number (0-63). For controlling a single pin, only this lower 6-bit value matters. For controlling a range of contiguous pins, Dest[10:6] specifies how many additional pins beyond the base should be affected (0-31, where 0 means just the base pin, 1 means base plus one additional pin, etc.).
 
 A 9-bit literal Dest can express the base pin (bits [5:0]) and up to 7 additional pins (bits [8:6], allowing control of 1 to 8 contiguous pins). To specify a wider range, use the augmented literal prefix (##Dest) to provide an 11-bit value, which allows controlling up to 32 contiguous pins.
 
-When Dest is a register, the register's bits [10:0] are used directly to form the 11-bit pin range specification. However, if a SETQ instruction immediately precedes OUTRND, then SETQ's Dest[4:0] is substituted for the register's bits [10:6], allowing dynamic control of the pin range.
+When Dest is a register, the register's bits [10:0] are used directly to form the 11-bit pin range specification. However, a SETQ immediately before OUTRND substitutes SETQ's Dest[4:0] for D[10:6], allowing dynamic control of the pin range; an ALTx, or the AUGD that `##Dest` adds, may stand between. The range wraps within the same 32-pin group (OUTA or OUTB); it does not cross the port boundary.
 
 If the WCZ effect is specified, both the C and Z flags are set to the original state of the output level bit for the base pin, before the instruction executes.
 
@@ -10745,7 +11121,7 @@ Poll Attention event
 
 POLLATN copies the state of the attention event flag into C and/or Z and then clears the flag (unless it's being set again by the event sensor). If the WC, WZ, or WCZ effect is specified, the C flag and/or Z flag is updated to the state of the attention event flag prior to clearing it.
 
-The attention event flag is set whenever another cog issues an attention request for this cog using COGATN. The flag is cleared upon cog start, or execution of POLLATN, WAITATN, JATN, or JNATN instructions.
+The attention event flag is set whenever any cog, this one included, requests this cog's attention with COGATN. The flag is cleared upon cog start, or execution of POLLATN, WAITATN, JATN, or JNATN instructions.
 
 POLLATN does not block execution.
 
@@ -10784,7 +11160,7 @@ Poll Counter event
 
 POLLCT1, POLLCT2, and POLLCT3 copy the state of their respective counter event flags into C and/or Z and then clear the flag (unless it's being set again by the event sensor). If the WC, WZ, or WCZ effect is specified, the C flag and/or Z flag is updated to the state of the counter event flag prior to clearing it.
 
-Each counter event flag is set whenever the System Counter (CT) passes the value in that counter's event trigger register; that is, the MSB of (CT - CTn) is 0. The counter event flag is cleared upon execution of ADDCTn, POLLCTn, WAITCTn, JCTn, or JNCTn.
+Each counter event flag is set whenever the System Counter (CT) passes the value in that counter's event trigger register; that is, the MSB of (CT - CTn) is 0. The counter event flag is cleared upon execution of ADDCTn, POLLCTn, WAITCTn, JCTn, or JNCTn. While CT is less than 2^31^ clocks past the target, the flag is set again at once after such a clear, so it reads set until ADDCTn sets a new target. A target is set with ADDCTn before the flag is first tested; the flag can read set at cog start.
 
 These instructions do not block execution. The P2 provides three independent counter event triggers (CT1, CT2, CT3).
 
@@ -10883,7 +11259,7 @@ Poll Pin Pattern event
 
 POLLPAT copies the state of the pin-pattern-detected event flag into C and/or Z and then clears the flag (unless it's being set again by the event sensor). If the WC, WZ, or WCZ effect is specified, the C flag and/or Z flag is updated to the state of the event flag prior to clearing it.
 
-The pin-pattern-detected event flag is set whenever the masked input pins match or don't match the pattern described by a previous SETPAT instruction. The flag is cleared upon execution of SETPAT, POLLPAT, WAITPAT, JPAT, or JNPAT instructions.
+The pin-pattern-detected event flag is set when the match or mismatch condition selected by a previous SETPAT instruction, applied to the masked INA or INB pins, becomes true. A condition already true when SETPAT executes does not set the flag, and one that stays true is not certain to set it again after it is cleared; the present pin state is read from INA or INB. The flag is cleared upon execution of SETPAT, POLLPAT, WAITPAT, JPAT, or JNPAT instructions.
 
 POLLPAT does not block execution.
 
@@ -10992,6 +11368,8 @@ POLLXFI copies the state of the streamer-finished event flag into C and/or Z and
 
 The streamer-finished event flag is set whenever the streamer runs out of commands to process. The flag is cleared upon execution of XINIT, XZERO, XCONT, POLLXFI, WAITXFI, JXFI, or JNXFI instructions.
 
+**Pitfall:** A perpetual ($FFFF) command with nothing buffered does not run out. XSTOP (`XINIT #0,#0`) sets the flag when it stops a running command, but is not certain to set it on an idle streamer. A program does not wait for XFI after XSTOP, or after any other XINIT with a count of 0.
+
 POLLXFI does not block execution.
 
 
@@ -11023,7 +11401,9 @@ Poll Streamer Empty event
 
 POLLXMT copies the state of the streamer-empty event flag into C and/or Z and then clears the flag (unless it's being set again by the event sensor). If the WC, WZ, or WCZ effect is specified, the C flag and/or Z flag is updated to the state of the event flag prior to clearing it.
 
-The streamer-empty event flag is set whenever the streamer is ready for a new command. The flag is cleared upon execution of XINIT, XZERO, XCONT, POLLXMT, WAITXMT, JXMT, or JNXMT instructions.
+The streamer-empty event flag is set when the streamer takes an XCONT or XZERO command: a queued command when it takes over, or at once on an idle streamer. The flag is cleared upon execution of XINIT, XZERO, XCONT, POLLXMT, WAITXMT, JXMT, or JNXMT instructions, although it reads set after an XINIT given while a command is still buffered.
+
+**Pitfall:** A lone XINIT, an idle streamer or an empty command buffer is not a dependable source of this event. An XCONT or XZERO is issued before the flag is relied on.
 
 POLLXMT does not block execution.
 
@@ -11056,7 +11436,7 @@ Poll Streamer LUT Rollover event
 
 POLLXRL copies the state of the streamer-LUT-RAM-rollover event flag into C and/or Z and then clears the flag (unless it's being set again by the event sensor). If the WC, WZ, or WCZ effect is specified, the C flag and/or Z flag is updated to the state of the event flag prior to clearing it.
 
-The streamer-LUT-RAM-rollover event flag is set whenever location $1FF of the Lookup RAM is read by the streamer. The flag is cleared upon cog start or upon execution of POLLXRL, WAITXRL, JXRL, or JNXRL instructions.
+The streamer-LUT-RAM-rollover event flag is set whenever location $1FF of the Lookup RAM is read by the streamer. The flag is cleared upon cog start or upon execution of POLLXRL, WAITXRL, JXRL, or JNXRL instructions. An event left from earlier streamer activity stays set, so one POLLXRL discards it before the flag is relied on.
 
 POLLXRL does not block execution.
 
@@ -11089,7 +11469,7 @@ Poll Streamer NCO Rollover event
 
 POLLXRO copies the state of the streamer NCO rollover event flag into C and/or Z and then clears the flag (unless it's being set again by the event sensor). If the WC, WZ, or WCZ effect is specified, the C flag and/or Z flag is updated to the state of the event flag prior to clearing it.
 
-The streamer-NCO-rollover event flag is set whenever the streamer's numerically-controlled oscillator (NCO) rolls over. The flag is cleared upon execution of XINIT, XZERO, XCONT, POLLXRO, WAITXRO, JXRO, or JNXRO instructions.
+The streamer-NCO-rollover event flag is set whenever the streamer's numerically-controlled oscillator (NCO) rolls over; the NCO advances only while the streamer is active. The flag is cleared upon execution of XINIT, XZERO, XCONT, POLLXRO, WAITXRO, JXRO, or JNXRO instructions.
 
 POLLXRO does not block execution.
 
@@ -11142,7 +11522,7 @@ Pop From hub stack A
 
 **Operation:** `D = hub[--PTRA]`; `C = long[31]`
 
-**Result:** Dest receives the long value from hub address --PTRA.
+**Result:** Dest receives the long value from hub address `--PTRA`.
 
 - Dest is the register to receive the popped value.
 - WC, WZ, or WCZ are optional effects to update flags.
@@ -11157,13 +11537,15 @@ Pop From hub stack A
 
 **Explanation:**
 
-POPA reads a long from hub address --PTRA into the destination register Dest. PTRA is automatically decremented by 4 before the read occurs (pre-decrement). Paired with PUSHA's post-increment write to PTRA++, this implements an ascending stack that grows upward in memory (toward higher addresses).
+POPA reads a long from hub address `--PTRA` into the destination register Dest. PTRA is automatically decremented by 4 before the read occurs (pre-decrement). Paired with PUSHA's post-increment write to PTRA++, this implements an ascending stack that grows upward in memory (toward higher addresses).
 
 If the WC or WCZ effect is specified, the C flag is set to the MSB (bit 31) of the popped value.
 
 If the WZ or WCZ effect is specified, the Z flag is set (1) if the popped value equals zero, or is cleared (0) if non-zero.
 
 Timing is 9...16 clocks for cog execution and 9...26 clocks for hub execution. The access takes 1 more clock when it crosses a hub long.
+
+[Rev C]{.silicon-note topic="No-wait RDFAST and the next hub instruction"} Started fewer than 16 clocks after a no-wait `RDFAST`, POPA can return the previous hub read's long, with flags set from that wrong value. Use the waiting `RDFAST`, or start POPA at least 16 clocks after it (see [RDFAST](#rdfast)).
 
 
 
@@ -11178,7 +11560,7 @@ Pop From hub stack B
 
 **Operation:** `D = hub[--PTRB]`; `C = long[31]`
 
-**Result:** Dest receives the long value from hub address --PTRB.
+**Result:** Dest receives the long value from hub address `--PTRB`.
 
 - Dest is the register to receive the popped value.
 - WC, WZ, or WCZ are optional effects to update flags.
@@ -11193,7 +11575,7 @@ Pop From hub stack B
 
 **Explanation:**
 
-POPB reads a long from hub address --PTRB into the destination register Dest. PTRB is automatically decremented by 4 before the read occurs (pre-decrement). Paired with PUSHB's post-increment write to PTRB++, this implements an ascending stack that grows upward (toward higher addresses) in memory.
+POPB reads a long from hub address `--PTRB` into the destination register Dest. PTRB is automatically decremented by 4 before the read occurs (pre-decrement). Paired with PUSHB's post-increment write to PTRB++, this implements an ascending stack that grows upward (toward higher addresses) in memory.
 
 If the WC or WCZ effect is specified, the C flag is set to the MSB (bit 31) of the popped value.
 
@@ -11202,6 +11584,8 @@ If the WZ or WCZ effect is specified, the Z flag is set (1) if the popped value 
 Timing is 9...16 clocks for cog execution and 9...26 clocks for hub execution. The access takes 1 more clock when it crosses a hub long.
 
 Having two independent hub stack pointers (PTRA and PTRB) allows a cog to manage separate stacks for different purposes.
+
+[Rev C]{.silicon-note topic="No-wait RDFAST and the next hub instruction"} Started fewer than 16 clocks after a no-wait `RDFAST`, POPB can return the previous hub read's long, with flags set from that wrong value. Use the waiting `RDFAST`, or start POPB at least 16 clocks after it (see [RDFAST](#rdfast)).
 
 
 
@@ -11267,6 +11651,8 @@ PUSHA paired with POPA implements an ascending stack in hub RAM (the pointer adv
 
 Timing is 3...10 clocks for cog execution and 3...20 clocks for hub execution. The access takes 1 more clock when it crosses a hub long.
 
+[Rev C]{.silicon-note topic="No-wait RDFAST and the next hub instruction"} Started fewer than 16 clocks after a no-wait `RDFAST`, PUSHA can lose its write. Use the waiting `RDFAST`, or start PUSHA at least 16 clocks after it (see [RDFAST](#rdfast)).
+
 
 
 ::: instrheader
@@ -11302,13 +11688,17 @@ Timing is 3...10 clocks for cog execution and 3...20 clocks for hub execution. T
 
 Having two independent hub stack pointers (PTRA and PTRB) allows a cog to manage separate stacks for different purposes.
 
+[Rev C]{.silicon-note topic="No-wait RDFAST and the next hub instruction"} Started fewer than 16 clocks after a no-wait `RDFAST`, PUSHB can lose its write. Use the waiting `RDFAST`, or start PUSHB at least 16 clocks after it (see [RDFAST](#rdfast)).
+
 
 
 # Instructions: Q
 
 This section contains all PASM2 instructions beginning with the letter Q. The Q instructions are part of the CORDIC coprocessor family.
 
-**A CORDIC command and the GETQX/GETQY that collects its result must not be split by an interrupt.** Every instruction on this page queues an operation whose result arrives 55 clocks later, so the issue and the collection are separate instructions with a gap between them. In PASM2 with interrupts enabled, fence that gap with a REP block, which is automatically shielded from interrupts, including non-stallable debug interrupts. See [REP](#rep) for the pattern.
+**A CORDIC sequence needs a shield from interrupts when interrupts are enabled and the code overlaps CORDIC commands, or when an interrupt routine in that cog uses the CORDIC.** Every instruction in this section queues an operation whose result arrives 55 clocks later, so the command and the collection of its result are separate instructions. The shield is a REP block, which is automatically shielded from interrupts, including non-stallable debug interrupts, or STALLI before the sequence and ALLOWI after it. See [REP](#rep) for the REP pattern.
+
+GETQX and GETQY each return only the latest result to arrive. With several CORDIC commands in flight, each command's results are read before the next command's results arrive, or they are lost.
 
 
 
@@ -11342,6 +11732,8 @@ Queue Divide
 QDIV performs high-precision unsigned division using the P2's 54-stage pipelined CORDIC solver. It divides a 64-bit numerator by a 32-bit denominator, producing both a 32-bit quotient and 32-bit remainder.
 
 The 64-bit numerator is formed by concatenating the SETQ value (or 0 if SETQ not used) as the upper 32 bits with the Dest operand as the lower 32 bits: {SETQ, Dest}. The denominator is specified in the Src operand. Supply the upper 32 bits of the numerator with SETQ before QDIV, then after 55 clocks read the quotient with GETQX and the remainder with GETQY.
+
+The quotient is 32 bits, so with a nonzero Src the SETQ value must be less than Src (unsigned). Otherwise neither GETQX nor GETQY returns a usable result; a program tests this before the QDIV.
 
 ```pasm2
         QDIV    ##1000000, #3  ' {0, 1000000} / 3
@@ -11382,7 +11774,7 @@ QEXP performs logarithm to integer conversion using the P2's 54-stage pipelined 
 
 The instruction takes the logarithm value in the Dest operand, which must be in P2's 5:27 format where bits [31:27] contain the 5-bit whole exponent and bits [26:0] contain the 27-bit fractional exponent. After 55 clocks, the integer result can be retrieved using GETQX.
 
-QEXP converts a logarithm in the format QLOG produces back to an integer.
+QEXP converts a logarithm in the format QLOG produces back to an integer. The last bits of the result are not exact, so a comparison allows a tolerance.
 
 ```pasm2
         QEXP    log_value      ' Begin exponential conversion
@@ -11420,7 +11812,7 @@ Queue Fractional Divide
 
 QFRAC performs fractional division using the P2's 54-stage pipelined CORDIC solver. It divides a 64-bit numerator by a 32-bit denominator, but differs from QDIV in the operand arrangement: Dest forms the upper 32 bits while SETQ (or 0) forms the lower 32 bits.
 
-The 64-bit numerator is formed as {Dest, SETQ}. The quotient is 32 bits, so it fits only while Dest < Src: QFRAC returns a fraction of 2^32 (a ratio below 1). For a quotient of 1 or more, use QDIV.
+The 64-bit numerator is formed as {Dest, SETQ}. The quotient is 32 bits, so it fits only while Dest < Src: QFRAC returns a fraction of 2^32 (a ratio below 1). With a nonzero Src that is not above Dest, neither GETQX nor GETQY returns a usable result. For a quotient of 1 or more, use QDIV.
 
 ```pasm2
         QFRAC   #1, #3         ' {1, 0} / 3 = 2^32 / 3
@@ -11468,7 +11860,7 @@ Queue Logarithm
 
 QLOG performs integer to logarithm conversion using the P2's 54-stage pipelined CORDIC solver. It converts a 32-bit unsigned integer into a 5:27-bit logarithm format, where the result contains a 5-bit whole exponent in bits [31:27] and a 27-bit fractional exponent in bits [26:0].
 
-The instruction takes the unsigned integer value in the Dest operand. After 55 clocks, the logarithm result can be retrieved using GETQX.
+The instruction takes the unsigned integer value in the Dest operand. After 55 clocks, the logarithm result can be retrieved using GETQX. The last bits of the result are not exact, so a comparison allows a tolerance.
 
 ```pasm2
         QLOG    ##1000         ' Begin log conversion
@@ -11546,7 +11938,9 @@ Queue Rotate
 
 QROTATE performs point rotation using the P2's 54-stage pipelined CORDIC solver. It rotates a 32-bit signed (X, Y) coordinate pair around the origin (0, 0) by a specified angle, producing new 32-bit signed (X, Y) results.
 
-The instruction takes the X coordinate from Dest and the Y coordinate from the SETQ value (or 0 if SETQ was not used). The rotation angle is specified in Src using P2's standard angle units.
+The instruction takes the X coordinate from Dest and the Y coordinate from the SETQ value (or 0 if SETQ was not used). The rotation angle is specified in Src using P2's standard angle units. Angles increase counter-clockwise from +X: rotating (1000, 0) by $40000000 gives (0, 1000).
+
+The value $8000_0000 (-2^31^) is not usable for X or Y, because it is taken as 0. A rotated coordinate that does not fit a signed long wraps modulo 2^32^ and changes sign; keeping the length of (X, Y) a little below 2^31^ prevents this for every angle. The last bits of a result are not exact, so a comparison allows a tolerance.
 
 This instruction can also be used for polar to cartesian conversion by setting X (Dest) to the length, Y (SETQ) to 0, and the angle (Src) to the desired angle.
 
@@ -11626,11 +12020,11 @@ Queue Vector
 
 **Explanation:**
 
-QVECTOR performs cartesian to polar coordinate conversion using the P2's 54-stage pipelined CORDIC solver. It converts a 32-bit signed (X, Y) cartesian coordinate pair into a 32-bit (length, angle) polar coordinate pair.
+QVECTOR performs cartesian to polar coordinate conversion using the P2's 54-stage pipelined CORDIC solver. It converts a 32-bit signed (X, Y) cartesian coordinate pair into a polar pair: an unsigned 32-bit length and a 32-bit angle. With large X and Y the length passes $7FFF_FFFF, which reads as negative in signed arithmetic. The value $8000_0000 (-2^31^) is not usable for X or Y, because it is taken as 0. The last bits of a result are not exact, so a comparison allows a tolerance.
 
 The instruction takes the X coordinate in Dest and Y coordinate in Src, both as 32-bit signed values. After 55 clocks, the results can be retrieved using GETQX for the length and GETQY for the angle.
 
-The angle result uses P2's standard angle units where $00000000 = 0°, $40000000 = 90°, $80000000 = 180°, and $C0000000 = 270°.
+The angle result uses P2's standard angle units where $00000000 = 0°, $40000000 = 90°, $80000000 = 180°, and $C0000000 = 270°, increasing counter-clockwise from +X.
 
 QROTATE with Y = 0 converts polar to cartesian coordinates.
 
@@ -11824,15 +12218,13 @@ Read Byte From hub
 |:--------|:------:|
 | Cog execution | 9...16 |
 | Hub execution | 9...26 |
-| Cog with interrupts | 9...24 |
-| Hub with interrupts | 9...44 |
 
 
 **Related:** [RDWORD](#rdword), [RDLONG](#rdlong), [WRBYTE](#wrbyte)
 
 **Explanation:**
 
-RDBYTE reads a byte from hub memory at the address specified by Src (or pointer register) and loads it into Dest with zero extension (bits 31:8 are cleared to 0). Timing depends on execution context: 9-16 cycles for cog execution, 9-26 for hub execution, with additional latency when interrupts are enabled (9-24 for cog, 9-44 for hub). The cog must wait for its hub access window.
+RDBYTE reads a byte from hub memory at the address specified by Src (or pointer register) and loads it into Dest with zero extension (bits 31:8 are cleared to 0). Timing depends on execution context: 9-16 cycles for cog execution and 9-26 for hub execution. The cog must wait for its hub access window.
 
 If the WC or WCZ effect is specified, C is set to the MSB of the byte.
 
@@ -11855,7 +12247,7 @@ Read Fast Via FIFO
 
 **Result:** A fast read operation begins, filling the FIFO with data from hub memory starting at address Src.
 
-- Dest is a configuration value: Dest[31] = no-wait mode, Dest[13:0] = block size in 64-byte units (0 = maximum).
+- Dest is a configuration value: Dest[31] = no-wait mode, Dest[13:0] = block count in 64-byte units (0 = no block wrapping).
 - Src is the hub memory start address (Src[19:0]) for the read operation.
 
 
@@ -11869,8 +12261,6 @@ Read Fast Via FIFO
 |:--------|:------:|
 | Cog execution | 2 or WRFAST finish + 10...17 |
 | Hub execution | *Not available—FIFO in use* |
-| Cog with interrupts | 2 or WRFAST finish + 10...25 |
-| Hub with interrupts | *Not available—FIFO in use* |
 
 **Note:** FIFO operations require cog execution mode. When code runs from hub memory, the FIFO is used for instruction fetch and cannot be redirected for data streaming.
 
@@ -11881,9 +12271,9 @@ Read Fast Via FIFO
 
 RDFAST begins a new fast hub read operation via the FIFO. The instruction configures automatic sequential reading from hub memory with background FIFO refill, enabling high-throughput streaming data processing. This instruction is only available when executing from cog/LUT memory, not hub memory.
 
-Dest[31] selects the wait behavior. With Dest[31] == 0, RDFAST waits for any previous WRFAST to finish, then waits until the FIFO has begun receiving hub data (10...17 clocks), so the next instruction can read it. With Dest[31] == 1 (no-wait mode), RDFAST takes 2 clocks and leaves the wait to the program: the first correct RFBYTE, RFWORD or RFLONG comes 8...15 clocks after the RDFAST starts, depending on hub alignment, and an earlier read returns `$0000_0000` with no error. Allow at least 15 clocks, for example `WAITX #11` directly after the RDFAST. Dest[13:0] specifies the block size in 64-byte units, with 0 indicating maximum size. Src[19:0] specifies the starting hub address. The FIFO automatically wraps at the block boundary.
+Dest[31] selects the wait behavior. With Dest[31] == 0, RDFAST waits for any previous WRFAST to finish, then waits until the FIFO has begun receiving hub data (10...17 clocks), so the next instruction can read it. With Dest[31] == 1 (no-wait mode), RDFAST takes 2 clocks and leaves the wait to the program: the first correct RFBYTE, RFWORD or RFLONG comes 8...15 clocks after the RDFAST starts, depending on hub alignment, and an earlier read returns `$0000_0000` with no error. Allow at least 15 clocks, for example `WAITX #11` directly after the RDFAST. Dest[13:0] is a count of 64-byte blocks, and Src[19:0] specifies the starting hub address. A nonzero count wraps the FIFO to the start address after that many blocks, and the start must then be long-aligned. A count of 0 means no wrapping until the whole 1 MB hub map has been sequenced through.
 
-[Rev C]{.silicon-note topic="No-wait RDFAST and the next hub instruction"} After a no-wait RDFAST, start no hub instruction (`RDBYTE`/`RDWORD`/`RDLONG`, `WRBYTE`/`WRWORD`/`WRLONG`, a `SETQ` block read, another `RDFAST`) until 16 clocks after the RDFAST starts, or use the waiting form. A hub instruction started sooner can complete before its own hub access: a read returns the previous hub read's data with that value's flags, a write can be lost, a `SETQ` block read can write outside its destination or stop the cog, and a waiting `RDFAST` issued 8 to 15 clocks after it returns without waiting, its first `RFLONG` reading `$0000_0000`. `WAITX #12` directly after the RDFAST (16 clocks in all) covers both this and the FIFO reads above, as do seven two-clock non-hub instructions (a `SETQ` counts as one). A no-wait `WRFAST` has no such effect.
+[Rev C]{.silicon-note topic="No-wait RDFAST and the next hub instruction"} After a no-wait RDFAST, start no hub instruction (`RDBYTE`, `RDWORD`, `RDLONG`, `WRBYTE`, `WRWORD`, `WRLONG`, `WMLONG`, `POPA`, `POPB`, `PUSHA`, `PUSHB`, a `SETQ` or `SETQ2` block transfer, another `RDFAST`) until 16 clocks after the RDFAST starts, or use the waiting form. A hub instruction started sooner can complete before its own hub access: a read returns the previous hub read's data with that value's flags, a write can be lost, a `SETQ` block read can write outside its destination or stop the cog, and a waiting `RDFAST` issued 8 to 15 clocks after it returns without waiting, its first `RFLONG` reading `$0000_0000`. `WAITX #12` directly after the RDFAST (16 clocks in all) covers both this and the FIFO reads above, as do seven two-clock non-hub instructions (a `SETQ` counts as one). A no-wait `WRFAST` has no such effect.
 
 After RDFAST is executed, subsequent RFBYTE, RFWORD, or RFLONG instructions read data from the FIFO. The FIFO is automatically refilled in the background, making this ideal for checksums, CRC calculations, data processing, and block copy operations.
 
@@ -11917,15 +12307,13 @@ Read Long From hub
 |:--------|:------:|
 | Cog execution | 9...16 |
 | Hub execution | 9...26 |
-| Cog with interrupts | 9...24 |
-| Hub with interrupts | 9...44 |
 
 
 **Related:** [RDBYTE](#rdbyte), [RDWORD](#rdword), [WRLONG](#wrlong)
 
 **Explanation:**
 
-RDLONG reads a long from hub memory at the address specified by Src (or pointer register) and loads it into Dest. Timing depends on execution context: 9-16 cycles for cog execution, 9-26 for hub execution, with additional latency when interrupts are enabled (9-24 for cog, 9-44 for hub). The cog must wait for its hub access window. The access takes 1 more clock when it crosses a hub long.
+RDLONG reads a long from hub memory at the address specified by Src (or pointer register) and loads it into Dest. Timing depends on execution context: 9-16 cycles for cog execution and 9-26 for hub execution. The cog must wait for its hub access window. The access takes 1 more clock when it crosses a hub long.
 
 If preceded by a SETQ instruction, burst reads of multiple longs can be performed. Using SETQ2 instead of SETQ bursts the block into LUT RAM rather than cog RAM.
 
@@ -11970,7 +12358,7 @@ Read From LUT
 
 RDLUT reads data from the Lookup Table at the address specified by Src (or pointer register) and loads it into Dest. The LUT is a 512-long (2KB) memory area in each cog that can be used for lookup tables, buffers, or general-purpose memory. The operation takes 3 clock cycles.
 
-**Pitfall:** A literal address (`RDLUT Dest, #addr`) reaches only LUT $000–$0FF (0–255); `#256` and above do not assemble (`Constant must be from 0 to 255`). Use a register, or a `PTRA`/`PTRB` pointer with an optional index, to reach any of the 512 LUT longs—the address field's top bit selects the pointer form, so a literal spans only 8 bits.
+**Pitfall:** A literal address (`RDLUT Dest, #addr`) reaches only LUT $000–$0FF (0–255); `#256` and above do not assemble (`Constant must be from 0 to 255`). A register, a `##addr` literal, and a `PTRA`/`PTRB` pointer with an optional index each reach any of the 512 LUT longs—the address field's top bit selects the pointer form, so a literal spans only 8 bits.
 
 If the WC or WCZ effect is specified, C is set to the MSB of the data.
 
@@ -12011,7 +12399,9 @@ RDPIN reads the result value from the specified smart pin and acknowledges the p
 
 If the WC effect is specified, the C flag is set to the modal result, which provides mode-specific status information.
 
-Smart pins are autonomous I/O processors that can measure timing, count edges, perform A/D conversion, generate PWM, and communicate serially without continuous cog intervention. RDPIN retrieves the measured or received data after the pin signals completion.
+Smart pins are autonomous I/O processors that can measure timing, count edges, perform A/D conversion, generate PWM, and communicate serially without continuous cog intervention. RDPIN retrieves the measured or received data after the pin signals completion. For an ADC sample/filter or asynchronous receive pin, a value read before IN has risen since the pin was enabled is not a result (see [RQPIN](#rqpin)).
+
+Cogs that execute WRPIN, WXPIN, WYPIN, RDPIN or AKPIN on the same smart pin must do so at different times. The pin ORs together the buses that carry write data and acknowledgement from all cogs, so simultaneous use corrupts the bus data. RQPIN does not use these buses for acknowledgement, so any number of cogs can read a smart pin at the same time with RQPIN.
 
 Because RDPIN acknowledges the pin, it resets the pin's IN flag, and the smart pin needs about 2 clock cycles to clear that flag before a TESTP poll of IN reads a valid result. Insert one NOP instruction (2 clocks, or other unrelated work) between RDPIN and the TESTP that polls the IN flag. RQPIN does not acknowledge the pin and so does not reset the IN flag, so no such delay is needed after RQPIN.
 
@@ -12045,15 +12435,13 @@ Read Word From hub
 |:--------|:------:|
 | Cog execution | 9...16 |
 | Hub execution | 9...26 |
-| Cog with interrupts | 9...24 |
-| Hub with interrupts | 9...44 |
 
 
 **Related:** [RDBYTE](#rdbyte), [RDLONG](#rdlong), [WRWORD](#wrword)
 
 **Explanation:**
 
-RDWORD reads a word from hub memory at the address specified by Src (or pointer register) and loads it into Dest with zero extension (bits 31:16 are cleared to 0). Timing depends on execution context: 9-16 cycles for cog execution, 9-26 for hub execution, with additional latency when interrupts are enabled (9-24 for cog, 9-44 for hub). The cog must wait for its hub access window. The access takes 1 more clock when it crosses a hub long.
+RDWORD reads a word from hub memory at the address specified by Src (or pointer register) and loads it into Dest with zero extension (bits 31:16 are cleared to 0). Timing depends on execution context: 9-16 cycles for cog execution and 9-26 for hub execution. The cog must wait for its hub access window. The access takes 1 more clock when it crosses a hub long.
 
 If the WC or WCZ effect is specified, C is set to the MSB of the word.
 
@@ -12096,18 +12484,13 @@ REP creates a hardware-implemented loop that executes the next Dest[8:0] instruc
 
 The REP instruction itself takes 2 cycles, and the repeated instructions execute with zero overhead—no jump penalty, no counter decrement. This makes REP ideal for time-critical inner loops.
 
-REP blocks cannot be nested. The P2 hardware uses a single internal counter for REP execution; starting a new REP while one is active overwrites the existing repeat state. For nested iteration, use REP for the inner loop and branch instructions (DJNZ) for outer loops. Interrupts are ignored during REP looping, and a REP block is automatically shielded from interrupts, including non-stallable debug interrupts. A REP block of RDLONG/WRLONG transfers is therefore an uninterrupted, cog-driven block move (the blocking counterpart to the streamer's autonomous transfer; see Chapter 1). REP adds no per-iteration overhead, so it suits tight timing-critical loops.
+REP blocks cannot be nested. The P2 hardware uses a single internal counter for REP execution; starting a new REP while one is active overwrites the existing repeat state. For nested iteration, use REP for the inner loop and branch instructions (DJNZ) for outer loops. A REP block is automatically shielded from interrupts, including non-stallable debug interrupts: an interrupt event inside the block is held until the block ends. A REP block of RDLONG/WRLONG transfers is therefore an uninterrupted, cog-driven block move (the blocking counterpart to the streamer's autonomous transfer; see Chapter 1). REP adds no per-iteration overhead, so it suits tight timing-critical loops.
 
 **Critical Restrictions:**
 
-- **Branches cancel REP:** Any branch instruction (JMP, CALL, DJNZ, TJZ, etc.) executed within the repeated block immediately cancels REP activity. The branch executes normally, but repetition stops. This includes conditional branches that are taken.
+- **Branches cancel REP:** A taken branch within the repeated block, CALL and RET included, immediately cancels REP activity, even a JMP to the next instruction. The branch executes normally, but repetition stops. A conditional JMP that is not taken does not cancel the REP, so a conditional JMP out of the block serves as an early exit from the loop.
 
 - **Hub memory overhead:** When REP executes from hub memory (ORGH section), it remains functional but is no longer zero-overhead: each iteration's hidden return-jump pays the hub-branch refill cost. For zero-overhead inner loops, execute REP from cog or LUT memory; for non-time-critical loops, hub-exec REP works correctly with this per-iteration penalty.
-
-**Forbidden instructions in REP blocks:**
-- Branch instructions: JMP, CALL, CALLA, CALLB, CALLD
-- Conditional branches: DJNZ, DJZ, TJZ, TJNZ, IJZ, IJNZ
-- Any instruction that modifies PC
 
 **Using Labels Instead of Counts:**
 
@@ -12132,18 +12515,18 @@ process_data    rep     @.end, count            ' Repeat until .end label
                 add     sum, x                  ' automatically
 .end                                            ' Empty label marks end
 
-' Alternative using the # prefix with local label:
+' The same form with a literal count:
 fill_buffer     rep     @.done, #256            ' Count to .done
                 wrbyte  value, ptr
                 add     ptr, #1
 .done
 ```
 
-**Pitfall:** When using the label form, place the label immediately after the last repeated instruction. The label must be within the same local scope (same enclosing global label). See Chapter 2.10 for label scoping rules.
+**Pitfall:** When using the label form, place the label immediately after the last repeated instruction. The label must be within the same local scope (same enclosing global label). See Section 2.10 for label scoping rules.
 
 **Extended Count Capability:**
 
-The instruction count (D) is always D[8:0], 0-511, in every form. Only the repetition count (S) can exceed the 9-bit immediate limit of 0-511, using two methods:
+The instruction count (D) is always D[8:0], 0-511, in every form. An instruction with a `##` operand in the block counts as two, because the AUGS or AUGD that `##` adds is itself an instruction; the `@.label` form counts both. Only the repetition count (S) can exceed the 9-bit immediate limit of 0-511, using two methods:
 
 | Form for S | Limit | Mechanism |
 |------------|-------|-----------|
@@ -12179,7 +12562,7 @@ A common PASM2 idiom uses REP with repetition count = 1 to shield critical opera
                 rep     @.protect, #1         ' Run block once, shielded
                 qmul    y, x                  ' CORDIC multiply
                 getqx   x                     ' Get result
-                getqy   y                     ' Get overflow
+                getqy   y                     ' Get upper long
 .protect
 ```
 
@@ -12193,13 +12576,15 @@ For longer critical sequences, use a large instruction count with repetition = 1
 ' Shield from interrupts until ret/_ret_ is encountered
 op_quna         rep     #99, #1               ' Large count, exits on ret
                 qsqrt   x, #0                 ' CORDIC operations...
+                getqx   x                     ' Read before next command
                 qlog    x
+                getqx   x
                 qexp    x
-                ...
+                getqx   x
         _ret_   mov     result, x             ' REP ends at _ret_
 ```
 
-The large instruction count (99) with repetition count of 1 creates a shielded block that terminates at the first `ret`, `_ret_`, or branch instruction.
+The large instruction count (99) with repetition count of 1 creates a shielded block that terminates at the first `ret`, `_ret_`, or taken branch. The code up to that branch must be no longer than the block size.
 
 **Conditional REP:**
 
@@ -12222,25 +12607,28 @@ Instructions within the REP block can also be conditional:
 .end
 ```
 
-**Bit-Bang I2C Pattern:**
+**Clocked Serial Output Pattern:**
 
 ```pasm2
-' Output 8 bits, MSB first
-.wr_byte        rep     #8, #8                ' 8 instructions, 8 times
-                shl     data, #1              wc
-                drvc    sda                   ' Drive SDA with carry
-                drvh    scl                   ' Clock high
+' Send the byte in data[7:0], MSB first; clock pin low on entry
+.wr_byte        shl     data, #24             ' Byte to bits 31..24
+                rep     #6, #8                ' 6 instructions, 8 times
+                shl     data, #1        wc    ' C = next bit
+                drvc    dat_pin               ' Drive data pin
+                drvh    clk_pin               ' Clock high
                 waitx   delay
-                drvl    scl                   ' Clock low
+                drvl    clk_pin               ' Clock low
                 waitx   delay
-                nop
-                nop
 ```
+
+Both pins are driven high as well as low. An I2C bus needs a different drive, because the addressed device pulls SDA low to answer.
 
 **Array Operations:**
 
 ```pasm2
 ' Fill array with incrementing values
+' PASM-only program: #\ gives the absolute hub address
+' In a Spin2 object, hub code uses: loc ptra, #hub_array
                 mov     counter, #0
                 loc     ptra, #\hub_array
                 rep     @.arr_end, #8
@@ -12254,14 +12642,14 @@ Instructions within the REP block can also be conditional:
 ## RESI0 / RESI1 / RESI2 / RESI3 {#resi0}
 Resume From Interrupt
 
-[Interrupts](#interrupts) - Resumes execution from an interrupted location.
+[Branching and Flow Control](#branching-and-flow-control) - Resumes execution from an interrupted location.
 :::
 
 \hypertarget{resi1}{}\hypertarget{resi2}{}\hypertarget{resi3}{}
 
-**RESI0**
-**RESI1**
-**RESI2**
+**RESI0**\
+**RESI1**\
+**RESI2**\
 **RESI3**
 
 **Result:** Execution resumes from the interrupted location for the specified interrupt level.
@@ -12269,10 +12657,10 @@ Resume From Interrupt
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
 |:----:|:------:|:---:|:-:|:-:|:-:|:-:|:-------|:----:|
-| EEEE | 1011001 | 110 | 111111110 | 111111111 | --- | --- | --- | 4 (cog), 13...20 (hub) |
-| EEEE | 1011001 | 110 | 111110100 | 111110101 | --- | --- | --- | 4 (cog), 13...20 (hub) |
-| EEEE | 1011001 | 110 | 111110010 | 111110011 | --- | --- | --- | 4 (cog), 13...20 (hub) |
-| EEEE | 1011001 | 110 | 111110000 | 111110001 | --- | --- | --- | 4 (cog), 13...20 (hub) |
+| EEEE | 1011001 | 110 | 111111110 | 111111111 | IRET0[31] | IRET0[30] | --- | 4 (cog), 13...20 (hub) |
+| EEEE | 1011001 | 110 | 111110100 | 111110101 | IRET1[31] | IRET1[30] | --- | 4 (cog), 13...20 (hub) |
+| EEEE | 1011001 | 110 | 111110010 | 111110011 | IRET2[31] | IRET2[30] | --- | 4 (cog), 13...20 (hub) |
+| EEEE | 1011001 | 110 | 111110000 | 111110001 | IRET3[31] | IRET3[30] | --- | 4 (cog), 13...20 (hub) |
 
 
 **Related:** [RETI0/1/2/3](#reti0), [SETINT1/2/3](#setint1), [NIXINT1/2/3](#nixint1)
@@ -12305,12 +12693,12 @@ Return From Subroutine
 |:----:|:------:|:---:|:-:|:-:|:-:|:-:|:-------|:----:|
 | EEEE | 1101011 | CZ1 | 000000000 | 000101101 | K[31] | K[30] | --- | 4 / 13-20 † |
 
-† **Timing varies by execution context:**
+† **Timing is set by the return address:**
 
-| Context | Clocks |
-|:--------|:------:|
-| Cog / LUT execution | 4 |
-| Hub execution | 13...20 |
+| Return address | Clocks |
+|:---------------|:------:|
+| Cog or LUT RAM | 4 |
+| Hub RAM | 13...20 |
 
 
 **Related:** [CALL](#call), [CALLA](#calla), [CALLB](#callb), [RETA](#reta), [RETB](#retb)
@@ -12323,9 +12711,9 @@ If the WC or WCZ effect is specified, the C flag is restored from K[31].
 
 If the WZ or WCZ effect is specified, the Z flag is restored from K[30].
 
-The operation takes 4 cycles in cog/LUT execution, or 13–20 cycles in hub execution (the hub-branch refill cost when the return target resides in hub memory).
+The instruction takes 4 clock cycles to a cog or LUT return address and 13 to 20 to a hub return address.
 
-The P2 provides an 8-level hardware stack for fast subroutine calls. RET is paired with CALL, CALLPA, and CALLPB, which push onto the hardware stack. CALLA and CALLB use hub-memory software stacks and return with RETA and RETB.
+The P2 provides an 8-level hardware stack for fast subroutine calls. RET is paired with CALL, CALLPA, and CALLPB, which use the hardware stack. CALLA and CALLB use hub-memory software stacks and return with RETA and RETB.
 
 
 
@@ -12340,7 +12728,7 @@ Return Via PTRA Stack
 
 **Operation:** `L = hub[--PTRA]`; `C = L[31]`, `Z = L[30]`, `PC = L[19:0]`
 
-**Result:** The program counter, C flag, and Z flag are restored from hub memory at --PTRA.
+**Result:** The program counter, C flag, and Z flag are restored from hub memory at `--PTRA`.
 
 - WC, WZ, or WCZ are optional effects to restore flags from the stack.
 
@@ -12355,14 +12743,12 @@ Return Via PTRA Stack
 |:--------|:------:|
 | Cog execution | 11...18 |
 | Hub execution | 20...40 |
-| Cog with interrupts | 11...26 |
-| Hub with interrupts | 20...70 |
 
 **Related:** [CALLA](#calla), [RET](#ret), [RETB](#retb)
 
 **Explanation:**
 
-RETA returns from a subroutine by reading a hub long from --PTRA. PTRA is pre-decremented by 4 bytes, then a long is read from that address. The program counter is restored from L[19:0].
+RETA returns from a subroutine by reading a hub long from `--PTRA`. PTRA is pre-decremented by 4 bytes, then a long is read from that address. The program counter is restored from L[19:0].
 
 If the WC or WCZ effect is specified, the C flag is restored from L[31].
 
@@ -12385,7 +12771,7 @@ Return Via PTRB Stack
 
 **Operation:** `L = hub[--PTRB]`; `C = L[31]`, `Z = L[30]`, `PC = L[19:0]`
 
-**Result:** The program counter, C flag, and Z flag are restored from hub memory at --PTRB.
+**Result:** The program counter, C flag, and Z flag are restored from hub memory at `--PTRB`.
 
 - WC, WZ, or WCZ are optional effects to restore flags from the stack.
 
@@ -12400,14 +12786,12 @@ Return Via PTRB Stack
 |:--------|:------:|
 | Cog execution | 11...18 |
 | Hub execution | 20...40 |
-| Cog with interrupts | 11...26 |
-| Hub with interrupts | 20...70 |
 
 **Related:** [CALLB](#callb), [RET](#ret), [RETA](#reta)
 
 **Explanation:**
 
-RETB returns from a subroutine by reading a hub long from --PTRB. PTRB is pre-decremented by 4 bytes, then a long is read from that address. The program counter is restored from L[19:0].
+RETB returns from a subroutine by reading a hub long from `--PTRB`. PTRB is pre-decremented by 4 bytes, then a long is read from that address. The program counter is restored from L[19:0].
 
 If the WC or WCZ effect is specified, the C flag is restored from L[31].
 
@@ -12423,14 +12807,14 @@ The access takes 1 more clock when it crosses a hub long.
 ## RETI0 / RETI1 / RETI2 / RETI3 {#reti0}
 Return From Interrupt
 
-[Interrupts](#interrupts) - Returns from interrupt handler to interrupted location.
+[Branching and Flow Control](#branching-and-flow-control) - Returns from interrupt handler to interrupted location.
 :::
 
 \hypertarget{reti1}{}\hypertarget{reti2}{}\hypertarget{reti3}{}
 
-**RETI0**
-**RETI1**
-**RETI2**
+**RETI0**\
+**RETI1**\
+**RETI2**\
 **RETI3**
 
 **Result:** Execution returns from the specified interrupt level to the interrupted location.
@@ -12438,10 +12822,10 @@ Return From Interrupt
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
 |:----:|:------:|:---:|:-:|:-:|:-:|:-:|:-------|:----:|
-| EEEE | 1011001 | 110 | 111111111 | 111111111 | --- | --- | --- | 4 (cog), 13...20 (hub) |
-| EEEE | 1011001 | 110 | 111111111 | 111110101 | --- | --- | --- | 4 (cog), 13...20 (hub) |
-| EEEE | 1011001 | 110 | 111111111 | 111110011 | --- | --- | --- | 4 (cog), 13...20 (hub) |
-| EEEE | 1011001 | 110 | 111111111 | 111110001 | --- | --- | --- | 4 (cog), 13...20 (hub) |
+| EEEE | 1011001 | 110 | 111111111 | 111111111 | IRET0[31] | IRET0[30] | --- | 4 (cog), 13...20 (hub) |
+| EEEE | 1011001 | 110 | 111111111 | 111110101 | IRET1[31] | IRET1[30] | --- | 4 (cog), 13...20 (hub) |
+| EEEE | 1011001 | 110 | 111111111 | 111110011 | IRET2[31] | IRET2[30] | --- | 4 (cog), 13...20 (hub) |
+| EEEE | 1011001 | 110 | 111111111 | 111110001 | IRET3[31] | IRET3[30] | --- | 4 (cog), 13...20 (hub) |
 
 
 **Related:** [RESI0/1/2/3](#resi0), [SETINT1/2/3](#setint1), [NIXINT1/2/3](#nixint1)
@@ -12669,7 +13053,7 @@ The operation takes 2 cycles when the FIFO has data available.
 ## RGBEXP {#rgbexp}
 Expand RGB Color
 
-[Color Space and Pixel Operations](#color-space-and-pixel-operations) - Expands 5:6:5 RGB color to 8:8:8 format.
+[Arithmetic Operations](#arithmetic-operations) - Expands 5:6:5 RGB color to 8:8:8 format.
 :::
 
 **RGBEXP**  *Dest*
@@ -12700,12 +13084,12 @@ This instruction is useful when converting between 16-bit and 24-bit color forma
 ## RGBSQZ {#rgbsqz}
 Squeeze RGB Color
 
-[Color Space and Pixel Operations](#color-space-and-pixel-operations) - Compresses 8:8:8 RGB color to 5:6:5 format.
+[Arithmetic Operations](#arithmetic-operations) - Compresses 8:8:8 RGB color to 5:6:5 format.
 :::
 
 **RGBSQZ**  *Dest*
 
-**Operation:** `D = {15'b0, D[31:27], D[23:18], D[15:11]}` (8:8:8 → 5:6:5)
+**Operation:** `D = {16'b0, D[31:27], D[23:18], D[15:11]}` (8:8:8 → 5:6:5)
 
 **Result:** The 8:8:8 RGB value in Dest[31:8] is compressed into 5:6:5 format in Dest[15:0].
 
@@ -12935,11 +13319,13 @@ Read Smart Pin Without Acknowledge
 
 **Explanation:**
 
-RQPIN reads the result value from the specified smart pin without acknowledging the pin. Unlike RDPIN, this instruction does not clear the pin's "ready" flag, allowing the same result to be read multiple times or checked before being consumed.
+RQPIN reads the result value from the specified smart pin without acknowledging the pin. Unlike RDPIN, this instruction does not clear the pin's "ready" flag, so the same result can be read multiple times, and any number of cogs can read one smart pin at the same time (see [RDPIN](#rdpin)).
 
 If the WC effect is specified, the C flag is set to the modal result, which provides mode-specific status information.
 
-This instruction is useful for checking a pin's result value without consuming it, such as polling for completion before actually processing the result.
+The value does not show that a result has arrived. An ADC sample/filter or asynchronous receive pin is read only after its IN has risen (TESTP, a pin event or WAITSEn) since the pin was enabled; before that, the value read is not a result: it can be a reset value or a value left by earlier use of the pin.
+
+The asynchronous transmit busy flag, by contrast, is polled with RQPIN WC. A `WAITX #1` or longer goes between the WYPIN and the first poll, because an earlier poll can read not busy while the word is still to be sent.
 
 
 
@@ -13270,7 +13656,7 @@ Sets the colorspace converter CY parameter to the value in Dest. This instructio
 ## SETD {#setd}
 Set Destination Field
 
-[Instruction Modification](#instruction-modification) - Sets the D field of a template for use with ALTI instruction.
+[Arithmetic Operations](#arithmetic-operations) - Sets the D field of a template for use with ALTI instruction.
 :::
 
 **SETD**  *Dest, {#}Src*
@@ -13358,6 +13744,8 @@ SETINT1, SETINT2, and SETINT3 configure which event will trigger their respectiv
 
 The P2 provides three configurable interrupt levels (INT1-INT3), each of which can be independently configured to respond to different event sources.
 
+Before SETINTx, point the level's IJMP register at the interrupt service routine (`MOV IJMP1, #isr`). The source codes are listed in Chapter 5 §5.4.1 and the IJMP registers in §5.4.2.
+
 
 
 ::: instrheader
@@ -13383,7 +13771,15 @@ Set LUT Sharing
 
 **Explanation:**
 
-Enables or disables LUT sharing based on Dest[0]. When enabled (Dest[0] == 1), LUT writes within the adjacent odd/even companion cog are copied to this cog's LUT, allowing cogs to share lookup table data. When Dest[0] == 0, writes from the other cog are not allowed (default: disabled).
+Enables or disables LUT sharing based on Dest[0]. When enabled (Dest[0] == 1), LUT writes within the adjacent odd/even companion cog are copied to this cog's LUT, at the same addresses, allowing cogs to share lookup table data. The companion is the cog whose ID differs only in the lowest bit (0/1, 2/3, 4/5, 6/7). When Dest[0] == 0, writes from the other cog are not allowed (default: disabled).
+
+Sharing has these limits:
+
+- Writes that the companion makes before the enable are not copied.
+- Enable and disable take effect about 2 clocks after SETLUTS starts. The companion's first write is made only after it is signaled that `SETLUTS #1` has executed.
+- A COGINIT of the receiving cog resets its enable, so `SETLUTS #1` must be executed again.
+- Sharing is not intended to be enabled while the streamer is in a DDS or LUT mode. A companion write on the clock of a streamer LUT read takes priority, and in a LUT mode the streamer can then output its previous sample again.
+- In a cog running Spin2, use `SETLUTS #1` only if the companion's WRLUT and SETQ2 writes stay in LUT $000..$00F. A Spin2 companion launched after the enable also writes its start-up image into this cog's LUT.
 
 
 
@@ -13430,7 +13826,7 @@ SETNIB stores Src[3:0] into the nibble identified by N within Dest, or the nibbl
 ## SETPAT {#setpat}
 Set Pin Pattern
 
-[Pin I/O and Smart Pins](#pin-io-and-smart-pins) - Configures pin pattern matching for PAT event detection.
+[Events and Timing](#events-and-timing) - Configures pin pattern matching for PAT event detection.
 :::
 
 **SETPAT**  *{#}Dest, {#}Src*
@@ -13450,7 +13846,7 @@ Set Pin Pattern
 
 **Explanation:**
 
-Sets pin pattern for PAT event detection. C and Z are inputs, read when SETPAT executes; SETPAT takes no WC, WZ or WCZ effect and does not change the flags. Set C and Z before the SETPAT. C == 0 monitors INA and C == 1 monitors INB. With Z == 0, the PAT event occurs whenever (pins & Dest) != Src; with Z == 1, whenever (pins & Dest) == Src. Dest provides the mask value to select which pins to monitor, and Src provides the match value to compare against.
+Sets pin pattern for PAT event detection. C and Z are inputs, read when SETPAT executes; SETPAT takes no WC, WZ or WCZ effect and does not change the flags. Set C and Z before the SETPAT. C == 0 monitors INA and C == 1 monitors INB. With Z == 0, the PAT event occurs when (pins & Dest) != Src becomes true; with Z == 1, when (pins & Dest) == Src becomes true. A condition already true when SETPAT executes does not set the event; read INA or INB for the present state. Dest provides the mask value to select which pins to monitor, and Src provides the match value to compare against.
 
 
 
@@ -13512,7 +13908,7 @@ Sets the MIXPIX operating mode to Dest[5:0]. This configures how the pixel mixer
 ## SETQ {#setq}
 Set Q Register
 
-[Hub Memory Access](#hub-memory-access) - Loads the Q register for block transfers and multi-parameter instructions.
+[Miscellaneous](#miscellaneous) - Loads the Q register for block transfers and multi-parameter instructions.
 :::
 
 **SETQ**  *{#}Dest*
@@ -13538,7 +13934,9 @@ Sets Q register to Dest. Use before RDLONG/WRLONG/WMLONG to set block transfer c
         RDLONG  buffer, ptra   ' Read 16 longs from hub
 ```
 
-[Rev C]{.silicon-note topic="SETQ block transfer: nothing between SETQ and the transfer"} Intervening ALTx, AUGS, or AUGD instructions between SETQ and RDLONG/WRLONG/WMLONG cancel the block-size PTRx delta calculation. Every long still transfers, but PTRx takes the plain expression's own step (+4 for `ptra++`, +12 for `ptra++[3]`) instead of the block step. Keep the SETQ and the transfer adjacent: avoid placing any ALTx or AUGx instruction between SETQ and the block transfer instruction.
+SETQ takes effect on a block transfer only when it immediately precedes the transfer (an ALTx, or the AUGS or AUGD that `##` adds, may stand between). A SETQ block write does not save $1F8–$1FF (see [WRLONG](#wrlong)).
+
+[Rev C]{.silicon-note topic="SETQ block transfer: nothing between SETQ and the transfer"} Intervening ALTx, AUGS, or AUGD instructions between SETQ and RDLONG/WRLONG/WMLONG cancel the block-size PTRx delta calculation. Every long still transfers, but PTRx takes the plain expression's own step (+4 for `ptra++`, +12 for `ptra++[3]`) instead of the block step. When the transfer uses a PTRx expression, keep the SETQ and the transfer adjacent: avoid placing any ALTx or AUGx instruction between SETQ and the block transfer instruction.
 
 [Rev C]{.silicon-note topic="No-wait RDFAST and the next hub instruction"} A SETQ block read started fewer than 16 clocks after a no-wait `RDFAST` (the SETQ counts toward the 16) can write one wrong long and leave the rest unwritten, overwrite cog registers outside its destination, or never finish. Use the waiting `RDFAST`, or space the block read 16 clocks after it (see [RDFAST](#rdfast)).
 
@@ -13547,7 +13945,7 @@ Sets Q register to Dest. Use before RDLONG/WRLONG/WMLONG to set block transfer c
 ## SETQ2 {#setq2}
 Set Q For LUT Transfers
 
-[Hub Memory Access](#hub-memory-access) - Loads the Q register for LUT-to-hub block transfers.
+[Miscellaneous](#miscellaneous) - Loads the Q register for LUT-to-hub block transfers.
 :::
 
 **SETQ2**  *{#}Dest*
@@ -13573,14 +13971,18 @@ Sets Q register to Dest. Use before RDLONG/WRLONG/WMLONG to set LUT block transf
         RDLONG  0, ptra        ' Read 256 longs from hub into LUT
 ```
 
-[Rev C]{.silicon-note topic="SETQ block transfer: nothing between SETQ and the transfer"} Same as SETQ—intervening ALTx, AUGS, or AUGD instructions between SETQ2 and RDLONG/WRLONG/WMLONG cancel the block-size PTRx delta calculation. Every long still transfers, but PTRx takes the plain expression's own step (+4 for `ptra++`, +12 for `ptra++[3]`) instead of the block step. Keep the SETQ2 and the transfer adjacent: avoid placing any ALTx or AUGx instruction between SETQ2 and the block transfer instruction.
+[Rev C]{.silicon-note topic="SETQ block transfer: nothing between SETQ and the transfer"} Same as SETQ—intervening ALTx, AUGS, or AUGD instructions between SETQ2 and RDLONG/WRLONG/WMLONG cancel the block-size PTRx delta calculation. Every long still transfers, but PTRx takes the plain expression's own step (+4 for `ptra++`, +12 for `ptra++[3]`) instead of the block step. When the transfer uses a PTRx expression, keep the SETQ2 and the transfer adjacent: avoid placing any ALTx or AUGx instruction between SETQ2 and the block transfer instruction.
+
+[Rev C]{.silicon-note topic="No-wait RDFAST and the next hub instruction"} A SETQ2 block read started fewer than 16 clocks after a no-wait `RDFAST` does not reliably deliver the block. Use the waiting `RDFAST`, or start the block read 16 or more clocks after it (see [RDFAST](#rdfast)).
+
+**Pitfall:** In a cog running Spin2 only LUT $000..$00F is free: a SETQ2 load (or WRLUT) at $010 or above overwrites the Spin2 interpreter. The 256-long example above is for a PASM2 cog.
 
 
 ::: instrheader
 ## SETR {#setr}
 Set Result Field
 
-[Instruction Modification](#instruction-modification) - Sets the Result field of a template for use with ALTI instruction.
+[Arithmetic Operations](#arithmetic-operations) - Sets the Result field of a template for use with ALTI instruction.
 :::
 
 **SETR**  *Dest, {#}Src*
@@ -13612,7 +14014,7 @@ SETR can also be used in self-modifying register RAM code, though it affects the
 ## SETS {#sets}
 Set Source Field
 
-[Instruction Modification](#instruction-modification) - Sets the S field of a template for use with ALTI instruction.
+[Arithmetic Operations](#arithmetic-operations) - Sets the S field of a template for use with ALTI instruction.
 :::
 
 **SETS**  *Dest, {#}Src*
@@ -13663,6 +14065,8 @@ Set Oscilloscope
 
 Sets the four-channel oscilloscope enable to Dest[6] and sets the input pin base to Dest[5:2]. This configures the hardware oscilloscope feature for debugging and signal monitoring.
 
+A GETSCP immediately after SETSCP still reads the previous block; put one 2-clock instruction, such as a NOP, between them.
+
 
 
 ::: instrheader
@@ -13698,7 +14102,28 @@ Set Selectable Event (1, 2, 3, Or 4)
 
 SETSE1, SETSE2, SETSE3, and SETSE4 configure their respective selectable event's detection criteria. The Dest[8:0] operand specifies which condition will trigger the event. Configuring SETSEn also clears the corresponding SEn event flag.
 
-The P2 provides four independent selectable events, each of which can be configured to detect a pin, LUT, or hub lock event: a pin rising, falling, changing, low, or high; this cog or its odd/even companion cog reading or writing a LUT address (one of four, set by the low two bits of Dest); or a hub lock rising, falling, or changing. Once configured, these events can be polled with POLLSEn, waited upon with WAITSEn, or used for conditional jumps with JSEn and JNSEn.
+The P2 provides four independent selectable events, each of which can be configured to detect a pin, LUT, or hub lock event: a pin rising, falling, changing, low, or high; this cog or its odd/even companion cog reading or writing a LUT address (one of the four addresses $1FC to $1FF, set by the low two bits of Dest); or a hub lock rising, falling, or changing. Once configured, these events can be polled with POLLSEn, waited upon with WAITSEn, or used for conditional jumps with JSEn and JNSEn.
+
+| Dest[8:0] | Event |
+|:----------|:------|
+| `%000_00_00AA` | This cog reads LUT address %1111111AA |
+| `%000_00_01AA` | This cog writes LUT address %1111111AA |
+| `%000_00_10AA` | Companion cog reads LUT address %1111111AA |
+| `%000_00_11AA` | Companion cog writes LUT address %1111111AA |
+| `%000_01_LLLL` | Hub lock %LLLL rises |
+| `%000_10_LLLL` | Hub lock %LLLL falls |
+| `%000_11_LLLL` | Hub lock %LLLL changes |
+| `%001_PPPPPP` | Pin %PPPPPP rises |
+| `%010_PPPPPP` | Pin %PPPPPP falls |
+| `%011_PPPPPP` | Pin %PPPPPP changes |
+| `%10x_PPPPPP` | Pin %PPPPPP is low |
+| `%11x_PPPPPP` | Pin %PPPPPP is high |
+
+PPPPPP is the pin number, read from INA or INB; LLLL is the lock number; x is a don't-care bit.
+
+```pasm2
+        SETSE1  #%001_000010   ' SE1 on a rising edge of P2
+```
 
 
 
@@ -13752,7 +14177,7 @@ Set Streamer Frequency
 
 **Result:** Streamer NCO frequency is set to Dest.
 
-- Dest is a register or literal value (0-511) containing frequency value.
+- Dest is a register or literal containing the frequency value, from 0 to $8000_0000.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
@@ -13765,6 +14190,14 @@ Set Streamer Frequency
 **Explanation:**
 
 Sets the streamer NCO (Numerically Controlled Oscillator) frequency to Dest. This controls the frequency at which the streamer outputs data.
+
+Dest is the wanted fraction (0 to 1) of the system clock multiplied by $8000_0000; a value above $8000_0000 does not give a faster rate. When the fraction leaves a remainder, add 1 to Dest: one third of the system clock is $2AAA_AAAA+1. The value at cog start is $8000_0000, the full system clock rate.
+
+```pasm2
+        SETXFRQ ##$2AAA_AAAA+1  ' NCO rolls over at 1/3 of the system clock
+```
+
+SETXFRQ also changes the rate of a command that is already running. To set the new rate at the start of the next command instead, put `SETQ` with the frequency value immediately before XINIT, XZERO, or XCONT.
 
 
 
@@ -13963,7 +14396,9 @@ Skips instructions based on Dest bitmask. Subsequent instructions 0-31 get cance
         NOP                    ' Skipped (bit 2)
 ```
 
-Skipping works only in main code, not inside interrupt service routines. An interrupt service routine that runs during a skipping sequence executes normally, and the skipping sequence resumes when it completes. A CALL, CALLPA or CALLPB that is not skipped executes its subroutine normally, and the skipping sequence resumes after the subroutine's RET or _RET_, so a subroutine can be skipped or run in full without disturbing the top-level sequence.
+Skipping works only in main code, not inside interrupt service routines. An interrupt service routine that runs during a skipping sequence executes normally, and the skipping sequence resumes when it completes. A CALL, CALLPA or CALLPB that is not skipped executes its subroutine normally, and the skipping sequence resumes after the subroutine's RET or _RET_, so a subroutine can be skipped or run in full without disturbing the top-level sequence. CALLA, CALLB, and CALLD PA do not suspend the pattern: the subroutine uses up the pattern bits.
+
+The AUGS that a `##` operand adds is an instruction of its own and takes its own pattern bit. A SETQ, or an ALTx, is skipped together with the instruction that it serves.
 
 
 
@@ -14001,14 +14436,17 @@ SKIPF can ONLY leap over instructions when executing from **cog or LUT memory**.
 **Best Practice:** Use SKIP for code in hub memory (ORGH sections), SKIPF for code in cog/LUT memory (ORG sections).
 
 **REP Compatibility:**
-- SKIP is fully compatible with REP—cancellation maintains instruction counts
-- SKIPF works with REP ONLY if all skip patterns result in identical instruction counts
+
+- SKIP inside a REP block keeps the instruction count, because cancelled instructions still occupy their places; its pattern restarts on each pass
+- SKIPF works with REP only if every pattern executes the same number of instructions in the block; give REP that count, not the length of the code (not an `@label`)
+- A pattern started before a REP loses one bit per instruction on every pass
+- End a SKIPF or EXECF pattern (all remaining bits 0) before a REP executes
 - Recommendation: Use SKIP within REP blocks for predictable behavior
 
-**Branching Rules:** The ISR and CALL behavior described under SKIP applies to SKIPF and EXECF as well.
+**Branching Rules:** The ISR, CALL, and pattern-bit behavior described under SKIP applies to SKIPF and EXECF as well.
 
 - When a CALL, CALLPA or CALLPB is used within a SKIPF sequence and the instruction after it might be skipped, its immediate branch address must be absolute. CALLPA and CALLPB cannot be given an absolute immediate address; CALL can, with `#\address`. All three can use a register as the branch address, since a register holds an absolute address.
-- Other branches within a SKIPF sequence work with every immediate-relative branch, which is the default for immediate branches in cog/LUT memory. After an absolute-address branch (`#\label`, a register, or RET), do not skip the first instruction at the branch target. Immediate-relative branches have no such restriction, because the variable PC stepping lands on the first instruction of interest at or beyond the branch address.
+- Other branches within a SKIPF sequence work with every immediate-relative branch, which is the default for immediate branches in cog/LUT memory. After an absolute-address branch (`#\label`, a register, or a RET that is not the return from a CALL made in the sequence), do not skip the first instruction at the branch target. Immediate-relative branches have no such restriction, because the variable PC stepping lands on the first instruction of interest at or beyond the branch address.
 
 
 
@@ -14310,14 +14748,14 @@ SUMC and SUMZ subtract when their flag is set (1). SUMNC and SUMNZ subtract when
 
 This section contains all PASM2 instructions beginning with the letter T.
 
-**Conditional Jump Timing Convention:** Conditional jumps in this section (TJZ, TJNZ, TJF, TJNF, TJV, TJS, TJNS) show their `Clks` field as `cog/LUT / hub`: the group before the slash is the timing in cog and LUT execution, the group after it is the timing in hub execution. Each group gives the not-taken value first, then the taken value, which depends on execution context:
+**Conditional Jump Timing Convention:** Conditional jumps in this section (TJZ, TJNZ, TJF, TJNF, TJV, TJS, TJNS) show their `Clks` field as `cog/LUT target / hub target`, each side giving the not-taken count and then the taken count. The *taken* value is set by where the jump goes, not by where it executes:
 
-| Context | Clocks when taken |
+| Target | Clocks when taken |
 |:--------|:----------------:|
-| Cog / LUT execution | 4 |
-| Hub execution | 13...20 |
+| Cog or LUT RAM | 4 |
+| Hub RAM | 13...20 |
 
-So `2 or 4 / 2 or 13-20` reads as: in cog/LUT execution, 2 clocks when the jump is not taken and 4 when taken; in hub execution, 2 clocks when not taken and 13–20 when taken.
+So "2 or 4 / 2 or 13-20" reads as: 2 clocks when the jump is not taken, and when it is taken, 4 clocks to a cog or LUT target and 13–20 clocks to a hub target, including a jump from cog or LUT code to a hub address.
 
 In the Result column, `PC*` means PC is written only when the jump condition is met.
 
@@ -14570,7 +15008,7 @@ Test And Jump If Full / Not Full
 **Result:** Dest is tested and conditionally jumps based on full state.
 
 - Dest is a register whose value is tested for full state.
-- Src is a register, 9-bit literal, or 20-bit augmented literal specifying jump address.
+- Src is a register, 9-bit literal, or augmented literal specifying jump address.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
@@ -14590,9 +15028,17 @@ TJF and TJNF test Dest for "full" state ($FFFF_FFFF = -1 = all bits set) and con
 | TJF | Dest == $FFFF_FFFF (full) |
 | TJNF | Dest != $FFFF_FFFF (not full) |
 
-The address (Src) can be absolute or relative. To specify an absolute address, Src must be a register containing a 20-bit address value. To specify a relative address, use #Label for a 9-bit signed offset or use ##Label for a 20-bit signed offset. Offsets are relative to the instruction following the TJF/TJNF.
+The address (Src) can be absolute or relative. To specify an absolute address, Src must be a register containing a 20-bit address value. To specify a relative address, `#Label` gives a signed offset of -256 to +255 instructions, relative to the instruction following the TJF/TJNF. `##Label` adds an AUGS (one more long and 2 more clocks) and reaches farther.
 
-Takes 2 clocks when not jumping, 4 clocks when jumping (pipeline flush; 2 or 13–20 in hub execution).
+**Pitfall:** In cog or LUT code a backward `##Label` misses its target and lands in hub RAM. A farther target is reached with the inverse instruction over a `JMP`, and a condition prefix goes on both lines:
+
+```pasm2
+        TJNF    value, #past   ' Jumps to target when value is full
+        JMP     #target
+past
+```
+
+Takes 2 clocks when not jumping; a jump takes 4 clocks to a cog or LUT target (pipeline flush) and 13–20 clocks to a hub target.
 
 
 
@@ -14613,7 +15059,7 @@ Test And Jump If Signed / Not Signed
 **Result:** Dest is tested and conditionally jumps based on sign bit state.
 
 - Dest is a register whose value is tested for sign bit.
-- Src is a register, 9-bit literal, or 20-bit augmented literal specifying jump address.
+- Src is a register, 9-bit literal, or augmented literal specifying jump address.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
@@ -14633,9 +15079,9 @@ TJS and TJNS test the sign bit (bit 31) of Dest and conditionally jump:
 | TJS | Dest[31] == 1 (negative/signed) |
 | TJNS | Dest[31] == 0 (positive/unsigned) |
 
-The address (Src) can be absolute or relative. To specify an absolute address, Src must be a register containing a 20-bit address value. To specify a relative address, use #Label for a 9-bit signed offset or use ##Label for a 20-bit signed offset. Offsets are relative to the instruction following the TJS/TJNS.
+The address (Src) can be absolute or relative. To specify an absolute address, Src must be a register containing a 20-bit address value. To specify a relative address, `#Label` gives a signed offset of -256 to +255 instructions, relative to the instruction following the TJS/TJNS. In cog or LUT code a backward `##Label` misses its target; a farther target is reached with the inverse instruction over a `JMP` (see [TJF](#tjf)).
 
-Takes 2 clocks when not jumping, 4 clocks when jumping (pipeline flush; 2 or 13–20 in hub execution).
+Takes 2 clocks when not jumping; a jump takes 4 clocks to a cog or LUT target (pipeline flush) and 13–20 clocks to a hub target.
 
 
 
@@ -14677,12 +15123,14 @@ TJZ and TJNZ test Dest (without modifying it) and conditionally jump based on wh
 
 Unlike DJZ/DJNZ which decrement before testing, these instructions only test.
 
+A `#Label` target lies -256 to +255 instructions from the instruction following the TJZ/TJNZ. In cog or LUT code a backward `##Label` misses its target; a farther target is reached with the inverse instruction over a `JMP` (see [TJF](#tjf)).
+
 ```pasm2
         TJNZ    count, #loop   ' Loop while count != 0
         TJZ     count, #done   ' Exit when count == 0
 ```
 
-Takes 2 clocks when not jumping, 4 clocks when jumping (pipeline flush; 2 or 13–20 in hub execution).
+Takes 2 clocks when not jumping; a jump takes 4 clocks to a cog or LUT target (pipeline flush) and 13–20 clocks to a hub target.
 
 
 
@@ -14700,7 +15148,7 @@ Test And Jump If Overflow
 **Result:** Dest is tested against C and if it has overflowed (Dest[31] != C), PC is set to a new relative (#Src) or absolute (Src) address.
 
 - Dest is a register whose value is tested for overflow.
-- Src is a register, 9-bit literal, or 20-bit augmented literal specifying jump address.
+- Src is a register, 9-bit literal, or augmented literal specifying jump address.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
@@ -14712,9 +15160,11 @@ Test And Jump If Overflow
 
 **Explanation:**
 
-TJV tests the value in Dest against C and jumps to the address described by Src if Dest has overflowed (Dest[31] != C). This instruction requires that C be updated (to the true sign) by the previous ADDS, ADDSX, SUBS, SUBSX, CMPS, CMPSX, or SUMx instruction. The address (Src) can be absolute or relative.
+TJV tests the value in Dest against C and jumps to the address described by Src if Dest has overflowed (Dest[31] != C). C must hold the true sign from the last ADDS, ADDSX, SUBS, SUBSX, or SUMx instruction, executed with WC or WCZ, and Dest must be the register that instruction wrote. The address (Src) can be absolute or relative.
 
-The instruction takes 2 cycles if the jump is not taken, or 4 cycles if taken (2 or 13–20 in hub execution).
+A `#Label` target lies -256 to +255 instructions from the instruction following the TJV. In cog or LUT code a backward `##Label` misses its target. TJV has no inverse; for a farther target, TJV jumps to a nearby `JMP` that normal flow does not reach.
+
+The instruction takes 2 clocks if the jump is not taken; a jump takes 4 clocks to a cog or LUT target and 13–20 clocks to a hub target.
 
 ```pasm2
         ADDS    result, delta WC  ' Signed add, update C
@@ -14735,11 +15185,11 @@ Trigger Interrupt (1, 2, Or 3)
 
 \hypertarget{trgint2}{}\hypertarget{trgint3}{}
 
-**TRGINT1**
-**TRGINT2**
+**TRGINT1**\
+**TRGINT2**\
 **TRGINT3**
 
-**Result:** The specified interrupt handler (INT1, INT2, or INT3) is triggered regardless of STALLI mode.
+**Result:** The specified interrupt (INT1, INT2, or INT3) is triggered. While STALLI is active, the branch waits for ALLOWI.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
@@ -14753,7 +15203,7 @@ Trigger Interrupt (1, 2, Or 3)
 
 **Explanation:**
 
-TRGINT1, TRGINT2, and TRGINT3 software-trigger their respective interrupt handlers, regardless of STALLI mode. This allows code to explicitly invoke interrupt service routines without waiting for external events.
+TRGINT1, TRGINT2, and TRGINT3 trigger their respective interrupts from software; TRGINT1 does so even when the INT1 source is off (`SETINT1 #0`). While STALLI is active, the branch waits for ALLOWI. Set IJMPx to the interrupt service routine before TRGINTx. The routine does not start at once: in main code, the instruction following TRGINTx runs before it.
 
 The P2 provides three independent interrupt levels, and each TRGINT instruction triggers only its corresponding level. Use these instructions to invoke an interrupt handler programmatically.
 
@@ -14769,7 +15219,7 @@ This section contains all PASM2 instructions beginning with the letter W.
 ## WAITATN {#waitatn}
 Wait For Attention
 
-[Events and Timing](#events-and-timing) - Waits for an attention event from another cog.
+[Events and Timing](#events-and-timing) - Waits for an attention event.
 :::
 
 **WAITATN**  **{WC|WZ|WCZ}**
@@ -14791,7 +15241,7 @@ Wait For Attention
 
 **Explanation:**
 
-WAITATN waits for an attention event to occur, stalling the pipeline until the event flag is set. The attention event flag is set whenever another cog issues an attention request for this cog using COGATN. The flag is cleared upon cog start or execution of POLLATN, WAITATN, JATN, or JNATN instructions.
+WAITATN waits for an attention event to occur, stalling the pipeline until the event flag is set. The attention event flag is set whenever any cog, this one included, requests this cog's attention with COGATN. The flag is cleared upon cog start or execution of POLLATN, WAITATN, JATN, or JNATN instructions.
 
 To set an optional timeout, insert a SETQ instruction (with a future System Counter target value) immediately before WAITATN. With a timeout armed, WC, WZ, or WCZ reports the outcome: the flags are set (1) if the timeout occurred before the event, or cleared (0) if the event occurred before the timeout. Without a preceding SETQ, the effects clear the flags, as described above.
 
@@ -14837,7 +15287,7 @@ Wait For Counter Event
 
 WAITCT1, WAITCT2, and WAITCT3 wait for counter events 1, 2, or 3 respectively, stalling the pipeline until the corresponding event flag is set. Each counter event flag is set whenever the System Counter (CT) passes the value in the corresponding event trigger register (CT1, CT2, or CT3). Specifically, the flag is set when the MSB of (CT - CTx) equals 0, so the comparison is correct across counter wraparound.
 
-The flags are cleared by execution of ADDCT*n*, POLLCT*n*, WAITCT*n*, JCT*n*, or JNCT*n* instructions (where *n* is 1, 2, or 3).
+The flags are cleared by execution of ADDCT*n*, POLLCT*n*, WAITCT*n*, JCT*n*, or JNCT*n* instructions (where *n* is 1, 2, or 3). While CT is less than 2^31^ clocks past the target, a flag cleared by POLLCT*n*, WAITCT*n*, JCT*n*, or JNCT*n* is set again at once. Only ADDCT*n*, by setting a new target, keeps it clear: a periodic loop executes one ADDCT*n* per period, and one before the first wait, since the flag can read set at cog start.
 
 To set an optional timeout, insert a SETQ instruction immediately before the WAITCTn instruction.
 
@@ -14905,6 +15355,8 @@ WAITINT waits for an interrupt-occurred event to occur, stalling the pipeline un
 
 The interrupt-occurred event flag is cleared upon cog start or execution of POLLINT, WAITINT, JINT, or JNINT instructions.
 
+The interrupt service routine has not necessarily run when WAITINT returns: the instruction following WAITINT can run before the routine is entered.
+
 
 
 ::: instrheader
@@ -14933,7 +15385,7 @@ Wait For Pattern
 
 **Explanation:**
 
-WAITPAT waits for a pin-pattern-detected event to occur, stalling the pipeline until the event flag is set. The pin-pattern-detected event flag is set whenever the masked input pins match or don't match the pattern described by a previous SETPAT instruction.
+WAITPAT waits for a pin-pattern-detected event to occur, stalling the pipeline until the event flag is set. The pin-pattern-detected event flag is set when the condition selected by a previous SETPAT instruction becomes true: the masked input pins come to match, or to differ from, the pattern. A condition already true when SETPAT executes does not set the flag, so WAITPAT does not necessarily return while the pins match; read INA or INB for the present state.
 
 The pin-pattern-detected event flag is cleared upon execution of SETPAT, POLLPAT, WAITPAT, JPAT, or JNPAT instructions.
 
@@ -15015,7 +15467,7 @@ Wait Cycles
 
 WAITX stalls the cog for 2 + Dest clock cycles. When WC, WZ, or WCZ is specified, the delay becomes randomized: 2 + (Dest AND RND) clocks, where RND is a random value. WAITX is critical for bit-banging protocols, PWM generation, and timing-sensitive operations where precise delays are required.
 
-WAITX blocks cog execution completely—no instructions execute and no interrupts are processed during the wait period. For long delays, consider using WAITCT instructions instead.
+WAITX blocks cog execution completely—no instructions execute and no interrupt branch occurs during the wait period. WAITCT1, WAITCT2, and WAITCT3 block in the same way; they serve drift-free periods. A cog that must keep working through a delay uses POLLCTn, JCTn, or a counter-event interrupt.
 
 ```pasm2
         WAITX   #99            ' Wait 101 clock cycles (2 + 99)
@@ -15053,13 +15505,15 @@ WAITXFI waits for a streamer-finished event to occur, stalling the pipeline unti
 
 The streamer-finished event flag is cleared upon execution of XINIT, XZERO, XCONT, POLLXFI, WAITXFI, JXFI, or JNXFI instructions.
 
+**Pitfall:** Without a SETQ timeout, WAITXFI can wait forever. A perpetual ($FFFF) command with nothing buffered does not run out, and WAITXFI is not used after XSTOP or after any other XINIT with a count of 0.
+
 
 
 ::: instrheader
 ## WAITXMT {#waitxmt}
 Wait For Streamer Empty
 
-[Events and Timing](#events-and-timing) - Waits for the streamer to be ready for a new command.
+[Events and Timing](#events-and-timing) - Waits for a streamer-empty event.
 :::
 
 **WAITXMT**  **{WC|WZ|WCZ}**
@@ -15081,9 +15535,11 @@ Wait For Streamer Empty
 
 **Explanation:**
 
-WAITXMT waits for a streamer-empty event to occur, stalling the pipeline until the event flag is set. The streamer-empty event flag is set whenever the streamer is ready for a new command.
+WAITXMT waits for a streamer-empty event to occur, stalling the pipeline until the event flag is set. The streamer-empty event flag is set when the streamer takes an XCONT or XZERO command: a buffered command when it takes over, or at once on an idle streamer.
 
-The streamer-empty event flag is cleared upon execution of XINIT, XZERO, XCONT, POLLXMT, WAITXMT, JXMT, or JNXMT instructions.
+The streamer-empty event flag is cleared upon execution of XINIT, XZERO, XCONT, POLLXMT, WAITXMT, JXMT, or JNXMT instructions, except that an XINIT given while a command is still buffered leaves it set.
+
+**Pitfall:** A lone XINIT, an idle streamer, or an empty command buffer is not a dependable source of the event. Issue an XCONT or XZERO before relying on WAITXMT.
 
 
 
@@ -15117,6 +15573,8 @@ WAITXRL waits for a streamer-LUT-RAM-rollover event to occur, stalling the pipel
 
 The streamer-LUT-RAM-rollover event flag is cleared upon cog start or execution of POLLXRL, WAITXRL, JXRL, or JNXRL instructions.
 
+**Pitfall:** An old flag ends the wait early; execute POLLXRL once to discard it before relying on the event. With the flag clear and no streamer read of $1FF to come, a WAITXRL without a SETQ timeout does not end.
+
 
 
 ::: instrheader
@@ -15149,6 +15607,8 @@ WAITXRO waits for a streamer-NCO-rollover event to occur, stalling the pipeline 
 
 The streamer-NCO-rollover event flag is cleared upon execution of XINIT, XZERO, XCONT, POLLXRO, WAITXRO, JXRO, or JNXRO instructions.
 
+**Pitfall:** The NCO advances only while the streamer is active. With the flag clear and the streamer idle, a WAITXRO without a SETQ timeout does not end.
+
 
 
 ::: instrheader
@@ -15176,7 +15636,7 @@ Write FIFO Byte
 
 WFBYTE writes a byte from Dest[7:0] into the hub FIFO interface. This instruction must be used after WRFAST has configured the FIFO for fast hub memory writes.
 
-Only the lower 8 bits of Dest are written. WFBYTE executes in 2 clock cycles.
+Only the lower 8 bits of Dest are written. WFBYTE executes in 2 clock cycles. It is not available in hub execution. Before another cog is told that the data is in hub RAM, a waiting WRFAST or RDFAST is needed (see [WRFAST](#wrfast)).
 
 
 
@@ -15205,7 +15665,7 @@ Write FIFO Long
 
 WFLONG writes a long (32-bit value) from Dest[31:0] into the hub FIFO interface. This instruction must be used after WRFAST has configured the FIFO for fast hub memory writes.
 
-All 32 bits of Dest are written. WFLONG executes in 2 clock cycles.
+All 32 bits of Dest are written. WFLONG executes in 2 clock cycles. It is not available in hub execution. Before another cog is told that the data is in hub RAM, a waiting WRFAST or RDFAST is needed (see [WRFAST](#wrfast)).
 
 
 
@@ -15234,7 +15694,7 @@ Write FIFO Word
 
 WFWORD writes a word (16-bit value) from Dest[15:0] into the hub FIFO interface. This instruction must be used after WRFAST has configured the FIFO for fast hub memory writes.
 
-Only the lower 16 bits of Dest are written. WFWORD executes in 2 clock cycles.
+Only the lower 16 bits of Dest are written. WFWORD executes in 2 clock cycles. It is not available in hub execution. Before another cog is told that the data is in hub RAM, a waiting WRFAST or RDFAST is needed (see [WRFAST](#wrfast)).
 
 
 
@@ -15275,11 +15735,13 @@ WMLONG writes only non-zero bytes from Dest to hub RAM at address Src. Each byte
 
 This masked write capability is useful for sprite graphics, text overlay, and other applications where selective pixel/byte updates are needed without affecting other data in the same long.
 
-The access takes 1 more clock when it crosses a hub long.
+The access takes 1 more clock when it crosses a hub long. Such an access is not atomic: another cog can read it half old and half new. Longs shared between cogs are kept long-aligned or guarded with a lock.
 
-Prior execution of SETQ or SETQ2 invokes cog or LUT block transfer mode.
+Prior execution of SETQ or SETQ2 invokes cog or LUT block transfer mode. A SETQ block write does not save $1F8–$1FF (PTRA, PTRB, DIRx, OUTx, INx); those registers are copied with their own MOV or WRLONG.
 
 [Rev C]{.silicon-note topic="SETQ block transfer: nothing between SETQ and the transfer"} When using SETQ/SETQ2 for block transfers with PTRx expressions, do NOT place any ALTx, AUGS, or AUGD instruction between SETQ/SETQ2 and WMLONG. Per the P2 Documentation, such an intervening instruction cancels the block-size PTRx delta: PTRx takes the plain expression's own step (+4 for `ptra++`, +12 for `ptra++[3]`) instead of the full block size. Keep the SETQ and the transfer adjacent.
+
+[Rev C]{.silicon-note topic="No-wait RDFAST and the next hub instruction"} Start WMLONG at least 16 clocks after a no-wait `RDFAST`, or use the waiting `RDFAST` (see [RDFAST](#rdfast)).
 
 
 
@@ -15322,7 +15784,7 @@ The instruction takes 3–10 cycles in cog/LUT execution, or 3–20 cycles in hu
         WRBYTE  value, ptra++  ' Write byte, increment pointer
 ```
 
-[Rev C]{.silicon-note topic="No-wait RDFAST and the next hub instruction"} Started fewer than 16 clocks after a no-wait `RDFAST`, WRBYTE can complete before its write lands; if a hub read follows at once, the write is lost or that read returns the previous hub read's long instead. Nothing flags it. Use the waiting `RDFAST`, or start WRBYTE at least 16 clocks after it (see [RDFAST](#rdfast)).
+[Rev C]{.silicon-note topic="No-wait RDFAST and the next hub instruction"} Started fewer than 16 clocks after a no-wait `RDFAST`, WRBYTE can complete before its write lands; if a hub read or write follows, the write is lost, or a following read returns the previous hub read's long instead. Nothing flags it. Use the waiting `RDFAST`, or start WRBYTE at least 16 clocks after it (see [RDFAST](#rdfast)).
 
 
 
@@ -15379,9 +15841,9 @@ Write FIFO Setup
 
 **WRFAST**  *{#}Dest, {#}Src*
 
-**Result:** Initializes the hub FIFO for fast writes. Dest[31] = no wait, Dest[13:0] = block size in 64-byte units (0 = max), Src[19:0] = block start address.
+**Result:** Initializes the hub FIFO for fast writes. Dest[31] = no wait, Dest[13:0] = count of 64-byte blocks (0 = no wrapping), Src[19:0] = block start address.
 
-- Dest contains configuration: bit 31 = nowait, bits 13:0 = block size.
+- Dest contains configuration: bit 31 = nowait, bits 13:0 = block count.
 - Src contains hub RAM start address (bits 19:0).
 
 
@@ -15396,9 +15858,11 @@ Write FIFO Setup
 
 WRFAST configures the hub FIFO interface for fast streaming writes to hub RAM. After WRFAST executes, use WFBYTE, WFWORD, or WFLONG to write data through the FIFO.
 
-Dest[13:0] specifies the block size in 64-byte units. A value of 0 selects the maximum block size. Dest[31] controls wait behavior: if clear, WRFAST waits for any previous WRFAST to finish and then reconfigures the FIFO interface; if set, WRFAST does not wait for the reconfiguration and takes only 2 clocks, so the code must allow enough clocks before the first FIFO write.
+Dest[13:0] is a count of 64-byte blocks. With a nonzero count, the FIFO wraps to the start address after that many blocks, and the start address must then be long-aligned. A count of 0 means no wrapping until the whole 1 MB hub map has been sequenced through. Dest[31] controls wait behavior: if clear, WRFAST waits for any previous WRFAST to finish and then reconfigures the FIFO interface; if set, WRFAST does not wait for the reconfiguration and takes only 2 clocks, so the code must allow enough clocks before the first FIFO write.
 
 Src[19:0] specifies the starting hub RAM address. The FIFO automatically increments the address as data is written.
+
+WRFAST cannot be used in hub execution, where the FIFO is in use. Before another cog is told that FIFO-written data is in hub RAM (by a flag, COGATN, or a lock release), execute a waiting `WRFAST #0, #0`: it waits for the previous WRFAST to finish. An RDFAST with Dest[31] clear waits in the same way. A cog that stops itself after writing through the FIFO executes `WAITX #20` before COGSTOP, so that lingering data reaches hub RAM.
 
 ```pasm2
         WRFAST  #0, buffer_addr  ' Set up FIFO write to buffer
@@ -15442,9 +15906,9 @@ Write Long
 
 WRLONG writes the 32-bit value in Dest to hub RAM at address Src/PTRx. All 32 bits of Dest are written.
 
-The instruction takes 3–10 cycles in cog/LUT execution, or 3–20 cycles in hub execution, depending on hub-window alignment (minimum 3 cycles when the window is hit). The access takes 1 more clock when it crosses a hub long. When Src specifies PTRA or PTRB, the pointer value is used as the hub address. Pointer auto-increment modes can be applied for sequential access.
+The instruction takes 3–10 cycles in cog/LUT execution, or 3–20 cycles in hub execution, depending on hub-window alignment (minimum 3 cycles when the window is hit). The access takes 1 more clock when it crosses a hub long. Such an access is not atomic: another cog can read it half old and half new. Longs shared between cogs are kept long-aligned or guarded with a lock. When Src specifies PTRA or PTRB, the pointer value is used as the hub address. Pointer auto-increment modes can be applied for sequential access.
 
-Prior execution of SETQ or SETQ2 invokes block transfer mode, writing multiple longs from cog or LUT RAM to hub RAM in a burst transfer. SETQ sets the count for a block transfer to or from cog RAM, while SETQ2 sets it for a block transfer to or from LUT RAM.
+Prior execution of SETQ or SETQ2 invokes block transfer mode, writing multiple longs from cog or LUT RAM to hub RAM in a burst transfer. SETQ sets the count for a block transfer to or from cog RAM, while SETQ2 sets it for a block transfer to or from LUT RAM. A SETQ block write does not save $1F8–$1FF (PTRA, PTRB, DIRx, OUTx, INx); those registers are copied with their own MOV or WRLONG.
 
 ```pasm2
         SETQ    #16-1          ' Set up for 16-long block transfer
@@ -15453,7 +15917,7 @@ Prior execution of SETQ or SETQ2 invokes block transfer mode, writing multiple l
 
 [Rev C]{.silicon-note topic="SETQ block transfer: nothing between SETQ and the transfer"} When using SETQ/SETQ2 for block transfers with PTRx expressions, do NOT place any ALTx, AUGS, or AUGD instruction between SETQ/SETQ2 and WRLONG. Such intervening instructions cancel the block-size PTRx delta calculation—the data transfers correctly, but PTRx takes the plain expression's own step (+4 for `ptra++`, +12 for `ptra++[3]`) instead of the full block size. Keep the SETQ and the transfer adjacent.
 
-[Rev C]{.silicon-note topic="No-wait RDFAST and the next hub instruction"} Started fewer than 16 clocks after a no-wait `RDFAST`, WRLONG can complete before its write lands; if a hub read follows at once, the write is lost (the hub keeps its old long) or that read returns the previous hub read's long instead. Nothing flags it. Use the waiting `RDFAST`, or start WRLONG at least 16 clocks after it (see [RDFAST](#rdfast)).
+[Rev C]{.silicon-note topic="No-wait RDFAST and the next hub instruction"} Started fewer than 16 clocks after a no-wait `RDFAST`, WRLONG can complete before its write lands; if a hub read or write follows, the write is lost (the hub keeps its old long), a following read can instead return the previous hub read's long, and a second write to the same long leaves a value neither instruction wrote. Nothing flags it. Use the waiting `RDFAST`, or start WRLONG at least 16 clocks after it (see [RDFAST](#rdfast)).
 
 
 
@@ -15483,7 +15947,7 @@ Write LUT
 
 WRLUT writes the value in Dest to the Lookup Table (LUT) at address Src/PTRx. The LUT is a 512-long (2KB) fast memory space.
 
-**Pitfall:** A literal address (`WRLUT value, #addr`) reaches only LUT $000–$0FF (0–255); `#256` and above do not assemble (`Constant must be from 0 to 255`). Use a register, or a `PTRA`/`PTRB` pointer with an optional index, to reach any of the 512 LUT longs—the address field's top bit selects the pointer form, so a literal spans only 8 bits.
+**Pitfall:** A literal address (`WRLUT value, #addr`) reaches only LUT $000–$0FF (0–255); `#256` and above do not assemble (`Constant must be from 0 to 255`). A register, a `##addr` literal, and a `PTRA`/`PTRB` pointer with an optional index each reach any of the 512 LUT longs—the address field's top bit selects the pointer form, so a literal spans only 8 bits.
 
 When Src specifies PTRA or PTRB, the pointer value is used as the LUT address. Only the lower 9 bits of the address are used (0-511).
 
@@ -15492,6 +15956,8 @@ WRLUT executes in 2 clock cycles, providing fast access to LUT RAM for lookup ta
 ```pasm2
         WRLUT   value, #100    ' Write to LUT address 100
 ```
+
+**Pitfall:** In a cog running Spin2 only LUT $000..$00F is free: a WRLUT (or SETQ2 load) at $010 or above overwrites the Spin2 interpreter.
 
 
 
@@ -15504,7 +15970,7 @@ Write Pin Mode
 
 **WRPIN**  *{#}Dest, {#}Src*
 
-**Result:** Sets the mode of smart pins Src[10:6]+Src[5:0]..Src[5:0] to Dest, acknowledges smart pins. Wraps within A/B pins. Prior SETQ overrides Src[10:6].
+**Result:** Sets the mode of smart pins Src[10:6]+Src[5:0]..Src[5:0] to Dest, acknowledges smart pins. Wraps within A/B pins. A SETQ immediately before WRPIN overrides Src[10:6]; an ALTx, or the AUGS or AUGD that `##` adds, may stand between.
 
 - Dest is the smart pin mode configuration.
 - Src is the pin number or pin range.
@@ -15526,15 +15992,23 @@ See Appendix F for the A/B input-selector (%AAAA/%BBBB) encodings.
 A smart pin should be configured while its DIR bit is low, holding it in reset. A WRPIN issued while DIR is high changes the use of the pin's state bits without regulation and gives unpredictable behavior in the newly selected mode.
 
 The standard configuration sequence is:
+
 1. DIRL pin — Reset smart pin
 2. WRPIN mode, pin — Configure smart pin mode
 3. WXPIN x, pin — Set X parameter (setup)
 4. DIRH pin — Enable smart pin
-5. WYPIN y, pin — Set Y parameter (operate, after enable)
+5. WYPIN y, pin — Set Y parameter (operate)
 
-Write the Y parameter *after* raising DIRH. The trigger modes (pulse %00100, transition %00101) and the serial modes hold Y at 0 during reset, so a WYPIN issued before DIRH never takes effect; writing Y after enable is the one order that is correct for every mode.
+Two orders depend on the mode:
 
-WRPIN #0, pin clears all smart pin configuration.
+- In the pulse (%00100), transition (%00101), and asynchronous serial transmit (%11110) modes, write Y *after* raising DIRH: a WYPIN issued before the pin is enabled does not take effect. Synchronous serial transmit (%11100) in continuous mode is the reverse: write the first word (or an idle word) with WYPIN while DIR is low, then DIRH, then WYPIN the second word.
+- A long repository (%00001 to %00011 without DAC_MODE) takes WXPIN only while DIR is high and ignores it during reset.
+
+`WRPIN #0, pin` returns a pin to normal mode and, on a running smart pin, resets it without a DIR cycle. It does not necessarily clear X, Y, or the result: set up again every X and Y value that the new mode uses.
+
+WRPIN acknowledges the smart pin, which lowers IN. IN takes two clocks to drop: put one NOP between the WRPIN and a poll of the pin.
+
+Cogs that execute WRPIN, WXPIN, WYPIN, RDPIN, or AKPIN on the same smart pin must do so at different times: simultaneous use corrupts the data on the pin's buses.
 
 ```pasm2
         DIRL    #10            ' Reset pin 10
@@ -15578,9 +16052,9 @@ Write Word
 
 WRWORD writes the word (16-bit value) in Dest[15:0] to hub RAM at address Src/PTRx. Only the lower 16 bits of Dest are written.
 
-The instruction takes 3–10 cycles in cog/LUT execution, or 3–20 cycles in hub execution, depending on hub-window alignment. The access takes 1 more clock when it crosses a hub long. When Src specifies PTRA or PTRB, the pointer value is used as the hub address. Pointer auto-increment modes can be applied for sequential access.
+The instruction takes 3–10 cycles in cog/LUT execution, or 3–20 cycles in hub execution, depending on hub-window alignment. The access takes 1 more clock when it crosses a hub long. Such an access is not atomic: another cog can read it half old and half new. Words shared between cogs are kept inside one long or guarded with a lock. When Src specifies PTRA or PTRB, the pointer value is used as the hub address. Pointer auto-increment modes can be applied for sequential access.
 
-[Rev C]{.silicon-note topic="No-wait RDFAST and the next hub instruction"} Started fewer than 16 clocks after a no-wait `RDFAST`, WRWORD can complete before its write lands; if a hub read follows at once, the write is lost or that read returns the previous hub read's long instead. Nothing flags it. Use the waiting `RDFAST`, or start WRWORD at least 16 clocks after it (see [RDFAST](#rdfast)).
+[Rev C]{.silicon-note topic="No-wait RDFAST and the next hub instruction"} Started fewer than 16 clocks after a no-wait `RDFAST`, WRWORD can complete before its write lands; if a hub read or write follows, the write is lost, or a following read returns the previous hub read's long instead. Nothing flags it. Use the waiting `RDFAST`, or start WRWORD at least 16 clocks after it (see [RDFAST](#rdfast)).
 
 
 
@@ -15593,7 +16067,7 @@ Write Pin X Parameter
 
 **WXPIN**  *{#}Dest, {#}Src*
 
-**Result:** Sets the X register of smart pins Src[10:6]+Src[5:0]..Src[5:0] to Dest, acknowledges smart pins. Wraps within A/B pins. Prior SETQ overrides Src[10:6].
+**Result:** Sets the X register of smart pins Src[10:6]+Src[5:0]..Src[5:0] to Dest, acknowledges smart pins. Wraps within A/B pins. A SETQ immediately before WXPIN overrides Src[10:6]; an ALTx, or the AUGS or AUGD that `##` adds, may stand between.
 
 - Dest is the X parameter value.
 - Src is the pin number or pin range.
@@ -15616,7 +16090,11 @@ WXPIN sets the X parameter of one or more smart pins. The X register meaning dep
 - For the timing-measurement modes (%10010 to %10111): X[31:0] is a count or a time, by mode: how many A-input highs/rises/edges to accumulate, how many clocks pass before a timeout without an A-input high/rise/edge, how many A-to-B periods to measure, or the minimum number of clock cycles to track periods for
 - For pulse/cycle and transition output modes: X[15:0] sets the base period in clocks
 
-Writing the X register also acknowledges the smart pin, clearing any completion flags.
+Set X while DIR is low, after WRPIN. The exception is a long repository (%00001 to %00011 without DAC_MODE), which takes WXPIN only while DIR is high and ignores it during reset.
+
+Writing the X register also acknowledges the smart pin, which lowers IN. IN takes two clocks to drop: put one NOP between the WXPIN and a poll of the pin.
+
+Cogs that execute WRPIN, WXPIN, WYPIN, RDPIN, or AKPIN on the same smart pin must do so at different times: simultaneous use corrupts the data on the pin's buses.
 
 
 
@@ -15629,7 +16107,7 @@ Write Pin Y Parameter
 
 **WYPIN**  *{#}Dest, {#}Src*
 
-**Result:** Sets the Y register of smart pins Src[10:6]+Src[5:0]..Src[5:0] to Dest, acknowledges smart pins. Wraps within A/B pins. Prior SETQ overrides Src[10:6].
+**Result:** Sets the Y register of smart pins Src[10:6]+Src[5:0]..Src[5:0] to Dest, acknowledges smart pins. Wraps within A/B pins. A SETQ immediately before WYPIN overrides Src[10:6]; an ALTx, or the AUGS or AUGD that `##` adds, may stand between.
 
 - Dest is the Y parameter value.
 - Src is the pin number or pin range.
@@ -15647,14 +16125,16 @@ Write Pin Y Parameter
 WYPIN sets the Y parameter of one or more smart pins. The Y register serves multiple purposes depending on smart pin mode:
 
 - For PWM modes: Sets the output value, captured at the start of every PWM frame and compared against the frame counter — the duty. The base period and frame count come from WXPIN
-- For the DAC modes: Y[15:0] is the DAC output value, captured at each sample period and held for its duration
+- For the DAC dither modes (%00010, %00011): Y[15:0] is the DAC output value, captured at each sample period and held for its duration
 - For the synchronous and asynchronous serial modes: Y is the output word to transmit; it goes into a single-stage buffer before advancing to the shifter
 - For the USB mode: Y is the byte (or command value) written to the transmit buffer of the lower (even) pin
 - For pulse/cycle and transition output modes: A non-zero value starts that many pulses or transitions
 - For the edge- and high-counting modes (%01110, %01111): Y[0] selects counting A only (0) or incrementing on A and decrementing on B (1)
 - For ADC modes other than SINC2 sampling: Y[13:0] replaces the sample period set by WXPIN
 
-Writing the Y register also acknowledges pin completion, clearing any completion flags. Writing Y both supplies new data and acknowledges the previous result.
+Writing the Y register also acknowledges pin completion, which lowers IN. Writing Y both supplies new data and acknowledges the previous result. IN takes two clocks to drop: put one NOP between the WYPIN and a poll of the pin. The order of WYPIN and DIRH depends on the mode (see [WRPIN](#wrpin)).
+
+Cogs that execute WRPIN, WXPIN, WYPIN, RDPIN, or AKPIN on the same smart pin must do so at different times: simultaneous use corrupts the data on the pin's buses.
 
 ```pasm2
         WYPIN   pwm_value, #10  ' Set PWM duty and acknowledge
@@ -15664,7 +16144,7 @@ Writing the Y register also acknowledges pin completion, clearing any completion
 
 # Instructions: X
 
-This section contains all PASM2 instructions beginning with the letter X. The X instructions include the XOR logic operation, the xoroshiro32+ PRNG instruction, and the streamer control family.
+This section contains all PASM2 instructions beginning with the letter X. The X instructions include the XOR logic operation, the xoroshiro32++ PRNG instruction, and the streamer control family.
 
 
 
@@ -15746,6 +16226,8 @@ XINIT commonly coordinates with smart pins to achieve maximum I/O throughput:
 
 The streamer runs on its own after XINIT, so the cog is free to start the smart pin while the streamer command runs.
 
+For a command that drives pins, set DIR high on those pins (DIRH or DRVL) before the XINIT: the streamer supplies their output state, not their output enable.
+
 
 
 ::: instrheader
@@ -15803,7 +16285,7 @@ When the WZ effect is specified, the Z flag is set if the result equals zero (me
 ## XORO32 {#xoro32}
 Xoroshiro 32
 
-[Arithmetic Operations](#arithmetic-operations) - Generates next pseudo-random number using xoroshiro32+ algorithm.
+[Arithmetic Operations](#arithmetic-operations) - Generates next pseudo-random number using xoroshiro32++ algorithm.
 :::
 
 **XORO32**  *Dest*
@@ -15822,14 +16304,7 @@ Xoroshiro 32
 
 **Explanation:**
 
-XORO32 implements one iteration of the xoroshiro32+ algorithm, a fast, high-quality pseudo-random number generator. The instruction updates the generator state in Dest and simultaneously makes the generated random value available to the next instruction by injecting it into that instruction's S field.
-
-The xoroshiro32+ algorithm provides excellent statistical properties for a 32-bit generator:
-
-- Long period (2^32^ - 1 values before repeating)
-- Good distribution across all output bits
-- Fast execution (2 clocks per random number)
-- Small state requirement (single 32-bit value)
+XORO32 runs two steps of the xoroshiro32++ pseudo-random number generator (constants [13,5,10,9]) on the 32-bit state in Dest, in 2 clocks. It updates the state and makes the 32-bit result available to the next instruction by injecting it into that instruction's S field. The instruction following XORO32 is shielded from interrupts.
 
 ```pasm2
         MOV     seed, initial_value  ' Initialize with non-zero seed
@@ -15878,7 +16353,9 @@ XSTOP is useful when:
 - Dynamic control flow needs to terminate streaming based on data content
 - Cleanup is required before reconfiguring the streamer
 
-After XSTOP, the streamer remains idle until a new XINIT command is issued. XSTOP is itself an alias for XINIT #0,#0, so it leaves the phase accumulator zeroed. To restart, issue XINIT, which begins a new command with phase reset to zero. XZERO and XCONT also start a command when the streamer count has already run down to 0, because they do not wait in that case; XZERO resets the phase, and XCONT continues it.
+WAITXFI is not used after XSTOP: on an idle streamer, XSTOP does not necessarily set the streamer-finished flag (see [WAITXFI](#waitxfi)).
+
+After XSTOP, the streamer remains idle until a new streamer command is issued. XSTOP is itself an alias for XINIT #0,#0, so it leaves the phase accumulator zeroed. To restart, issue XINIT, which begins a new command with phase reset to zero. XZERO and XCONT also start a command when the streamer count has already run down to 0, because they do not wait in that case; XZERO resets the phase, and XCONT continues it.
 
 
 
@@ -15971,6 +16448,10 @@ ZEROX is the complement to SIGNX. While ZEROX fills upper bits with zeros (for u
 
 # Assembler Directives
 
+```{=latex}
+\renewcommand{\thefigure}{D.\arabic{figure}}\setcounter{figure}{0}
+```
+
 Assembler directives control the assembly process itself. Unlike instructions that generate executable code, directives guide the assembler in organizing memory, reserving space, and verifying code constraints. Directives execute at assembly time, not runtime.
 
 The P2 assembler provides 17 directives organized into eight functional categories: origin control, memory definition, size verification, variable-length data, alignment, code replication, space management, and inline assembly control.
@@ -16041,7 +16522,7 @@ Set the assembly origin to a specific cog or LUT RAM address. All subsequent ins
 2. **With address only** (`ORG address`):
    - Sets cog address to specified value
    - Auto-calculates limit:
-     - If address < $200: limit = $1F8 (standard cog RAM limit, before the fixed special registers)
+     - If address < $200: limit = $200 (end of cog RAM, including the special registers)
      - If address >= $200: limit = $400 (LUT RAM boundary)
 
 3. **With address and limit** (`ORG address, limit`):
@@ -16054,16 +16535,19 @@ Use ORG to position code or data at specific cog/LUT RAM addresses. This is used
 ```pasm2
         ORG     0               ' Start at cog address 0
 entry   jmp     #main           ' First instruction at address 0
+main    jmp     #main           ' Program code
 
-        ORG     $100            ' Start at cog address $100
-table   long    1, 2, 3         ' Data table at specific address
+        ORGF    $100            ' Zero-fill up to cog address $100
+table   long    1, 2, 3         ' Loads at cog address $100
 
-        ORG     $200            ' Start in LUT RAM
+        ORG     $200            ' Assemble for LUT RAM; loads nothing
 lut_code
         MOV     PA, #0          ' LUT address $200
         RET                     ' LUT address $201
         FIT     $400            ' Verify fits in LUT
 ```
+
+ORG sets only the address the code is assembled for; it moves and loads nothing. Code or data placed at a higher cog address needs `ORG 0` first and [ORGF](#orgf) up to that address, or a SETQ+RDLONG load. Code assembled at `ORG $200` is copied to LUT RAM with SETQ2+RDLONG before it is called, as in the split cog/LUT example under [FIT](#fit).
 
 #### Restrictions
 
@@ -16079,9 +16563,9 @@ lut_code
 - For hub RAM addresses, use ORGH
 - To fill gaps between addresses with zeros, use ORGF
 - ORG sets the address counter without generating any bytes
-- DAT blocks start in hub mode by default; use ORG to switch to cog mode
+- A file's first DAT block starts in hub mode; a later DAT block continues in the mode the previous one left, so each block states its mode with ORG or ORGH
 
-**Pitfall:** Forgetting that ORG, with or without an address below $200, defaults to limit $1F8 (not $200) can cause unexpected FIT errors when code approaches the special register area.
+**Pitfall:** The default limit depends on the form: $1F8 after a bare ORG, $200 after `ORG 0`. Code that must stay below the special registers after an explicit address needs an explicit limit, such as `ORG 0, $1F8`.
 
 #### Related Directives
 - [ORGH](#orgh) — Set hub RAM origin
@@ -16118,6 +16602,7 @@ DAT
         ORG     0
 entry   jmp     #main
         ' ... some code ...
+main    jmp     #main
 
         ORGF    $100            ' Fill with zeros up to address $100
 table   long    1, 2, 3         ' Table starts exactly at $100
@@ -16146,6 +16631,7 @@ block_end
 - ORG only changes the address counter without filling
 - Useful for creating fixed-layout binary structures
 - Used for interrupt vector tables and memory-mapped structures
+- No RES line precedes ORGF: RES adds nothing to the hub image, so the code after ORGF would load that many registers too low
 
 **Pitfall:** ORGF only works in cog mode. Attempting to use ORGF after ORGH produces an error. For hub address gaps, use explicit BYTE or LONG declarations with zero values.
 
@@ -16189,6 +16675,7 @@ Set the assembly origin to a hub RAM address. All subsequent code and data assem
 2. **With address only** (`ORGH address`):
    - Sets hub address to specified value
    - In PASM-only mode: Pads with zeros to reach the address
+   - In Spin2 objects: The address is only the assembly origin, and the code and data are not loaded there; hub-exec code uses relative addressing (LOC gives data addresses)
    - Sets limit to $100000
 
 3. **With address and limit** (`ORGH address, limit`):
@@ -16201,17 +16688,18 @@ Set the assembly origin to a hub RAM address. All subsequent code and data assem
 | Spin2 objects | $400 | $100000 |
 | PASM-only objects | 0 | $100000 |
 
-The $400 minimum for Spin2 objects reserves space for the Spin2 interpreter.
-
 #### Usage
-Use ORGH when switching from cog-exec code to hub-exec code, or when defining data that resides in hub RAM. DAT blocks start in hub mode by default. Use ORGH to explicitly set hub addresses or to switch back to hub mode after using ORG.
+Use ORGH when switching from cog-exec code to hub-exec code, or when defining data that resides in hub RAM. A file's first DAT block starts in hub mode; later blocks continue in the previous mode. Use ORGH to explicitly set hub addresses or to switch back to hub mode after using ORG.
 
 #### Example
+
+This fragment is for a PASM-only file, where the origins are the load addresses.
+
 ```pasm2
         ORGH    $400            ' Start at hub address $400
         ' Hub-exec code here
 
-        ORGH                    ' $400 (Spin2+PASM) or current hub address
+        ORGH                    ' Continue at the current hub address
 
         ORGH    $1000           ' Start at hub address $1000
 hubData LONG    $DEADBEEF       ' Hub address $1000
@@ -16234,7 +16722,7 @@ dispatch_table
         WORD    @routine2
         ALIGNL
 
-        ORG     $100            ' cog mode: register code
+        ORG     0               ' cog mode: a cog image
 routine1
         MOV     PA, #1
         RET
@@ -16264,7 +16752,6 @@ hub_data
 - Default address is $400 if not specified (in Spin2 objects)
 - Hub-exec code executes directly from hub RAM without loading into cog
 - After ORGH, use ORG to switch to cog RAM addresses
-- DAT blocks start in hub mode by default
 
 **Tip:** In a Spin2 method and in a PASM-only file, `@label` gives the hub address of any label, regardless of whether that label is in cog or hub mode. In a Spin2 object's DAT block it gives the offset from the start of the object (§2.7.1).
 
@@ -16301,7 +16788,7 @@ Declare byte data in memory. Stores 8-bit values at the current address.
 | count | Repetition count (creates *count* copies of *value*) |
 
 #### Usage
-Use BYTE to define individual bytes, byte arrays, or strings. Each value occupies exactly 1 byte. Strings are stored as individual bytes in sequence. BYTE provides no automatic alignment—data appears at the current address.
+Use BYTE to define individual bytes, byte arrays, or strings. Each value occupies 1 byte, unless a size word precedes it. Strings are stored as individual bytes in sequence. BYTE provides no automatic alignment—data appears at the current address.
 
 The repetition syntax `value[count]` creates multiple copies of the same value, useful for initializing buffers or padding.
 
@@ -16315,7 +16802,7 @@ pattern byte    $AA[16], $55[16] ' Alternating pattern: 16 $AA, then 16 $55
 ```
 
 #### Notes
-- Each value occupies exactly 1 byte
+- Each value occupies 1 byte; a size word before a value changes the size of that one value (see [Inline Type Mixing](#inline-type-mixing))
 - Strings are stored as individual bytes without alignment
 - No automatic alignment—use ALIGNW or ALIGNL if needed
 - Values outside 0-255 range (including negative values) are accepted and truncated to 8 bits
@@ -16351,7 +16838,7 @@ Declare long data in memory. Stores 32-bit values at the current address.
 | count | Repetition count (creates *count* copies of *value*) |
 
 #### Usage
-Use LONG to define 32-bit integers, addresses, or any data requiring full 32-bit precision. Each value occupies 4 bytes. No automatic alignment—data packs sequentially; use ALIGNL before LONG if alignment is needed for optimal access efficiency.
+Use LONG to define 32-bit integers, addresses, or any data requiring full 32-bit precision. Each value occupies 4 bytes, unless a size word precedes it. No automatic alignment—data packs sequentially; use ALIGNL before LONG if alignment is needed for optimal access efficiency.
 
 The repetition syntax `value[count]` creates multiple copies of the same value, useful for initializing register buffers or lookup tables.
 
@@ -16359,13 +16846,14 @@ The repetition syntax `value[count]` creates multiple copies of the same value, 
 ```pasm2
 counter long    0               ' Single long
 table   long    $1234_5678      ' Hex value with underscores for readability
-ptrs    long    @buf_head, @buf_tail  ' Address pointers
+ptrs    long    @buf_head, @buf_tail  ' Object offsets in a Spin2 object
 buffer  long    0[32]           ' 32 zero longs (128 bytes)
 rates   long    160_000_000[8]  ' Eight entries, same value
 ```
 
 #### Notes
-- Each value occupies 4 bytes
+- Each value occupies 4 bytes; a size word before a value changes the size of that one value
+- In a Spin2 object, `@label` in LONG data is the label's offset from the start of the object; in a PASM-only file it is the hub address (§2.7.1)
 - No automatic alignment—data packs sequentially; use ALIGNL if alignment needed
 - Supports full 32-bit range (0 to $FFFFFFFF); negative values are accepted as two's complement
 - Standard size for P2 registers and instructions
@@ -16401,20 +16889,21 @@ Declare word data in memory. Stores 16-bit values at the current address.
 | count | Repetition count (creates *count* copies of *value*) |
 
 #### Usage
-Use WORD to define 16-bit integers or data elements. Each value occupies 2 bytes. Data packs sequentially without automatic alignment—use ALIGNW if word alignment is needed for efficient access.
+Use WORD to define 16-bit integers or data elements. Each value occupies 2 bytes, unless a size word precedes it. Data packs sequentially without automatic alignment—use ALIGNW if word alignment is needed for efficient access.
 
 The repetition syntax `value[count]` creates multiple copies of the same value, useful for initializing tables or buffers.
 
 #### Example
 ```pasm2
 counts  word    1000, 2000, 3000    ' Decimal values
-addr    word    @buffer             ' Address reference (lower 16 bits)
+addr    word    @buffer             ' Offset or address (lower 16 bits)
 zeros   word    0[64]               ' 64 zero words (128 bytes)
 sine    word    $8000[256]          ' Init sine table with midpoints
 ```
 
 #### Notes
-- Each value occupies 2 bytes
+- Each value occupies 2 bytes; a size word before a value changes the size of that one value
+- In a Spin2 object, `@label` in WORD data is the label's offset from the start of the object; in a PASM-only file it is the hub address (§2.7.1)
 - No automatic alignment—data packs sequentially; use ALIGNW if alignment needed
 - Range: 0 to 65535 (unsigned)
 - Values outside this range (including negative values) are accepted and truncated to 16 bits
@@ -16462,6 +16951,7 @@ The filename must not contain path separator characters. The following character
 | `|` | Pipe |
 
 The compiler searches for the file in the following order:
+
 1. **Current directory** — The directory containing the source file
 2. **Library directory** — The compiler's built-in library location
 3. **Include directories** — Directories specified via compiler options†
@@ -16509,7 +16999,6 @@ PUB ShowText() | ptr, len
 - A label before FILE provides a byte-addressable pointer to the data
 - Place a label after the FILE directive to calculate the included file's size
 - FILE is only allowed in DAT blocks (not in inline PASM code)
-- Maximum filename length: 253 characters
 - Filename case-matching follows the host OS filesystem (case-insensitive on Windows; case-sensitive on Linux and case-sensitive macOS volumes)
 - Common uses: fonts, lookup tables, images, audio samples, pre-computed data
 
@@ -16522,7 +17011,7 @@ PUB ShowText() | ptr, len
 
 ### Inline Type Mixing {#inline-type-mixing}
 
-BYTE, WORD, and LONG declarations can be mixed within a single data block to create packed data structures. Each type specifier affects only the values that follow it until the next type specifier or end of line.
+BYTE, WORD, and LONG declarations can be mixed within a single data block to create packed data structures. The size word that begins a line sets the size of its values. A size word inside the line applies only to the one value after it, and the values that follow return to the line's size. In `byte 1, word 500, 600`, the value 600 is a byte and is truncated to $58.
 
 #### Example: Protocol Packet Header
 ```pasm2
@@ -16542,7 +17031,7 @@ sensor_cfg
         byte    $42             ' Sensor ID
         byte    $03             ' Channel count
         word    1000            ' Sample rate (Hz)
-        long    @callback       ' Callback address
+        long    @callback       ' Callback offset (see LONG notes)
         byte    "SENS", 0       ' Name string with terminator
 ```
 
@@ -16552,7 +17041,7 @@ sensor_cfg
 - Use ALIGNW or ALIGNL when subsequent access requires alignment
 - This technique is useful for protocol buffers, hardware register layouts, and memory-mapped structures
 
-For Spin2-declared structures (STRUCT) accessed from PASM2, refer to the Spin2 Reference Manual for structure memory layout and the SIZEOF() operator.
+For Spin2-declared structures (STRUCT) accessed from PASM2, refer to the *Spin2 Language Documentation* for structure memory layout and the SIZEOF() operator.
 
 
 
@@ -16624,7 +17113,7 @@ BYTEFIT values must range from -$80 to $FF
 - Storage is identical to BYTE (8 bits per value)
 - Unlike BYTE, does not silently truncate out-of-range values
 - Useful for lookup tables, configuration data, and calculated offsets
-- Can only be used in DAT blocks
+- Allowed in DAT blocks and inline PASM
 
 #### Related Directives
 - [WORDFIT](#wordfit) — Declare word data with range validation
@@ -16696,7 +17185,7 @@ WORDFIT values must range from -$8000 to $FFFF
 - Storage is identical to WORD (16 bits per value)
 - Unlike WORD, does not silently truncate out-of-range values
 - Useful for lookup tables, calibration data, and calculated offsets
-- Can only be used in DAT blocks
+- Allowed in DAT blocks and inline PASM
 
 #### Related Directives
 - [BYTEFIT](#bytefit) — Declare byte data with range validation
@@ -16726,7 +17215,7 @@ Per-item size overrides for DAT data. FVAR emits the next value in the unsigned 
 | Parameter | Description |
 |-----------|-------------|
 | size | BYTE, WORD, or LONG; the size of the line's other values |
-| value | A single integer expression whose value is known where it is written |
+| value | Integer expression: a constant defined anywhere, or an earlier label |
 
 #### Valid Range
 
@@ -16850,7 +17339,7 @@ This data is emitted into the hub memory image as shown below. The actual starti
 ```
 
 ::: {.figurecaption #fig:alignl-before}
-Figure D.1: Memory Layout Before ALIGNL
+Memory Layout Before ALIGNL
 :::
 
 Notice how each data element packs immediately after the previous one without any automatic padding or alignment. The word at T2 starts at byte offset 1 (misaligned), and the long starts at byte offset 3 (also misaligned). If the code that is meant to access Table T2 expects it to align with a long boundary (i.e. for convenient long-sized access or pointer alignment), the ALIGNL directive achieves this, as follows.
@@ -16871,7 +17360,7 @@ In comparison, this data will be emitted as follows:
 ```
 
 ::: {.figurecaption #fig:alignl-after}
-Figure D.2: Memory Layout After ALIGNL
+Memory Layout After ALIGNL
 :::
 
 In this case, the ALIGNL directive causes three zero ($00) bytes to emit after Table T1 to pad and align the start of Table T2 to the boundary of L1. After T2, the word and long pack sequentially—the long at offset 6 is still misaligned. To long-align the long as well, another ALIGNL would be needed before it.
@@ -16879,6 +17368,7 @@ In this case, the ALIGNL directive causes three zero ($00) bytes to emit after T
 #### Notes
 - Inserts 0-3 bytes of padding as needed to reach next 4-byte boundary
 - No effect if already on a long boundary
+- A word or long that crosses a hub long boundary is not atomic: another cog can read it half old and half new. Longs shared between cogs stay long-aligned or are guarded by a lock. For words, `ALIGNW` is enough.
 
 #### Related Directives
 - [ALIGNW](#alignw) — Align to word boundary
@@ -16933,7 +17423,7 @@ This data is emitted into the hub memory image as shown below. The actual starti
 ```
 
 ::: {.figurecaption #fig:alignw-before}
-Figure D.3: Memory Layout Before ALIGNW
+Memory Layout Before ALIGNW
 :::
 
 Notice how each data element, regardless of size, is packed right next to the data before it. If the code that is meant to access Table T2 expects it to align with a word boundary (i.e. for convenient word-sized access), the ALIGNW directive achieves this, as follows.
@@ -16954,7 +17444,7 @@ In comparison, this data will be emitted as follows:
 ```
 
 ::: {.figurecaption #fig:alignw-after}
-Figure D.4: Memory Layout After ALIGNW
+Memory Layout After ALIGNW
 :::
 
 In this case, the ALIGNW directive causes one zero ($00) byte to emit after Table T1 to pad and align the start of Table T2 to the boundary of W1. This allows T2 to be accessed as a word-aligned address. Note that the long after T2 packs sequentially at offset 4—it happens to be long-aligned here only because T2 is exactly 2 bytes; this is coincidental, not automatic.
@@ -16963,6 +17453,7 @@ In this case, the ALIGNW directive causes one zero ($00) byte to emit after Tabl
 - Inserts 0-1 bytes of padding as needed to reach next 2-byte boundary
 - Use when 16-bit data must begin on a word boundary
 - No effect if already on a word boundary
+- Word alignment keeps a word within one hub long, but a long can still cross a long boundary. A value that crosses one is not atomic: another cog can read it half old and half new. Longs shared between cogs stay long-aligned or are guarded by a lock.
 
 #### Related Directives
 - [ALIGNL](#alignl) — Align to long boundary
@@ -17019,16 +17510,18 @@ DAT
         DRVH    #BasePin + $$   ' Drive pins 16, 17, 18, ... 23 high
         DITTO   END
 
-' Generate indexed data table
-        DITTO   4
-        LONG    $$ * 100        ' Produces: 0, 100, 200, 300
-        DITTO   END
-
 ' Multi-instruction block per iteration
         DITTO   NumChannels
         WRPIN   ##PinMode, #BasePin + $$
         WXPIN   ##PinX, #BasePin + $$
         DRVL    #BasePin + $$
+        DITTO   END
+
+        JMP     #$              ' End of the code
+
+' Generate indexed data table, placed after the code
+        DITTO   4
+        LONG    $$ * 100        ' Produces: 0, 100, 200, 300
         DITTO   END
 ```
 
@@ -17055,11 +17548,12 @@ DAT
 | ORG inside DITTO | `ORG not allowed within a DITTO block` |
 | ORGH inside DITTO | `ORGH not allowed within a DITTO block` |
 | `$$` outside DITTO | `"$$" (DITTO index) is only allowed within a DITTO block, inside a DAT block` |
+| DITTO inside DITTO | `Expected END` |
 | Negative count | `DITTO count must be a positive integer or zero` |
 | Missing END | `Expected DITTO END` |
 
 #### Notes
-- No symbols (labels) are allowed within the block, because symbols cannot be redefined; to branch within the block, use `$`-relative addressing, e.g. `TJZ x, #$+5`
+- No symbols (labels) are allowed within the block, because symbols cannot be redefined; to branch within the block, use `$`-relative addressing: `TJZ x, #$+5` in cog or LUT code, where `$` counts instructions, and `TJZ x, #$+5*4` in ORGH code, where `$` is a byte address
 - Labels may appear on the DITTO and DITTO END lines themselves
 - Requires Spin2 v50 or later, via the {Spin2_v50} version directive at the start of the source file (first line, before any CON/DAT) — examples omitting it will not compile
 - Works in cog, LUT, and ORGH (hub) modes
@@ -17101,10 +17595,12 @@ Verify at compile time that the current address has not exceeded a specified lim
 #### Behavior by Mode
 
 **In cog mode (after ORG):**
+
 - `limit` is a long address (0 to $400)
 - Error: `Cog address exceeds FIT limit`
 
 **In hub mode (after ORGH):**
+
 - `limit` is a byte address
 - Error: `Hub address exceeds FIT limit`
 
@@ -17113,13 +17609,13 @@ Verify at compile time that the current address has not exceeded a specified lim
 | Limit | Meaning |
 |-------|---------|
 | `$1F0` | Below the dual-purpose registers ($1F0-$1F7) |
-| `$1F8` | Below the fixed special registers (the ORG default limit) |
+| `$1F8` | Below the fixed special registers (bare ORG limit) |
 | `$200` | Full cog RAM |
 | `$400` | Cog + LUT RAM |
 | `496` | Decimal equivalent of $1F0 |
 
 #### Usage
-Use FIT to verify that code does not exceed available space. This is used for cog code, which must fit within 512 longs (addresses 0-$1FF). FIT generates an assembly error if the current address exceeds the specified limit, catching size overflow during assembly rather than at runtime.
+Use FIT to verify that code does not exceed available space. A cog started from hub RAM with COGINIT loads 504 longs ($000-$1F7), so code loaded that way is checked with `FIT $1F8`. FIT generates an assembly error if the current address exceeds the specified limit, catching size overflow during assembly rather than at runtime.
 
 FIT does nothing if the limit is not exceeded—it is purely a compile-time check.
 
@@ -17128,8 +17624,7 @@ FIT does nothing if the limit is not exceeded—it is purely a compile-time chec
 DAT
         ORG     0
 
-entry   ASMCLK                  ' Set clock
-        ' ... main code ...
+entry   NOP                     ' ... main code ...
         JMP     #entry
 
 vars    RES     10
@@ -17138,22 +17633,29 @@ vars    RES     10
 ```
 
 #### Example: Split Cog/LUT Program
+
+This example is for a PASM-only file, where `##@lut_code` is the hub address of the LUT code.
+
 ```pasm2
 DAT
         ORG     0
 
-        ' cog code
+        ' cog code: copy the LUT code into LUT RAM, then call it
+        SETQ2   #lut_end - $200 - 1
+        RDLONG  0, ##@lut_code
         MOV     PA, #1
         CALL    #lut_routine
         JMP     #$
 
-        FIT     $200            ' Must fit in cog before LUT
+        FIT     $1F8            ' Stay within the COGINIT load
 
         ORG     $200            ' LUT code
+lut_code
 
 lut_routine
         MOV     PB, #2
         RET
+lut_end
 
         FIT     $400            ' Must fit in LUT
 ```
@@ -17241,10 +17743,10 @@ DAT
 
 entry   MOV     temp, #100
         ADD     temp, value
-        RET
+        JMP     #$
 
+value   LONG    25              ' Initialized data, ahead of the RES lines
 temp    RES     1               ' Reserve 1 long for temporary variable
-value   RES     1               ' Reserve 1 long for value storage
 buffer  RES     16              ' Reserve 16 longs for buffer
 ```
 
@@ -17280,10 +17782,10 @@ When reserving space for Spin2-declared structures, use the SIZEOF() operator to
 
 ```pasm2
 ' Reserve space for a Spin2 structure (structure defined in CON block)
-mystruct        RES     SIZEOF(point) / 4       ' Reserve longs for point
+mystruct        RES     (SIZEOF(point) + 3) / 4 ' Longs for point, round up
 ```
 
-The SIZEOF() operator returns the structure size in bytes, so divide by 4 to convert to longs for RES. For complete documentation of Spin2 structures and the SIZEOF() operator, refer to the Spin2 Reference Manual.
+The SIZEOF() operator returns the structure size in bytes, and RES counts longs. Structure members are packed with no padding, so the size need not be a multiple of 4; adding 3 before dividing by 4 rounds up. For complete documentation of Spin2 structures and the SIZEOF() operator, refer to the *Spin2 Language Documentation*.
 
 #### Restrictions
 
@@ -17299,6 +17801,8 @@ The SIZEOF() operator returns the structure size in bytes, so divide by 4 to con
 - Advances address counter by count longs without generating binary data
 - Use LONG to declare initialized data in hub RAM
 - SIZEOF() enables correct sizing when working with Spin2 structures
+- The program image gives RES registers no values: each one is written before it is read
+- RES lines follow all code and data of the program: an instruction or LONG placed after a RES gets a cog address higher than the register it is loaded into
 
 **Pitfall:** RES cannot be used in hub mode (after ORGH). For hub-resident uninitialized buffers, use `LONG 0[count]` which does generate object code.
 
@@ -17348,6 +17852,8 @@ Use END to mark the conclusion of an inline assembly block that began with ORG o
 |-----------|-------------------|-------|---------------|
 | ORG | Cog RAM | Fastest | $000-$11F (limited) |
 | ORGH | Hub RAM | Fast | Larger |
+
+An ORGH block runs in hub-exec mode, where RDFAST, WRFAST, FBLOCK, GETPTR, the RFxxxx and WFxxxx instructions, and streamer modes that use the FIFO are not available.
 
 #### Example: Pin Toggle
 
@@ -17424,7 +17930,7 @@ PUB Example() | value, result
 - Inline assembly is limited in scope—complex PASM routines belong in DAT blocks
 - Local variables declared in the method are accessible by name within inline PASM
 - END does not apply to DAT blocks—DAT assembly has no explicit terminator
-- Inline PASM may use up to **5 levels** of the cog's 8-level hardware stack for nested CALLs, including CALLs into hub RAM; the Spin2 interpreter holds the remainder for its own return path
+- Inline PASM may use up to **5 levels** of the cog's 8-level hardware stack for nested CALLs, including CALLs into hub RAM
 - Within a method, a bare `ORG` defaults to start $000 and limit $120 — not the $1F8 DAT-block default — which is why the inline code area is $000..$11F
 
 #### Variable vs Code Limits in Inline PASM
@@ -17438,9 +17944,9 @@ With no multitasking in use, the inline code area is `$000..$11F` — 288 longs 
 
 #### Multitasking and Inline Code Space Overlap
 
-When a cog uses Spin2 multitasking, the interpreter maintains a taskptr table in cog registers `$100..$11F`. The taskptr for task 31 occupies `$11F`, task 30 occupies `$11E`, and so on, filling downward. **This range is the upper portion of the inline-PASM code area** (`$000..$11F`) — multitasking and large inline-PASM blocks compete for the same space.
+When a cog uses Spin2 multitasking, the interpreter maintains a taskptr table in cog registers `$100..$11F`. The pointer of task *n*, the number TASKSPIN and TASKID use, is at `$11F` minus *n*: task 0 uses `$11F`, task 1 uses `$11E`, and task 31 uses `$100`. **This range is the upper portion of the inline-PASM code area** (`$000..$11F`) — multitasking and large inline-PASM blocks compete for the same space.
 
-Programs using fewer than 32 software tasks leave the *lower* portion of `$100..$11F` free for inline code. Programs using all 32 tasks consume the full table. Plan inline-PASM size accordingly, or place large inline blocks in `ORGH` (hub-exec mode) to avoid this conflict entirely.
+A task started with NEWTASK takes the lowest free task number, so a program that starts its tasks this way and runs fewer than 32 of them leaves the *lower* portion of `$100..$11F` free for inline code. A task started with a fixed task number uses its register wherever that falls. Plan inline-PASM size accordingly, or place large inline blocks in `ORGH` (hub-exec mode), where the FIFO restrictions above apply.
 
 **Pitfall:** Programs using both inline PASM and multitasking can silently lose code space without compile-time warning. If an inline block compiles but behaves unexpectedly with multitasking enabled, suspect taskptr-table overlap and move the block to `ORGH`.
 
@@ -17456,25 +17962,29 @@ Programs using fewer than 32 software tasks leave the *lower* portion of `$100..
 
 The P2 assembler's 17 directives provide complete control over memory layout and assembly constraints:
 
-**Origin Control**: ORG, ORGH, ORGF set assembly addresses
-**Memory Definition**: BYTE, WORD, LONG allocate and initialize data; FILE includes binary files
-**Size Verification**: BYTEFIT, WORDFIT declare data with compile-time range validation
-**Variable-Length Data**: FVAR, FVARS emit values in the form RFVAR and RFVARS read
-**Alignment**: ALIGNL, ALIGNW optimize memory access
-**Code Replication**: DITTO generates multiple copies of instruction/data blocks at compile time
-**Space Management**: RES, FIT control allocation and verify constraints
-**Inline Assembly**: END terminates inline PASM blocks within Spin2 methods
+- **Origin Control**: ORG, ORGH, ORGF set assembly addresses
+- **Memory Definition**: BYTE, WORD, LONG allocate and initialize data; FILE includes binary files
+- **Size Verification**: BYTEFIT, WORDFIT declare data with compile-time range validation
+- **Variable-Length Data**: FVAR, FVARS emit values in the form RFVAR and RFVARS read
+- **Alignment**: ALIGNL, ALIGNW optimize memory access
+- **Code Replication**: DITTO generates multiple copies of instruction/data blocks at compile time
+- **Space Management**: RES, FIT control allocation and verify constraints
+- **Inline Assembly**: END terminates inline PASM blocks within Spin2 methods
 
 These directives execute at assembly time, shaping the binary output without affecting runtime execution.
 
 
 # Special Registers
 
+```{=latex}
+\renewcommand{\thefigure}{R.\arabic{figure}}\setcounter{figure}{0}
+```
+
 The P2 provides a set of special-purpose registers that enable critical system functions including hub RAM access, I/O control, interrupt handling, and timing operations. These registers fall into three categories: dual-purpose registers that can also serve as general RAM, fixed special registers with dedicated hardware functions, and non-memory-mapped registers accessed through specific instructions.
 
 ## Register Architecture
 
-The P2's special register architecture provides a balance between functionality and flexibility. Each cog has its own independent copy of all special registers, allowing parallel operation without interference. Changes to these registers take effect immediately, enabling precise control over timing-critical operations.
+The P2's special register architecture provides a balance between functionality and flexibility. Each cog has its own independent copy of all special registers, allowing parallel operation without interference.
 
 ### Memory Map ($1F0-$1FF) {#special-registers-map}
 
@@ -17485,7 +17995,7 @@ The top 16 locations of cog RAM are reserved for special registers:
 ```
 
 ::: {.figurecaption #fig:special-registers-map-part2}
-Figure R.1: Special Registers Memory Map ($1F0–$1FF)
+Special Registers Memory Map ($1F0–$1FF)
 :::
 
 ### Dual-Purpose vs. Fixed Registers
@@ -17684,7 +18194,7 @@ Addresses $1D8-$1DF. Eight general-purpose registers with predefined symbols.
 
 **Usage**: For standalone PASM2 programs, these are ordinary general-purpose registers available for any purpose. The compiler reserves the symbols PR0-PR7 as aliases for these addresses.
 
-**Note**: The PR0-PR7 symbols exist primarily for Spin2 inline assembly interoperability. See the Spin2 Language Manual for Spin2/PASM2 communication patterns.
+**Note**: The PR0-PR7 symbols exist primarily for Spin2 inline assembly interoperability. See the *Spin2 Language Documentation* for Spin2/PASM2 communication patterns.
 
 
 
@@ -17696,7 +18206,7 @@ Address $1F8. Pointer A to hub RAM. Primary pointer register for hub RAM access 
 
 **Access**: Read/Write
 
-**Usage**: PTRA is the primary pointer for hub RAM operations. It supports indexed addressing modes with automatic pre- and post-increment/decrement, making it ideal for sequential memory access patterns. PTRA is a 32-bit register; its low 20 bits address the full 1 MB hub RAM space. On COGINIT, the target cog's PTRA receives the SETQ value (typically a parameter-block hub address) if a SETQ was executed immediately before the COGINIT; otherwise PTRA is cleared to 0. This is the standard P2 mechanism for passing a 32-bit parameter or data-structure pointer to a launched cog.
+**Usage**: PTRA is the primary pointer for hub RAM operations. It supports indexed addressing modes with automatic pre- and post-increment/decrement, making it ideal for sequential memory access patterns. PTRA is a 32-bit register; its low 20 bits address the full 1 MB hub address space. On COGINIT, the target cog's PTRA receives the SETQ value (typically a parameter-block hub address) if a SETQ was executed immediately before the COGINIT; otherwise PTRA is cleared to 0. This is the standard P2 mechanism for passing a 32-bit parameter or data-structure pointer to a launched cog.
 
 **Addressing Modes**:
 
@@ -17771,7 +18281,7 @@ PTRB supports the same addressing modes as PTRA, with SCALE determined by instru
 
 ### DIRA {#dira}
 
-Address $1FA. Direction register A for pins 0-31. Controls whether each pin is an input or output.
+Address $1FA. Direction register A for pins 0-31. Controls which of these pins the cog drives.
 
 **Access**: Read/Write
 
@@ -17779,18 +18289,18 @@ Address $1FA. Direction register A for pins 0-31. Controls whether each pin is a
 
 | Bits | Name | Description |
 |------|------|-------------|
-| 31:0 | DIR | Direction for each pin: 1 = output, 0 = input |
+| 31:0 | DIR | Per pin: 1 = this cog drives, 0 = it does not |
 
-**Usage**: DIRA controls the direction of pins 0-31. Setting a bit to 1 configures the corresponding pin as an output, while 0 configures it as an input. Changes take effect immediately. When a pin is configured as an output, the value in the corresponding OUTA bit is driven onto the pin. When configured as an input, the pin state can be read from INA.
+**Usage**: DIRA controls the direction of pins 0-31. Setting a bit to 1 makes this cog drive the corresponding pin with its OUTA bit. Clearing a bit to 0 releases this cog's drive only: the DIR bits of all cogs are OR'd at the pins, so another cog can still drive the pin. The pin starts to change three clocks after the instruction that writes the register. The pin state can be read from INA.
 
 **Example**:
 ```pasm2
         mov     DIRA, ##$00FF_0000      ' Set pins 16-23 as outputs
         or      DIRA, #1                ' Set pin 0 as output
-        andn    DIRA, ##$0000_00FF      ' Set pins 0-7 as inputs
+        andn    DIRA, ##$0000_00FF      ' Release pins 0-7 (this cog)
 
-        ' Atomic direction change
-        mov     DIRA, new_directions    ' Change all 32 directions
+        ' Single-instruction update
+        mov     DIRA, new_directions    ' Write all 32 direction bits
 ```
 
 **Related**: [DIRB](#dirb), [OUTA](#outa), [INA](#ina), DIRC, DIRH, DIRL
@@ -17799,7 +18309,7 @@ Address $1FA. Direction register A for pins 0-31. Controls whether each pin is a
 
 ### DIRB {#dirb}
 
-Address $1FB. Direction register B for pins 32-63. Controls whether each pin is an input or output.
+Address $1FB. Direction register B for pins 32-63. Controls which of these pins the cog drives.
 
 **Access**: Read/Write
 
@@ -17807,15 +18317,15 @@ Address $1FB. Direction register B for pins 32-63. Controls whether each pin is 
 
 | Bits | Name | Description |
 |------|------|-------------|
-| 31:0 | DIR | Direction for each pin: 1 = output, 0 = input |
+| 31:0 | DIR | Per pin: 1 = this cog drives, 0 = it does not |
 
-**Usage**: DIRB controls the direction of pins 32-63. Setting a bit to 1 configures the corresponding pin as an output, while 0 configures it as an input. The bit positions map to pins 32-63, where bit 0 controls pin 32 and bit 31 controls pin 63.
+**Usage**: DIRB controls the direction of pins 32-63 in the same way that DIRA controls pins 0-31. The bit positions map to pins 32-63, where bit 0 controls pin 32 and bit 31 controls pin 63. A write to the whole register also covers P58-P63, which serve the boot flash, SD card and host serial link (P62 is serial TX).
 
 **Example**:
 ```pasm2
-        mov     DIRB, #0                ' Set all pins 32-63 as inputs
-        or      DIRB, ##$8000_0000      ' Set pin 63 as output
-        andn    DIRB, ##$0000_FFFF      ' Set pins 32-47 as inputs
+        mov     DIRB, #0                ' Release pins 32-63, P58-P63 too
+        or      DIRB, #1                ' Set pin 32 as output
+        andn    DIRB, ##$0000_FFFF      ' Release pins 32-47
 ```
 
 **Related**: [DIRA](#dira), [OUTB](#outb), [INB](#inb)
@@ -17843,8 +18353,8 @@ Address $1FC. Output register A for pins 0-31. Sets the output state for pins co
         xor     OUTA, ##$0000_00FF      ' Toggle pins 0-7
         andn    OUTA, pin_mask          ' Clear specific outputs
 
-        ' Atomic pattern change
-        mov     OUTA, new_pattern       ' Change all 32 outputs atomically
+        ' Single-instruction update
+        mov     OUTA, new_pattern       ' Write all 32 output state bits
 ```
 
 **Related**: [OUTB](#outb), [DIRA](#dira), [INA](#ina), OUTC, OUTH, OUTL
@@ -17869,7 +18379,7 @@ Address $1FD. Output register B for pins 32-63. Sets the output state for pins c
 ```pasm2
         mov     OUTB, pattern           ' Set output pattern for pins 32-63
         andn    OUTB, mask              ' Clear specific outputs
-        or      OUTB, ##$8000_0000      ' Set pin 63 high
+        or      OUTB, #1                ' Set pin 32 high
         xor     OUTB, toggle_mask       ' Toggle specific pins
 ```
 
@@ -17889,7 +18399,7 @@ Address $1FE. Input register A for pins 0-31. Reads the current state of pins re
 |------|------|-------------|
 | 31:0 | IN | Current state of each pin: 1 = high, 0 = low |
 
-**Usage**: INA returns the actual electrical state of pins 0-31, regardless of whether they are configured as inputs or outputs. This allows output pins to be read back to verify their state. Reading INA captures the pin states at the moment the instruction executes, providing a consistent snapshot of all 32 pins. During a debug ISR, $1FE is overlaid as IJMP0 — the debug-interrupt jump address — and becomes read/write (it is initialized to $1F8, the debug-ISR-entry routine, on COGINIT).
+**Usage**: INA returns the read state of pins 0-31, regardless of whether they are configured as inputs or outputs, subject to the input conditions under Important Behaviors. This allows output pins to be read back to verify their state. A read of INA returns the state the pins had three clocks before the instruction started (TESTP and TESTPN: two clocks), so a read placed directly after an instruction that drives a pin returns the old level. During a debug ISR, $1FE is overlaid as IJMP0 — the debug-interrupt jump address — and becomes read/write (it is initialized to $1F8, the debug-ISR-entry routine, on COGINIT).
 
 **Example**:
 ```pasm2
@@ -17920,7 +18430,7 @@ Address $1FF. Input register B for pins 32-63. Reads the current state of pins r
 |------|------|-------------|
 | 31:0 | IN | Current state of each pin: 1 = high, 0 = low |
 
-**Usage**: INB returns the actual electrical state of pins 32-63, regardless of whether they are configured as inputs or outputs. The bit positions map to pins 32-63, where bit 0 represents pin 32 and bit 31 represents pin 63. During a debug ISR, $1FF is overlaid as IRET0 (the debug-interrupt return address) and becomes read/write.
+**Usage**: INB returns the read state of pins 32-63, regardless of whether they are configured as inputs or outputs, with the same conditions and read timing as [INA](#ina). The bit positions map to pins 32-63, where bit 0 represents pin 32 and bit 31 represents pin 63. During a debug ISR, $1FF is overlaid as IRET0 (the debug-interrupt return address) and becomes read/write.
 
 **Example**:
 ```pasm2
@@ -17948,10 +18458,11 @@ The program counter is a 20-bit register holding the address of the currently ex
 
 **Range**: $00000-$FFFFF (full hub address space)
 
-**Usage**: In cog-exec and LUT-exec the PC increments by 1 after each instruction, addressing the next register. In hub-exec it increments by 4, addressing the next long-aligned instruction in hub RAM. Jump and call instructions modify the PC to change program flow. The PC wraps at the 20-bit boundary when incremented beyond $FFFFF.
+**Usage**: In cog-exec and LUT-exec the PC increments by 1 after each instruction, addressing the next register. In hub-exec it increments by 4, addressing the next instruction, four bytes on. Jump and call instructions modify the PC to change program flow. The PC wraps at the 20-bit boundary when incremented beyond $FFFFF.
 
 **Example**:
 ```pasm2
+        ' Cog or LUT code only: $ counts instructions here
         calld   current_addr, #$+1      ' Capture return address (= next PC)
         and     current_addr, ##$FFFFF  ' Isolate the 20-bit PC value
 
@@ -17968,13 +18479,25 @@ The program counter is a 20-bit register holding the address of the currently ex
 
 These are two separate mechanisms that are easily conflated, because SETQ supplies an operand to the CORDIC and GETQX/GETQY retrieve its results. They are not the same storage.
 
-**The Q register** is a 32-bit value written by SETQ or SETQ2 to modify the instruction that immediately follows. It is write-only from the cog's point of view — there is no instruction that reads it back. Its value persists until the companion instruction consumes it. It supplies:
+**The Q register** is a 32-bit value that SETQ and SETQ2 write as an extra operand for the instruction that follows them. Q keeps the value until XORO32, RDLUT, GETXACC or CRCNIB changes it, or until COGINIT, QDIV, QFRAC or QROTATE executes without a preceding SETQ and sets it to zero. No instruction reads Q directly; MUXQ into a zeroed register reads it back:
 
-1. **Block transfer counts**: SETQ or SETQ2 before RDLONG/WRLONG/WMLONG converts the transfer into a multi-long block move.
+```pasm2
+        mov     qval, #0
+        muxq    qval, ##$FFFF_FFFF      ' qval = Q
+```
+
+Q supplies:
+
+1. **Block transfer counts**: SETQ or SETQ2 before RDLONG/WRLONG/WMLONG converts the transfer into a multi-long block move. The value is the number of longs minus 1.
 2. **An optional extra CORDIC operand**: the meaning of Q depends on the command. SETQ before QDIV supplies the upper long of the 64-bit dividend; before QFRAC it supplies the lower long of the dividend; before QROTATE it supplies the Y term. Without a SETQ, Q is zero for these commands.
 3. **The PTRA value** passed to a cog started by the COGINIT that follows.
+4. **The bit mask** for MUXQ.
+5. **A CT target** that ends a WAITxxx instruction early.
+6. **A new NCO frequency** for XINIT, XZERO and XCONT.
+7. **The four input bits** of CRCNIB, taken from Q[31:28].
+8. **A span override**: a SETQ immediately before a span instruction (an ALTx, or the AUGS or AUGD that `##` adds, may stand between) replaces its span field with the low five bits of the value. Span instructions are the BITx, DIRx, OUTx, FLTx, DRVx, WRPIN, WXPIN, WYPIN and AKPIN forms.
 
-**CORDIC results** are held in the CORDIC solver's own result pipeline, not in Q. A CORDIC command's two 32-bit results become available 55 clocks after the command is issued, and are retrieved with GETQX (the X result) and GETQY (the Y result). Both instructions stall until the results arrive, so no explicit wait is needed. QDIV places its quotient in the X result and its remainder in the Y result.
+**CORDIC results** are held in the CORDIC solver's own result registers, not in Q. A CORDIC command's two 32-bit results become available 55 clocks after the command is issued, and are retrieved with GETQX (the X result) and GETQY (the Y result). Both instructions stall until the result arrives, so no explicit wait is needed. Results are not queued: a result not read in time is overwritten by the next to arrive. QDIV places its quotient in the X result and its remainder in the Y result.
 
 Reading a result when none is available and none is in progress completes in two clocks and raises the QMT event flag — which is how a premature read is detected, since the instruction does not fault.
 
@@ -18001,11 +18524,13 @@ Reading a result when none is available and none is in progress completes in two
 
 ### System Counter (CT)
 
-The system counter is a free-running 64-bit counter (Rev B/C silicon) that increments on every system clock cycle. It is global across all cogs—all cogs reading CT simultaneously receive the same value. GETCT returns the lower 32 bits by default, or the upper 32 bits with WC.
+The system counter is a free-running 64-bit counter (Rev B/C silicon) that increments on every system clock cycle. It is global across all cogs—all cogs reading the lower 32 bits simultaneously receive the same value. GETCT returns the lower 32 bits by default, or the upper 32 bits with WC.
+
+**Hardware:** In a cog whose group of four (cogs 0-3 or 4-7) had no running cog at a wrap of the lower long, `GETCT WC` returns an upper long that is behind by one for each missed wrap, until the group runs through its next wrap. Keeping one cog of each group in use running from start-up prevents this; `GETCT` without WC is not affected (see [GETCT](#getct)).
 
 **Access**: Read via GETCT, used by ADDCT1/ADDCT2/ADDCT3 and WAITCT1/WAITCT2/WAITCT3
 
-**Resolution**: System clock cycles (typically 200 MHz = 5ns resolution)
+**Resolution**: One system clock cycle (5 ns at 200 MHz)
 
 **Usage**: CT provides precise timing for delays, timeouts, and event synchronization. The lower 32 bits wrap approximately every 21.5 seconds at 200 MHz. For precise waits, read the current CT value, add the desired delay to compute a target time, and wait until CT has passed that target. This approach compensates for instruction execution time between reading CT and initiating the wait.
 
@@ -18015,12 +18540,12 @@ The system counter is a free-running 64-bit counter (Rev B/C silicon) that incre
                 addct1  target, ##delay_cycles  ' target = now + delay
                 waitct1                         ' Wait til CT passes it
 
-                ' Timeout pattern
+                ' Timeout pattern: max_cycles below 2^31
                 getct   timeout
                 add     timeout, ##max_cycles
 .loop           ' ... do work ...
                 getct   now
-                cmp     now, timeout        wc  ' Check if timeout exceeded
+                cmpm    now, timeout        wc  ' C = 1 until timeout
         if_nc   jmp     #timed_out
                 jmp     #.loop
 ```
@@ -18031,11 +18556,11 @@ The system counter is a free-running 64-bit counter (Rev B/C silicon) that incre
 
 ### Hardware Random Number Generator (RANDOM)
 
-The random number generator is a high-quality pseudo-random generator (Xoroshiro128\*\*) implemented in hardware. It is true-random seeded at startup (the boot ROM seeds it from thermal noise) and iterates every clock, so a fresh value is available on each read.
+The random number generator is a high-quality pseudo-random generator (Xoroshiro128**) implemented in hardware. It is true-random seeded at startup (the boot ROM seeds it from thermal noise) and iterates every clock, so a fresh value is available on each read.
 
 **Access**: Read via GETRND
 
-**Features**: High-quality pseudo-random generation (Xoroshiro128\*\*), true-random seeded at startup, iterates every clock
+**Features**: High-quality pseudo-random generation (Xoroshiro128**), true-random seeded at startup, iterates every clock
 
 **Usage**: Each execution of GETRND returns a new 32-bit value. The generator iterates every clock in hardware, so consecutive reads produce different values.
 
@@ -18097,7 +18622,7 @@ The carry (C) and zero (Z) flags are 1-bit condition flags that store the result
 
 Toggle a pin:
 ```pasm2
-        xor     OUTA, pin_mask          ' Toggle pin atomically
+        xor     OUTA, pin_mask          ' Toggle pin
 ```
 
 Wait for pin high:
@@ -18111,9 +18636,9 @@ Copy inputs to outputs:
         mov     OUTA, INA               ' Mirror inputs to outputs
 ```
 
-Set multiple pins atomically:
+Write all 32 output state bits:
 ```pasm2
-        mov     OUTA, new_pattern       ' All 32 pins change simultaneously
+        mov     OUTA, new_pattern       ' Only pins this cog drives change
 ```
 
 
@@ -18141,14 +18666,22 @@ Dual buffer operation:
 
 ### Interrupt Setup
 
-Configure interrupt handler:
+Configure a periodic interrupt on CT1:
 ```pasm2
-        mov     IJMP1, ##handler_addr   ' Set handler address
+        mov     IJMP1, ##handler_addr   ' Set handler address first
+        getct   deadline
+        addct1  deadline, ##period      ' Set the first target
         setint1 #event_ct1              ' Enable INT1 for CT1 event
+
+main    ' ... main program; it must not run on into the handler ...
+        jmp     #main
 
 handler_addr
         ' ... handle interrupt ...
+        addct1  deadline, ##period      ' Next target; clears the CT1 flag
         reti1                           ' Return to interrupted code
+
+deadline res    1
 ```
 
 
@@ -18164,11 +18697,11 @@ Precise delay:
 
 Timeout detection:
 ```pasm2
-                getct   deadline
+                getct   deadline                ' max_time below 2^31
                 add     deadline, ##max_time
 .loop           ' ... do work ...
                 getct   now
-                cmp     now, deadline       wc
+                cmpm    now, deadline       wc  ' C = 1 until deadline
         if_nc   jmp     #timeout
                 ' ... continue if not timed out ...
                 jmp     #.loop
@@ -18182,13 +18715,13 @@ Timeout detection:
 
 **Smart Pin Interaction**: When a pin has a smart pin mode selected, DIR no longer controls the pin's output enable — it becomes an active-low **reset** for the smart pin circuitry. A smart pin is configured with WRPIN/WXPIN/WYPIN while its DIR bit is low, then started by raising DIR, and can be reset at any time by lowering and re-raising DIR. The output enable is then governed by a WRPIN configuration field, the smart pin may drive the output state directly, and IN becomes a completion or event flag rather than the pin's input level.
 
-**Immediate Effect**: Changes to DIR and OUT registers take effect immediately.
+**Output Delay**: When an instruction changes a DIR or OUT bit, the pin starts to change three clocks after that instruction.
 
-**Input Reading**: For a pin with no smart pin mode selected, INA and INB return the actual pin state regardless of direction settings, which allows an output to be read back for verification. When a smart pin mode is selected, that pin's IN bit instead serves as a completion or event flag raised by the smart pin.
+**Input Reading**: For a pin with no smart pin mode selected, INA and INB return the pin's read state regardless of direction settings, which allows an output to be read back for verification. The pin's input selector, filter and pin mode (WRPIN fields %AAAA, %FFF and %M) can change what the bit carries. When a smart pin mode is selected, that pin's IN bit instead serves as a completion or event flag raised by the smart pin.
 
 **Pointer Auto-Modification**: When using PTRA++ or PTRB++ addressing modes, the pointer update occurs after the memory access completes. The modification affects subsequent operations using that pointer.
 
-**PC Wrap Behavior**: The program counter wraps at the 20-bit boundary ($FFFFF → $00000). Code executing near the top of hub RAM must account for this wrap behavior.
+**PC Wrap Behavior**: The program counter wraps at the 20-bit boundary ($FFFFF → $00000). On the 512 KB silicon, hub RAM ends at $7FFFF, which is not the wrap point: code that runs past it continues into addresses that read $00. The top 16 KB of hub RAM is also addressable at $FC000-$FFFFF.
 
 **Per-Cog Independence**: Each cog has its own independent copy of all special registers. Changes in one cog do not affect other cogs' registers, enabling parallel independent operation.
 
@@ -18206,9 +18739,14 @@ This appendix provides the complete encoding reference for all PASM2 instruction
 | Instruction | Mnemonic name |
 | Opcode | 7-bit binary pattern (bits 21-27 of instruction word) (bits 28-31 are the EEEE condition-code field; see Appendix B) |
 | CZI | Available effects (C=WC, Z=WZ, I=immediate) |
-| Cycles | Execution time in clock cycles |
+| Cycles | Execution time in clock cycles (see below for two figures) |
 | C Effect | What C flag indicates after instruction execution |
 | Z Effect | What Z flag indicates after instruction execution |
+
+Two figures separated by `/` depend on where code runs or branches:
+
+- **Branches, calls and returns** (other than CALLA, CALLB, RETA and RETB): the figure or figures before the `/` apply to a cog or LUT target, those after it to a hub target. In "2 or 4 / 2 or 13-20", the 2 is the branch not taken.
+- **Hub reads and writes, CALLA, CALLB, RETA and RETB:** cog or LUT execution, with the FIFO idle, then hub execution.
 
 **Flag Effect Notation:**
 
@@ -18248,8 +18786,8 @@ This appendix provides the complete encoding reference for all PASM2 instruction
 | AND | `0101000` | CZI | 2 | parity of result | Result == 0 |
 | ANDN | `0101001` | CZI | 2 | parity of result | Result == 0 |
 | ASMCLK | `---` | — | — | — | — |
-| AUGD | `11111DD` | — | 2 | — | — |
-| AUGS | `11110SS` | — | 2 | — | — |
+| AUGD | `11111nn` | — | 2 | — | — |
+| AUGS | `11110nn` | — | 2 | — | — |
 | BITC | `0100010` | CZI | 2 | original D[S[4:0]] | original D[S[4:0]] |
 | BITH | `0100001` | CZI | 2 | original D[S[4:0]] | original D[S[4:0]] |
 | BITL | `0100000` | CZI | 2 | original D[S[4:0]] | original D[S[4:0]] |
@@ -18261,12 +18799,12 @@ This appendix provides the complete encoding reference for all PASM2 instruction
 | BLNPIX | `1010010` | — | 7 | — | — |
 | BMASK | `1001110` | — | 2 | — | — |
 | BRK | `1101011` | — | 2 | — | — |
-| CALL | `1101101` | — | 4 / 13-20 | — | — |
+| CALL | `1101011` | CZ | 4 / 13-20 | D[31] | D[30] |
 | CALLA | `1101011` | CZ | 5...12 * / 14...32 * | D[31] | D[30] |
 | CALLB | `1101011` | CZ | 5...12 * / 14...32 * | D[31] | D[30] |
-| CALLD | `1011001` | CZI | 4 / 13-20 | — | — |
-| CALLPA | `1011010` | — | 4 / 13–20 | — | — |
-| CALLPB | `1011010` | — | 4 / 13–20 | — | — |
+| CALLD | `1011001` | CZI | 4 / 13-20 | S[31] | S[30] |
+| CALLPA | `1011010` | — | 4 / 13-20 | — | — |
+| CALLPB | `1011010` | — | 4 / 13-20 | — | — |
 | CMP | `0010000` | CZI | 2 | Unsigned (D < S) | D == S |
 | CMPM | `0010101` | CZI | 2 | Result[31] | D == S |
 | CMPR | `0010100` | CZI | 2 | borrow of (S - D) | (D == S) |
@@ -18277,7 +18815,7 @@ This appendix provides the complete encoding reference for all PASM2 instruction
 | COGATN | `1101011` | — | 2 | — | — |
 | COGBRK | `1101011` | — | 2 | — | — |
 | COGID | `1101011` | C | 2–9, +2 if result | Cog Running | — |
-| COGINIT | `1100111` | C | 2–9, +2 if result | No cog available | — |
+| COGINIT | `1100111` | CI | 2–9, +2 if result | No cog available | — |
 | COGSTOP | `1101011` | — | 2–9 | — | — |
 | CRCBIT | `1001110` | — | 2 | — | — |
 | CRCNIB | `1001110` | — | 2 | — | — |
@@ -18292,10 +18830,10 @@ This appendix provides the complete encoding reference for all PASM2 instruction
 | DIRNZ | `1101011` | CZ | 2 | Original DIRx base bit | Original DIRx base bit |
 | DIRRND | `1101011` | CZ | 2 | Original DIRx base bit | Original DIRx base bit |
 | DIRZ | `1101011` | CZ | 2 | Original DIRx base bit | Original DIRx base bit |
-| DJF | `1011011` | — | 2 or 4 | — | — |
-| DJNF | `1011011` | — | 2 or 4 | — | — |
-| DJNZ | `1011011` | — | 2 or 4 | — | — |
-| DJZ | `1011011` | — | 2 or 4 | — | — |
+| DJF | `1011011` | — | 2 or 4 / 2 or 13-20 | — | — |
+| DJNF | `1011011` | — | 2 or 4 / 2 or 13-20 | — | — |
+| DJNZ | `1011011` | — | 2 or 4 / 2 or 13-20 | — | — |
+| DJZ | `1011011` | — | 2 or 4 / 2 or 13-20 | — | — |
 | DRVC | `1101011` | CZ | 2 | Original OUTx base bit | Original OUTx base bit |
 | DRVH | `1101011` | CZ | 2 | Original OUTx base bit | Original OUTx base bit |
 | DRVL | `1101011` | CZ | 2 | Original OUTx base bit | Original OUTx base bit |
@@ -18319,9 +18857,9 @@ This appendix provides the complete encoding reference for all PASM2 instruction
 | FLTNZ | `1101011` | CZ | 2 | Original OUTx base bit | Original OUTx base bit |
 | FLTRND | `1101011` | CZ | 2 | Original OUTx base bit | Original OUTx base bit |
 | FLTZ | `1101011` | CZ | 2 | Original OUTx base bit | Original OUTx base bit |
-| GETBRK | `1101011` | CZ | 2 | — | — |
+| GETBRK | `1101011` | CZ | 2 | WC: pattern LSB; WCZ: STALLI (debug ISR: COGINIT) | WZ: no pattern queued; WCZ: hubexec start |
 | GETBYTE | `1000111` | — | 2 | — | — |
-| GETCT | `1101011` | C | 2 | --- | — |
+| GETCT | `1101011` | C | 2 | — | — |
 | GETNIB | `100001N` | — | 2 | — | — |
 | GETPTR | `1101011` | — | 2 | — | — |
 | GETQX | `1101011` | CZ | 2...58 | X[31] | Result == 0 |
@@ -18331,54 +18869,54 @@ This appendix provides the complete encoding reference for all PASM2 instruction
 | GETWORD | `1001001` | — | 2 | — | — |
 | GETXACC | `1101011` | — | 2 | — | — |
 | HUBSET | `1101011` | — | 2...9 | — | — |
-| IJNZ | `1011100` | — | 2 or 4 | — | — |
-| IJZ | `1011100` | — | 2 or 4 | — | — |
+| IJNZ | `1011100` | — | 2 or 4 / 2 or 13-20 | — | — |
+| IJZ | `1011100` | — | 2 or 4 / 2 or 13-20 | — | — |
 | INCMOD | `0111000` | CZI | 2 | D was S (wrapped) | Result == 0 |
-| JATN | `1011110` | — | 2 or 4 | — | — |
-| JCT1 | `1011110` | — | 2 or 4 | — | — |
-| JCT2 | `1011110` | — | 2 or 4 | — | — |
-| JCT3 | `1011110` | — | 2 or 4 | — | — |
-| JFBW | `1011110` | — | 2 or 4 | — | — |
-| JINT | `1011110` | — | 2 or 4 | — | — |
-| JMP | `1101011` | CZ | 4 | D[31] | D[30] |
-| JMPREL | `1101011` | — | 4 | — | — |
-| JNATN | `1011110` | — | 2 or 4 | — | — |
-| JNCT1 | `1011110` | — | 2 or 4 | — | — |
-| JNCT2 | `1011110` | — | 2 or 4 | — | — |
-| JNCT3 | `1011110` | — | 2 or 4 | — | — |
-| JNFBW | `1011110` | — | 2 or 4 | — | — |
-| JNINT | `1011110` | — | 2 or 4 | — | — |
-| JNPAT | `1011110` | — | 2 or 4 | — | — |
-| JNQMT | `1011110` | — | 2 or 4 | — | — |
-| JNSE1 | `1011110` | — | 2 or 4 | — | — |
-| JNSE2 | `1011110` | — | 2 or 4 | — | — |
-| JNSE3 | `1011110` | — | 2 or 4 | — | — |
-| JNSE4 | `1011110` | — | 2 or 4 | — | — |
-| JNXFI | `1011110` | — | 2 or 4 | — | — |
-| JNXMT | `1011110` | — | 2 or 4 | — | — |
-| JNXRL | `1011110` | — | 2 or 4 | — | — |
-| JNXRO | `1011110` | — | 2 or 4 | — | — |
-| JPAT | `1011110` | — | 2 or 4 | — | — |
-| JQMT | `1011110` | — | 2 or 4 | — | — |
-| JSE1 | `1011110` | — | 2 or 4 | — | — |
-| JSE2 | `1011110` | — | 2 or 4 | — | — |
-| JSE3 | `1011110` | — | 2 or 4 | — | — |
-| JSE4 | `1011110` | — | 2 or 4 | — | — |
-| JXFI | `1011110` | — | 2 or 4 | — | — |
-| JXMT | `1011110` | — | 2 or 4 | — | — |
-| JXRL | `1011110` | — | 2 or 4 | — | — |
-| JXRO | `1011110` | — | 2 or 4 | — | — |
+| JATN | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JCT1 | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JCT2 | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JCT3 | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JFBW | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JINT | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JMP | `1101011` | CZ | 4 / 13-20 | D[31] | D[30] |
+| JMPREL | `1101011` | — | 4 / 13-20 | — | — |
+| JNATN | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JNCT1 | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JNCT2 | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JNCT3 | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JNFBW | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JNINT | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JNPAT | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JNQMT | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JNSE1 | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JNSE2 | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JNSE3 | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JNSE4 | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JNXFI | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JNXMT | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JNXRL | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JNXRO | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JPAT | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JQMT | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JSE1 | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JSE2 | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JSE3 | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JSE4 | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JXFI | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JXMT | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JXRL | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
+| JXRO | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
 | LOC | `11101WW` | — | 2 | — | — |
 | LOCKNEW | `1101011` | C | 4...11 | 1 if no LOCK available | — |
-| LOCKREL | `1101011` | C | 2...9, +2 if result | — | — |
+| LOCKREL | `1101011` | C | 2...9, +2 if result | 1 if lock is currently taken | — |
 | LOCKRET | `1101011` | — | 2...9 | — | — |
 | LOCKTRY | `1101011` | C | 2...9, +2 if result | 1 if got LOCK | — |
 | MERGEB | `1101011` | — | 2 | — | — |
 | MERGEW | `1101011` | — | 2 | — | — |
 | MIXPIX | `1010010` | — | 7 | — | — |
-| MODC | `1101011` | — | 2 | cccc[{C,Z}] | — |
-| MODCZ | `1101011` | — | 2 | cccc[{C,Z}] | zzzz[{C,Z}] |
-| MODZ | `1101011` | — | 2 | — | zzzz[{C,Z}] |
+| MODC | `1101011` | C | 2 | cccc[{C,Z}] | — |
+| MODCZ | `1101011` | CZ | 2 | cccc[{C,Z}] | zzzz[{C,Z}] |
+| MODZ | `1101011` | Z | 2 | — | zzzz[{C,Z}] |
 | MOV | `0110000` | CZI | 2 | S[31] | Result == 0 |
 | MOVBYTS | `1001111` | — | 2 | — | — |
 | MUL | `1010000` | ZI | 2 | — | (D == 0) OR (S == 0) |
@@ -18411,28 +18949,28 @@ This appendix provides the complete encoding reference for all PASM2 instruction
 | OUTNZ | `1101011` | CZ | 2 | Original OUTx base bit | Original OUTx base bit |
 | OUTRND | `1101011` | CZ | 2 | Original OUTx base bit | Original OUTx base bit |
 | OUTZ | `1101011` | CZ | 2 | Original OUTx base bit | Original OUTx base bit |
-| POLLATN | `1101011` | — | 2 | ATN Event | ATN Event |
-| POLLCT1 | `1101011` | — | 2 | CT1 Event | CT1 Event |
-| POLLCT2 | `1101011` | — | 2 | CT2 Event | CT2 Event |
-| POLLCT3 | `1101011` | — | 2 | CT3 Event | CT3 Event |
-| POLLFBW | `1101011` | — | 2 | FBW Event | FBW Event |
-| POLLINT | `1101011` | — | 2 | INT Event | INT Event |
-| POLLPAT | `1101011` | — | 2 | PAT Event | PAT Event |
-| POLLQMT | `1101011` | — | 2 | QMT Event | QMT Event |
-| POLLSE1 | `1101011` | — | 2 | SE1 Event | SE1 Event |
-| POLLSE2 | `1101011` | — | 2 | SE2 Event | SE2 Event |
-| POLLSE3 | `1101011` | — | 2 | SE3 Event | SE3 Event |
-| POLLSE4 | `1101011` | — | 2 | SE4 Event | SE4 Event |
-| POLLXFI | `1101011` | — | 2 | XFI Event | XFI Event |
-| POLLXMT | `1101011` | — | 2 | XMT Event | XMT Event |
-| POLLXRL | `1101011` | — | 2 | XRL Event | XRL Event |
-| POLLXRO | `1101011` | — | 2 | XRO Event | XRO Event |
+| POLLATN | `1101011` | CZ | 2 | ATN Event | ATN Event |
+| POLLCT1 | `1101011` | CZ | 2 | CT1 Event | CT1 Event |
+| POLLCT2 | `1101011` | CZ | 2 | CT2 Event | CT2 Event |
+| POLLCT3 | `1101011` | CZ | 2 | CT3 Event | CT3 Event |
+| POLLFBW | `1101011` | CZ | 2 | FBW Event | FBW Event |
+| POLLINT | `1101011` | CZ | 2 | INT Event | INT Event |
+| POLLPAT | `1101011` | CZ | 2 | PAT Event | PAT Event |
+| POLLQMT | `1101011` | CZ | 2 | QMT Event | QMT Event |
+| POLLSE1 | `1101011` | CZ | 2 | SE1 Event | SE1 Event |
+| POLLSE2 | `1101011` | CZ | 2 | SE2 Event | SE2 Event |
+| POLLSE3 | `1101011` | CZ | 2 | SE3 Event | SE3 Event |
+| POLLSE4 | `1101011` | CZ | 2 | SE4 Event | SE4 Event |
+| POLLXFI | `1101011` | CZ | 2 | XFI Event | XFI Event |
+| POLLXMT | `1101011` | CZ | 2 | XMT Event | XMT Event |
+| POLLXRL | `1101011` | CZ | 2 | XRL Event | XRL Event |
+| POLLXRO | `1101011` | CZ | 2 | XRO Event | XRO Event |
 | POP | `1101011` | CZ | 2 | K[31] | Result == 0 |
-| POPA | `1011000` | CZ | 9...16 * | MSB of long | Result == 0 |
-| POPB | `1011000` | CZ | 9...16 * | MSB of long | Result == 0 |
+| POPA | `1011000` | CZ | 9...16 * / 9...26 * | MSB of long | Result == 0 |
+| POPB | `1011000` | CZ | 9...16 * / 9...26 * | MSB of long | Result == 0 |
 | PUSH | `1101011` | — | 2 | — | — |
-| PUSHA | `1100011` | — | 3...10* | — | — |
-| PUSHB | `1100011` | — | 3...10* | — | — |
+| PUSHA | `1100011` | — | 3...10* / 3...20* | — | — |
+| PUSHB | `1100011` | — | 3...10* / 3...20* | — | — |
 | QDIV | `1101000` | — | 2...9 | — | — |
 | QEXP | `1101011` | — | 2...9 | — | — |
 | QFRAC | `1101001` | — | 2...9 | — | — |
@@ -18442,27 +18980,27 @@ This appendix provides the complete encoding reference for all PASM2 instruction
 | QSQRT | `1101001` | — | 2...9 | — | — |
 | QVECTOR | `1101010` | — | 2...9 | — | — |
 | RCL | `0000101` | CZI | 2 | last bit shifted out if S[4:0] > 0, else D[31] | Result == 0 |
-| RCR | `0000100` | CZI | 2 | last bit shifted out if S[4:0] > 0, else D[31] | Result == 0 |
+| RCR | `0000100` | CZI | 2 | last bit shifted out if S[4:0] > 0, else D[0] | Result == 0 |
 | RCZL | `1101011` | CZ | 2 | D[31] | D[30] |
 | RCZR | `1101011` | CZ | 2 | D[1] | D[0] |
-| RDBYTE | `1010110` | CZI | 9...16 | MSB of byte | Result == 0 |
+| RDBYTE | `1010110` | CZI | 9...16 / 9...26 | MSB of byte | Result == 0 |
 | RDFAST | `1100011` | — | 2 or WRFAST finish + 10...17 | — | — |
-| RDLONG | `1011000` | CZI | 9...16 * | MSB of long | Result == 0 |
+| RDLONG | `1011000` | CZI | 9...16 * / 9...26 * | MSB of long | Result == 0 |
 | RDLUT | `1010101` | CZI | 3 | MSB of data | Result == 0 |
-| RDPIN | `1010100` | C | 2 | modal result | — |
-| RDWORD | `1010111` | CZI | 9...16 * | MSB of word | Result == 0 |
+| RDPIN | `1010100` | CI | 2 | modal result | — |
+| RDWORD | `1010111` | CZI | 9...16 * / 9...26 * | MSB of word | Result == 0 |
 | REP | `1100110` | — | 2 | — | — |
-| RESI0 | `1011001` | — | 4 | — | — |
-| RESI1 | `1011001` | — | 4 | — | — |
-| RESI2 | `1011001` | — | 4 | — | — |
-| RESI3 | `1011001` | — | 4 | — | — |
-| RET | `1101011` | — | 4 | K[31] | K[30] |
-| RETA | `1101011` | — | 11...18 * | L[31] | L[30] |
-| RETB | `1101011` | — | 11...18 * | L[31] | L[30] |
-| RETI0 | `1011001` | — | 4 | — | — |
-| RETI1 | `1011001` | — | 4 | — | — |
-| RETI2 | `1011001` | — | 4 | — | — |
-| RETI3 | `1011001` | — | 4 | — | — |
+| RESI0 | `1011001` | — | 4 / 13-20 | IRET0[31] | IRET0[30] |
+| RESI1 | `1011001` | — | 4 / 13-20 | IRET1[31] | IRET1[30] |
+| RESI2 | `1011001` | — | 4 / 13-20 | IRET2[31] | IRET2[30] |
+| RESI3 | `1011001` | — | 4 / 13-20 | IRET3[31] | IRET3[30] |
+| RET | `1101011` | CZ | 4 / 13-20 | K[31] | K[30] |
+| RETA | `1101011` | CZ | 11...18 * / 20...40 * | L[31] | L[30] |
+| RETB | `1101011` | CZ | 11...18 * / 20...40 * | L[31] | L[30] |
+| RETI0 | `1011001` | — | 4 / 13-20 | IRET0[31] | IRET0[30] |
+| RETI1 | `1011001` | — | 4 / 13-20 | IRET1[31] | IRET1[30] |
+| RETI2 | `1011001` | — | 4 / 13-20 | IRET2[31] | IRET2[30] |
+| RETI3 | `1011001` | — | 4 / 13-20 | IRET3[31] | IRET3[30] |
 | REV | `1101011` | — | 2 | — | — |
 | RFBYTE | `1101011` | CZ | 2 | MSB of byte | Result == 0 |
 | RFLONG | `1101011` | CZ | 2 | MSB of long | Result == 0 |
@@ -18476,7 +19014,7 @@ This appendix provides the complete encoding reference for all PASM2 instruction
 | ROLNIB | `100010N` | — | 2 | — | — |
 | ROLWORD | `1001010` | — | 2 | — | — |
 | ROR | `0000000` | CZI | 2 | last bit shifted out if S[4:0] > 0, else D[0] | Result == 0 |
-| RQPIN | `1010100` | C | 2 | modal result | — |
+| RQPIN | `1010100` | CI | 2 | modal result | — |
 | SAL | `0000111` | CZI | 2 | last bit shifted out if S[4:0] > 0, else D[31] | Result == 0 |
 | SAR | `0000110` | CZI | 2 | last bit shifted out if S[4:0] > 0, else D[0] | Result == 0 |
 | SCA | `1010001` | ZI | 2 | — | Product == 0 |
@@ -18538,40 +19076,40 @@ This appendix provides the complete encoding reference for all PASM2 instruction
 | TJNS | `1011101` | — | 2 or 4 / 2 or 13-20 | — | — |
 | TJNZ | `1011100` | — | 2 or 4 / 2 or 13-20 | — | — |
 | TJS | `1011101` | — | 2 or 4 / 2 or 13-20 | — | — |
-| TJV | `1011110` | — | 2 or 4 / 2 or 13–20 | — | — |
+| TJV | `1011110` | — | 2 or 4 / 2 or 13-20 | — | — |
 | TJZ | `1011100` | — | 2 or 4 / 2 or 13-20 | — | — |
 | TRGINT1 | `1101011` | — | 2 | — | — |
 | TRGINT2 | `1101011` | — | 2 | — | — |
 | TRGINT3 | `1101011` | — | 2 | — | — |
-| WAITATN | `1101011` | — | 2+ | Timeout Abort | Timeout Abort |
-| WAITCT1 | `1101011` | — | 2+ | timeout | timeout |
-| WAITCT2 | `1101011` | — | 2+ | timeout | timeout |
-| WAITCT3 | `1101011` | — | 2+ | Timeout Abort | Timeout Abort |
-| WAITFBW | `1101011` | — | 2+ | Timeout Abort | Timeout Abort |
-| WAITINT | `1101011` | — | 2+ | Timeout Abort | Timeout Abort |
-| WAITPAT | `1101011` | — | 2+ | timeout | timeout |
-| WAITSE1 | `1101011` | — | 2+ | timeout | timeout |
-| WAITSE2 | `1101011` | — | 2+ | timeout | timeout |
-| WAITSE3 | `1101011` | — | 2+ | timeout | timeout |
-| WAITSE4 | `1101011` | — | 2+ | timeout | timeout |
+| WAITATN | `1101011` | CZ | 2+ | Timeout Abort | Timeout Abort |
+| WAITCT1 | `1101011` | CZ | 2+ | Timeout Abort | Timeout Abort |
+| WAITCT2 | `1101011` | CZ | 2+ | Timeout Abort | Timeout Abort |
+| WAITCT3 | `1101011` | CZ | 2+ | Timeout Abort | Timeout Abort |
+| WAITFBW | `1101011` | CZ | 2+ | Timeout Abort | Timeout Abort |
+| WAITINT | `1101011` | CZ | 2+ | Timeout Abort | Timeout Abort |
+| WAITPAT | `1101011` | CZ | 2+ | Timeout Abort | Timeout Abort |
+| WAITSE1 | `1101011` | CZ | 2+ | Timeout Abort | Timeout Abort |
+| WAITSE2 | `1101011` | CZ | 2+ | Timeout Abort | Timeout Abort |
+| WAITSE3 | `1101011` | CZ | 2+ | Timeout Abort | Timeout Abort |
+| WAITSE4 | `1101011` | CZ | 2+ | Timeout Abort | Timeout Abort |
 | WAITX | `1101011` | CZ | 2 + D | 0 | 0 |
-| WAITXFI | `1101011` | — | 2+ | Timeout Abort | Timeout Abort |
-| WAITXMT | `1101011` | — | 2+ | timeout | timeout |
-| WAITXRL | `1101011` | — | 2+ | Timeout Abort | Timeout Abort |
-| WAITXRO | `1101011` | — | 2+ | Timeout Abort | Timeout Abort |
+| WAITXFI | `1101011` | CZ | 2+ | Timeout Abort | Timeout Abort |
+| WAITXMT | `1101011` | CZ | 2+ | Timeout Abort | Timeout Abort |
+| WAITXRL | `1101011` | CZ | 2+ | Timeout Abort | Timeout Abort |
+| WAITXRO | `1101011` | CZ | 2+ | Timeout Abort | Timeout Abort |
 | WFBYTE | `1101011` | — | 2 | — | — |
 | WFLONG | `1101011` | — | 2 | — | — |
 | WFWORD | `1101011` | — | 2 | — | — |
-| WMLONG | `1010011` | — | 3...10 * | — | — |
-| WRBYTE | `1100010` | — | 3...10 | — | — |
+| WMLONG | `1010011` | — | 3...10 * / 3...20 * | — | — |
+| WRBYTE | `1100010` | — | 3...10 / 3...20 | — | — |
 | WRC | `1101011` | — | 2 | — | — |
 | WRFAST | `1100100` | — | 2 or WRFAST finish + 3 | — | — |
-| WRLONG | `1100011` | — | 3...10* | — | — |
+| WRLONG | `1100011` | — | 3...10* / 3...20* | — | — |
 | WRLUT | `1100001` | — | 2 | — | — |
 | WRNC | `1101011` | — | 2 | — | — |
 | WRNZ | `1101011` | — | 2 | — | — |
 | WRPIN | `1100000` | — | 2 | — | — |
-| WRWORD | `1100010` | — | 3...10* | — | — |
+| WRWORD | `1100010` | — | 3...10* / 3...20* | — | — |
 | WRZ | `1101011` | — | 2 | — | — |
 | WXPIN | `1100000` | — | 2 | — | — |
 | WYPIN | `1100001` | — | 2 | — | — |
@@ -18597,14 +19135,14 @@ This appendix provides the complete encoding reference for all PASM2 instruction
   - Memory location (cog vs. LUT vs. hub execution)
 - The `*` symbol indicates hub memory access with variable timing; add 1 clock to each `*` instruction (CALLA, CALLB, POPA, POPB, PUSHA, PUSHB, RDLONG, RDWORD, RETA, RETB, WMLONG, WRLONG, WRWORD) when the access crosses a hub long
 - See Part II (Instruction Reference) for complete encoding details and all variants
-- ASMCLK is a pseudo-instruction (macro) and DEBUG is a debug directive; neither has a single fixed hardware encoding (ASMCLK expands to HUBSET/WAITX, DEBUG emits a debug call under -d)
+- ASMCLK is a pseudo-instruction (macro) and DEBUG is a debug directive; neither has a single fixed hardware encoding (ASMCLK expands to HUBSET/WAITX, DEBUG emits a debug call under -d; see Chapter 5.8)
 
 
 # Appendix B: Condition Code Reference
 
 This appendix is the **canonical reference** for all P2 condition codes. The EEEE field (bits 31-28) of every instruction specifies one of sixteen conditions that control whether the instruction executes based on the current C and Z flag states.
 
-Every instruction can be made conditional by prefixing it with one of these condition mnemonics. When the condition is false, the instruction does not execute but still moves through the pipeline, taking two clock cycles.
+Every instruction except NOP can be made conditional by prefixing it with one of these condition mnemonics. When the condition is false, the instruction does not execute but still moves through the pipeline, taking two clock cycles. BRK is the one exception: a false condition does not stop its breakpoint.
 
 
 ## B.1 Complete Condition Code Table
@@ -18628,6 +19166,8 @@ Every instruction can be made conditional by prefixing it with one of these cond
 | 1110 | IF_C_OR_Z | C == 1 OR Z == 1 | IF_Z_OR_C, IF_LE, IF_BE, IF_NOT_00 |
 | 1111 | IF_ALWAYS | Always | — |
 
+The names `IF_0000` to `IF_1111` are also accepted; each gives the four-bit EEEE value directly (`IF_0001` is IF_NC_AND_NZ).
+
 
 ## B.2 Alias Categories
 
@@ -18650,7 +19190,7 @@ After a comparison instruction (CMP or CMPS), condition aliases express relation
 
 **Arithmetic terminology** (GT = Greater Than, LT = Less Than) reads naturally with signed values like temperatures, positions, and deltas.
 
-Both styles encode to the same condition codes—the choice is purely stylistic. Use whichever terminology makes the code's intent clearer.
+Both styles encode to the same condition codes: IF_LT is IF_C, and IF_GT is IF_NC_AND_NZ. Whether a comparison is signed or unsigned is set by the instruction that wrote the flags, CMPS or CMP, not by the alias. A signed test uses CMPS (or CMPSX); IF_LT after CMP is an unsigned test.
 
 ### B.2.2 Flag State Aliases
 
@@ -18884,8 +19424,8 @@ Arithmetic instructions perform mathematical and logical operations on register 
 | [ROR](#ror) | Rotate right |
 | [SAL](#sal) | Shift arithmetic left |
 | [SAR](#sar) | Shift arithmetic right |
-| [SCA](#sca) | Next instruction's S value = unsigned (D[15:0] * S[15:0]) >> 16 |
-| [SCAS](#scas) | Next instruction's S value = signed (D[15:0] * S[15:0]) >> 14 |
+| [SCA](#sca) | Next instruction's S value = unsigned (D[15:0] * S[15:0]) `>> 16` |
+| [SCAS](#scas) | Next instruction's S value = signed (D[15:0] * S[15:0]) `>> 14` |
 | [SETBYTE](#setbyte) | Set S[7:0] into byte established by prior ALTSB instruction |
 | [SETD](#setd) | Set D field of D to S[8:0] |
 | [SETNIB](#setnib) | Set S[3:0] into nibble established by prior ALTSN instruction |
@@ -18917,13 +19457,13 @@ Arithmetic instructions perform mathematical and logical operations on register 
 | [WRNZ](#wrnz) | Write 0 or 1 to D, according to !Z |
 | [WRZ](#wrz) | Write 0 or 1 to D, according to Z |
 | [XOR](#xor) | XOR S into D |
-| [XORO32](#xoro32) | Iterate D with xoroshiro32+ PRNG algorithm |
+| [XORO32](#xoro32) | Iterate D with two steps of the xoroshiro32++ PRNG algorithm |
 | [ZEROX](#zerox) | Zero-extend D above bit S[4:0] |
 
 
 ## Branching and Flow Control {#branching-and-flow-control-ref}
 
-Branch instructions control program flow by modifying the program counter. This category includes conditional and unconditional jumps, subroutine calls using stack or pointer registers, returns from subroutines and interrupts, and instruction skipping/repeating mechanisms.
+Branch instructions control program flow by modifying the program counter. This category includes conditional and unconditional jumps, subroutine calls using stack or pointer registers, returns from subroutines and interrupts, and mechanisms for skipping and repeating instructions.
 
 ### Jump Instructions
 
@@ -18949,8 +19489,8 @@ Branch instructions control program flow by modifying the program counter. This 
 | Instruction | Description |
 |-------------|-------------|
 | [RET](#ret) | Return by popping stack |
-| [RETA](#reta) | Return by reading hub long at --PTRA |
-| [RETB](#retb) | Return by reading hub long at --PTRB |
+| [RETA](#reta) | Return by reading hub long at `--PTRA` |
+| [RETB](#retb) | Return by reading hub long at `--PTRB` |
 | [RETI0](#reti0) | Return from INT0 |
 | [RETI1](#reti1) | Return from INT1 |
 | [RETI2](#reti2) | Return from INT2 |
@@ -18996,8 +19536,8 @@ Hub memory instructions transfer data between cog registers and the shared 512KB
 
 | Instruction | Description |
 |-------------|-------------|
-| [POPA](#popa) | Read long from hub address --PTRA into D |
-| [POPB](#popb) | Read long from hub address --PTRB into D |
+| [POPA](#popa) | Read long from hub address `--PTRA` into D |
+| [POPB](#popb) | Read long from hub address `--PTRB` into D |
 | [RDBYTE](#rdbyte) | Read zero-extended byte from hub address into D |
 | [RDLONG](#rdlong) | Read long from hub address into D |
 | [RDWORD](#rdword) | Read zero-extended word from hub address into D |
@@ -19229,7 +19769,7 @@ Interrupt instructions control the cog's three-level interrupt system (INT1, INT
 | Instruction | Description |
 |-------------|-------------|
 | [ALLOWI](#allowi) | Allow interrupts (default) |
-| [BRK](#brk) | If in debug ISR, set next break condition to D |
+| [BRK](#brk) | Trigger a breakpoint; in a debug ISR, set next break condition |
 | [COGBRK](#cogbrk) | If in debug ISR, trigger breakpoint in cog D[3:0] |
 | [GETBRK](#getbrk) | Get breakpoint/cog status into D |
 | [NIXINT1](#nixint1) | Cancel INT1 |
@@ -19239,9 +19779,9 @@ Interrupt instructions control the cog's three-level interrupt system (INT1, INT
 | [SETINT2](#setint2) | Set INT2 source to D[3:0] |
 | [SETINT3](#setint3) | Set INT3 source to D[3:0] |
 | [STALLI](#stalli) | Stall interrupts |
-| [TRGINT1](#trgint1) | Trigger INT1, regardless of STALLI mode |
-| [TRGINT2](#trgint2) | Trigger INT2, regardless of STALLI mode |
-| [TRGINT3](#trgint3) | Trigger INT3, regardless of STALLI mode |
+| [TRGINT1](#trgint1) | Trigger INT1; under STALLI the branch waits for ALLOWI |
+| [TRGINT2](#trgint2) | Trigger INT2; under STALLI the branch waits for ALLOWI |
+| [TRGINT3](#trgint3) | Trigger INT3; under STALLI the branch waits for ALLOWI |
 
 
 ## Cog Control and Locks {#cog-control-and-locks-ref}
@@ -19252,7 +19792,8 @@ Cog control instructions manage cog operations including starting and stopping c
 
 | Instruction | Description |
 |-------------|-------------|
-| [COGID](#cogid) | Get cog ID (0 to 15) into D |
+| [ASMCLK](#asmclk) | Set the clock from the CON clock symbols (pseudo-instruction) |
+| [COGID](#cogid) | Get this cog's ID (0 to 7) into D; with WC, test cog D[3:0] |
 | [COGINIT](#coginit) | Start cog selected by D |
 | [COGSTOP](#cogstop) | Stop cog D[3:0] |
 | [HUBSET](#hubset) | Set hub configuration to D |
@@ -19287,11 +19828,11 @@ CORDIC (Coordinate Rotation Digital Computer) instructions provide hardware-acce
 
 ## Streamer {#streamer-ref}
 
-Streamer instructions control the cog's dedicated DMA engine that autonomously transfers data between hub memory, LUT, and I/O pins. The streamer autonomously transfers data between hub memory, LUT, and I/O pins at high bandwidth.
+Streamer instructions control the cog's dedicated DMA engine that autonomously transfers data between hub memory, LUT, and I/O pins at high bandwidth.
 
 | Instruction | Description |
 |-------------|-------------|
-| [GETXACC](#getxacc) | Get Goertzel X and Y accumulators, clear them |
+| [GETXACC](#getxacc) | Get Goertzel X and Y; clears them only during a Goertzel burst |
 | [SETXFRQ](#setxfrq) | Set streamer NCO frequency to D |
 | [XCONT](#xcont) | Buffer new streamer command, continue phase |
 | [XINIT](#xinit) | Issue streamer command immediately, zero phase |
@@ -19327,7 +19868,7 @@ Color space and pixel instructions provide hardware-accelerated graphics process
 
 ## Instruction Modification {#instruction-modification-ref}
 
-Instruction modification instructions (also known as register indirection) dynamically alter subsequent instructions by changing their source, destination, or bit index fields before execution. They enable register arrays, computed addressing, and self-modifying code patterns for register arrays and computed addressing.
+Instruction modification instructions (also known as register indirection) dynamically alter subsequent instructions by changing their source, destination, or bit index fields before execution. They enable register arrays, computed addressing, and self-modifying code patterns.
 
 | Instruction | Description |
 |-------------|-------------|
@@ -19372,7 +19913,7 @@ Not all instructions support all flag effect modifiers (WC, WZ, WCZ). This secti
 
 | Category | Allowed Effects | Reason |
 |----------|-----------------|--------|
-| Full | WC, WZ, WCZ | Both flags have independent, meaningful values |
+| Full | WC, WZ, WCZ | Each flag can be written alone or with the other |
 | WCZ only | WCZ | Both flags set to the same value |
 | WC only | WC | Only C has a defined meaning |
 | WZ only | WZ | Only Z has a defined meaning |
@@ -19383,11 +19924,12 @@ Not all instructions support all flag effect modifiers (WC, WZ, WCZ). This secti
 
 | Category | Count | Instructions |
 |----------|-------|--------------|
-| **Full (WC/WZ/WCZ)** | ~300 | ADD, SUB, CMP, AND, OR, XOR, MOV, SHL, SHR, and most other ALU operations |
+| **Full (WC/WZ/WCZ)** | 115 | ADD, SUB, CMP, AND, OR, XOR, MOV, SHL, SHR, most other ALU operations, hub reads, POLLx and WAITx |
 | **WCZ only** | 40 | BITC, BITH, BITL, BITNC, BITNOT, BITNZ, BITRND, BITZ, DIRC, DIRH, DIRL, DIRNC, DIRNOT, DIRNZ, DIRRND, DIRZ, DRVC, DRVH, DRVL, DRVNC, DRVNOT, DRVNZ, DRVRND, DRVZ, FLTC, FLTH, FLTL, FLTNC, FLTNOT, FLTNZ, FLTRND, FLTZ, OUTC, OUTH, OUTL, OUTNC, OUTNOT, OUTNZ, OUTRND, OUTZ |
 | **WC only** | 8 | COGID, COGINIT, LOCKNEW, LOCKREL, LOCKTRY, MODC, RDPIN, RQPIN |
 | **WZ only** | 5 | MODZ, MUL, MULS, SCA, SCAS |
 | **Extended** | 4 | TESTP, TESTPN, TESTB, TESTBN |
+| **None** | 185 | Hub writes, ALTx, AUGx, the CORDIC start instructions, the branches that test a register or event, pin and streamer setup, and others; includes GETCT, whose WC is described below |
 
 ### WCZ-Only Instructions
 
@@ -19429,8 +19971,8 @@ These five instructions produce meaningful output only for the Z flag:
 | MODZ | Result of zzzz expression |
 | MUL | 1 if either operand was zero |
 | MULS | 1 if either operand was zero |
-| SCA | 1 if result equals zero |
-| SCAS | 1 if result equals zero |
+| SCA | 1 if the product (before the shift) is zero |
+| SCAS | 1 if the product (before the shift) is zero |
 
 ### Extended Effect Instructions
 
@@ -19508,14 +20050,15 @@ The TRUE constant represents a boolean true condition with all 32 bits set to 1.
 ```pasm2
 ' Using TRUE in conditional logic
                 cmp     x, #0       wz      ' Compare x with 0
-                mov     result, TRUE        ' Default to TRUE
-        if_z    mov     result, FALSE       ' Set to FALSE if x was 0
+                mov     result, ##TRUE      ' Default to TRUE
+        if_z    mov     result, #FALSE      ' Set to FALSE if x was 0
 ```
 
 #### Notes
 - Standard boolean true value in PASM2
+- TRUE (-1) does not fit a 9-bit immediate: write `##TRUE`, which adds an AUGS
 - Compatible with bitwise operations due to all-bits-set pattern
-- Commonly used with conditional execution suffixes
+- Commonly used with conditional execution prefixes
 
 #### Related Constants
 - [FALSE](#false) — Logical false constant
@@ -19544,10 +20087,10 @@ The FALSE constant represents a boolean false condition with all 32 bits cleared
 #### Usage
 ```pasm2
 ' Using FALSE for initialization
-        mov     flag, FALSE     ' Initialize flag to FALSE
+        mov     flag, #FALSE    ' Initialize flag to FALSE
         ' ... some operations ...
         cmp     x, y        wz  ' Compare x and y
-        if_e mov  flag, TRUE    ' Set flag to TRUE if equal
+        if_e mov  flag, ##TRUE  ' Set flag to TRUE if equal
 ```
 
 #### Notes
@@ -19579,23 +20122,23 @@ Most negative value in 32-bit signed integer representation.
 | Binary | %10000000_00000000_00000000_00000000 |
 
 #### Description
-NEGX represents the maximum negative integer value in 32-bit two's complement representation (-2³¹). This constant marks the lower boundary of the signed integer range and serves as a critical reference point for underflow detection and saturation arithmetic.
+NEGX represents the maximum negative integer value in 32-bit two's complement representation (-2³¹). This constant marks the lower boundary of the signed integer range: no signed long is below it. It serves as the starting value of a running signed maximum and as the one value that cannot be negated.
 
 #### Usage
 ```pasm2
-' Checking for negative underflow
-                cmps    value, ##NEGX   wc      ' Check if below min neg
-        if_c    jmp     #underflow              ' Jump if underflow
+' Detecting the one value that cannot be negated
+        cmps    value, ##NEGX   wz      ' Most negative number?
+ if_z   jmp     #at_minimum             ' NEG and ABS give NEGX again
 
-' Using NEGX as lower limit
-                mov     limit, ##NEGX           ' Set limit to max negative
-                fges    value, limit            ' Clamp to not go below NEGX
+' Starting a running signed maximum
+        mov     highest, ##NEGX         ' Most negative value
+        fges    highest, sample         ' Larger of highest and sample
 ```
 
 #### Notes
 - Represents -2³¹ in decimal notation
 - Bit 31 set, bits 30-0 clear
-- Used for saturation arithmetic and bounds checking
+- Write `##NEGX`: the value does not fit a 9-bit immediate
 - Special case: `abs(NEGX) = NEGX` due to two's complement representation (no positive equivalent exists)
 
 #### Related Constants
@@ -19620,23 +20163,23 @@ Most positive value in 32-bit signed integer representation.
 | Binary | %01111111_11111111_11111111_11111111 |
 
 #### Description
-POSX represents the maximum positive integer value in 32-bit two's complement representation (2³¹ - 1). This constant marks the upper boundary of the signed integer range and serves as a critical reference point for overflow detection and saturation arithmetic.
+POSX represents the maximum positive integer value in 32-bit two's complement representation (2³¹ - 1). This constant marks the upper boundary of the signed integer range: no signed long is above it. An unsigned compare against POSX detects a value with bit 31 set, and POSX is the starting value of a running signed minimum.
 
 #### Usage
 ```pasm2
-' Checking for positive overflow
-                cmp     value, ##POSX   wc      ' Check if exceeds max
-        if_nc   jmp     #overflow               ' Jump if overflow
+' Detecting a value above POSX (unsigned compare)
+        cmp     value, ##POSX   wcz     ' Unsigned compare
+ if_a   jmp     #overflow               ' Bit 31 is set
 
-' Using POSX as upper limit
-                mov     limit, ##POSX           ' Set limit to max positive
-                fles    value, limit            ' Clamp to not exceed POSX
+' Starting a running signed minimum
+        mov     lowest, ##POSX          ' Largest signed value
+        fles    lowest, sample          ' Smaller of lowest and sample
 ```
 
 #### Notes
 - Represents 2³¹ - 1 in decimal notation
 - Bit 31 clear, bits 30-0 set
-- Used for saturation arithmetic and bounds checking
+- Write `##POSX`: the value does not fit a 9-bit immediate
 - One less than 2³¹ due to zero occupying one value in the range
 
 #### Related Constants
@@ -19663,26 +20206,23 @@ IEEE 754 single-precision floating-point representation of π.
 | Actual Value | ≈ 3.141592653589793 |
 
 #### Description
-The PI constant provides the mathematical constant π encoded in IEEE 754 single-precision floating-point format. This encoding allows direct use with the P2's CORDIC operations and floating-point calculations without runtime conversion overhead.
+The PI constant provides the mathematical constant π encoded in IEEE 754 single-precision floating-point format, for floating-point math only. It is not a CORDIC angle: CORDIC rotation takes 32-bit binary angles, in which a full circle is 2³² (the value wraps to 0), π (180 degrees) is $8000_0000 and π/2 (90 degrees) is $4000_0000.
 
 #### Usage
 ```pasm2
-' Using PI with CORDIC rotation
-        mov     angle, ##PI         ' Load PI constant
-        shr     angle, #1           ' Divide by 2 for PI/2 (90 degrees)
-        qrotate angle, radius       ' Rotate by PI/2 radians
+' Loading the floating-point PI constant
+        mov     fnum, ##PI              ' fnum = 3.141593 ($40490FDB)
 
-' Converting radians to degrees using PI
-        mov     x, ##PI             ' Start with PI
-        qmul    x, ##180            ' Multiply PI by 180
-        qdiv    x, ##$80000000      ' Divide by 2³¹ for scaling
-        getqx   degrees             ' Get degrees conversion factor
+' CORDIC rotation by 90 degrees uses a binary angle, not PI
+        setq    y_coord                 ' Y coordinate from SETQ
+        qrotate x_coord, ##$4000_0000   ' X from D, angle from S
+        getqx   new_x                   ' Rotated X
+        getqy   new_y                   ' Rotated Y
 ```
 
 #### Notes
 - IEEE 754 single-precision format provides approximately 7 decimal digits of precision
-- Used primarily with CORDIC and floating-point operations
-- For CORDIC angular operations, a full circle equals $80000000 (2³¹)
+- Used for floating-point calculations
 - The constant stores the floating-point encoding, not a fixed-point representation
 
 #### Related Constants
@@ -19691,6 +20231,8 @@ None (unique mathematical constant)
 
 
 ## Execution Mode Constants
+
+The examples in this section that use `##label` or an absolute hub address are for PASM-only files. In a Spin2 object, a DAT hub address is relative to the object.
 
 ::: constheader
 ### COGEXEC {#cogexec}
@@ -19708,7 +20250,7 @@ Execution mode constant for loading code from hub RAM to cog RAM.
 | Hexadecimal | $00 |
 
 #### Description
-COGEXEC specifies cog execution mode for the COGINIT instruction. When used, COGINIT loads 504 longs from hub RAM into cog RAM registers $000-$1F7 and begins execution at cog address $000. This mode provides maximum execution speed since all instructions execute from fast cog RAM.
+COGEXEC specifies cog execution mode for the COGINIT instruction. When used, COGINIT loads 504 longs from hub RAM into cog RAM registers $000-$1F7 and begins execution at cog address $000. In cog execution a taken branch to cog or LUT code takes 4 clocks, and the FIFO and streamer instructions remain available.
 
 #### Usage
 ```pasm2
@@ -19729,7 +20271,7 @@ Where `id` specifies the target cog (0-7) and `address` points to the code in hu
 - Loads cog RAM registers $000-$1F7 (504 longs) from hub RAM
 - Begins execution at cog register address $000
 - Must specify target cog ID (0-7)
-- Fastest execution mode due to cog RAM access speeds
+- Branches and hub accesses cost less than in hub execution
 - Code size limited to 504 longs (2KB minus the 8 special-purpose registers at $1F8-$1FF)
 
 #### Related Constants
@@ -19755,7 +20297,7 @@ Execution mode constant for executing code directly from hub RAM.
 | Hexadecimal | $20 |
 
 #### Description
-HUBEXEC specifies hub execution mode for the COGINIT instruction. When used, COGINIT starts the target cog executing instructions directly from hub RAM without loading code to cog RAM. This mode removes code size restrictions at the cost of slower instruction fetch times.
+HUBEXEC specifies hub execution mode for the COGINIT instruction. When used, COGINIT starts the target cog executing instructions directly from hub RAM without loading code to cog RAM. Code size is then not limited by cog RAM. Most instructions take their cog-execution figure; branches to hub addresses and hub reads and writes cost more, and the FIFO instructions are not available.
 
 #### Usage
 ```pasm2
@@ -19774,9 +20316,9 @@ Where `id` specifies the target cog (0-7) and `address` points to the code in hu
 
 #### Notes
 - Executes instructions directly from hub RAM (no cog RAM load required)
-- Hub execution allows unlimited code size (not limited to 504 longs)
-- Slower than cog execution due to hub RAM access timing and FIFO overhead
-- Instruction fetching occurs through FIFO/streamer mechanism
+- Code size is not limited to 504 longs
+- A taken branch to a hub address takes 13 to 20 clocks
+- Instructions are fetched through the hub FIFO, so RDFAST, WRFAST, FBLOCK, RFxxxx, WFxxxx, GETPTR and XINIT, XZERO or XCONT in a FIFO streamer mode are not available; such code runs from cog or LUT RAM
 - Must specify target cog ID (0-7)
 - Each cog maintains its own program counter for hub execution
 
@@ -19804,7 +20346,7 @@ Execution mode constant for automatically selecting an available cog with cog RA
 Combines COGEXEC base mode with the N (new cog) flag set. The assembler resolves this to the appropriate bit pattern for COGINIT's Dest operand.
 
 #### Description
-COGEXEC_NEW instructs COGINIT to find the next available (stopped) cog, load 504 longs from hub RAM into that cog's RAM, and begin execution at cog address $000. This mode provides maximum execution speed since all instructions execute from fast cog RAM.
+COGEXEC_NEW instructs COGINIT to find the next available (stopped) cog, load 504 longs from hub RAM into that cog's RAM, and begin execution at cog address $000.
 
 #### Usage
 ```pasm2
@@ -19836,7 +20378,7 @@ Execution mode constant for automatically selecting an adjacent pair of availabl
 Combines COGEXEC base mode with both the N (new cog) and pair selection flags set.
 
 #### Description
-COGEXEC_NEW_PAIR instructs COGINIT to find an adjacent pair of available cogs (0-1, 2-3, 4-5, or 6-7), load code into the first cog, and start execution. Adjacent cog pairs can share their LUT memory via SETLUTS, enabling efficient inter-cog communication and data sharing.
+COGEXEC_NEW_PAIR instructs COGINIT to find an adjacent pair of available cogs (0-1, 2-3, 4-5, or 6-7), load the same code into both, and start both with the same PTRA and PTRB. Each cog reads COGID to take its role (even is the lower, odd the upper). Adjacent cog pairs can share their LUT memory via SETLUTS, enabling efficient inter-cog communication and data sharing.
 
 #### Usage
 ```pasm2
@@ -19847,7 +20389,7 @@ COGEXEC_NEW_PAIR instructs COGINIT to find an adjacent pair of available cogs (0
 
 #### Notes
 - Requires two adjacent, stopped cogs to succeed
-- The returned cog ID is the lower of the pair (0, 2, 4, or 6)
+- With WC and a register Dest, the returned cog ID is the lower of the pair (0, 2, 4, or 6)
 - Adjacent pairs can share LUT memory for fast inter-cog communication
 - Use SETLUTS to configure LUT sharing after both cogs are running
 
@@ -19869,7 +20411,7 @@ Execution mode constant for automatically selecting an available cog with hub RA
 Combines HUBEXEC base mode with the N (new cog) flag set.
 
 #### Description
-HUBEXEC_NEW instructs COGINIT to find the next available (stopped) cog and start it executing instructions directly from hub RAM without loading code to cog RAM. This mode removes the 504-long code size limitation at the cost of slower instruction fetch times due to hub access latency.
+HUBEXEC_NEW instructs COGINIT to find the next available (stopped) cog and start it executing instructions directly from hub RAM without loading code to cog RAM. This mode removes the 504-long code size limitation. Branches and hub accesses cost more than in cog execution, and the FIFO instructions are not available (see [HUBEXEC](#hubexec)).
 
 #### Usage
 ```pasm2
@@ -19879,10 +20421,9 @@ HUBEXEC_NEW instructs COGINIT to find the next available (stopped) cog and start
 ```
 
 #### Notes
-- Hub execution allows unlimited code size
-- Instruction fetching uses the FIFO/streamer mechanism
-- Slower than cog execution due to hub RAM access timing
-- Use WC to detect failure and retrieve the launched cog's ID
+- Code size is not limited to 504 longs
+- Instructions are fetched through the hub FIFO
+- Use WC to detect failure; with a register Dest, it also returns the launched cog's ID
 
 #### Related Constants
 - [HUBEXEC](#hubexec) — Base hub execution mode (specific cog)
@@ -19902,7 +20443,7 @@ Execution mode constant for automatically selecting an adjacent pair of availabl
 Combines HUBEXEC base mode with both the N (new cog) and pair selection flags set.
 
 #### Description
-HUBEXEC_NEW_PAIR instructs COGINIT to find an adjacent pair of available cogs and start them executing from hub RAM. This combines the unlimited code size of hub execution with the LUT sharing capability of cog pairs.
+HUBEXEC_NEW_PAIR instructs COGINIT to find an adjacent pair of available cogs and start both executing the same code from hub RAM, with the same PTRA and PTRB; each reads COGID to take its role. This combines the larger code space of hub execution with the LUT sharing capability of cog pairs.
 
 #### Usage
 ```pasm2
@@ -19912,9 +20453,9 @@ HUBEXEC_NEW_PAIR instructs COGINIT to find an adjacent pair of available cogs an
 ```
 
 #### Notes
-- Combines unlimited hub code size with LUT sharing capability
+- Combines hub execution's code space with LUT sharing capability
 - Requires two adjacent, stopped cogs to succeed
-- The returned cog ID is the lower of the pair
+- With WC and a register Dest, the returned cog ID is the lower of the pair
 - Use SETLUTS to configure LUT sharing after both cogs are running
 
 #### Related Constants
@@ -19982,7 +20523,7 @@ entry   debug("Not compiled when DEBUG_DISABLE = 1")
 ### DEBUG_MASK {#debug-mask}
 Selective Debug Channel Mask
 
-32-bit mask controlling which debug[N]() channels compile (bit N = channel N).
+32-bit mask controlling which `debug[N]()` channels compile (bit N = channel N).
 :::
 
 Compile-time constant enabling selective debug channel compilation.
@@ -20092,6 +20633,7 @@ PRI worker()
 
 - Default behavior (undefined): all cogs can produce debug output
 - Must be defined as an integer constant
+- An enabled cog takes the highest-priority interrupt at every COGINIT exercised upon it, even if it never executes a DEBUG statement; clear the bit of a timing-critical cog
 - Reduces debug overhead in multi-cog applications
 - Useful for isolating debug output from specific cogs during development
 
@@ -20220,6 +20762,7 @@ CON
 
 - Must be defined as an integer constant
 - DEBUG_PIN is an alias for DEBUG_PIN_TX
+- DEBUG windows open only when the pin is 62
 - Default matches Parallax development board pinout
 
 #### Related Constants
@@ -20330,7 +20873,7 @@ Configures the debugger to break at program entry.
 
 #### Description
 
-DEBUG_MAIN instructs the debugger to trigger a breakpoint at the start of the main program. Execution halts before any user code runs, allowing single-stepping from the first instruction. This is essential for debugging initialization issues or understanding program flow from the beginning.
+DEBUG_MAIN instructs the debugger to enter the PASM-level debugger at the start of the program, ready to single-step the main code. This is essential for debugging initialization issues or understanding program flow from the beginning.
 
 #### Usage
 
@@ -20339,7 +20882,7 @@ CON
   DEBUG_MAIN                  ' Break at program start
 
 PUB main()
-  ' Debugger breaks here before any code executes
+  ' The debugger opens at program start
   initialize()
 
 PRI initialize()
@@ -20349,6 +20892,7 @@ PRI initialize()
 #### Notes
 
 - The value is irrelevant; defining the symbol enables the break
+- DEBUG() statements are ignored until "DEBUG" sensitivity is selected in the debugger
 - Takes precedence over DEBUG_COGINIT if both are defined
 - Enables single-stepping from program entry
 - Used for debugging startup and initialization code
@@ -20372,12 +20916,12 @@ Configures the debugger to break on cog startup.
 
 | Definition | Effect |
 |------------|--------|
-| Defined (any value) | Break on each COGINIT/COGSPIN |
+| Defined (any value) | Each cog started by COGINIT or COGSPIN breaks |
 | Undefined | No automatic break |
 
 #### Description
 
-DEBUG_COGINIT instructs the debugger to trigger a breakpoint whenever a COGINIT or COGSPIN instruction executes. This enables debugging multi-cog applications by providing an opportunity to examine state before each new cog begins execution.
+DEBUG_COGINIT instructs the debugger to open its PASM-level debugger in every cog that a COGINIT or COGSPIN starts. The break is taken in the started cog, which enters its first debug interrupt at once, not at the launching statement. This enables debugging multi-cog applications from each new cog's first instructions.
 
 #### Usage
 
@@ -20389,9 +20933,9 @@ VAR
   long  stack[64]
 
 PUB main()
-  cogspin(NEWCOG, worker(), @stack)   ' Debugger breaks here
+  cogspin(NEWCOG, worker(), @stack)   ' Starts the new cog
 
-PRI worker()
+PRI worker()                          ' The debugger opens in this cog
   repeat
 ```
 
@@ -20415,15 +20959,15 @@ The P2 provides extensive predefined constants for configuring its hardware subs
 
 ### SmartPin Constants
 
-The P2's 64 smart pins each function as independent hardware peripherals. Over 50 predefined constants configure input selection, filtering, output control, and the 32 operating modes including DAC, ADC, PWM, serial communication, and counters.
+The P2's 64 smart pins each function as independent hardware peripherals. A set of 116 predefined constants configure input selection, filtering, output control, and the 32 operating modes including DAC, ADC, PWM, serial communication, and counters.
 
-**See:** [SmartPin Configuration Constants](smartpin-constants.md)
+**See:** Appendix F: Smart Pin Mode Constants
 
 ### Streamer Constants
 
-The streamer is the P2's DMA-like engine for high-bandwidth data transfer between hub RAM, LUT, pins, and DAC outputs. Over 80 predefined constants configure data sources, destinations, formats, color modes, and control flags.
+The streamer is the P2's DMA-like engine for high-bandwidth data transfer between hub RAM, LUT, pins, and DAC outputs. A set of 78 predefined constants configure data sources, destinations, formats, color modes, and control flags.
 
-**See:** [Streamer Configuration Constants](streamer-constants.md)
+**See:** Appendix G: Streamer Mode Constants
 
 
 
@@ -20433,14 +20977,12 @@ The streamer is the P2's DMA-like engine for high-bandwidth data transfer betwee
 |----------|-------|---------|
 | Boolean | 2 | TRUE, FALSE for logical operations |
 | Numeric Limits | 2 | NEGX, POSX for bounds checking |
-| Mathematical | 1 | PI for CORDIC and floating-point |
+| Mathematical | 1 | PI for floating-point math |
 | Execution Mode | 6 | COGEXEC, HUBEXEC and variants |
 | Debug Configuration | 10 | DEBUG_DISABLE, DEBUG_MASK, infrastructure |
-| SmartPin | 59 | Pin configuration and modes |
-| Streamer | 85 | Data streaming and video |
-| **Total** | **165** | Core predefined constants |
-
-*Note: Clock configuration constants (RCFAST, RCSLOW, XI, PLL, XDIV*, XMUL*, etc.) add over 1,000 additional symbols for system clock setup.*
+| SmartPin | 116 | Pin configuration and modes |
+| Streamer | 78 | Data streaming and video |
+| **Total** | **215** | Core predefined constants |
 
 
 # Appendix F: Smart Pin Mode Constants
@@ -20469,7 +21011,7 @@ Constants are combined using OR operations to build the complete configuration:
 
 ```pasm2
         mov     mode, ##P_PWM_TRIANGLE | P_OE | P_LOCAL_A
-        wrpin   mode, #56
+        wrpin   mode, #20
 ```
 
 
@@ -20491,7 +21033,7 @@ Constants are combined using OR operations to build the complete configuration:
 | P_PLUS1_A | %0001_0000_000_0000000000000_00_00000_0 | Select pin+1 for A input |
 | P_PLUS2_A | %0010_0000_000_0000000000000_00_00000_0 | Select pin+2 for A input |
 | P_PLUS3_A | %0011_0000_000_0000000000000_00_00000_0 | Select pin+3 for A input |
-| P_OUTBIT_A | %0100_0000_000_0000000000000_00_00000_0 | Select OUT bit for A input |
+| P_OUTBIT_A | %0100_0000_000_0000000000000_00_00000_0 | Select OUT bit for A input (logic and Schmitt modes: only while DIR is high) |
 | P_MINUS3_A | %0101_0000_000_0000000000000_00_00000_0 | Select pin-3 for A input |
 | P_MINUS2_A | %0110_0000_000_0000000000000_00_00000_0 | Select pin-2 for A input |
 | P_MINUS1_A | %0111_0000_000_0000000000000_00_00000_0 | Select pin-1 for A input |
@@ -20515,7 +21057,7 @@ Constants are combined using OR operations to build the complete configuration:
 | P_PLUS1_B | %0000_0001_000_0000000000000_00_00000_0 | Select pin+1 for B input |
 | P_PLUS2_B | %0000_0010_000_0000000000000_00_00000_0 | Select pin+2 for B input |
 | P_PLUS3_B | %0000_0011_000_0000000000000_00_00000_0 | Select pin+3 for B input |
-| P_OUTBIT_B | %0000_0100_000_0000000000000_00_00000_0 | Select OUT bit for B input |
+| P_OUTBIT_B | %0000_0100_000_0000000000000_00_00000_0 | Select OUT bit for B input (logic and Schmitt modes: only while DIR is high) |
 | P_MINUS3_B | %0000_0101_000_0000000000000_00_00000_0 | Select pin-3 for B input |
 | P_MINUS2_B | %0000_0110_000_0000000000000_00_00000_0 | Select pin-2 for B input |
 | P_MINUS1_B | %0000_0111_000_0000000000000_00_00000_0 | Select pin-1 for B input |
@@ -20535,7 +21077,7 @@ Constants are combined using OR operations to build the complete configuration:
 | P_FILT2_AB | %0000_0000_110_0000000000000_00_00000_0 | Filter A and B with the global filt2 setting (reset default: 5 flip-flops, tap 19) |
 | P_FILT3_AB | %0000_0000_111_0000000000000_00_00000_0 | Filter A and B with the global filt3 setting (reset default: 8 flip-flops, tap 22) |
 
-The four filter settings are global to the chip, shared by every smart pin; each is set with `HUBSET` (length 0..3 for 2, 3, 5 or 8 flip-flops, and a tap 0..31 of the free-running counter).
+The four filter settings are global to the chip, shared by every smart pin; each is set with `HUBSET` (length 0..3 for 2, 3, 5 or 8 flip-flops, and a tap 0..31 of the free-running counter). Each time the tap bit toggles, the pin state is shifted into the flip-flops; the filter output changes only when all of them agree, all high or all low.
 
 
 
@@ -20575,6 +21117,8 @@ The four filter settings are global to the chip, shared by every smart pin; each
 | P_DAC_600R_2V | %0000_0000_000_1010100000000_00_00000_0 | DAC 600Ω, 2.0V peak, ADC 1x → IN |
 | P_DAC_124R_3V | %0000_0000_000_1011000000000_00_00000_0 | DAC 123.75Ω, 3.3V peak, ADC 1x → IN |
 | P_DAC_75R_2V | %0000_0000_000_1011100000000_00_00000_0 | DAC 75Ω, 2.0V peak, ADC 1x → IN |
+
+[Rev C]{.silicon-note topic="ADC switching in the DAC smart pin modes"} In the DAC smart pin modes `%00001` to `%00011`, OUT runs the pin's ADC only with TT = `%01` (`P_OE`), which also enables the DAC output, so the DAC drives the pin. With TT = `%00`, OUT high has no effect on the pin's read state and `RQPIN` returns 0 for each completed sample period, although IN still rises; with TT = `%10` the ADC does not run. TT = `%11` also runs the ADC, switched by OTHER instead of OUT, and is for an odd pin only.
 
 ### Level-Comparison Modes (pick one)
 
@@ -20679,7 +21223,7 @@ The four filter settings are global to the chip, shared by every smart pin; each
 | P_NCO_FREQ | %0000_0000_000_0000000000000_00_00110_0 | NCO frequency output |
 | P_NCO_DUTY | %0000_0000_000_0000000000000_00_00111_0 | NCO duty cycle output |
 
-### Mode %01000 - %01011: PWM Modes
+### Mode %01000 - %01011: PWM and Quadrature Modes
 
 | Constant | Value | Description |
 |----------|-------|-------------|
@@ -20735,12 +21279,12 @@ The four filter settings are global to the chip, shared by every smart pin; each
 ### PWM Output Configuration
 
 ```pasm2
-' Configure pin 56 for triangle PWM output
+' Configure pin 20 for triangle PWM output
         mov     mode, ##P_PWM_TRIANGLE | P_OE
-        wrpin   mode, #56
-        wxpin   ##10000, #56        ' Period = 10000 clocks
-        wypin   ##5000, #56         ' Duty = 50%
-        dirh    #56                 ' Enable output
+        wrpin   mode, #20
+        wxpin   ##5000<<16 | 1, #20 ' Base 1 clock, frame 5000: 10000 clocks
+        wypin   ##2500, #20         ' Duty = 2500 of 5000 (50%)
+        dirh    #20                 ' Enable output
 ```
 
 ### ADC Input with Gain
@@ -20757,10 +21301,10 @@ The four filter settings are global to the chip, shared by every smart pin; each
 
 ```pasm2
 ' Open-drain: floats when OUT=1, sinks through 1.5k when OUT=0.
-' The bus pull-up is external — the 1.5k here is the LOW-side drive.
+' The bus pull-up is external; the 1.5k here is the LOW-side drive.
         mov     mode, ##P_HIGH_FLOAT | P_LOW_1K5
-        wrpin   mode, #44
-        dirh    #44                 ' Drive acts only with DIR high
+        wrpin   mode, #24
+        dirh    #24                 ' Drive acts only with DIR high
 ```
 
 ### Schmitt Trigger Input with Filter
@@ -20825,11 +21369,11 @@ Bits 15-0:  Transfer count (NCO rollovers); NCO rate is set by SETXFRQ
 
 The values shown below are the base constants that get combined with control flags using OR operations.
 
-Two fields inside that control range apply to every mode and appear in none of the constants:
+Two fields inside that control range are common to most modes and appear in none of the constants. The DDS/Goertzel modes and the three ADC modes without pin data are the exceptions: in the DDS/Goertzel modes `D[22:19]` selects the input block and `D[23]` selects SINC2, already set in the constant, so `X_PINS_ON` and `X_WRITE_ON` must not be ORed in; the ADC modes without pin data have no pin field, so `D[22:20]` stays 000.
 
 - **`D[22:20]` selects the pin group**, in 8-pin increments, for transfers of up to 32 pins; the selection wraps around. Every constant in this appendix leaves those bits zero, so every example below works on the group starting at pin 0. Streaming anywhere else means OR-ing the pin base in as `base << 17`.
 
-  **The base must be aligned to the mode's pin width.** The base and the group select are one six-bit field, `D[22:17]`, and its low bits `D[19:17]` overlap the mode template in `D[19:16]`. A base must therefore be a multiple of the mode's width: 8 for the 8-pin and wider modes, 4 for the 4-pin modes, 2 for the 2-pin modes. A misaligned base neither errors nor rounds. Composed with `+` it carries into the mode field and selects a different mode at a different group; composed with `|` it sets a bit the template already sets and simply vanishes, leaving the transfer on the wrong pins. This is measured behavior on P2 silicon, and it is why `|` is the safer operator without being a safe one — alignment is the rule, and the operator is secondary.
+  **The base must be aligned to the mode's pin width.** The base and the group select are one six-bit field, `D[22:17]`, and its low bits `D[19:17]` overlap the mode template in `D[19:16]`. A base must therefore be a multiple of the mode's width: 8 for the 8-pin and wider modes, 4 for the 4-pin modes, 2 for the 2-pin modes. A misaligned base neither errors nor rounds. Composed with `+` it carries into the mode field and selects a different mode at a different group; composed with `|`, a base bit either falls on a bit the template already sets and vanishes, leaving the transfer on the wrong pins, or sets a bit the template leaves clear and selects a different mode. This is measured behavior on P2 silicon, and it is why `|` is the safer operator without being a safe one — alignment is the rule, and the operator is secondary.
 - **`D[23]` is the pin-output or hub-write enable**, depending on the mode's direction. `X_PINS_ON` and `X_WRITE_ON` are its two names — see "Pin Output and Hub Write Control" below.
 
 
@@ -21059,11 +21603,11 @@ The DAC selection constants control which of the four DAC channels (3, 2, 1, 0) 
 | X_DACS_X_X_1_0 | %0000_1100_0000_0000 << 16 | X1,X0 on DAC channels 1 and 0: ch1 X1, ch0 X0 |
 | X_DACS_1_0_X_X | %0000_1101_0000_0000 << 16 | X1,X0 on DAC channels 3 and 2: ch3 X1, ch2 X0 |
 | X_DACS_1N1_0N0 | %0000_1110_0000_0000 << 16 | X1,X0 differential pairs on all four channels: ch3 !X1, ch2 X1, ch1 !X0, ch0 X0 |
-| X_DACS_3_2_1_0 | %0000_1111_0000_0000 << 16 | X3,X2,X1,X0 — one streamer word per channel (standard 4-channel) |
+| X_DACS_3_2_1_0 | %0000_1111_0000_0000 << 16 | X3,X2,X1,X0: one streamer word per channel (standard 4-channel) |
 
 ### Pin Output and Hub Write Control
 
-`X_PINS_ON` and `X_WRITE_ON` are **the same bit** — D[23] — under two names, and their values below are identical for that reason. Which one it is depends on the direction of the mode it is combined with: in an output mode (hub to pins/DACs) D[23] enables the streamer's pin output; in a capture mode (pins/ADCs to hub) it enables the hub write. Use the name that matches the mode. OR-ing both sets one bit, not two.
+`X_PINS_ON` and `X_WRITE_ON` are **the same bit** — D[23] — under two names, and their values below are identical for that reason. Which one it is depends on the direction of the mode it is combined with: in an output mode (hub to pins/DACs) D[23] enables the streamer's pin output; in a capture mode (pins/ADCs to hub) it enables the hub write. Use the name that matches the mode. OR-ing both sets one bit, not two. In the DDS/Goertzel modes D[23] selects SINC2 instead, so neither constant is combined with them.
 
 | Constant | Value | Description |
 |----------|-------|-------------|
@@ -21081,7 +21625,9 @@ The DAC selection constants control which of the four DAC channels (3, 2, 1, 0) 
 | Constant | Value | Description |
 |----------|-------|-------------|
 | X_ALT_OFF | (default - no bits set) | Normal bit order |
-| X_ALT_ON | %0000_0000_0000_0001 << 16 | Alternate bit order for 1/2/4 bit modes |
+| X_ALT_ON | %0000_0000_0000_0001 << 16 | Data within each byte taken top-first |
+
+`X_ALT_ON` sets `D[16]` and belongs only with the 1-, 2- and 4-pin modes (immediate, RDFAST and capture) and with `X_RFLONG_32X1_LUT`, `X_RFLONG_16X2_LUT` and `X_RFLONG_8X4_LUT`; join it with `|`. It is not used with any other mode. Where the mode already has `D[16]` set it changes nothing; in the `X_IMM_*_LUT` modes it moves the LUT base; in the remaining modes it selects a different mode (`X_RFBYTE_8P_1DAC8 | X_ALT_ON` is `X_RFWORD_16P_4DAC4`).
 
 
 
@@ -21089,7 +21635,7 @@ The DAC selection constants control which of the four DAC channels (3, 2, 1, 0) 
 
 A working streamer command carries three things the mode constant does not, and each has its own home:
 
-- **The data rate** belongs to `SETXFRQ` — a per-clock NCO increment, not a frequency in hertz, where the cog-start default `$8000_0000` produces one streamer event every two clocks. (A `SETQ` immediately before the streamer instruction sets it too.) `XINIT`'s second operand is **not** the rate.
+- **The data rate** belongs to `SETXFRQ` — a per-clock NCO increment, not a frequency in hertz, where the cog-start default `$8000_0000` produces one streamer event every clock. (A `SETQ` immediately before the streamer instruction sets it too.) `XINIT`'s second operand is **not** the rate.
 - **The duration** belongs to `D[15:0]`, the number of NCO rollovers the command runs for. The constants below occupy only `D[31:16]`, so a mode ORed with nothing else leaves the count at zero — and a count of zero stops the streamer immediately. OR the count in. The other end of the range is reserved: a count of `$FFFF` runs the command perpetually, without decrementing, until XSTOP or a buffered command replaces it. The largest terminating count is therefore `$FFFE`.
 - **The pins** must be able to drive. `X_PINS_ON` enables the streamer's contribution to a pin's output *state*; `DIRH` is still what enables the pin's output.
 
@@ -21122,7 +21668,7 @@ The mode constant routes streamer data to a DAC channel; it does not put that ch
 
         setxfrq ##NCO_RATE             ' Sample rate lives here
         rdfast  #0, audio_buffer
-        mov     mode, ##X_RFBYTE_1P_1DAC1 | X_DACS_X_X_X_0
+        mov     mode, ##X_RFBYTE_8P_1DAC8 | X_DACS_X_X_X_0
         or      mode, ##SAMPLE_COUNT   ' D[15:0]: rollovers to run for
         xinit   mode, #0               ' S unused by this mode
 
@@ -21138,7 +21684,8 @@ These modes read the four 8-bit SCOPE channels, so the SCOPE pipe must be pointe
 ```pasm2
 ' Capture SCOPE channel 0 to hub RAM.
 ' ADC_PIN = 16, so its four-pin block is block 4 (pins 16-19).
-        wrpin   ##P_ADC_1X, #ADC_PIN   ' Pin samples in ADC mode
+        wrpin   ##P_ADC_SCOPE | P_ADC_1X, #ADC_PIN  ' ADC scope mode
+        wxpin   #0, #ADC_PIN           ' 68-tap filter, triggers at 0
         dirh    #ADC_PIN
         setscp  #%101_0000             ' D[6] on, D[5:2] = block 4
         setxfrq ##NCO_RATE             ' Sample rate lives here
@@ -21205,7 +21752,9 @@ The nineteen `DEBUG_*` configuration names are reserved and counted below. A pro
 
 **Important:** Since Spin2 and PASM2 share a single compiler, **all reserved words from both languages apply** regardless of whether the source is pure PASM2 or mixed Spin2/PASM2 code.
 
-**Total Reserved Words: 864** (498 PASM2 + 366 Spin2; P_*/X_* hardware constants add ~194 more — see Grand Total below)
+**Language versions:** a name introduced by a Spin2 version later than v41 is reserved only when a `{Spin2_vNN}` comment in the source enables that version, so raising the version can make an existing name collide. The categories below give the version for such names.
+
+**Total Reserved Words: 885** (498 PASM2 + 387 Spin2; `P_*` and `X_*` hardware constants add ~194 more — see Grand Total below)
 
 ## Quick Reference Index
 
@@ -21227,8 +21776,9 @@ ANDN        ANDZ        ARCHIVE     ASMCLK      AUGD        AUGS
 ```
 BACKCOLOR   BITMAP      BITC        BITH        BITL        BITNC
 BITNOT      BITNZ       BITRND      BITZ        BLACK       BLNPIX
-BLUE        BMASK       BOX         BRK         BYTE        BYTEFILL
-BYTEFIT     BYTEMOVE    BYTES_1BIT  BYTES_2BIT  BYTES_4BIT
+BLUE        BMASK       BOOL        BOOL_       BOX         BRK
+BYTE        BYTECOMP    BYTEFILL    BYTEFIT     BYTEMOVE    BYTESWAP
+BYTES_1BIT  BYTES_2BIT  BYTES_4BIT
 ```
 
 ### C
@@ -21239,14 +21789,15 @@ CLKFREQ     CLKMODE     CLKSET      CLOSE       CMP         CMPM
 CMPR        CMPS        CMPSUB      CMPSX       CMPX        COGBRK
 COGCHK      COGEXEC     COGEXEC_NEW COGEXEC_NEW_PAIR        COGATN
 COGID       COGINIT     COGSPIN     COGSTOP     COLOR       CON
-CRCBIT      CRCNIB      CYAN
+CRCBIT      CRCNIB      CYAN        C_Z
 ```
 
 ### D
 ```
 DAT         DEBUG       DEBUG_BAUD  DEBUG_COGINIT
 DEBUG_COGS  DEBUG_DELAY DEBUG_DISABLE           DEBUG_DISPLAY_LEFT
-DEBUG_DISPLAY_TOP       DEBUG_HEIGHT            DEBUG_LEFT
+DEBUG_DISPLAY_TOP       DEBUG_END_SESSION
+DEBUG_HEIGHT            DEBUG_LEFT
 DEBUG_LOG_SIZE          DEBUG_MAIN  DEBUG_MASK  DEBUG_PIN
 DEBUG_PIN_RX            DEBUG_PIN_TX            DEBUG_TIMESTAMP
 DEBUG_TOP   DEBUG_WIDTH DEBUG_WINDOWS_OFF
@@ -21260,10 +21811,11 @@ DRVL        DRVNC       DRVNOT      DRVNZ       DRVRND      DRVZ
 
 ### E
 ```
-ELSE        ELSEIF      ELSEIFNOT   ENCOD       END         EVENT_ATN
-EVENT_CT1   EVENT_CT2   EVENT_CT3   EVENT_FBW   EVENT_INT   EVENT_PAT
-EVENT_QMT   EVENT_SE1   EVENT_SE2   EVENT_SE3   EVENT_SE4   EVENT_XFI
-EVENT_XMT   EVENT_XRL   EVENT_XRO   EXECF
+ELSE        ELSEIF      ELSEIFNOT   ENCOD       END         ENDIANL
+ENDIANW     EVENT_ATN   EVENT_CT1   EVENT_CT2   EVENT_CT3   EVENT_FBW
+EVENT_INT   EVENT_PAT   EVENT_QMT   EVENT_SE1   EVENT_SE2   EVENT_SE3
+EVENT_SE4   EVENT_XFI   EVENT_XMT   EVENT_XRL   EVENT_XRO   EXECF
+EXP         EXP10       EXP2
 ```
 
 ### F
@@ -21321,11 +21873,12 @@ JXFI        JXMT        JXRL        JXRO
 ### L
 ```
 LINE        LINESIZE    LOC         LOCKCHK     LOCKNEW     LOCKREL
-LOCKRET     LOCKTRY     LOGIC       LONG        LONGFILL    LONGMOVE
+LOCKRET     LOCKTRY     LOG         LOG10       LOG2        LOGIC
+LONG        LONGCOMP    LONGFILL    LONGMOVE    LONGSWAP
 LONGS_16BIT LONGS_1BIT  LONGS_2BIT  LONGS_4BIT  LONGS_8BIT
 LOOKDOWN    LOOKDOWNZ   LOOKUP      LOOKUPZ     LSTR        LSTR_
-LUMA8       LUMA8W      LUMA8X      LUT1        LUT2        LUT4
-LUT8        LUTCOLORS
+LSTRING     LUMA8       LUMA8W      LUMA8X      LUT1        LUT2
+LUT4        LUT8        LUTCOLORS
 ```
 
 ### M
@@ -21345,10 +21898,11 @@ NIXINT3     NOP         NOT
 
 ### O
 ```
-OBJ         OBOX        ONES        OPACITY     OR          ORANGE
-ORC         ORG         ORGF        ORGH        ORIGIN      ORZ
-OTHER       OUTA        OUTB        OUTC        OUTH        OUTL
-OUTNC       OUTNOT      OUTNZ       OUTRND      OUTZ        OVAL
+OBJ         OBOX        OFFSETOF    ONES        OPACITY     OR
+ORANGE      ORC         ORG         ORGF        ORGH        ORIGIN
+ORZ         OTHER       OUTA        OUTB        OUTC        OUTH
+OUTL        OUTNC       OUTNOT      OUTNZ       OUTRND      OUTZ
+OVAL
 ```
 
 ### P
@@ -21360,7 +21914,7 @@ PINWRITE    PLOT        POLAR       POLLATN     POLLCT      POLLCT1
 POLLCT2     POLLCT3     POLLFBW     POLLINT     POLLPAT     POLLQMT
 POLLSE1     POLLSE2     POLLSE3     POLLSE4     POLLXFI     POLLXMT
 POLLXRL     POLLXRO     POLXY       POP         POPA        POPB
-POS         POSX        PR0         PR1         PR2         PR3
+POS         POSX        POW         PR0         PR1         PR2         PR3
 PR4         PR5         PR6         PR7         PRECISE     PRECOMPILE
 PRI         PTRA        PTRB        PUB         PUSH        PUSHA
 PUSHB
@@ -21448,10 +22002,10 @@ WAITCT3     WAITFBW     WAITINT     WAITMS      WAITPAT     WAITSE1
 WAITSE2     WAITSE3     WAITSE4     WAITUS      WAITX       WAITXFI
 WAITXMT     WAITXRL     WAITXRO     WC          WCZ         WFBYTE
 WFLONG      WFWORD      WHITE       WHILE       WINDOW      WITH
-WMLONG      WORD        WORDFILL    WORDFIT     WORDMOVE    WORDS_1BIT
-WORDS_2BIT  WORDS_4BIT  WORDS_8BIT  WRBYTE      WRC         WRFAST
-WRLONG      WRLUT       WRNC        WRNZ        WRPIN       WRWORD
-WRZ         WXPIN       WYPIN       WZ
+WMLONG      WORD        WORDCOMP    WORDFILL    WORDFIT     WORDMOVE
+WORDSWAP    WORDS_1BIT  WORDS_2BIT  WORDS_4BIT  WORDS_8BIT  WRBYTE
+WRC         WRFAST      WRLONG      WRLUT       WRNC        WRNZ
+WRPIN       WRWORD      WRZ         WXPIN       WYPIN       WZ
 ```
 
 ### X-Z
@@ -21560,19 +22114,18 @@ XORO32      XSTOP       XZERO       ZEROX
 
 Directives control the assembly process and code organization:
 
-### Block/Section Identifiers (7)
+### Block/Section Identifiers (6)
 
 These keywords define the major sections of a Spin2/PASM2 source file:
 
 - **CON** - Constants block (define named constants)
 - **DAT** - Data block (contains PASM2 code and data)
-- **FILE** - Include binary file in DAT section
 - **OBJ** - Objects block (instantiate child objects)
 - **PRI** - Private method block
 - **PUB** - Public method block
 - **VAR** - Variables block (instance variables)
 
-### Assembly-Time Directives (14)
+### Assembly-Time Directives (15)
 
 - **ALIGNL** - Align to next long boundary (4-byte alignment)
 - **ALIGNW** - Align to next word boundary (2-byte alignment)
@@ -21580,7 +22133,8 @@ These keywords define the major sections of a Spin2/PASM2 source file:
 - **BYTEFIT** - Declare byte data with compile-time range validation
 - **DEBUG** - Insert debug statements (Spin2 feature)
 - **DITTO** - Repeat the lines up to `DITTO END` a given number of times; `$$` is the iteration index (Spin2 v50+)
-- **FIT** - Verify code fits in cog memory
+- **FILE** - Include binary file in DAT section
+- **FIT** - Verify code fits within an address limit
 - **LONG** - Reserve/initialize long-sized data (32 bits)
 - **ORG** - Set assembly origin (cog address)
 - **ORGF** - Set assembly origin with fill
@@ -21652,7 +22206,7 @@ Always provide special functions when accessed:
 
 ## Event Constants (17 words)
 
-Event and interrupt-source numbers (0-15), PASM only. The values are those the P2 Documentation gives; EVENT_INT and INT_OFF share value 0:
+Event and interrupt-source numbers (0-15), PASM only. The values are those the P2 Documentation gives; EVENT_INT and INT_OFF share value 0, and §5.4.1 lists the rest:
 
 ```
 EVENT_INT   INT_OFF     EVENT_CT1   EVENT_CT2   EVENT_CT3   EVENT_SE1
@@ -21664,7 +22218,7 @@ EVENT_XFI   EVENT_XRO   EVENT_XRL   EVENT_ATN   EVENT_QMT
 
 ## Condition Keywords (66 words)
 
-Conditional execution prefixes (IF_xxx) that can be applied to any instruction. These test the C (Carry) and Z (Zero) flags:
+Conditional execution prefixes (IF_xxx) that can be applied to any instruction except NOP (a false condition does not stop a BRK breakpoint). These test the C (Carry) and Z (Zero) flags:
 
 ### Primary Condition Codes (16)
 
@@ -21689,7 +22243,7 @@ These are the canonical condition names:
 
 ### Comparison Aliases (15)
 
-Convenient aliases for post-comparison conditional execution. Two equivalent terminology styles are available — both encode to identical condition codes:
+Convenient aliases for post-comparison conditional execution. Two equivalent terminology styles are available — both encode to identical condition codes. Signedness comes from the compare instruction, CMP (unsigned) or CMPS (signed), not from the alias:
 
 **Magnitude terminology aliases:**
 
@@ -21781,7 +22335,7 @@ When naming labels, variables, and symbols in PASM2 code:
 1. **Check this reference** before choosing identifiers
 2. **Use descriptive names** that clearly differ from reserved words
 3. **Add prefixes/suffixes** to avoid conflicts (e.g., `my_add`, `loop_counter`)
-4. **Case sensitivity:** PASM2 is case-insensitive - `MOV`, `mov`, and `Mov` are all reserved
+4. **Case sensitivity:** PASM2 is case-insensitive, so a reserved word stays reserved in lower or mixed case
 
 ### Common Naming Strategies
 
@@ -21810,7 +22364,7 @@ byte_data       long  $0
 
 ## Summary
 
-The Propeller 2 compiler reserves **864 identifiers** across PASM2 and Spin2, counted from the lists in this appendix (each word counted once):
+The Propeller 2 compiler reserves **885 identifiers** across PASM2 and Spin2, counted from the lists in this appendix (each word counted once):
 
 **PASM2-Specific Reserved Words (498):**
 
@@ -21825,15 +22379,15 @@ The Propeller 2 compiler reserves **864 identifiers** across PASM2 and Spin2, co
 | Effects | 9 | Flag modification suffixes |
 | **PASM2 Subtotal** | **498** | |
 
-**Spin2-Specific Reserved Words (366):**
+**Spin2-Specific Reserved Words (387):**
 
 | Category | Count | Purpose |
 |----------|-------|---------|
-| Language Keywords | 22 | Core Spin2 constructs |
-| DEBUG Parameters | 121 | Debug output formatting and configuration |
+| Language Keywords | 23 | Core Spin2 constructs |
+| DEBUG Parameters | 125 | Debug output formatting and configuration |
 | Graphics/Color | 35 | Color names and display |
-| String/Data Methods | 22 | Memory/string manipulation |
-| Math/Conversion | 11 | Math functions |
+| String/Data Methods | 31 | Memory/string manipulation |
+| Math/Conversion | 18 | Math functions |
 | Task Methods and Constants | 10 | Multitasking |
 | Pin Methods | 14 | High-level pin control |
 | Condition Shortcuts | 32 | Underscore-prefixed conditions |
@@ -21842,7 +22396,7 @@ The Propeller 2 compiler reserves **864 identifiers** across PASM2 and Spin2, co
 | Graphics Drawing | 31 | Graphics primitives |
 | Text/Display | 13 | Text rendering |
 | Lookup/Misc | 22 | Table lookup and other |
-| **Spin2 Subtotal** | **366** | |
+| **Spin2 Subtotal** | **387** | |
 
 **Hardware Constants (194+):**
 
@@ -21852,48 +22406,56 @@ The Propeller 2 compiler reserves **864 identifiers** across PASM2 and Spin2, co
 | Streamer (X_*) | ~78 | Streamer modes |
 | **Constants Subtotal** | **~194** | |
 
-**Grand Total: 1,058+ reserved identifiers** (864 + 194)
+**Grand Total: 1,079+ reserved identifiers** (885 + 194)
 
 **Cross-References:**
 
-- **Part II** — Complete documentation of instructions, directives, constants, and special registers
+- **Part II** — Complete documentation of instructions, directives, and special registers
 - **Chapter 3** — Detailed explanation of condition codes and effect modifiers
+- **Appendix E** — predefined constants, including the DEBUG configuration names
 - **Appendix F** — smart pin mode constants (P_* symbols, approximately 116 constants)
 - **Appendix G** — streamer mode constants (X_* symbols, approximately 78 constants)
 
-**Note on P_* and X_* Constants:** The smart pin configuration constants (P_*) and streamer mode constants (X_*) are predefined symbols that function as reserved words when programming the P2's smart pins and streamer hardware. These are documented in their own appendices due to their specialized nature and extensive count. While not included in the 498-word PASM2 count above, they are effectively reserved and cannot be used as user-defined symbols.
+**Note on P_* and X_* Constants:** The smart pin configuration constants (`P_*`) and streamer mode constants (`X_*`) are predefined symbols that function as reserved words when programming the P2's smart pins and streamer hardware. These are documented in their own appendices due to their specialized nature and extensive count. While not included in the 498-word PASM2 count above, they are effectively reserved and cannot be used as user-defined symbols.
 
 
 ## Spin2 Reserved Words
 
 Since the Propeller 2 uses a single compiler for both Spin2 and PASM2, **all Spin2 reserved words are also reserved in PASM2**. None of these identifiers can be used as labels, symbols, or variable names in assembly code, even in pure PASM2.
 
-**Total Spin2-Only Reserved Words: 366**
+**Total Spin2-Only Reserved Words: 387**
 
 The following sections list Spin2 reserved words organized by category.
 
 
 
-### Language Keywords (22 words)
+### Language Keywords (23 words)
 
 Core Spin2 language constructs (block names CON, DAT, VAR, PUB, PRI, OBJ are listed under PASM2 Assembly Directives):
 
 ```
 ABORT       CASE        CASE_FAST   ELSE        ELSEIF      ELSEIFNOT
 END         FIELD       FROM        IF          IFNOT       NEXT
-OTHER       QUIT        REPEAT      RETURN      SIZEOF      STRUCT
-TO          UNTIL       WHILE       WITH
+OFFSETOF    OTHER       QUIT        REPEAT      RETURN      SIZEOF
+STRUCT      TO          UNTIL       WHILE       WITH
 ```
 
 `FIELD[ptr]` is the variable alias for a field pointer; `SIZEOF(Structure)` returns a structure's size in bytes.
 
-**Note:** STRUCT requires Spin2 v45 or later; WITH is the REPEAT positive-count loop-counter binding (`REPEAT <count> WITH <var>`).
+**Note:** STRUCT and SIZEOF require Spin2 v45 or later, and OFFSETOF v53; WITH is the REPEAT positive-count loop-counter binding (`REPEAT <count> WITH <var>`).
 
 
 
-### DEBUG Command Parameters (121 words)
+### DEBUG Command Parameters (125 words)
 
-Debug output formatting commands and their variants, then the nineteen `DEBUG_*` configuration names. A program uses a `DEBUG_*` name by declaring it in a `CON` block.
+Debug output formatting commands and their variants, then the nineteen `DEBUG_*` configuration names. A program uses a `DEBUG_*` configuration name by declaring it in a `CON` block.
+
+**Other DEBUG names:**
+```
+BOOL        BOOL_       C_Z         DEBUG_END_SESSION
+```
+
+BOOL and BOOL_ require Spin2 v45, C_Z v46, and DEBUG_END_SESSION, a constant that ends the debug session, v52.
 
 **Signed decimal (SDEC) variants:**
 ```
@@ -21990,14 +22552,18 @@ LUT8        LUTCOLORS
 
 
 
-### String and Data Methods (22 words)
+### String and Data Methods (31 words)
 
 Memory and string manipulation:
 
 ```
-BYTEFILL    BYTEMOVE    LONGFILL    LONGMOVE    STRCOMP     STRCOPY
-STRING      STRSIZE     WORDFILL    WORDMOVE
+BYTECOMP    BYTEFILL    BYTEMOVE    BYTESWAP    ENDIANL     ENDIANW
+LONGCOMP    LONGFILL    LONGMOVE    LONGSWAP    LSTRING     STRCOMP
+STRCOPY     STRING      STRSIZE     WORDCOMP    WORDFILL    WORDMOVE
+WORDSWAP
 ```
+
+LSTRING requires Spin2 v43; the COMP and SWAP methods v45; ENDIANL and ENDIANW v52.
 
 **Bit-packing constants:**
 ```
@@ -22008,14 +22574,17 @@ LONGS_1BIT  LONGS_2BIT  LONGS_4BIT  LONGS_8BIT  LONGS_16BIT
 
 
 
-### Math and Conversion Methods (11 words)
+### Math and Conversion Methods (18 words)
 
-Mathematical functions available in Spin2:
+Mathematical functions and operators available in Spin2:
 
 ```
-FABS        FLOAT       FRAC        FSQRT       MULDIV64    NAN
-QCOS        QSIN        ROUND       SQRT        TRUNC
+EXP         EXP10       EXP2        FABS        FLOAT       FRAC
+FSQRT       LOG         LOG10       LOG2        MULDIV64    NAN
+POW         QCOS        QSIN        ROUND       SQRT        TRUNC
 ```
+
+The EXP and LOG methods and the POW operator require Spin2 v51.
 
 
 
@@ -22167,10 +22736,10 @@ SET         SIGNED      SIZE        STEP
 The complete list of smart pin configuration constants (116 constants) is documented in **Appendix F: Smart Pin Mode Constants**. These include:
 
 - Pin mode constants (P_ASYNC_TX, P_ASYNC_RX, P_SYNC_TX, etc.)
-- DAC configuration (P_DAC_*, P_BITDAC)
-- ADC configuration (P_ADC_*)
-- Filter and logic modes (P_FILT*, P_LOGIC_*, P_COMPARE_*)
-- Output drive strength (P_HIGH_*, P_LOW_*)
+- DAC configuration (`P_DAC_*`, P_BITDAC)
+- ADC configuration (`P_ADC_*`)
+- Filter and logic modes (`P_FILT*`, `P_LOGIC_*`, `P_COMPARE_*`)
+- Output drive strength (`P_HIGH_*`, `P_LOW_*`)
 - Many more specialized pin configurations
 
 All P_* constants are reserved words and cannot be used as user-defined symbols.
@@ -22181,9 +22750,9 @@ All P_* constants are reserved words and cannot be used as user-defined symbols.
 
 The complete list of streamer mode constants (78 constants) is documented in **Appendix G: Streamer Mode Constants**. These include:
 
-- Immediate mode constants (X_IMM_*)
-- RF byte/word/long modes (X_RFBYTE_*, X_RFWORD_*, X_RFLONG_*)
-- DAC output configurations (X_*DAC*)
+- Immediate mode constants (`X_IMM_*`)
+- RF byte/word/long modes (`X_RFBYTE_*`, `X_RFWORD_*`, `X_RFLONG_*`)
+- DAC output configurations (`X_*DAC*`)
 - Control flags (X_PINS_ON, X_PINS_OFF, X_WRITE_ON, X_WRITE_OFF, etc.)
 
 All X_* constants are reserved words and cannot be used as user-defined symbols.
@@ -22204,13 +22773,13 @@ This glossary defines the terms used throughout the instruction encoding tables,
 : A 1-bit persistent flag value representing a special state before or after instruction execution. Traditionally, the C flag indicates that an arithmetic operation resulted in a carry (addition) or borrow (subtraction). The P2 extends this with instruction-specific meanings for both input and output. When C appears in an instruction's opcode encoding, it indicates optional flag writing governed by the WC or WCZ effect.
 
 **CZI / FX Field**
-: The three bits at positions 20-18 in the instruction word. Bit 20 (C) enables writing to the C flag. Bit 19 (Z) enables writing to the Z flag. Bit 18 (I) indicates immediate mode for the S operand. Some instructions repurpose these bits for other functions, documented in the FX column of opcode tables.
+: The three bits at positions 20-18 in the instruction word. Bit 20 (C) enables writing to the C flag. Bit 19 (Z) enables writing to the Z flag. Bit 18 (I) indicates immediate mode for the S operand. Some instructions repurpose these bits for other functions, documented in the CZI column of the encoding tables.
 
 **D / Dest / Destination**
 : The target register that an instruction ultimately affects. Usually a 9-bit register address (0-511), but may be a 32-bit augmented value when preceded by an AUGD instruction. The destination register is often read, manipulated, and overwritten during instruction execution. The final value written is also called the Result.
 
 **EEEE / Condition Field**
-: The four bits at positions 31-28 that specify the execution condition. Default value 1111 means "always execute." Other values test combinations of C and Z flags—the instruction executes only if the condition is true.
+: The four bits at positions 31-28 that specify the execution condition. Default value 1111 means "always execute." Other values, except 0000 (`_RET_`), test combinations of C and Z flags—the instruction executes only if the condition is true. With 0000 the instruction always executes and then returns if it did not branch.
 
 
 ## Flag and State Terms
@@ -22228,7 +22797,7 @@ This glossary defines the terms used throughout the instruction encoding tables,
 : When set (L=1), the D field contains a literal value rather than a register address. This is less common than immediate S operands and appears in specific instructions. The `#` prefix on the destination in source code sets this bit where valid.
 
 **N / Index Number**
-: A small index value (typically 0-1, 0-3, or 0-7) used as a third operand in some instructions. Examples include interrupt numbers (1-3), event selector indices, and bit position specifiers.
+: A small index value used as a third operand in some instructions: a word index (N, 0-1), a byte index (NN, 0-3) or a nibble index (NNN, 0-7).
 
 **PC / Program Counter**
 : A dedicated internal register that determines the next instruction address. Automatically increments by 1 (cog/LUT execution) or 4 (hub execution) after each instruction unless altered by a branch. Not directly accessible but affected by JMP, CALL, RET, and conditional branches.
@@ -22256,15 +22825,15 @@ This glossary defines the terms used throughout the instruction encoding tables,
 
 | Column | Description |
 |--------|-------------|
-| COND | Bits 31-28: Execution condition (EEEE pattern) |
-| INSTR | Bits 27-21: Instruction opcode (7 bits) |
-| FX | Bits 20-18: Flag effects and immediate mode (CZI or special) |
-| DEST | Bits 17-9: Destination operand (9 bits) |
-| SRC | Bits 8-0: Source operand (9 bits) |
-| Write | What the instruction modifies (register, memory, flags) |
-| C Flag | How the C flag is affected (if WC specified) |
-| Z Flag | How the Z flag is affected (if WZ specified) |
-| Clocks | Execution time in system clock cycles |
+| EEEE | Bits 31-28: Execution condition (EEEE pattern) |
+| Opcode | Bits 27-21: Instruction opcode (7 bits) |
+| CZI | Bits 20-18: Flag effects and immediate mode (CZI or special) |
+| Dest | Bits 17-9: Destination operand (9 bits) |
+| Src | Bits 8-0: Source operand (9 bits) |
+| C | How the C flag is affected (if WC specified) |
+| Z | How the Z flag is affected (if WZ specified) |
+| Result | What the instruction writes (register, memory, PC) |
+| Clks | Execution time in system clock cycles |
 
 
 ```{=latex}
@@ -22289,7 +22858,7 @@ This appendix documents known hardware bugs in the P2 silicon that affect instru
 
 **Bug Description:**
 
-When SETQ or SETQ2 precedes RDLONG, WRLONG, or WMLONG to set up a block transfer, an intervening ALTx, AUGS, or AUGD instruction cancels the special-case block-size PTRx delta. The expected number of longs transfers correctly, but PTRx takes the plain expression's own step (+4 for `ptra++`, +12 for `ptra++[3]`) instead of the block step. (Parallax names ALTx, AUGS and AUGD; ALTD was confirmed on silicon.)
+When SETQ or SETQ2 precedes RDLONG, WRLONG, or WMLONG to set up a block transfer, an intervening ALTx, AUGS, or AUGD instruction, including the AUGS or AUGD that a `##` operand adds, cancels the special-case block-size PTRx delta. The expected number of longs transfers correctly, but PTRx takes the plain expression's own step (+4 for `ptra++`, +12 for `ptra++[3]`) instead of the block step. After an ALTD, `++PTRx` and `--PTRx` also start one long from PTRx, not the block length. (Parallax names ALTx, AUGS and AUGD; ALTD was confirmed on silicon.)
 
 **Example of Bug:**
 
@@ -22305,7 +22874,7 @@ When SETQ or SETQ2 precedes RDLONG, WRLONG, or WMLONG to set up a block transfer
 
 **Workaround:**
 
-Nothing may sit between the SETQ or SETQ2 and the transfer it prepares: write them adjacent. The cost is the redirect, since the block's first register is then the one named in the transfer instruction's D field.
+Nothing may sit between the SETQ or SETQ2 and the transfer it prepares: write them adjacent. The cost is the redirect, since the block's first register is then the one named in the transfer instruction's D field. A block transfer that uses a PTRx expression also takes no `##` operand: use plain PTRA or PTRB, then ADD the block size to the pointer.
 
 ```pasm2
         ' Workaround: SETQ directly before the transfer
@@ -22359,7 +22928,7 @@ An AUGD pending across an intervening immediate-S ALTx is not taken by it: the A
 
 | Bug | Trigger Condition | Consequence | Workaround |
 |-----|-------------------|-------------|------------|
-| ALTx cancels block PTRx delta | ALTx/AUGS/AUGD between SETQ/SETQ2 and a block RD/WR/WMLONG with a PTRx expression | PTRx takes the plain expression's step (+4 for `ptra++`) instead of the block step | Nothing between SETQ/SETQ2 and the transfer (keep them adjacent) |
+| ALTx cancels block PTRx delta | ALTx/AUGS/AUGD (also from `##`) between SETQ/SETQ2 and a block RD/WR/WMLONG with a PTRx expression | PTRx takes the plain step (+4 for `ptra++`) instead of the block step | Keep SETQ/SETQ2 adjacent to the transfer; no `##` on it |
 | AUGS leaks to ALTx | ALTx with #S between AUGS and its target | ALTx receives the augmented value; its D register moves by the sign-extended S[17:9] | Use a register for ALTx S operand |
 
 ---

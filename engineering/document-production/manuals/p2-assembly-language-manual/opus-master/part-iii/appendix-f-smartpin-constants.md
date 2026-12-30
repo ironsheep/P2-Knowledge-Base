@@ -24,7 +24,7 @@ Constants are combined using OR operations to build the complete configuration:
 
 ```pasm2
         mov     mode, ##P_PWM_TRIANGLE | P_OE | P_LOCAL_A
-        wrpin   mode, #56
+        wrpin   mode, #20
 ```
 
 
@@ -46,7 +46,7 @@ Constants are combined using OR operations to build the complete configuration:
 | P_PLUS1_A | %0001_0000_000_0000000000000_00_00000_0 | Select pin+1 for A input |
 | P_PLUS2_A | %0010_0000_000_0000000000000_00_00000_0 | Select pin+2 for A input |
 | P_PLUS3_A | %0011_0000_000_0000000000000_00_00000_0 | Select pin+3 for A input |
-| P_OUTBIT_A | %0100_0000_000_0000000000000_00_00000_0 | Select OUT bit for A input |
+| P_OUTBIT_A | %0100_0000_000_0000000000000_00_00000_0 | Select OUT bit for A input (logic and Schmitt modes: only while DIR is high) |
 | P_MINUS3_A | %0101_0000_000_0000000000000_00_00000_0 | Select pin-3 for A input |
 | P_MINUS2_A | %0110_0000_000_0000000000000_00_00000_0 | Select pin-2 for A input |
 | P_MINUS1_A | %0111_0000_000_0000000000000_00_00000_0 | Select pin-1 for A input |
@@ -70,7 +70,7 @@ Constants are combined using OR operations to build the complete configuration:
 | P_PLUS1_B | %0000_0001_000_0000000000000_00_00000_0 | Select pin+1 for B input |
 | P_PLUS2_B | %0000_0010_000_0000000000000_00_00000_0 | Select pin+2 for B input |
 | P_PLUS3_B | %0000_0011_000_0000000000000_00_00000_0 | Select pin+3 for B input |
-| P_OUTBIT_B | %0000_0100_000_0000000000000_00_00000_0 | Select OUT bit for B input |
+| P_OUTBIT_B | %0000_0100_000_0000000000000_00_00000_0 | Select OUT bit for B input (logic and Schmitt modes: only while DIR is high) |
 | P_MINUS3_B | %0000_0101_000_0000000000000_00_00000_0 | Select pin-3 for B input |
 | P_MINUS2_B | %0000_0110_000_0000000000000_00_00000_0 | Select pin-2 for B input |
 | P_MINUS1_B | %0000_0111_000_0000000000000_00_00000_0 | Select pin-1 for B input |
@@ -90,7 +90,7 @@ Constants are combined using OR operations to build the complete configuration:
 | P_FILT2_AB | %0000_0000_110_0000000000000_00_00000_0 | Filter A and B with the global filt2 setting (reset default: 5 flip-flops, tap 19) |
 | P_FILT3_AB | %0000_0000_111_0000000000000_00_00000_0 | Filter A and B with the global filt3 setting (reset default: 8 flip-flops, tap 22) |
 
-The four filter settings are global to the chip, shared by every smart pin; each is set with `HUBSET` (length 0..3 for 2, 3, 5 or 8 flip-flops, and a tap 0..31 of the free-running counter).
+The four filter settings are global to the chip, shared by every smart pin; each is set with `HUBSET` (length 0..3 for 2, 3, 5 or 8 flip-flops, and a tap 0..31 of the free-running counter). Each time the tap bit toggles, the pin state is shifted into the flip-flops; the filter output changes only when all of them agree, all high or all low.
 
 
 
@@ -130,6 +130,8 @@ The four filter settings are global to the chip, shared by every smart pin; each
 | P_DAC_600R_2V | %0000_0000_000_1010100000000_00_00000_0 | DAC 600Ω, 2.0V peak, ADC 1x → IN |
 | P_DAC_124R_3V | %0000_0000_000_1011000000000_00_00000_0 | DAC 123.75Ω, 3.3V peak, ADC 1x → IN |
 | P_DAC_75R_2V | %0000_0000_000_1011100000000_00_00000_0 | DAC 75Ω, 2.0V peak, ADC 1x → IN |
+
+[Rev C]{.silicon-note topic="ADC switching in the DAC smart pin modes"} In the DAC smart pin modes `%00001` to `%00011`, OUT runs the pin's ADC only with TT = `%01` (`P_OE`), which also enables the DAC output, so the DAC drives the pin. With TT = `%00`, OUT high has no effect on the pin's read state and `RQPIN` returns 0 for each completed sample period, although IN still rises; with TT = `%10` the ADC does not run. TT = `%11` also runs the ADC, switched by OTHER instead of OUT, and is for an odd pin only.
 
 ### Level-Comparison Modes (pick one)
 
@@ -234,7 +236,7 @@ The four filter settings are global to the chip, shared by every smart pin; each
 | P_NCO_FREQ | %0000_0000_000_0000000000000_00_00110_0 | NCO frequency output |
 | P_NCO_DUTY | %0000_0000_000_0000000000000_00_00111_0 | NCO duty cycle output |
 
-### Mode %01000 - %01011: PWM Modes
+### Mode %01000 - %01011: PWM and Quadrature Modes
 
 | Constant | Value | Description |
 |----------|-------|-------------|
@@ -290,12 +292,12 @@ The four filter settings are global to the chip, shared by every smart pin; each
 ### PWM Output Configuration
 
 ```pasm2
-' Configure pin 56 for triangle PWM output
+' Configure pin 20 for triangle PWM output
         mov     mode, ##P_PWM_TRIANGLE | P_OE
-        wrpin   mode, #56
-        wxpin   ##10000, #56        ' Period = 10000 clocks
-        wypin   ##5000, #56         ' Duty = 50%
-        dirh    #56                 ' Enable output
+        wrpin   mode, #20
+        wxpin   ##5000<<16 | 1, #20 ' Base 1 clock, frame 5000: 10000 clocks
+        wypin   ##2500, #20         ' Duty = 2500 of 5000 (50%)
+        dirh    #20                 ' Enable output
 ```
 
 ### ADC Input with Gain
@@ -312,10 +314,10 @@ The four filter settings are global to the chip, shared by every smart pin; each
 
 ```pasm2
 ' Open-drain: floats when OUT=1, sinks through 1.5k when OUT=0.
-' The bus pull-up is external — the 1.5k here is the LOW-side drive.
+' The bus pull-up is external; the 1.5k here is the LOW-side drive.
         mov     mode, ##P_HIGH_FLOAT | P_LOW_1K5
-        wrpin   mode, #44
-        dirh    #44                 ' Drive acts only with DIR high
+        wrpin   mode, #24
+        dirh    #24                 ' Drive acts only with DIR high
 ```
 
 ### Schmitt Trigger Input with Filter

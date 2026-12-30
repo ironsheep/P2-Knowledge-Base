@@ -4,14 +4,11 @@ This document catalogues narrative improvements to add more detail in future rev
 
 ---
 
-## ALTx "operate identically in cog-exec and hub-exec" has no source beyond "not forbidden" (OPEN)
+## Unused `\HubWindowTimingDiagram` macro is wrong (OPEN)
 
-Found 2026-11-27 by `engineering/ingestion/central-analysis/DESIGNER-PROVENANCE-AUDIT.md` §7 (PL-3).
-`part-i/chapter-06-address-modes.md:471` (and `CHANGELOG.md:295`) says the ALTx instructions operate
-identically in both modes. The Silicon Doc's HUB EXECUTION section (`silicon-doc-text.txt:353-358`) only
-lists what cannot be used in hub execution, and no ALTx is on it; no document states that they behave
-identically there. Re-word to what the document supports ("not in the hub-execution forbidden list"). For
-the next documentation pass.
+Found 2026-12-27. `templates/p2kb-pasm2-diagrams.sty` defines it with a "2-clock window every 16 clocks", which is
+not how the P2's hub works. No page uses it. Redraw it from `architecture/hub.yaml` before any use, or remove it
+and its line in `templates/README.md`.
 
 ---
 
@@ -112,37 +109,20 @@ Mnemonics in narrative prose render two ways: ~44 in Part I are backtick-wrapped
 *Last updated: 2025-12-04*
 
 **Completion Summary:** the completed items are in
-`engineering/history/sprints/2026-12-15-p2-assembly-language-manual-PUNCH-LIST-archive.md`.
+`engineering/history/sprints/2026-12-15-p2-assembly-language-manual-PUNCH-LIST-archive.md` and
+`engineering/history/sprints/2026-12-30-p2-assembly-language-manual-PUNCH-LIST-archive.md`.
 - ⊘ FIFO Knowledge Base Content - Not for this manual (YAML upgrade task)
 
 ### Open, carried to the next Assembly release (named expiry)
 
-- [ ] **RE-AUDIT AGAINST HEAD — KB v1.27.1 (pushed 2026-12-26).** Sites located, by search and not by a full read:
-  `TRGINT1` to `TRGINT3` "regardless of STALLI mode" (`part-ii/instructions-t.md:448`,
-  `part-iii/appendix-c-categorical-index.md:443-445`): STALLI holds all three (EF-112, EF-435); `NIXINTx`
-  (`part-ii/instructions-n.md:138`) with no word on where it does not stop the branch (EF-433, EF-434); the
-  `DRVx`/`FLTx` note (`instructions-d.md:520,563,606,649,698,743`, `instructions-f.md:241,282,323,366,411`), which
-  is right for `DIRA`/`DIRB` used as registers but not for a pin instruction on another pin (EF-439). Also changed
-  in the KB: `ALTx` before `##`, `JMPREL`, `QROTATE`, `QVECTOR`, `REP`, `SETINTx`, `SETLUTS`, `SETSEn`, `WAITX`.
+- [ ] **PLATFORM CANDIDATE: exact `\needspace` (found 2026-12-27, v3.1.13).** The needspace package's `\needspace` ends a
+  page early, leaving it mostly blank, when the page has little stretch of its own. Fixed here in
+  `p2kb-pasm2-local.sty`. The other manuals load the same package through `p2kb-platform-foundation.sty`, so the fix
+  belongs there; that change re-paginates every manual and is not made from a document task. Same for the
+  `Constant | Value | Description` column widths in `p2kb-platform-tables.lua`, corrected here in
+  `p2kb-pasm2-entry-format.lua`. **Expiry: the next platform change.**
 
-- [ ] **RE-AUDIT AGAINST HEAD — KB v1.27.0 (pushed 2026-12-25).** 832 KB files changed, about two in
-  five of them in `language/pasm2/`, this manual's main source; `architecture/` changed too. Flagged by
-  `release-yamls` §8; sites not yet located. The v1.26.0 flag below still applies.
-
-- [ ] **RE-AUDIT AGAINST HEAD — KB v1.26.0 (pushed 2026-11-10).** The contract-gaps release changed
-  ~130 claims this master carries: BRK and GETBRK bit layouts, RCR's C, TRGINT under STALLI, Q read by
-  MUXQ, ADDCT/ADDPIX/ADDSX, CALLA/CALLB pointer step, COGATN/COGID/COGSTOP fields, AUGS bits and bug
-  status, CALLD relative form, FLTxx, the DJNF/DJNZ/IJNZ wording, the S-branch `##` offset, JNxxx event
-  branches, branch-timing order, ONES, SAR, REP, the FIFO, CORDIC and interrupt windows, and the
-  hardware chapter's event and cog-state text. Every site is a row in
-  `engineering/history/sprints/P2KB-CONTRACT-GAPS-MANUAL-REACH.md` (Manual = Assembly Language Reference),
-  with the master file:line and what it says. Flagged by `release-yamls` §8 at the v1.26.0 publish:
-  not re-rendered or re-audited here. This is the drift signal `document-audit` drains on this
-  manual's next pass. Documentation work is suspended (Stephen, 2026-10-15), so this waits for its
-  resumption.
-
-- [ ] **LOC moves from Arithmetic to Branch in the categorical index.** `loc.yaml` carried `category: "Math and Logic"`, which is why Appendix C and `instruction-categories.md` group LOC under Arithmetic — the manual was faithfully following its source. The YAML was corrected to `Branch` on 2026-09-22 (F-452, «#351»), matching `calld`/`callpa`/`callpb`/`jmp`. The manual now lags its source by one category on one instruction. **Deliberately not re-staged**: the v3.1.9 PDF is already built, and one category move does not justify a Forge cycle. **Expiry: the next Assembly release**, where Appendix C's Arithmetic and Branch sections and `instruction-categories.md` both need the row moved. Recount the per-category totals when it moves — Appendix C's counts are audited against the YAML.
-
-- [ ] **F7-8 — Appendix A drops hub-exec timing on ~50 branch rows.** Rows for J\*/TJ\*/DJ\*/IJ\*, JMP, RET, CALLA/CALLB and RESI/RETI give `2 or 4` where Part II *and* the YAML both give `2 or 4 / 2 or 13-20`. Appendix A is internally inconsistent about it too — TJNF and TJS already carry the full form. Mechanical and bounded; deferred only for size. **Expiry: the next Assembly release.**
-- [ ] **F7-5 — Result cell reads `---` though the instruction writes.** CALLD (`instructions-c.md:163,164`, which contradicts that entry's own Operation line), ALTI (`instructions-a.md:585`, which contradicts its own Explanation), CALL, LOC, AKPIN, AUGD/AUGS. **Expiry: the next Assembly release.**
-- [ ] **Unaudited surface from the 2026-09-22 deep pass**: `part-ii/special-registers.md` (723 lines) and `part-ii/directives.md` (1,393) were never row-audited; appendices B, D, F, H, I, J were not opened; Part II prose was read only where it adjoined a table; `style-guide.md` structural conformance (#10) is unverified. **Expiry: the next deep audit.**
+- [ ] **`style-guide.md` structural conformance (dimension #10) is unverified** (from the 2026-09-22 deep pass; the rest
+  of that item closed at v3.1.13). **Expiry: the next deep audit.**
+- [ ] **§Appendix H, p. 539: `{Spin2_vNN}` breaks before its closing brace** in v3.1.13, so the brace starts the next
+  line. Readable; reword the sentence so the name does not fall at a line end. **Expiry: the next Assembly release.**

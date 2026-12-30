@@ -2,14 +2,14 @@
 
 This section contains all PASM2 instructions beginning with the letter D.
 
-**Conditional Jump Timing Convention:** Conditional jumps in this section (DJZ, DJNZ, DJF, DJNF) show their `Clks` field as `cog/LUT execution / hub execution`, each side giving the not-taken count and then the taken count. The *taken* value depends on execution context:
+**Conditional Jump Timing Convention:** Conditional jumps in this section (DJZ, DJNZ, DJF, DJNF) show their `Clks` field as `cog/LUT target / hub target`, each side giving the not-taken count and then the taken count. The *taken* value is set by where the jump goes, not by where it executes:
 
-| Context | Clocks when taken |
-|:--------|:----------------:|
-| Cog / LUT execution | 4 |
-| Hub execution | 13...20 |
+| Branch target | Clocks when taken |
+|:--------------|:----------------:|
+| Cog or LUT RAM | 4 |
+| Hub RAM | 13...20 |
 
-So `2 or 4 / 2 or 13-20` reads as: in cog/LUT execution, 2 cycles when the jump is not taken or 4 when taken; in hub execution, 2 cycles when not taken or 13–20 when taken.
+So "2 or 4 / 2 or 13-20" reads as: for a cog or LUT target, 2 cycles when the jump is not taken or 4 when taken; for a hub target, 2 cycles when not taken or 13–20 when taken.
 
 
 
@@ -78,7 +78,7 @@ Decode Bit Position
 
 **Explanation:**
 
-DECOD generates a 32-bit value with just one bit high, corresponding to the Src or Dest value (0-31) and stores that result in Dest. In effect, Dest becomes %1 << value via the DECOD instruction, where value is Src[4:0] or Dest[4:0].
+DECOD generates a 32-bit value with just one bit high, corresponding to the Src or Dest value (0-31) and stores that result in Dest. In effect, Dest becomes `%1 << value` via the DECOD instruction, where value is Src[4:0] or Dest[4:0].
 
 Examples of decoded values:
 
@@ -131,9 +131,13 @@ Dest[5:0] indicates the pin number (0-63). For a range of pins, Dest[5:0] indica
 
 A 9-bit literal Dest is enough to express the base pin (Dest[5:0]) and a range of up to 8 contiguous pins (Dest[8:6]). If needed, use the augmented literal feature (##Dest) to augment Dest to an 11-bit literal value—this inserts an AUGD instruction prior.
 
-When Dest is a register, the register's value bits [10:0] are used as-is to form the 11-bit ID range, unless a SETQ instruction immediately precedes the DIRC or DIRNC instruction; substituting SETQ's Dest[4:0] in place of value bits[10:6], for DIRC or DIRNC's use.
+When Dest is a register, its value bits [10:0] are used as-is to form the 11-bit ID range. A SETQ that immediately precedes DIRC or DIRNC overrides Dest[10:6] with the low five bits of its value, for a register or literal Dest; an ALTx, or the AUGD that `##Dest` adds, may stand between them. With any other instruction between them, even one cancelled by its condition or by SKIP, DIRC or DIRNC uses its own Dest[10:6].
 
 The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within the same 32-pin group (DIRA or DIRB); it will not cross the port boundary.
+
+Each cog's DIR and OUT bits are ORed with those of the other cogs: clearing DIR clears only this cog's bit, and another cog can still drive the pin. Where two cogs hold DIR high on a pin, a high from either one wins.
+
+On a pin in a smart pin mode, DIR does not set the direction: DIR = 0 holds the smart pin in reset and DIR = 1 runs it. The output enable comes from `%TT` in [WRPIN](#wrpin).
 
 If the WCZ effect is specified, the C and Z flags are updated to the original state of DIRA / DIRB's base bit, identified by Dest.
 
@@ -172,9 +176,13 @@ Dest[5:0] indicates the pin number (0-63). For a range of pins, Dest[5:0] indica
 
 A 9-bit literal Dest is enough to express the base pin (Dest[5:0]) and a range of up to 8 contiguous pins (Dest[8:6]). If needed, use the augmented literal feature (##Dest) to augment Dest to an 11-bit literal value—this inserts an AUGD instruction prior.
 
-When Dest is a register, the register's value bits [10:0] are used as-is to form the 11-bit ID range, unless a SETQ instruction immediately precedes the DIRH instruction; substituting SETQ's Dest[4:0] in place of value bits[10:6], for DIRH's use.
+When Dest is a register, its value bits [10:0] are used as-is to form the 11-bit ID range. A SETQ that immediately precedes DIRH overrides Dest[10:6] with the low five bits of its value, for a register or literal Dest; an ALTx, or the AUGD that `##Dest` adds, may stand between them. With any other instruction between them, even one cancelled by its condition or by SKIP, DIRH uses its own Dest[10:6].
 
 The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within the same 32-pin group (DIRA or DIRB); it will not cross the port boundary.
+
+Each cog's DIR and OUT bits are ORed with those of the other cogs: clearing DIR clears only this cog's bit, and another cog can still drive the pin. Where two cogs hold DIR high on a pin, a high from either one wins.
+
+On a pin in a smart pin mode, DIR does not set the direction: DIR = 0 holds the smart pin in reset and DIR = 1 runs it. The output enable comes from `%TT` in [WRPIN](#wrpin).
 
 If the WCZ effect is specified, the C flag is set to the original state of the base direction bit, and Z is set to the same value.
 
@@ -213,9 +221,13 @@ Dest[5:0] indicates the pin number (0-63). For a range of pins, Dest[5:0] indica
 
 A 9-bit literal Dest is enough to express the base pin (Dest[5:0]) and a range of up to 8 contiguous pins (Dest[8:6]). If needed, use the augmented literal feature (##Dest) to augment Dest to an 11-bit literal value—this inserts an AUGD instruction prior.
 
-When Dest is a register, the register's value bits [10:0] are used as-is to form the 11-bit ID range, unless a SETQ instruction immediately precedes the DIRL instruction; substituting SETQ's Dest[4:0] in place of value bits[10:6], for DIRL's use.
+When Dest is a register, its value bits [10:0] are used as-is to form the 11-bit ID range. A SETQ that immediately precedes DIRL overrides Dest[10:6] with the low five bits of its value, for a register or literal Dest; an ALTx, or the AUGD that `##Dest` adds, may stand between them. With any other instruction between them, even one cancelled by its condition or by SKIP, DIRL uses its own Dest[10:6].
 
 The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within the same 32-pin group (DIRA or DIRB); it will not cross the port boundary.
+
+Each cog's DIR and OUT bits are ORed with those of the other cogs: clearing DIR clears only this cog's bit, and another cog can still drive the pin. Where two cogs hold DIR high on a pin, a high from either one wins.
+
+On a pin in a smart pin mode, DIR does not set the direction: DIR = 0 holds the smart pin in reset and DIR = 1 runs it. The output enable comes from `%TT` in [WRPIN](#wrpin).
 
 If the WCZ effect is specified, the C flag is set to the original state of the base direction bit, and Z is set to the same value.
 
@@ -254,9 +266,13 @@ Dest[5:0] indicates the pin number (0-63). For a range of pins, Dest[5:0] indica
 
 A 9-bit literal Dest is enough to express the base pin (Dest[5:0]) and a range of up to 8 contiguous pins (Dest[8:6]). If needed, use the augmented literal feature (##Dest) to augment Dest to an 11-bit literal value—this inserts an AUGD instruction prior.
 
-When Dest is a register, the register's value bits [10:0] are used as-is to form the 11-bit ID range, unless a SETQ instruction immediately precedes the DIRNOT instruction; substituting SETQ's Dest[4:0] in place of value bits[10:6], for DIRNOT's use.
+When Dest is a register, its value bits [10:0] are used as-is to form the 11-bit ID range. A SETQ that immediately precedes DIRNOT overrides Dest[10:6] with the low five bits of its value, for a register or literal Dest; an ALTx, or the AUGD that `##Dest` adds, may stand between them. With any other instruction between them, even one cancelled by its condition or by SKIP, DIRNOT uses its own Dest[10:6].
 
 The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within the same 32-pin group (DIRA or DIRB); it will not cross the port boundary.
+
+Each cog's DIR and OUT bits are ORed with those of the other cogs: clearing DIR clears only this cog's bit, and another cog can still drive the pin. Where two cogs hold DIR high on a pin, a high from either one wins.
+
+On a pin in a smart pin mode, DIR does not set the direction: DIR = 0 holds the smart pin in reset and DIR = 1 runs it. The output enable comes from `%TT` in [WRPIN](#wrpin).
 
 If the WCZ effect is specified, the C and Z flags are updated to the original state of DIRA / DIRB's base bit, identified by Dest.
 
@@ -301,9 +317,13 @@ Dest[5:0] indicates the pin number (0-63). For a range of pins, Dest[5:0] indica
 
 A 9-bit literal Dest is enough to express the base pin (Dest[5:0]) and a range of up to 8 contiguous pins (Dest[8:6]). If needed, use the augmented literal feature (##Dest) to augment Dest to an 11-bit literal value—this inserts an AUGD instruction prior.
 
-When Dest is a register, the register's value bits [10:0] are used as-is to form the 11-bit ID range, unless a SETQ instruction immediately precedes the DIRZ or DIRNZ instruction; substituting SETQ's Dest[4:0] in place of value bits[10:6], for DIRZ or DIRNZ's use.
+When Dest is a register, its value bits [10:0] are used as-is to form the 11-bit ID range. A SETQ that immediately precedes DIRZ or DIRNZ overrides Dest[10:6] with the low five bits of its value, for a register or literal Dest; an ALTx, or the AUGD that `##Dest` adds, may stand between them. With any other instruction between them, even one cancelled by its condition or by SKIP, DIRZ or DIRNZ uses its own Dest[10:6].
 
 The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within the same 32-pin group (DIRA or DIRB); it will not cross the port boundary.
+
+Each cog's DIR and OUT bits are ORed with those of the other cogs: clearing DIR clears only this cog's bit, and another cog can still drive the pin. Where two cogs hold DIR high on a pin, a high from either one wins.
+
+On a pin in a smart pin mode, DIR does not set the direction: DIR = 0 holds the smart pin in reset and DIR = 1 runs it. The output enable comes from `%TT` in [WRPIN](#wrpin).
 
 If the WCZ effect is specified, the C and Z flags are updated to the original state of DIRA / DIRB's base bit, identified by Dest.
 
@@ -342,9 +362,13 @@ Dest[5:0] indicates the pin number (0-63). For a range of pins, Dest[5:0] indica
 
 A 9-bit literal Dest is enough to express the base pin (Dest[5:0]) and a range of up to 8 contiguous pins (Dest[8:6]). If needed, use the augmented literal feature (##Dest) to augment Dest to an 11-bit literal value—this inserts an AUGD instruction prior.
 
-When Dest is a register, the register's value bits [10:0] are used as-is to form the 11-bit ID range, unless a SETQ instruction immediately precedes the DIRRND instruction; substituting SETQ's Dest[4:0] in place of value bits[10:6], for DIRRND's use.
+When Dest is a register, its value bits [10:0] are used as-is to form the 11-bit ID range. A SETQ that immediately precedes DIRRND overrides Dest[10:6] with the low five bits of its value, for a register or literal Dest; an ALTx, or the AUGD that `##Dest` adds, may stand between them. With any other instruction between them, even one cancelled by its condition or by SKIP, DIRRND uses its own Dest[10:6].
 
 The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within the same 32-pin group (DIRA or DIRB); it will not cross the port boundary.
+
+Each cog's DIR and OUT bits are ORed with those of the other cogs: clearing DIR clears only this cog's bit, and another cog can still drive the pin. Where two cogs hold DIR high on a pin, a high from either one wins.
+
+On a pin in a smart pin mode, DIR does not set the direction: DIR = 0 holds the smart pin in reset and DIR = 1 runs it. The output enable comes from `%TT` in [WRPIN](#wrpin).
 
 If the WCZ effect is specified, the C and Z flags are updated to the original state of DIRA / DIRB's base bit, identified by Dest, before the random modification occurs.
 
@@ -364,12 +388,16 @@ Decrement and Jump If Full
 **Result:** Dest is decremented. If the result equals $FFFF_FFFF (full), PC is set to a new relative (#Src) or absolute (Src) address; otherwise execution continues with the next instruction.
 
 - Dest is a register whose value is decremented and tested for full or not full.
-- Src is a register, 9-bit literal, or 20-bit augmented literal whose value is the absolute or relative address to set PC to. Use # for relative addressing; omit # for absolute addressing.
+- Src is a register, 9-bit literal, or `##` augmented literal that gives the jump target.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
 |:----:|:------:|:---:|:-:|:-:|:-:|:-:|:-------|:----:|
-| EEEE | 1011011 | 10I | DDDDDDDDD | SSSSSSSSS | --- | --- | D | 2 or 4 / 2 or 13-20 |
+| EEEE | 1011011 | 10I | DDDDDDDDD | SSSSSSSSS | --- | --- | D + PC* | 2 or 4 / 2 or 13-20 |
+
+```{=latex}
+*PC is written only when the jump condition is met.
+```
 
 
 **Related:** [DJNF](#djnf), [DJZ](#djz), [DJNZ](#djnz)
@@ -378,9 +406,11 @@ Decrement and Jump If Full
 
 DJF decrements the value in Dest, writes the result, and jumps to the address described by Src if the result is full ($FFFF_FFFF, or -1 signed).
 
-This instruction is useful for implementing loops that count down until a register wraps from 0 to -1. Use # prefix on Src for relative addressing; omit # for absolute addressing.
+This instruction is useful for branching when a countdown wraps from 0 to -1.
 
-The instruction executes in 2 clock cycles when the branch is not taken. When taken, it executes in 4 clock cycles during cog/LUT execution, or 13-20 clock cycles during hub execution.
+`#Label` assembles a relative offset of -256 to +255 instructions, counted from the instruction after the DJF. Without `#`, Src is a register that holds the absolute address. In cog or LUT code a backward `##Label` misses its target and lands in hub RAM; a farther target is reached with the inverse branch over a `JMP` (see [DJZ / DJNZ](#djz)).
+
+The instruction executes in 2 clock cycles when the branch is not taken. A taken branch costs 4 clocks to a cog or LUT target and 13 to 20 to a hub target.
 
 
 
@@ -398,12 +428,16 @@ Decrement and Jump If Not Full
 **Result:** Dest is decremented. If the result does NOT equal $FFFF_FFFF (not full), PC is set to a new relative (#Src) or absolute (Src) address; otherwise execution continues with the next instruction.
 
 - Dest is a register whose value is decremented and tested for full or not full.
-- Src is a register, 9-bit literal, or 20-bit augmented literal whose value is the absolute or relative address to set PC to. Use # for relative addressing; omit # for absolute addressing.
+- Src is a register, 9-bit literal, or `##` augmented literal that gives the jump target.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
 |:----:|:------:|:---:|:-:|:-:|:-:|:-:|:-------|:----:|
-| EEEE | 1011011 | 11I | DDDDDDDDD | SSSSSSSSS | --- | --- | D | 2 or 4 / 2 or 13-20 |
+| EEEE | 1011011 | 11I | DDDDDDDDD | SSSSSSSSS | --- | --- | D + PC* | 2 or 4 / 2 or 13-20 |
+
+```{=latex}
+*PC is written only when the jump condition is met.
+```
 
 
 **Related:** [DJF](#djf), [DJZ](#djz), [DJNZ](#djnz)
@@ -412,11 +446,13 @@ Decrement and Jump If Not Full
 
 DJNF decrements the value in Dest, writes the result, and jumps to the address described by Src if the result is NOT full (not equal to $FFFF_FFFF).
 
-This instruction is useful for implementing loops that continue until a register wraps from 0 to -1 (full). Use # prefix on Src for relative addressing; omit # for absolute addressing.
+This instruction is useful for implementing loops that continue until a register wraps from 0 to -1 (full).
+
+`#Label` assembles a relative offset of -256 to +255 instructions, counted from the instruction after the DJNF. Without `#`, Src is a register that holds the absolute address. In cog or LUT code a backward `##Label` misses its target and lands in hub RAM; a farther target is reached with the inverse branch over a `JMP` (see [DJZ / DJNZ](#djz)).
 
 Dest is always written with the decremented value. PC is written only when the result in Dest is not full.
 
-The instruction executes in 2 clock cycles when the branch is not taken. When taken, it takes 4 clock cycles in cog/LUT execution, or 13–20 clock cycles in hub execution.
+The instruction executes in 2 clock cycles when the branch is not taken. A taken branch costs 4 clocks to a cog or LUT target and 13 to 20 to a hub target.
 
 
 
@@ -435,7 +471,7 @@ Decrement and Jump If Zero
 **Result:** Dest is decremented by 1, and conditionally jumps based on the result.
 
 - Dest is a register whose value is decremented and tested.
-- Src is the jump address: use # for relative, omit for absolute.
+- Src is a register, 9-bit literal, or `##` augmented literal that gives the jump target.
 
 
 | EEEE | Opcode | CZI | Dest | Src | C | Z | Result | Clks |
@@ -468,7 +504,17 @@ Example loop:
         djnz    count, #.loop           ' Decrement and loop if not zero
 ```
 
-Takes 2 clocks when not jumping; when jumping, 4 clocks in cog/LUT execution or 13–20 clocks during hub execution (pipeline flush).
+`#Label` assembles a relative offset of -256 to +255 instructions, counted from the instruction after the branch. Without `#`, Src is a register that holds the absolute address.
+
+**Pitfall:** In cog or LUT code a backward `##Label` misses its target and lands in hub RAM. For a farther target, the inverse branch steps over a `JMP`; this form replaces `DJNZ count, ##target`, and any `IF_` condition on the original branch goes on both lines:
+
+```pasm2
+        djz     count, #.past           ' Count reached 0: leave the loop
+        jmp     #target                 ' Long-range backward jump
+.past
+```
+
+Takes 2 clocks when not jumping; when jumping, 4 clocks to a cog or LUT target or 13–20 to a hub target (pipeline flush).
 
 
 
@@ -511,13 +557,17 @@ Dest[5:0] indicates the pin number (0-63). For a range of pins, Dest[5:0] indica
 
 A 9-bit literal Dest is enough to express the base pin (Dest[5:0]) and a range of up to 8 contiguous pins (Dest[8:6]). If needed, use the augmented literal feature (##Dest) to augment Dest to an 11-bit literal value—this inserts an AUGD instruction prior.
 
-When Dest is a register, the register's value bits [10:0] are used as-is to form the 11-bit ID range, unless a SETQ instruction immediately precedes the DRVC or DRVNC instruction; substituting SETQ's Dest[4:0] in place of value bits[10:6], for DRVC or DRVNC's use.
+When Dest is a register, its value bits [10:0] are used as-is to form the 11-bit ID range. A SETQ that immediately precedes DRVC or DRVNC overrides Dest[10:6] with the low five bits of its value, for a register or literal Dest; an ALTx, or the AUGD that `##Dest` adds, may stand between them. With any other instruction between them, even one cancelled by its condition or by SKIP, DRVC or DRVNC uses its own Dest[10:6].
 
-The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within the same 32-pin group; it will not cross the port boundary.
+The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within the same 32-pin group (DIRA or DIRB and OUTA or OUTB); it will not cross the port boundary.
+
+Each cog's DIR and OUT bits are ORed with those of the other cogs. Where another cog also holds DIR high on a pin, a high from either cog wins: a high written here holds, and a low written here does not reach the pin while that cog drives it high.
+
+On a pin in a smart pin mode, the DIR = 1 written here releases the smart pin from reset and does not enable the output; `%TT` in [WRPIN](#wrpin) does. In some smart pin modes the smart pin drives the output level itself and OUT is ignored.
 
 If the WCZ effect is specified, the C flag is set to the original state of the base OUT bit, and Z is set to the same value.
 
-Note that the new DIRx state is not data-forwarded; the next pipelined instruction sees the old state. Make sure any instruction that reads or modifies DIRx is at least two instructions after a DRVC or DRVNC.
+**Pipeline Note:** The new DIRx state is not data-forwarded. An instruction that uses DIRA or DIRB as a register (such as `OR DIRA,mask` or `MOV x,DIRA`) belongs at least two instructions after DRVC or DRVNC. A DRVx, FLTx, or DIRx pin instruction for another pin may follow directly.
 
 
 
@@ -554,13 +604,17 @@ Dest[5:0] indicates the pin number (0-63). For a range of pins, Dest[5:0] indica
 
 A 9-bit literal Dest is enough to express the base pin (Dest[5:0]) and a range of up to 8 contiguous pins (Dest[8:6]). If needed, use the augmented literal feature (##Dest) to augment Dest to an 11-bit literal value—this inserts an AUGD instruction prior.
 
-When Dest is a register, the register's value bits [10:0] are used as-is to form the 11-bit ID range, unless a SETQ instruction immediately precedes the DRVH instruction; substituting SETQ's Dest[4:0] in place of value bits[10:6], for DRVH's use.
+When Dest is a register, its value bits [10:0] are used as-is to form the 11-bit ID range. A SETQ that immediately precedes DRVH overrides Dest[10:6] with the low five bits of its value, for a register or literal Dest; an ALTx, or the AUGD that `##Dest` adds, may stand between them. With any other instruction between them, even one cancelled by its condition or by SKIP, DRVH uses its own Dest[10:6].
 
-The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within the same 32-pin group; it will not cross the port boundary.
+The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within the same 32-pin group (DIRA or DIRB and OUTA or OUTB); it will not cross the port boundary.
+
+Each cog's DIR and OUT bits are ORed with those of the other cogs. Where another cog also holds DIR high on a pin, a high from either cog wins: a high written here holds, and a low written here does not reach the pin while that cog drives it high.
+
+On a pin in a smart pin mode, the DIR = 1 written here releases the smart pin from reset and does not enable the output; `%TT` in [WRPIN](#wrpin) does. In some smart pin modes the smart pin drives the output level itself and OUT is ignored.
 
 If the WCZ effect is specified, the C flag is set to the original state of the base OUT bit, and Z is set to the same value.
 
-Note that the new DIRx state is not data-forwarded; the next pipelined instruction sees the old state. Make sure any instruction that reads or modifies DIRx is at least two instructions after a DRVH.
+**Pipeline Note:** The new DIRx state is not data-forwarded. An instruction that uses DIRA or DIRB as a register (such as `OR DIRA,mask` or `MOV x,DIRA`) belongs at least two instructions after DRVH. A DRVx, FLTx, or DIRx pin instruction for another pin may follow directly.
 
 
 
@@ -597,13 +651,17 @@ Dest[5:0] indicates the pin number (0-63). For a range of pins, Dest[5:0] indica
 
 A 9-bit literal Dest is enough to express the base pin (Dest[5:0]) and a range of up to 8 contiguous pins (Dest[8:6]). If needed, use the augmented literal feature (##Dest) to augment Dest to an 11-bit literal value—this inserts an AUGD instruction prior.
 
-When Dest is a register, the register's value bits [10:0] are used as-is to form the 11-bit ID range, unless a SETQ instruction immediately precedes the DRVL instruction; substituting SETQ's Dest[4:0] in place of value bits[10:6], for DRVL's use.
+When Dest is a register, its value bits [10:0] are used as-is to form the 11-bit ID range. A SETQ that immediately precedes DRVL overrides Dest[10:6] with the low five bits of its value, for a register or literal Dest; an ALTx, or the AUGD that `##Dest` adds, may stand between them. With any other instruction between them, even one cancelled by its condition or by SKIP, DRVL uses its own Dest[10:6].
 
-The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within the same 32-pin group; it will not cross the port boundary.
+The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within the same 32-pin group (DIRA or DIRB and OUTA or OUTB); it will not cross the port boundary.
+
+Each cog's DIR and OUT bits are ORed with those of the other cogs. Where another cog also holds DIR high on a pin, a high from either cog wins: a high written here holds, and a low written here does not reach the pin while that cog drives it high.
+
+On a pin in a smart pin mode, the DIR = 1 written here releases the smart pin from reset and does not enable the output; `%TT` in [WRPIN](#wrpin) does. In some smart pin modes the smart pin drives the output level itself and OUT is ignored.
 
 If the WCZ effect is specified, the C flag is set to the original state of the base OUT bit, and Z is set to the same value.
 
-Note that the new DIRx state is not data-forwarded; the next pipelined instruction sees the old state. Make sure any instruction that reads or modifies DIRx is at least two instructions after a DRVL.
+**Pipeline Note:** The new DIRx state is not data-forwarded. An instruction that uses DIRA or DIRB as a register (such as `OR DIRA,mask` or `MOV x,DIRA`) belongs at least two instructions after DRVL. A DRVx, FLTx, or DIRx pin instruction for another pin may follow directly.
 
 
 
@@ -640,13 +698,17 @@ Dest[5:0] indicates the pin number (0-63). For a range of pins, Dest[5:0] indica
 
 A 9-bit literal Dest is enough to express the base pin (Dest[5:0]) and a range of up to 8 contiguous pins (Dest[8:6]). If needed, use the augmented literal feature (##Dest) to augment Dest to an 11-bit literal value—this inserts an AUGD instruction prior.
 
-When Dest is a register, the register's value bits [10:0] are used as-is to form the 11-bit ID range, unless a SETQ instruction immediately precedes the DRVNOT instruction; substituting SETQ's Dest[4:0] in place of value bits[10:6], for DRVNOT's use.
+When Dest is a register, its value bits [10:0] are used as-is to form the 11-bit ID range. A SETQ that immediately precedes DRVNOT overrides Dest[10:6] with the low five bits of its value, for a register or literal Dest; an ALTx, or the AUGD that `##Dest` adds, may stand between them. With any other instruction between them, even one cancelled by its condition or by SKIP, DRVNOT uses its own Dest[10:6].
 
 The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within the same 32-pin group (DIRA or DIRB and OUTA or OUTB); it will not cross the port boundary.
 
+Each cog's DIR and OUT bits are ORed with those of the other cogs. Where another cog also holds DIR high on a pin, a high from either cog wins: a high written here holds, and a low written here does not reach the pin while that cog drives it high.
+
+On a pin in a smart pin mode, the DIR = 1 written here releases the smart pin from reset and does not enable the output; `%TT` in [WRPIN](#wrpin) does. In some smart pin modes the smart pin drives the output level itself and OUT is ignored.
+
 If the WCZ effect is specified, the C and Z flags are updated to the original state of OUTA / OUTB's base bit, identified by Dest.
 
-Note that the new DIRx state is not data-forwarded; the next pipelined instruction sees the old state. Make sure any instruction that reads or modifies DIRx is at least two instructions after a DRVNOT.
+**Pipeline Note:** The new DIRx state is not data-forwarded. An instruction that uses DIRA or DIRB as a register (such as `OR DIRA,mask` or `MOV x,DIRA`) belongs at least two instructions after DRVNOT. A DRVx, FLTx, or DIRx pin instruction for another pin may follow directly.
 
 
 
@@ -689,13 +751,17 @@ Dest[5:0] indicates the pin number (0-63). For a range of pins, Dest[5:0] indica
 
 A 9-bit literal Dest is enough to express the base pin (Dest[5:0]) and a range of up to 8 contiguous pins (Dest[8:6]). If needed, use the augmented literal feature (##Dest) to augment Dest to an 11-bit literal value—this inserts an AUGD instruction prior.
 
-When Dest is a register, the register's value bits [10:0] are used as-is to form the 11-bit ID range, unless a SETQ instruction immediately precedes the DRVZ or DRVNZ instruction; substituting SETQ's Dest[4:0] in place of value bits[10:6], for DRVZ or DRVNZ's use.
+When Dest is a register, its value bits [10:0] are used as-is to form the 11-bit ID range. A SETQ that immediately precedes DRVZ or DRVNZ overrides Dest[10:6] with the low five bits of its value, for a register or literal Dest; an ALTx, or the AUGD that `##Dest` adds, may stand between them. With any other instruction between them, even one cancelled by its condition or by SKIP, DRVZ or DRVNZ uses its own Dest[10:6].
 
-The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within the same 32-pin group; it will not cross the port boundary.
+The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within the same 32-pin group (DIRA or DIRB and OUTA or OUTB); it will not cross the port boundary.
+
+Each cog's DIR and OUT bits are ORed with those of the other cogs. Where another cog also holds DIR high on a pin, a high from either cog wins: a high written here holds, and a low written here does not reach the pin while that cog drives it high.
+
+On a pin in a smart pin mode, the DIR = 1 written here releases the smart pin from reset and does not enable the output; `%TT` in [WRPIN](#wrpin) does. In some smart pin modes the smart pin drives the output level itself and OUT is ignored.
 
 If the WCZ effect is specified, the C and Z flags are set to the original state of the base OUT bit.
 
-Note that the new DIRx state is not data-forwarded; the next pipelined instruction sees the old state. Make sure any instruction that reads or modifies DIRx is at least two instructions after a DRVZ or DRVNZ.
+**Pipeline Note:** The new DIRx state is not data-forwarded. An instruction that uses DIRA or DIRB as a register (such as `OR DIRA,mask` or `MOV x,DIRA`) belongs at least two instructions after DRVZ or DRVNZ. A DRVx, FLTx, or DIRx pin instruction for another pin may follow directly.
 
 
 
@@ -734,13 +800,17 @@ Dest[5:0] indicates the pin number (0-63). For a range of pins, Dest[5:0] indica
 
 A 9-bit literal Dest is enough to express the base pin (Dest[5:0]) and a range of up to 8 contiguous pins (Dest[8:6]). If needed, use the augmented literal feature (##Dest) to augment Dest to an 11-bit literal value—this inserts an AUGD instruction prior.
 
-When Dest is a register, the register's value bits [10:0] are used as-is to form the 11-bit ID range, unless a SETQ instruction immediately precedes the DRVRND instruction; substituting SETQ's Dest[4:0] in place of value bits[10:6], for DRVRND's use.
+When Dest is a register, its value bits [10:0] are used as-is to form the 11-bit ID range. A SETQ that immediately precedes DRVRND overrides Dest[10:6] with the low five bits of its value, for a register or literal Dest; an ALTx, or the AUGD that `##Dest` adds, may stand between them. With any other instruction between them, even one cancelled by its condition or by SKIP, DRVRND uses its own Dest[10:6].
 
 The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within the same 32-pin group (DIRA or DIRB and OUTA or OUTB); it will not cross the port boundary.
 
+Each cog's DIR and OUT bits are ORed with those of the other cogs. Where another cog also holds DIR high on a pin, a high from either cog wins: a high written here holds, and a low written here does not reach the pin while that cog drives it high.
+
+On a pin in a smart pin mode, the DIR = 1 written here releases the smart pin from reset and does not enable the output; `%TT` in [WRPIN](#wrpin) does. In some smart pin modes the smart pin drives the output level itself and OUT is ignored.
+
 If the WCZ effect is specified, the C and Z flags are updated to the original state of OUTA / OUTB's base bit, identified by Dest, before the random modification occurs.
 
-Note that the new DIRx state is not data-forwarded; the next pipelined instruction sees the old state. Make sure any instruction that reads or modifies DIRx is at least two instructions after a DRVRND.
+**Pipeline Note:** The new DIRx state is not data-forwarded. An instruction that uses DIRA or DIRB as a register (such as `OR DIRA,mask` or `MOV x,DIRA`) belongs at least two instructions after DRVRND. A DRVx, FLTx, or DIRx pin instruction for another pin may follow directly.
 
 
 

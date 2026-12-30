@@ -100,7 +100,7 @@ These instructions conditionally negate the value in Src (two-operand form) or D
 
 If the condition is true, the value is negated (sign flipped) before being stored in Dest. If the condition is false, the value is stored unchanged.
 
-NEGC and NEGZ negate when their flag is set (1). NEGNC and NEGNZ negate when their flag is clear (0), providing complementary behavior. For absolute value directly, see ABS (and the branchless ABS-plus-conditional-NEG idiom taught in Chapter 3).
+NEGC and NEGZ negate when their flag is set (1). NEGNC and NEGNZ negate when their flag is clear (0), providing complementary behavior. For absolute value directly, see ABS; Chapter 3 shows a conditional NEG that restores the sign afterward.
 
 If the WC or WCZ effect is specified, the C flag is set (1) if the result is negative, or cleared (0) if positive.
 
@@ -112,13 +112,13 @@ If the WZ or WCZ effect is specified, the Z flag is set (1) if the result is zer
 ## NIXINT1 / NIXINT2 / NIXINT3 {#nixint1}
 Cancel Interrupt
 
-[Events and Timing](#events-and-timing) - Cancels a triggered interrupt of the specified level that is waiting to branch.
+[Interrupts](#interrupts) - Cancels a triggered interrupt of the specified level that is waiting to branch.
 :::
 
 \hypertarget{nixint2}{}\hypertarget{nixint3}{}
 
-**NIXINT1**
-**NIXINT2**
+**NIXINT1**\
+**NIXINT2**\
 **NIXINT3**
 
 **Result:** The triggered interrupt (INT1, INT2, or INT3) waiting to branch is cancelled.
@@ -137,7 +137,11 @@ Cancel Interrupt
 
 NIXINT1, NIXINT2, and NIXINT3 cancel an interrupt of their respective level that has already been triggered and is waiting to branch. Each NIXINT instruction cancels only its corresponding level.
 
-These instructions are useful only in main code after STALLI executes, or in an interrupt service routine that needs to stop a lower-level interrupt from executing after the current routine exits.
+These instructions are useful only in main code after STALLI executes, or in an interrupt service routine that needs to stop a lower-level interrupt from executing after the current routine exits. In main code, NIXINTx belongs between STALLI and ALLOWI.
+
+**Pitfall:** NIXINTx must not be the last instruction to run before the interrupt branch: not directly after TRGINTx or ALLOWI, and not as the last instruction of a REP block. In those places the branch still happens, and the interrupt service routine runs with its level marked idle. Another interrupt of that level can then interrupt the routine and overwrite IRETx, losing the way back to the interrupted code.
+
+A CT event stays asserted while CT is past its target, so NIXINTx alone does not stop a CT interrupt: the interrupt is raised again. The source is turned off first with `SETINTx #0`, followed by one other instruction (a NOP suffices), then NIXINTx.
 
 
 
@@ -162,7 +166,7 @@ No Operation
 
 **Explanation:**
 
-NOP consumes two clock cycles without performing any operation. No registers are modified, no flags are affected, and no memory is accessed.
+NOP consumes two clock cycles without performing any operation. No registers are modified, no flags are affected, and no memory is accessed. NOP takes neither an `IF_x` condition nor the `_RET_` prefix; the assembler rejects both.
 
 NOP is used for timing adjustments, creating precise delays, or as a placeholder.
 

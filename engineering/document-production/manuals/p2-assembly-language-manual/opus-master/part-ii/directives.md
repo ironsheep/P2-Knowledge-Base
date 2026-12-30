@@ -1,5 +1,9 @@
 # Assembler Directives
 
+```{=latex}
+\renewcommand{\thefigure}{D.\arabic{figure}}\setcounter{figure}{0}
+```
+
 Assembler directives control the assembly process itself. Unlike instructions that generate executable code, directives guide the assembler in organizing memory, reserving space, and verifying code constraints. Directives execute at assembly time, not runtime.
 
 The P2 assembler provides 17 directives organized into eight functional categories: origin control, memory definition, size verification, variable-length data, alignment, code replication, space management, and inline assembly control.
@@ -70,7 +74,7 @@ Set the assembly origin to a specific cog or LUT RAM address. All subsequent ins
 2. **With address only** (`ORG address`):
    - Sets cog address to specified value
    - Auto-calculates limit:
-     - If address < $200: limit = $1F8 (standard cog RAM limit, before the fixed special registers)
+     - If address < $200: limit = $200 (end of cog RAM, including the special registers)
      - If address >= $200: limit = $400 (LUT RAM boundary)
 
 3. **With address and limit** (`ORG address, limit`):
@@ -83,16 +87,19 @@ Use ORG to position code or data at specific cog/LUT RAM addresses. This is used
 ```pasm2
         ORG     0               ' Start at cog address 0
 entry   jmp     #main           ' First instruction at address 0
+main    jmp     #main           ' Program code
 
-        ORG     $100            ' Start at cog address $100
-table   long    1, 2, 3         ' Data table at specific address
+        ORGF    $100            ' Zero-fill up to cog address $100
+table   long    1, 2, 3         ' Loads at cog address $100
 
-        ORG     $200            ' Start in LUT RAM
+        ORG     $200            ' Assemble for LUT RAM; loads nothing
 lut_code
         MOV     PA, #0          ' LUT address $200
         RET                     ' LUT address $201
         FIT     $400            ' Verify fits in LUT
 ```
+
+ORG sets only the address the code is assembled for; it moves and loads nothing. Code or data placed at a higher cog address needs `ORG 0` first and [ORGF](#orgf) up to that address, or a SETQ+RDLONG load. Code assembled at `ORG $200` is copied to LUT RAM with SETQ2+RDLONG before it is called, as in the split cog/LUT example under [FIT](#fit).
 
 #### Restrictions
 
@@ -108,9 +115,9 @@ lut_code
 - For hub RAM addresses, use ORGH
 - To fill gaps between addresses with zeros, use ORGF
 - ORG sets the address counter without generating any bytes
-- DAT blocks start in hub mode by default; use ORG to switch to cog mode
+- A file's first DAT block starts in hub mode; a later DAT block continues in the mode the previous one left, so each block states its mode with ORG or ORGH
 
-**Pitfall:** Forgetting that ORG, with or without an address below $200, defaults to limit $1F8 (not $200) can cause unexpected FIT errors when code approaches the special register area.
+**Pitfall:** The default limit depends on the form: $1F8 after a bare ORG, $200 after `ORG 0`. Code that must stay below the special registers after an explicit address needs an explicit limit, such as `ORG 0, $1F8`.
 
 #### Related Directives
 - [ORGH](#orgh) — Set hub RAM origin
@@ -147,6 +154,7 @@ DAT
         ORG     0
 entry   jmp     #main
         ' ... some code ...
+main    jmp     #main
 
         ORGF    $100            ' Fill with zeros up to address $100
 table   long    1, 2, 3         ' Table starts exactly at $100
@@ -175,6 +183,7 @@ block_end
 - ORG only changes the address counter without filling
 - Useful for creating fixed-layout binary structures
 - Used for interrupt vector tables and memory-mapped structures
+- No RES line precedes ORGF: RES adds nothing to the hub image, so the code after ORGF would load that many registers too low
 
 **Pitfall:** ORGF only works in cog mode. Attempting to use ORGF after ORGH produces an error. For hub address gaps, use explicit BYTE or LONG declarations with zero values.
 
@@ -218,6 +227,7 @@ Set the assembly origin to a hub RAM address. All subsequent code and data assem
 2. **With address only** (`ORGH address`):
    - Sets hub address to specified value
    - In PASM-only mode: Pads with zeros to reach the address
+   - In Spin2 objects: The address is only the assembly origin, and the code and data are not loaded there; hub-exec code uses relative addressing (LOC gives data addresses)
    - Sets limit to $100000
 
 3. **With address and limit** (`ORGH address, limit`):
@@ -230,17 +240,18 @@ Set the assembly origin to a hub RAM address. All subsequent code and data assem
 | Spin2 objects | $400 | $100000 |
 | PASM-only objects | 0 | $100000 |
 
-The $400 minimum for Spin2 objects reserves space for the Spin2 interpreter.
-
 #### Usage
-Use ORGH when switching from cog-exec code to hub-exec code, or when defining data that resides in hub RAM. DAT blocks start in hub mode by default. Use ORGH to explicitly set hub addresses or to switch back to hub mode after using ORG.
+Use ORGH when switching from cog-exec code to hub-exec code, or when defining data that resides in hub RAM. A file's first DAT block starts in hub mode; later blocks continue in the previous mode. Use ORGH to explicitly set hub addresses or to switch back to hub mode after using ORG.
 
 #### Example
+
+This fragment is for a PASM-only file, where the origins are the load addresses.
+
 ```pasm2
         ORGH    $400            ' Start at hub address $400
         ' Hub-exec code here
 
-        ORGH                    ' $400 (Spin2+PASM) or current hub address
+        ORGH                    ' Continue at the current hub address
 
         ORGH    $1000           ' Start at hub address $1000
 hubData LONG    $DEADBEEF       ' Hub address $1000
@@ -263,7 +274,7 @@ dispatch_table
         WORD    @routine2
         ALIGNL
 
-        ORG     $100            ' cog mode: register code
+        ORG     0               ' cog mode: a cog image
 routine1
         MOV     PA, #1
         RET
@@ -293,7 +304,6 @@ hub_data
 - Default address is $400 if not specified (in Spin2 objects)
 - Hub-exec code executes directly from hub RAM without loading into cog
 - After ORGH, use ORG to switch to cog RAM addresses
-- DAT blocks start in hub mode by default
 
 **Tip:** In a Spin2 method and in a PASM-only file, `@label` gives the hub address of any label, regardless of whether that label is in cog or hub mode. In a Spin2 object's DAT block it gives the offset from the start of the object (§2.7.1).
 
@@ -330,7 +340,7 @@ Declare byte data in memory. Stores 8-bit values at the current address.
 | count | Repetition count (creates *count* copies of *value*) |
 
 #### Usage
-Use BYTE to define individual bytes, byte arrays, or strings. Each value occupies exactly 1 byte. Strings are stored as individual bytes in sequence. BYTE provides no automatic alignment—data appears at the current address.
+Use BYTE to define individual bytes, byte arrays, or strings. Each value occupies 1 byte, unless a size word precedes it. Strings are stored as individual bytes in sequence. BYTE provides no automatic alignment—data appears at the current address.
 
 The repetition syntax `value[count]` creates multiple copies of the same value, useful for initializing buffers or padding.
 
@@ -344,7 +354,7 @@ pattern byte    $AA[16], $55[16] ' Alternating pattern: 16 $AA, then 16 $55
 ```
 
 #### Notes
-- Each value occupies exactly 1 byte
+- Each value occupies 1 byte; a size word before a value changes the size of that one value (see [Inline Type Mixing](#inline-type-mixing))
 - Strings are stored as individual bytes without alignment
 - No automatic alignment—use ALIGNW or ALIGNL if needed
 - Values outside 0-255 range (including negative values) are accepted and truncated to 8 bits
@@ -380,7 +390,7 @@ Declare long data in memory. Stores 32-bit values at the current address.
 | count | Repetition count (creates *count* copies of *value*) |
 
 #### Usage
-Use LONG to define 32-bit integers, addresses, or any data requiring full 32-bit precision. Each value occupies 4 bytes. No automatic alignment—data packs sequentially; use ALIGNL before LONG if alignment is needed for optimal access efficiency.
+Use LONG to define 32-bit integers, addresses, or any data requiring full 32-bit precision. Each value occupies 4 bytes, unless a size word precedes it. No automatic alignment—data packs sequentially; use ALIGNL before LONG if alignment is needed for optimal access efficiency.
 
 The repetition syntax `value[count]` creates multiple copies of the same value, useful for initializing register buffers or lookup tables.
 
@@ -388,13 +398,14 @@ The repetition syntax `value[count]` creates multiple copies of the same value, 
 ```pasm2
 counter long    0               ' Single long
 table   long    $1234_5678      ' Hex value with underscores for readability
-ptrs    long    @buf_head, @buf_tail  ' Address pointers
+ptrs    long    @buf_head, @buf_tail  ' Object offsets in a Spin2 object
 buffer  long    0[32]           ' 32 zero longs (128 bytes)
 rates   long    160_000_000[8]  ' Eight entries, same value
 ```
 
 #### Notes
-- Each value occupies 4 bytes
+- Each value occupies 4 bytes; a size word before a value changes the size of that one value
+- In a Spin2 object, `@label` in LONG data is the label's offset from the start of the object; in a PASM-only file it is the hub address (§2.7.1)
 - No automatic alignment—data packs sequentially; use ALIGNL if alignment needed
 - Supports full 32-bit range (0 to $FFFFFFFF); negative values are accepted as two's complement
 - Standard size for P2 registers and instructions
@@ -430,20 +441,21 @@ Declare word data in memory. Stores 16-bit values at the current address.
 | count | Repetition count (creates *count* copies of *value*) |
 
 #### Usage
-Use WORD to define 16-bit integers or data elements. Each value occupies 2 bytes. Data packs sequentially without automatic alignment—use ALIGNW if word alignment is needed for efficient access.
+Use WORD to define 16-bit integers or data elements. Each value occupies 2 bytes, unless a size word precedes it. Data packs sequentially without automatic alignment—use ALIGNW if word alignment is needed for efficient access.
 
 The repetition syntax `value[count]` creates multiple copies of the same value, useful for initializing tables or buffers.
 
 #### Example
 ```pasm2
 counts  word    1000, 2000, 3000    ' Decimal values
-addr    word    @buffer             ' Address reference (lower 16 bits)
+addr    word    @buffer             ' Offset or address (lower 16 bits)
 zeros   word    0[64]               ' 64 zero words (128 bytes)
 sine    word    $8000[256]          ' Init sine table with midpoints
 ```
 
 #### Notes
-- Each value occupies 2 bytes
+- Each value occupies 2 bytes; a size word before a value changes the size of that one value
+- In a Spin2 object, `@label` in WORD data is the label's offset from the start of the object; in a PASM-only file it is the hub address (§2.7.1)
 - No automatic alignment—data packs sequentially; use ALIGNW if alignment needed
 - Range: 0 to 65535 (unsigned)
 - Values outside this range (including negative values) are accepted and truncated to 16 bits
@@ -491,6 +503,7 @@ The filename must not contain path separator characters. The following character
 | `|` | Pipe |
 
 The compiler searches for the file in the following order:
+
 1. **Current directory** — The directory containing the source file
 2. **Library directory** — The compiler's built-in library location
 3. **Include directories** — Directories specified via compiler options†
@@ -538,7 +551,6 @@ PUB ShowText() | ptr, len
 - A label before FILE provides a byte-addressable pointer to the data
 - Place a label after the FILE directive to calculate the included file's size
 - FILE is only allowed in DAT blocks (not in inline PASM code)
-- Maximum filename length: 253 characters
 - Filename case-matching follows the host OS filesystem (case-insensitive on Windows; case-sensitive on Linux and case-sensitive macOS volumes)
 - Common uses: fonts, lookup tables, images, audio samples, pre-computed data
 
@@ -551,7 +563,7 @@ PUB ShowText() | ptr, len
 
 ### Inline Type Mixing {#inline-type-mixing}
 
-BYTE, WORD, and LONG declarations can be mixed within a single data block to create packed data structures. Each type specifier affects only the values that follow it until the next type specifier or end of line.
+BYTE, WORD, and LONG declarations can be mixed within a single data block to create packed data structures. The size word that begins a line sets the size of its values. A size word inside the line applies only to the one value after it, and the values that follow return to the line's size. In `byte 1, word 500, 600`, the value 600 is a byte and is truncated to $58.
 
 #### Example: Protocol Packet Header
 ```pasm2
@@ -571,7 +583,7 @@ sensor_cfg
         byte    $42             ' Sensor ID
         byte    $03             ' Channel count
         word    1000            ' Sample rate (Hz)
-        long    @callback       ' Callback address
+        long    @callback       ' Callback offset (see LONG notes)
         byte    "SENS", 0       ' Name string with terminator
 ```
 
@@ -581,7 +593,7 @@ sensor_cfg
 - Use ALIGNW or ALIGNL when subsequent access requires alignment
 - This technique is useful for protocol buffers, hardware register layouts, and memory-mapped structures
 
-For Spin2-declared structures (STRUCT) accessed from PASM2, refer to the Spin2 Reference Manual for structure memory layout and the SIZEOF() operator.
+For Spin2-declared structures (STRUCT) accessed from PASM2, refer to the *Spin2 Language Documentation* for structure memory layout and the SIZEOF() operator.
 
 
 
@@ -653,7 +665,7 @@ BYTEFIT values must range from -$80 to $FF
 - Storage is identical to BYTE (8 bits per value)
 - Unlike BYTE, does not silently truncate out-of-range values
 - Useful for lookup tables, configuration data, and calculated offsets
-- Can only be used in DAT blocks
+- Allowed in DAT blocks and inline PASM
 
 #### Related Directives
 - [WORDFIT](#wordfit) — Declare word data with range validation
@@ -725,7 +737,7 @@ WORDFIT values must range from -$8000 to $FFFF
 - Storage is identical to WORD (16 bits per value)
 - Unlike WORD, does not silently truncate out-of-range values
 - Useful for lookup tables, calibration data, and calculated offsets
-- Can only be used in DAT blocks
+- Allowed in DAT blocks and inline PASM
 
 #### Related Directives
 - [BYTEFIT](#bytefit) — Declare byte data with range validation
@@ -755,7 +767,7 @@ Per-item size overrides for DAT data. FVAR emits the next value in the unsigned 
 | Parameter | Description |
 |-----------|-------------|
 | size | BYTE, WORD, or LONG; the size of the line's other values |
-| value | A single integer expression whose value is known where it is written |
+| value | Integer expression: a constant defined anywhere, or an earlier label |
 
 #### Valid Range
 
@@ -879,7 +891,7 @@ This data is emitted into the hub memory image as shown below. The actual starti
 ```
 
 ::: {.figurecaption #fig:alignl-before}
-Figure D.1: Memory Layout Before ALIGNL
+Memory Layout Before ALIGNL
 :::
 
 Notice how each data element packs immediately after the previous one without any automatic padding or alignment. The word at T2 starts at byte offset 1 (misaligned), and the long starts at byte offset 3 (also misaligned). If the code that is meant to access Table T2 expects it to align with a long boundary (i.e. for convenient long-sized access or pointer alignment), the ALIGNL directive achieves this, as follows.
@@ -900,7 +912,7 @@ In comparison, this data will be emitted as follows:
 ```
 
 ::: {.figurecaption #fig:alignl-after}
-Figure D.2: Memory Layout After ALIGNL
+Memory Layout After ALIGNL
 :::
 
 In this case, the ALIGNL directive causes three zero ($00) bytes to emit after Table T1 to pad and align the start of Table T2 to the boundary of L1. After T2, the word and long pack sequentially—the long at offset 6 is still misaligned. To long-align the long as well, another ALIGNL would be needed before it.
@@ -908,6 +920,7 @@ In this case, the ALIGNL directive causes three zero ($00) bytes to emit after T
 #### Notes
 - Inserts 0-3 bytes of padding as needed to reach next 4-byte boundary
 - No effect if already on a long boundary
+- A word or long that crosses a hub long boundary is not atomic: another cog can read it half old and half new. Longs shared between cogs stay long-aligned or are guarded by a lock. For words, `ALIGNW` is enough.
 
 #### Related Directives
 - [ALIGNW](#alignw) — Align to word boundary
@@ -962,7 +975,7 @@ This data is emitted into the hub memory image as shown below. The actual starti
 ```
 
 ::: {.figurecaption #fig:alignw-before}
-Figure D.3: Memory Layout Before ALIGNW
+Memory Layout Before ALIGNW
 :::
 
 Notice how each data element, regardless of size, is packed right next to the data before it. If the code that is meant to access Table T2 expects it to align with a word boundary (i.e. for convenient word-sized access), the ALIGNW directive achieves this, as follows.
@@ -983,7 +996,7 @@ In comparison, this data will be emitted as follows:
 ```
 
 ::: {.figurecaption #fig:alignw-after}
-Figure D.4: Memory Layout After ALIGNW
+Memory Layout After ALIGNW
 :::
 
 In this case, the ALIGNW directive causes one zero ($00) byte to emit after Table T1 to pad and align the start of Table T2 to the boundary of W1. This allows T2 to be accessed as a word-aligned address. Note that the long after T2 packs sequentially at offset 4—it happens to be long-aligned here only because T2 is exactly 2 bytes; this is coincidental, not automatic.
@@ -992,6 +1005,7 @@ In this case, the ALIGNW directive causes one zero ($00) byte to emit after Tabl
 - Inserts 0-1 bytes of padding as needed to reach next 2-byte boundary
 - Use when 16-bit data must begin on a word boundary
 - No effect if already on a word boundary
+- Word alignment keeps a word within one hub long, but a long can still cross a long boundary. A value that crosses one is not atomic: another cog can read it half old and half new. Longs shared between cogs stay long-aligned or are guarded by a lock.
 
 #### Related Directives
 - [ALIGNL](#alignl) — Align to long boundary
@@ -1048,16 +1062,18 @@ DAT
         DRVH    #BasePin + $$   ' Drive pins 16, 17, 18, ... 23 high
         DITTO   END
 
-' Generate indexed data table
-        DITTO   4
-        LONG    $$ * 100        ' Produces: 0, 100, 200, 300
-        DITTO   END
-
 ' Multi-instruction block per iteration
         DITTO   NumChannels
         WRPIN   ##PinMode, #BasePin + $$
         WXPIN   ##PinX, #BasePin + $$
         DRVL    #BasePin + $$
+        DITTO   END
+
+        JMP     #$              ' End of the code
+
+' Generate indexed data table, placed after the code
+        DITTO   4
+        LONG    $$ * 100        ' Produces: 0, 100, 200, 300
         DITTO   END
 ```
 
@@ -1084,11 +1100,12 @@ DAT
 | ORG inside DITTO | `ORG not allowed within a DITTO block` |
 | ORGH inside DITTO | `ORGH not allowed within a DITTO block` |
 | `$$` outside DITTO | `"$$" (DITTO index) is only allowed within a DITTO block, inside a DAT block` |
+| DITTO inside DITTO | `Expected END` |
 | Negative count | `DITTO count must be a positive integer or zero` |
 | Missing END | `Expected DITTO END` |
 
 #### Notes
-- No symbols (labels) are allowed within the block, because symbols cannot be redefined; to branch within the block, use `$`-relative addressing, e.g. `TJZ x, #$+5`
+- No symbols (labels) are allowed within the block, because symbols cannot be redefined; to branch within the block, use `$`-relative addressing: `TJZ x, #$+5` in cog or LUT code, where `$` counts instructions, and `TJZ x, #$+5*4` in ORGH code, where `$` is a byte address
 - Labels may appear on the DITTO and DITTO END lines themselves
 - Requires Spin2 v50 or later, via the {Spin2_v50} version directive at the start of the source file (first line, before any CON/DAT) — examples omitting it will not compile
 - Works in cog, LUT, and ORGH (hub) modes
@@ -1130,10 +1147,12 @@ Verify at compile time that the current address has not exceeded a specified lim
 #### Behavior by Mode
 
 **In cog mode (after ORG):**
+
 - `limit` is a long address (0 to $400)
 - Error: `Cog address exceeds FIT limit`
 
 **In hub mode (after ORGH):**
+
 - `limit` is a byte address
 - Error: `Hub address exceeds FIT limit`
 
@@ -1142,13 +1161,13 @@ Verify at compile time that the current address has not exceeded a specified lim
 | Limit | Meaning |
 |-------|---------|
 | `$1F0` | Below the dual-purpose registers ($1F0-$1F7) |
-| `$1F8` | Below the fixed special registers (the ORG default limit) |
+| `$1F8` | Below the fixed special registers (bare ORG limit) |
 | `$200` | Full cog RAM |
 | `$400` | Cog + LUT RAM |
 | `496` | Decimal equivalent of $1F0 |
 
 #### Usage
-Use FIT to verify that code does not exceed available space. This is used for cog code, which must fit within 512 longs (addresses 0-$1FF). FIT generates an assembly error if the current address exceeds the specified limit, catching size overflow during assembly rather than at runtime.
+Use FIT to verify that code does not exceed available space. A cog started from hub RAM with COGINIT loads 504 longs ($000-$1F7), so code loaded that way is checked with `FIT $1F8`. FIT generates an assembly error if the current address exceeds the specified limit, catching size overflow during assembly rather than at runtime.
 
 FIT does nothing if the limit is not exceeded—it is purely a compile-time check.
 
@@ -1157,8 +1176,7 @@ FIT does nothing if the limit is not exceeded—it is purely a compile-time chec
 DAT
         ORG     0
 
-entry   ASMCLK                  ' Set clock
-        ' ... main code ...
+entry   NOP                     ' ... main code ...
         JMP     #entry
 
 vars    RES     10
@@ -1167,22 +1185,29 @@ vars    RES     10
 ```
 
 #### Example: Split Cog/LUT Program
+
+This example is for a PASM-only file, where `##@lut_code` is the hub address of the LUT code.
+
 ```pasm2
 DAT
         ORG     0
 
-        ' cog code
+        ' cog code: copy the LUT code into LUT RAM, then call it
+        SETQ2   #lut_end - $200 - 1
+        RDLONG  0, ##@lut_code
         MOV     PA, #1
         CALL    #lut_routine
         JMP     #$
 
-        FIT     $200            ' Must fit in cog before LUT
+        FIT     $1F8            ' Stay within the COGINIT load
 
         ORG     $200            ' LUT code
+lut_code
 
 lut_routine
         MOV     PB, #2
         RET
+lut_end
 
         FIT     $400            ' Must fit in LUT
 ```
@@ -1270,10 +1295,10 @@ DAT
 
 entry   MOV     temp, #100
         ADD     temp, value
-        RET
+        JMP     #$
 
+value   LONG    25              ' Initialized data, ahead of the RES lines
 temp    RES     1               ' Reserve 1 long for temporary variable
-value   RES     1               ' Reserve 1 long for value storage
 buffer  RES     16              ' Reserve 16 longs for buffer
 ```
 
@@ -1309,10 +1334,10 @@ When reserving space for Spin2-declared structures, use the SIZEOF() operator to
 
 ```pasm2
 ' Reserve space for a Spin2 structure (structure defined in CON block)
-mystruct        RES     SIZEOF(point) / 4       ' Reserve longs for point
+mystruct        RES     (SIZEOF(point) + 3) / 4 ' Longs for point, round up
 ```
 
-The SIZEOF() operator returns the structure size in bytes, so divide by 4 to convert to longs for RES. For complete documentation of Spin2 structures and the SIZEOF() operator, refer to the Spin2 Reference Manual.
+The SIZEOF() operator returns the structure size in bytes, and RES counts longs. Structure members are packed with no padding, so the size need not be a multiple of 4; adding 3 before dividing by 4 rounds up. For complete documentation of Spin2 structures and the SIZEOF() operator, refer to the *Spin2 Language Documentation*.
 
 #### Restrictions
 
@@ -1328,6 +1353,8 @@ The SIZEOF() operator returns the structure size in bytes, so divide by 4 to con
 - Advances address counter by count longs without generating binary data
 - Use LONG to declare initialized data in hub RAM
 - SIZEOF() enables correct sizing when working with Spin2 structures
+- The program image gives RES registers no values: each one is written before it is read
+- RES lines follow all code and data of the program: an instruction or LONG placed after a RES gets a cog address higher than the register it is loaded into
 
 **Pitfall:** RES cannot be used in hub mode (after ORGH). For hub-resident uninitialized buffers, use `LONG 0[count]` which does generate object code.
 
@@ -1377,6 +1404,8 @@ Use END to mark the conclusion of an inline assembly block that began with ORG o
 |-----------|-------------------|-------|---------------|
 | ORG | Cog RAM | Fastest | $000-$11F (limited) |
 | ORGH | Hub RAM | Fast | Larger |
+
+An ORGH block runs in hub-exec mode, where RDFAST, WRFAST, FBLOCK, GETPTR, the RFxxxx and WFxxxx instructions, and streamer modes that use the FIFO are not available.
 
 #### Example: Pin Toggle
 
@@ -1453,7 +1482,7 @@ PUB Example() | value, result
 - Inline assembly is limited in scope—complex PASM routines belong in DAT blocks
 - Local variables declared in the method are accessible by name within inline PASM
 - END does not apply to DAT blocks—DAT assembly has no explicit terminator
-- Inline PASM may use up to **5 levels** of the cog's 8-level hardware stack for nested CALLs, including CALLs into hub RAM; the Spin2 interpreter holds the remainder for its own return path
+- Inline PASM may use up to **5 levels** of the cog's 8-level hardware stack for nested CALLs, including CALLs into hub RAM
 - Within a method, a bare `ORG` defaults to start $000 and limit $120 — not the $1F8 DAT-block default — which is why the inline code area is $000..$11F
 
 #### Variable vs Code Limits in Inline PASM
@@ -1467,9 +1496,9 @@ With no multitasking in use, the inline code area is `$000..$11F` — 288 longs 
 
 #### Multitasking and Inline Code Space Overlap
 
-When a cog uses Spin2 multitasking, the interpreter maintains a taskptr table in cog registers `$100..$11F`. The taskptr for task 31 occupies `$11F`, task 30 occupies `$11E`, and so on, filling downward. **This range is the upper portion of the inline-PASM code area** (`$000..$11F`) — multitasking and large inline-PASM blocks compete for the same space.
+When a cog uses Spin2 multitasking, the interpreter maintains a taskptr table in cog registers `$100..$11F`. The pointer of task *n*, the number TASKSPIN and TASKID use, is at `$11F` minus *n*: task 0 uses `$11F`, task 1 uses `$11E`, and task 31 uses `$100`. **This range is the upper portion of the inline-PASM code area** (`$000..$11F`) — multitasking and large inline-PASM blocks compete for the same space.
 
-Programs using fewer than 32 software tasks leave the *lower* portion of `$100..$11F` free for inline code. Programs using all 32 tasks consume the full table. Plan inline-PASM size accordingly, or place large inline blocks in `ORGH` (hub-exec mode) to avoid this conflict entirely.
+A task started with NEWTASK takes the lowest free task number, so a program that starts its tasks this way and runs fewer than 32 of them leaves the *lower* portion of `$100..$11F` free for inline code. A task started with a fixed task number uses its register wherever that falls. Plan inline-PASM size accordingly, or place large inline blocks in `ORGH` (hub-exec mode), where the FIFO restrictions above apply.
 
 **Pitfall:** Programs using both inline PASM and multitasking can silently lose code space without compile-time warning. If an inline block compiles but behaves unexpectedly with multitasking enabled, suspect taskptr-table overlap and move the block to `ORGH`.
 
@@ -1485,14 +1514,14 @@ Programs using fewer than 32 software tasks leave the *lower* portion of `$100..
 
 The P2 assembler's 17 directives provide complete control over memory layout and assembly constraints:
 
-**Origin Control**: ORG, ORGH, ORGF set assembly addresses
-**Memory Definition**: BYTE, WORD, LONG allocate and initialize data; FILE includes binary files
-**Size Verification**: BYTEFIT, WORDFIT declare data with compile-time range validation
-**Variable-Length Data**: FVAR, FVARS emit values in the form RFVAR and RFVARS read
-**Alignment**: ALIGNL, ALIGNW optimize memory access
-**Code Replication**: DITTO generates multiple copies of instruction/data blocks at compile time
-**Space Management**: RES, FIT control allocation and verify constraints
-**Inline Assembly**: END terminates inline PASM blocks within Spin2 methods
+- **Origin Control**: ORG, ORGH, ORGF set assembly addresses
+- **Memory Definition**: BYTE, WORD, LONG allocate and initialize data; FILE includes binary files
+- **Size Verification**: BYTEFIT, WORDFIT declare data with compile-time range validation
+- **Variable-Length Data**: FVAR, FVARS emit values in the form RFVAR and RFVARS read
+- **Alignment**: ALIGNL, ALIGNW optimize memory access
+- **Code Replication**: DITTO generates multiple copies of instruction/data blocks at compile time
+- **Space Management**: RES, FIT control allocation and verify constraints
+- **Inline Assembly**: END terminates inline PASM blocks within Spin2 methods
 
 These directives execute at assembly time, shaping the binary output without affecting runtime execution.
 

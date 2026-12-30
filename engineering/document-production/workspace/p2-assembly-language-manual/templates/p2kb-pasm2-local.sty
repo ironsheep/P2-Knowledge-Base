@@ -29,6 +29,31 @@
 \NeedsTeXFormat{LaTeX2e}
 \ProvidesPackage{p2kb-pasm2-local}[2026/06/10 P2KB PASM2 Reference per-manual override layer v1.0]
 
+% ==================== EXACT \needspace ====================
+% The needspace package's \needspace reserves room with stretchable glue at a
+% legal breakpoint. On a page with little stretch of its own (this manual is
+% nearly all fixed-height tables and code boxes) that glue makes the breakpoint
+% cheaper than every later one, so TeX ends the page there with most of it blank.
+% This version breaks only when the room left on the page is really too short,
+% and adds no breakpoint otherwise. Inside a box it does nothing.
+% A page whose last line has already run over is ended first (the \penalty), or
+% the test would see the full page and break again just after the lines carried over.
+\makeatletter
+\renewcommand{\needspace}[1]{%
+  \par
+  \ifinner\else
+    \ifdim\pagetotal>\pagegoal \penalty\z@ \fi
+    \begingroup
+      \setlength{\dimen@}{#1}%
+      \dimen@ii\pagegoal \advance\dimen@ii-\pagetotal
+      \ifdim\dimen@>\dimen@ii
+        \ifdim\dimen@ii>\z@ \vfil\fi
+        \break
+      \fi
+    \endgroup
+  \fi}
+\makeatother
+
 % ==================== COLOR PALETTE ====================
 % Reference manual color scheme - professional and readable
 

@@ -1,0 +1,683 @@
+1	1	Version 3.1.13, December 2026
+2	17	"Format fundamentals" is now "the instruction format"
+4	24	The rest of the execution chapter: CORDIC access, stopped cogs, hub code at $400 or above, entry to hub execution, instruction spacing
+92	24	Figure captions carry one number each, D.1 to D.4 and R.1 in Part II
+3	25	Hub waits are up to seven clocks when the FIFO is idle
+4	25	The rest of the execution chapter: CORDIC access, stopped cogs, hub code at $400 or above, entry to hub execution, instruction spacing
+92	26	Figure captions carry one number each, D.1 to D.4 and R.1 in Part II
+92	27	Figure captions carry one number each, D.1 to D.4 and R.1 in Part II
+4	28	The rest of the execution chapter: CORDIC access, stopped cogs, hub code at $400 or above, entry to hub execution, instruction spacing
+4	29	The rest of the execution chapter: CORDIC access, stopped cogs, hub code at $400 or above, entry to hub execution, instruction spacing
+92	29	Figure captions carry one number each, D.1 to D.4 and R.1 in Part II
+4	30	The rest of the execution chapter: CORDIC access, stopped cogs, hub code at $400 or above, entry to hub execution, instruction spacing
+92	30	Figure captions carry one number each, D.1 to D.4 and R.1 in Part II
+3	31	Hub waits are up to seven clocks when the FIFO is idle
+4	31	The rest of the execution chapter: CORDIC access, stopped cogs, hub code at $400 or above, entry to hub execution, instruction spacing
+3	32	Hub waits are up to seven clocks when the FIFO is idle
+4	32	The rest of the execution chapter: CORDIC access, stopped cogs, hub code at $400 or above, entry to hub execution, instruction spacing
+4	33	The rest of the execution chapter: CORDIC access, stopped cogs, hub code at $400 or above, entry to hub execution, instruction spacing
+4	34	The rest of the execution chapter: CORDIC access, stopped cogs, hub code at $400 or above, entry to hub execution, instruction spacing
+4	35	The rest of the execution chapter: CORDIC access, stopped cogs, hub code at $400 or above, entry to hub execution, instruction spacing
+9	36	The rest of the format chapter: encoding column names, literal ranges for hub and LUT addresses, ALTx before ##
+5	37	Every instruction except NOP takes a condition
+5	38	Every instruction except NOP takes a condition
+6	39	The alias does not make a test signed
+9	41	The rest of the format chapter: encoding column names, literal ranges for hub and LUT addresses, ALTx before ##
+9	42	The rest of the format chapter: encoding column names, literal ranges for hub and LUT addresses, ALTx before ##
+9	43	The rest of the format chapter: encoding column names, literal ranges for hub and LUT addresses, ALTx before ##
+9	44	The rest of the format chapter: encoding column names, literal ranges for hub and LUT addresses, ALTx before ##
+9	45	The rest of the format chapter: encoding column names, literal ranges for hub and LUT addresses, ALTx before ##
+9	46	The rest of the format chapter: encoding column names, literal ranges for hub and LUT addresses, ALTx before ##
+8	47	Labels, $ under ORGH, and a new serial send and receive example
+29	47	ALTx in hub execution and before ##
+9	48	The rest of the format chapter: encoding column names, literal ranges for hub and LUT addresses, ALTx before ##
+9	49	The rest of the format chapter: encoding column names, literal ranges for hub and LUT addresses, ALTx before ##
+9	50	The rest of the format chapter: encoding column names, literal ranges for hub and LUT addresses, ALTx before ##
+7	51	Operator precedence table
+7	52	Operator precedence table
+9	52	The rest of the format chapter: encoding column names, literal ranges for hub and LUT addresses, ALTx before ##
+9	54	The rest of the format chapter: encoding column names, literal ranges for hub and LUT addresses, ALTx before ##
+8	55	Labels, $ under ORGH, and a new serial send and receive example
+9	55	The rest of the format chapter: encoding column names, literal ranges for hub and LUT addresses, ALTx before ##
+8	56	Labels, $ under ORGH, and a new serial send and receive example
+9	56	The rest of the format chapter: encoding column names, literal ranges for hub and LUT addresses, ALTx before ##
+8	57	Labels, $ under ORGH, and a new serial send and receive example
+8	58	Labels, $ under ORGH, and a new serial send and receive example
+9	58	The rest of the format chapter: encoding column names, literal ranges for hub and LUT addresses, ALTx before ##
+5	59	Every instruction except NOP takes a condition
+10	59	Flags after shifts, restoring flags after a call, timing of a cancelled instruction
+10	60	Flags after shifts, restoring flags after a call, timing of a cancelled instruction
+5	63	Every instruction except NOP takes a condition
+10	63	Flags after shifts, restoring flags after a call, timing of a cancelled instruction
+5	64	Every instruction except NOP takes a condition
+10	64	Flags after shifts, restoring flags after a call, timing of a cancelled instruction
+5	65	Every instruction except NOP takes a condition
+6	65	The alias does not make a test signed
+10	67	Flags after shifts, restoring flags after a call, timing of a cancelled instruction
+10	72	Flags after shifts, restoring flags after a call, timing of a cancelled instruction
+5	77	Every instruction except NOP takes a condition
+10	77	Flags after shifts, restoring flags after a call, timing of a cancelled instruction
+11	78	Leaving the PLL safely
+93	79	Lists that had run together into one paragraph print as lists
+11	80	Leaving the PLL safely
+12	82	The slash in a clock count separates a cog or LUT target from a hub target
+15	82	A hub loop settles at 17 clocks a pass, not 24
+13	83	One FIFO per cog, one user at a time
+15	83	A hub loop settles at 17 clocks a pass, not 24
+17	83	The 64-bit count, LUT execution and switching modes
+92	83	Figure captions carry one number each, D.1 to D.4 and R.1 in Part II
+13	85	One FIFO per cog, one user at a time
+13	87	One FIFO per cog, one user at a time
+14	87	WAITATN, WAITSEn and WAITPAT wait for what they really wait for
+15	89	A hub loop settles at 17 clocks a pass, not 24
+16	89	CORDIC results are not queued: read each before the next arrives
+14	91	WAITATN, WAITSEn and WAITPAT wait for what they really wait for
+15	92	A hub loop settles at 17 clocks a pass, not 24
+17	92	The 64-bit count, LUT execution and switching modes
+16	93	CORDIC results are not queued: read each before the next arrives
+17	93	The 64-bit count, LUT execution and switching modes
+21	93	The rest of the CORDIC section: "queue" wording removed, results overwritten
+17	95	The 64-bit count, LUT execution and switching modes
+17	96	The 64-bit count, LUT execution and switching modes
+17	97	The 64-bit count, LUT execution and switching modes
+21	99	The rest of the CORDIC section: "queue" wording removed, results overwritten
+17	100	The 64-bit count, LUT execution and switching modes
+18	100	A pipelined CORDIC routine that works, in three listings, with its clock limit
+19	100	The rotation example runs in batches of seven
+21	100	The rest of the CORDIC section: "queue" wording removed, results overwritten
+18	101	A pipelined CORDIC routine that works, in three listings, with its clock limit
+19	101	The rotation example runs in batches of seven
+20	101	When a CORDIC sequence needs protection from interrupts
+21	101	The rest of the CORDIC section: "queue" wording removed, results overwritten
+18	102	A pipelined CORDIC routine that works, in three listings, with its clock limit
+19	102	The rotation example runs in batches of seven
+21	102	The rest of the CORDIC section: "queue" wording removed, results overwritten
+27	102	Clock start-up symbols and wait
+18	103	A pipelined CORDIC routine that works, in three listings, with its clock limit
+19	103	The rotation example runs in batches of seven
+20	103	When a CORDIC sequence needs protection from interrupts
+21	103	The rest of the CORDIC section: "queue" wording removed, results overwritten
+27	103	Clock start-up symbols and wait
+18	104	A pipelined CORDIC routine that works, in three listings, with its clock limit
+19	104	The rotation example runs in batches of seven
+20	104	When a CORDIC sequence needs protection from interrupts
+21	104	The rest of the CORDIC section: "queue" wording removed, results overwritten
+27	104	Clock start-up symbols and wait
+22	106	Mode names from the mode list
+26	106	Boot table and sequence follow the ROM: P59 first, then flash, SD card, serial
+22	107	Mode names from the mode list
+23	108	Streamer frequency
+23	110	Streamer frequency
+23	111	Streamer frequency
+21	112	The rest of the CORDIC section: "queue" wording removed, results overwritten
+23	112	Streamer frequency
+24	113	Any cog can return a lock
+24	114	Any cog can return a lock
+25	116	A bytecode handler that uses hub code or the FIFO restarts the stream
+22	117	Mode names from the mode list
+26	117	Boot table and sequence follow the ROM: P59 first, then flash, SD card, serial
+27	117	Clock start-up symbols and wait
+19	119	The rotation example runs in batches of seven
+26	119	Boot table and sequence follow the ROM: P59 first, then flash, SD card, serial
+27	119	Clock start-up symbols and wait
+26	120	Boot table and sequence follow the ROM: P59 first, then flash, SD card, serial
+27	120	Clock start-up symbols and wait
+26	121	Boot table and sequence follow the ROM: P59 first, then flash, SD card, serial
+27	122	Clock start-up symbols and wait
+93	122	Lists that had run together into one paragraph print as lists
+28	127	Which branches carry a 9-bit offset
+29	127	ALTx in hub execution and before ##
+93	130	Lists that had run together into one paragraph print as lists
+93	131	Lists that had run together into one paragraph print as lists
+28	132	Which branches carry a 9-bit offset
+29	132	ALTx in hub execution and before ##
+28	133	Which branches carry a 9-bit offset
+29	135	ALTx in hub execution and before ##
+29	136	ALTx in hub execution and before ##
+28	138	Which branches carry a 9-bit offset
+29	138	ALTx in hub execution and before ##
+28	139	Which branches carry a 9-bit offset
+29	139	ALTx in hub execution and before ##
+93	139	Lists that had run together into one paragraph print as lists
+80	141	CORDIC shielding
+83	141	Descriptions corrected
+89	142	21 Spin2 names added, with the version that reserves each
+80	143	CORDIC shielding
+83	143	Descriptions corrected
+30	146	ADDCTn: only a new target keeps the flag clear
+34	148	AKPIN, AUGD, AUGS, ADDSX: shared smart pins, pending augments, literal range
+38	148	CMPx: WCZ on the first compare of a chain
+32	149	ALTx: no ## on the next instruction
+38	149	CMPx: WCZ on the first compare of a chain
+34	150	AKPIN, AUGD, AUGS, ADDSX: shared smart pins, pending augments, literal range
+64	150	RDPIN, RQPIN: wait for IN
+71	150	WRPIN, WXPIN, WYPIN: order with DIR, one NOP before polling, WRPIN #0, shared use
+30	151	ADDCTn: only a new target keeps the flag clear
+32	151	ALTx: no ## on the next instruction
+30	152	ADDCTn: only a new target keeps the flag clear
+31	152	ALTI: field, step and mask tables
+32	152	ALTx: no ## on the next instruction
+30	153	ADDCTn: only a new target keeps the flag clear
+32	153	ALTx: no ## on the next instruction
+30	154	ADDCTn: only a new target keeps the flag clear
+32	154	ALTx: no ## on the next instruction
+30	155	ADDCTn: only a new target keeps the flag clear
+32	155	ALTx: no ## on the next instruction
+30	156	ADDCTn: only a new target keeps the flag clear
+32	156	ALTx: no ## on the next instruction
+31	157	ALTI: field, step and mask tables
+34	157	AKPIN, AUGD, AUGS, ADDSX: shared smart pins, pending augments, literal range
+30	158	ADDCTn: only a new target keeps the flag clear
+31	158	ALTI: field, step and mask tables
+32	158	ALTx: no ## on the next instruction
+34	158	AKPIN, AUGD, AUGS, ADDSX: shared smart pins, pending augments, literal range
+30	159	ADDCTn: only a new target keeps the flag clear
+31	159	ALTI: field, step and mask tables
+32	159	ALTx: no ## on the next instruction
+30	160	ADDCTn: only a new target keeps the flag clear
+32	160	ALTx: no ## on the next instruction
+30	161	ADDCTn: only a new target keeps the flag clear
+31	161	ALTI: field, step and mask tables
+32	161	ALTx: no ## on the next instruction
+30	162	ADDCTn: only a new target keeps the flag clear
+32	162	ALTx: no ## on the next instruction
+30	163	ADDCTn: only a new target keeps the flag clear
+32	163	ALTx: no ## on the next instruction
+30	164	ADDCTn: only a new target keeps the flag clear
+32	164	ALTx: no ## on the next instruction
+33	166	ASMCLK: 20 to 30 MHz RCFAST, wait time, a pitfall, and an example that needs it
+27	167	Clock start-up symbols and wait
+33	167	ASMCLK: 20 to 30 MHz RCFAST, wait time, a pitfall, and an example that needs it
+32	168	ALTx: no ## on the next instruction
+30	169	ADDCTn: only a new target keeps the flag clear
+32	169	ALTx: no ## on the next instruction
+36	172	BITx: SETQ immediately before
+36	173	BITx: SETQ immediately before
+36	174	BITx: SETQ immediately before
+36	175	BITx: SETQ immediately before
+36	176	BITx: SETQ immediately before
+91	176	<<, --PTRA, --PTRB and the backslash print as typed
+35	177	BRK: table of its bits, and what re-arms it
+37	179	CALL family: which returns restore flags, target timing, hub code in a Spin2 object, skip patterns
+39	179	COGATN, COGBRK, COGID, COGINIT, COGSTOP: flags, register use, what a restart keeps
+40	179	CRCBIT, CRCNIB: reversed polynomial, bit order, and a complete block
+37	180	CALL family: which returns restore flags, target timing, hub code in a Spin2 object, skip patterns
+39	180	COGATN, COGBRK, COGID, COGINIT, COGSTOP: flags, register use, what a restart keeps
+40	180	CRCBIT, CRCNIB: reversed polynomial, bit order, and a complete block
+37	181	CALL family: which returns restore flags, target timing, hub code in a Spin2 object, skip patterns
+39	181	COGATN, COGBRK, COGID, COGINIT, COGSTOP: flags, register use, what a restart keeps
+40	181	CRCBIT, CRCNIB: reversed polynomial, bit order, and a complete block
+37	182	CALL family: which returns restore flags, target timing, hub code in a Spin2 object, skip patterns
+38	182	CMPx: WCZ on the first compare of a chain
+39	182	COGATN, COGBRK, COGID, COGINIT, COGSTOP: flags, register use, what a restart keeps
+37	183	CALL family: which returns restore flags, target timing, hub code in a Spin2 object, skip patterns
+38	183	CMPx: WCZ on the first compare of a chain
+39	183	COGATN, COGBRK, COGID, COGINIT, COGSTOP: flags, register use, what a restart keeps
+37	184	CALL family: which returns restore flags, target timing, hub code in a Spin2 object, skip patterns
+38	184	CMPx: WCZ on the first compare of a chain
+39	184	COGATN, COGBRK, COGID, COGINIT, COGSTOP: flags, register use, what a restart keeps
+38	185	CMPx: WCZ on the first compare of a chain
+38	186	CMPx: WCZ on the first compare of a chain
+38	187	CMPx: WCZ on the first compare of a chain
+38	188	CMPx: WCZ on the first compare of a chain
+38	189	CMPx: WCZ on the first compare of a chain
+38	190	CMPx: WCZ on the first compare of a chain
+39	191	COGATN, COGBRK, COGID, COGINIT, COGSTOP: flags, register use, what a restart keeps
+38	192	CMPx: WCZ on the first compare of a chain
+39	192	COGATN, COGBRK, COGID, COGINIT, COGSTOP: flags, register use, what a restart keeps
+39	193	COGATN, COGBRK, COGID, COGINIT, COGSTOP: flags, register use, what a restart keeps
+39	194	COGATN, COGBRK, COGID, COGINIT, COGSTOP: flags, register use, what a restart keeps
+40	194	CRCBIT, CRCNIB: reversed polynomial, bit order, and a complete block
+37	195	CALL family: which returns restore flags, target timing, hub code in a Spin2 object, skip patterns
+39	195	COGATN, COGBRK, COGID, COGINIT, COGSTOP: flags, register use, what a restart keeps
+40	195	CRCBIT, CRCNIB: reversed polynomial, bit order, and a complete block
+37	196	CALL family: which returns restore flags, target timing, hub code in a Spin2 object, skip patterns
+38	196	CMPx: WCZ on the first compare of a chain
+39	196	COGATN, COGBRK, COGID, COGINIT, COGSTOP: flags, register use, what a restart keeps
+40	196	CRCBIT, CRCNIB: reversed polynomial, bit order, and a complete block
+38	197	CMPx: WCZ on the first compare of a chain
+40	197	CRCBIT, CRCNIB: reversed polynomial, bit order, and a complete block
+93	197	Lists that had run together into one paragraph print as lists
+40	198	CRCBIT, CRCNIB: reversed polynomial, bit order, and a complete block
+46	199	Taken-branch clocks go by the target
+48	200	DJF and DJNF branch on the wrap
+91	200	<<, --PTRA, --PTRB and the backslash print as typed
+41	201	A smart pin's DIR and output enable
+42	201	SETQ counts only immediately before the instruction
+43	201	The pin range wraps within A or B
+41	202	A smart pin's DIR and output enable
+42	202	SETQ counts only immediately before the instruction
+43	202	The pin range wraps within A or B
+41	203	A smart pin's DIR and output enable
+42	203	SETQ counts only immediately before the instruction
+43	203	The pin range wraps within A or B
+9	204	The rest of the format chapter: encoding column names, literal ranges for hub and LUT addresses, ALTx before ##
+41	204	A smart pin's DIR and output enable
+42	204	SETQ counts only immediately before the instruction
+43	204	The pin range wraps within A or B
+41	205	A smart pin's DIR and output enable
+42	205	SETQ counts only immediately before the instruction
+43	205	The pin range wraps within A or B
+41	206	A smart pin's DIR and output enable
+42	206	SETQ counts only immediately before the instruction
+43	206	The pin range wraps within A or B
+46	206	Taken-branch clocks go by the target
+47	206	#Label range, and the form for a farther target
+48	206	DJF and DJNF branch on the wrap
+46	207	Taken-branch clocks go by the target
+47	207	#Label range, and the form for a farther target
+48	207	DJF and DJNF branch on the wrap
+56	207	Event jumps: what sets and clears each flag
+46	208	Taken-branch clocks go by the target
+47	208	#Label range, and the form for a farther target
+48	208	DJF and DJNF branch on the wrap
+56	208	Event jumps: what sets and clears each flag
+46	209	Taken-branch clocks go by the target
+47	209	#Label range, and the form for a farther target
+41	210	A smart pin's DIR and output enable
+42	210	SETQ counts only immediately before the instruction
+43	210	The pin range wraps within A or B
+44	210	The two-instruction rule is for DIRA or DIRB used as a register
+41	211	A smart pin's DIR and output enable
+42	211	SETQ counts only immediately before the instruction
+43	211	The pin range wraps within A or B
+44	211	The two-instruction rule is for DIRA or DIRB used as a register
+41	212	A smart pin's DIR and output enable
+42	212	SETQ counts only immediately before the instruction
+43	212	The pin range wraps within A or B
+44	212	The two-instruction rule is for DIRA or DIRB used as a register
+41	213	A smart pin's DIR and output enable
+42	213	SETQ counts only immediately before the instruction
+43	213	The pin range wraps within A or B
+44	213	The two-instruction rule is for DIRA or DIRB used as a register
+41	214	A smart pin's DIR and output enable
+42	214	SETQ counts only immediately before the instruction
+43	214	The pin range wraps within A or B
+44	214	The two-instruction rule is for DIRA or DIRB used as a register
+41	215	A smart pin's DIR and output enable
+42	215	SETQ counts only immediately before the instruction
+43	215	The pin range wraps within A or B
+44	216	The two-instruction rule is for DIRA or DIRB used as a register
+49	219	FBLOCK: 0 means no wrapping, long-aligned start, not in hub execution
+50	221	FGES, FLES: a negative limit needs ##
+50	222	FGES, FLES: a negative limit needs ##
+41	223	A smart pin's DIR and output enable
+42	223	SETQ counts only immediately before the instruction
+41	224	A smart pin's DIR and output enable
+42	224	SETQ counts only immediately before the instruction
+43	224	The pin range wraps within A or B
+44	224	The two-instruction rule is for DIRA or DIRB used as a register
+49	224	FBLOCK: 0 means no wrapping, long-aligned start, not in hub execution
+41	225	A smart pin's DIR and output enable
+42	225	SETQ counts only immediately before the instruction
+43	225	The pin range wraps within A or B
+44	225	The two-instruction rule is for DIRA or DIRB used as a register
+49	225	FBLOCK: 0 means no wrapping, long-aligned start, not in hub execution
+41	226	A smart pin's DIR and output enable
+43	226	The pin range wraps within A or B
+44	226	The two-instruction rule is for DIRA or DIRB used as a register
+49	226	FBLOCK: 0 means no wrapping, long-aligned start, not in hub execution
+41	227	A smart pin's DIR and output enable
+42	227	SETQ counts only immediately before the instruction
+43	227	The pin range wraps within A or B
+44	227	The two-instruction rule is for DIRA or DIRB used as a register
+49	227	FBLOCK: 0 means no wrapping, long-aligned start, not in hub execution
+41	228	A smart pin's DIR and output enable
+42	228	SETQ counts only immediately before the instruction
+43	228	The pin range wraps within A or B
+44	228	The two-instruction rule is for DIRA or DIRB used as a register
+49	228	FBLOCK: 0 means no wrapping, long-aligned start, not in hub execution
+51	229	GETBRK: tables for all three forms
+51	230	GETBRK: tables for all three forms
+53	230	GETSCP, GETXACC, GETPTR, GETRND, GETCT
+51	231	GETBRK: tables for all three forms
+52	231	GETQX, GETQY: results are not queued
+53	231	GETSCP, GETXACC, GETPTR, GETRND, GETCT
+53	232	GETSCP, GETXACC, GETPTR, GETRND, GETCT
+52	234	GETQX, GETQY: results are not queued
+53	234	GETSCP, GETXACC, GETPTR, GETRND, GETCT
+52	235	GETQX, GETQY: results are not queued
+53	237	GETSCP, GETXACC, GETPTR, GETRND, GETCT
+53	238	GETSCP, GETXACC, GETPTR, GETRND, GETCT
+54	240	HUBSET: requirements for each clock source
+93	240	Lists that had run together into one paragraph print as lists
+54	241	HUBSET: requirements for each clock source
+93	241	Lists that had run together into one paragraph print as lists
+27	242	Clock start-up symbols and wait
+54	242	HUBSET: requirements for each clock source
+46	243	Taken-branch clocks go by the target
+47	243	#Label range, and the form for a farther target
+48	243	DJF and DJNF branch on the wrap
+46	244	Taken-branch clocks go by the target
+47	244	#Label range, and the form for a farther target
+56	244	Event jumps: what sets and clears each flag
+55	245	INCMOD: a ring buffer that checks for full
+46	246	Taken-branch clocks go by the target
+47	246	#Label range, and the form for a farther target
+56	246	Event jumps: what sets and clears each flag
+46	247	Taken-branch clocks go by the target
+47	247	#Label range, and the form for a farther target
+56	247	Event jumps: what sets and clears each flag
+46	248	Taken-branch clocks go by the target
+47	248	#Label range, and the form for a farther target
+56	248	Event jumps: what sets and clears each flag
+46	249	Taken-branch clocks go by the target
+47	249	#Label range, and the form for a farther target
+56	249	Event jumps: what sets and clears each flag
+57	249	JMP, JMPREL: byte offsets, cog-to-hub jumps, counting from the next instruction
+46	250	Taken-branch clocks go by the target
+47	250	#Label range, and the form for a farther target
+56	250	Event jumps: what sets and clears each flag
+46	251	Taken-branch clocks go by the target
+57	251	JMP, JMPREL: byte offsets, cog-to-hub jumps, counting from the next instruction
+91	251	<<, --PTRA, --PTRB and the backslash print as typed
+46	252	Taken-branch clocks go by the target
+57	252	JMP, JMPREL: byte offsets, cog-to-hub jumps, counting from the next instruction
+91	252	<<, --PTRA, --PTRB and the backslash print as typed
+47	253	#Label range, and the form for a farther target
+46	254	Taken-branch clocks go by the target
+47	254	#Label range, and the form for a farther target
+56	254	Event jumps: what sets and clears each flag
+46	255	Taken-branch clocks go by the target
+47	255	#Label range, and the form for a farther target
+56	255	Event jumps: what sets and clears each flag
+46	256	Taken-branch clocks go by the target
+47	256	#Label range, and the form for a farther target
+56	256	Event jumps: what sets and clears each flag
+46	257	Taken-branch clocks go by the target
+47	257	#Label range, and the form for a farther target
+56	257	Event jumps: what sets and clears each flag
+46	258	Taken-branch clocks go by the target
+47	258	#Label range, and the form for a farther target
+56	258	Event jumps: what sets and clears each flag
+46	259	Taken-branch clocks go by the target
+47	259	#Label range, and the form for a farther target
+56	259	Event jumps: what sets and clears each flag
+58	260	LOC across cog and hub
+91	260	<<, --PTRA, --PTRB and the backslash print as typed
+58	261	LOC across cog and hub
+58	262	LOC across cog and hub
+58	263	LOC across cog and hub
+59	279	MUXQ example drives its pins
+59	282	MUXQ example drives its pins
+59	283	MUXQ example drives its pins
+41	287	A smart pin's DIR and output enable
+43	287	The pin range wraps within A or B
+45	287	The rest of the OUTx corrections
+41	288	A smart pin's DIR and output enable
+43	288	The pin range wraps within A or B
+41	289	A smart pin's DIR and output enable
+43	289	The pin range wraps within A or B
+41	290	A smart pin's DIR and output enable
+43	290	The pin range wraps within A or B
+41	291	A smart pin's DIR and output enable
+43	291	The pin range wraps within A or B
+60	292	POLLx, WAITx: when each flag is set, and waits that never end
+60	293	POLLx, WAITx: when each flag is set, and waits that never end
+60	294	POLLx, WAITx: when each flag is set, and waits that never end
+60	296	POLLx, WAITx: when each flag is set, and waits that never end
+60	297	POLLx, WAITx: when each flag is set, and waits that never end
+60	298	POLLx, WAITx: when each flag is set, and waits that never end
+61	299	Stack instructions: Rev C note on a no-wait RDFAST
+91	299	<<, --PTRA, --PTRB and the backslash print as typed
+60	300	POLLx, WAITx: when each flag is set, and waits that never end
+61	300	Stack instructions: Rev C note on a no-wait RDFAST
+91	300	<<, --PTRA, --PTRB and the backslash print as typed
+61	302	Stack instructions: Rev C note on a no-wait RDFAST
+62	303	Shielding, overwritten results, operand limits, angle direction, last-bit accuracy
+62	304	Shielding, overwritten results, operand limits, angle direction, last-bit accuracy
+62	305	Shielding, overwritten results, operand limits, angle direction, last-bit accuracy
+62	306	Shielding, overwritten results, operand limits, angle direction, last-bit accuracy
+62	307	Shielding, overwritten results, operand limits, angle direction, last-bit accuracy
+62	309	Shielding, overwritten results, operand limits, angle direction, last-bit accuracy
+63	313	RDFAST: block count 0 and alignment
+65	313	REP: what ends a block, ## counts as two, and working examples
+63	314	RDFAST: block count 0 and alignment
+65	314	REP: what ends a block, ## counts as two, and working examples
+66	315	RET, RETIn, RESIn: flags and target timing
+34	317	AKPIN, AUGD, AUGS, ADDSX: shared smart pins, pending augments, literal range
+64	317	RDPIN, RQPIN: wait for IN
+65	317	REP: what ends a block, ## counts as two, and working examples
+71	317	WRPIN, WXPIN, WYPIN: order with DIR, one NOP before polling, WRPIN #0, shared use
+65	318	REP: what ends a block, ## counts as two, and working examples
+63	320	RDFAST: block count 0 and alignment
+65	320	REP: what ends a block, ## counts as two, and working examples
+65	321	REP: what ends a block, ## counts as two, and working examples
+66	321	RET, RETIn, RESIn: flags and target timing
+65	322	REP: what ends a block, ## counts as two, and working examples
+66	322	RET, RETIn, RESIn: flags and target timing
+66	323	RET, RETIn, RESIn: flags and target timing
+91	323	<<, --PTRA, --PTRB and the backslash print as typed
+66	324	RET, RETIn, RESIn: flags and target timing
+91	324	<<, --PTRA, --PTRB and the backslash print as typed
+66	325	RET, RETIn, RESIn: flags and target timing
+91	325	<<, --PTRA, --PTRB and the backslash print as typed
+66	330	RET, RETIn, RESIn: flags and target timing
+64	334	RDPIN, RQPIN: wait for IN
+66	334	RET, RETIn, RESIn: flags and target timing
+69	341	SETXFRQ formula and range
+99	341	SETINTx stays on one line
+67	342	SETSEn: event code tables
+69	342	SETXFRQ formula and range
+68	343	SKIP, SKIPF: what uses up pattern bits, and REP limits
+67	345	SETSEn: event code tables
+67	346	SETSEn: event code tables
+67	347	SETSEn: event code tables
+67	348	SETSEn: event code tables
+67	349	SETSEn: event code tables
+67	350	SETSEn: event code tables
+69	350	SETXFRQ formula and range
+68	353	SKIP, SKIPF: what uses up pattern bits, and REP limits
+67	354	SETSEn: event code tables
+68	354	SKIP, SKIPF: what uses up pattern bits, and REP limits
+93	354	Lists that had run together into one paragraph print as lists
+67	355	SETSEn: event code tables
+68	355	SKIP, SKIPF: what uses up pattern bits, and REP limits
+46	361	Taken-branch clocks go by the target
+48	361	DJF and DJNF branch on the wrap
+47	365	#Label range, and the form for a farther target
+46	366	Taken-branch clocks go by the target
+47	366	#Label range, and the form for a farther target
+46	367	Taken-branch clocks go by the target
+47	367	#Label range, and the form for a farther target
+46	368	Taken-branch clocks go by the target
+47	368	#Label range, and the form for a farther target
+70	368	TRGINTn under STALLI
+46	369	Taken-branch clocks go by the target
+47	369	#Label range, and the form for a farther target
+70	369	TRGINTn under STALLI
+60	370	POLLx, WAITx: when each flag is set, and waits that never end
+23	371	Streamer frequency
+60	371	POLLx, WAITx: when each flag is set, and waits that never end
+60	372	POLLx, WAITx: when each flag is set, and waits that never end
+60	373	POLLx, WAITx: when each flag is set, and waits that never end
+60	375	POLLx, WAITx: when each flag is set, and waits that never end
+60	376	POLLx, WAITx: when each flag is set, and waits that never end
+60	377	POLLx, WAITx: when each flag is set, and waits that never end
+72	378	Hub writes: crossing a long, registers not saved, WRFAST wrapping
+71	379	WRPIN, WXPIN, WYPIN: order with DIR, one NOP before polling, WRPIN #0, shared use
+72	379	Hub writes: crossing a long, registers not saved, WRFAST wrapping
+72	380	Hub writes: crossing a long, registers not saved, WRFAST wrapping
+72	381	Hub writes: crossing a long, registers not saved, WRFAST wrapping
+60	382	POLLx, WAITx: when each flag is set, and waits that never end
+72	382	Hub writes: crossing a long, registers not saved, WRFAST wrapping
+71	383	WRPIN, WXPIN, WYPIN: order with DIR, one NOP before polling, WRPIN #0, shared use
+72	383	Hub writes: crossing a long, registers not saved, WRFAST wrapping
+71	384	WRPIN, WXPIN, WYPIN: order with DIR, one NOP before polling, WRPIN #0, shared use
+72	384	Hub writes: crossing a long, registers not saved, WRFAST wrapping
+93	384	Lists that had run together into one paragraph print as lists
+34	385	AKPIN, AUGD, AUGS, ADDSX: shared smart pins, pending augments, literal range
+64	385	RDPIN, RQPIN: wait for IN
+71	385	WRPIN, WXPIN, WYPIN: order with DIR, one NOP before polling, WRPIN #0, shared use
+72	385	Hub writes: crossing a long, registers not saved, WRFAST wrapping
+71	386	WRPIN, WXPIN, WYPIN: order with DIR, one NOP before polling, WRPIN #0, shared use
+72	386	Hub writes: crossing a long, registers not saved, WRFAST wrapping
+34	387	AKPIN, AUGD, AUGS, ADDSX: shared smart pins, pending augments, literal range
+64	387	RDPIN, RQPIN: wait for IN
+71	387	WRPIN, WXPIN, WYPIN: order with DIR, one NOP before polling, WRPIN #0, shared use
+72	387	Hub writes: crossing a long, registers not saved, WRFAST wrapping
+73	388	XORO32 is two steps of xoroshiro32++
+73	389	XORO32 is two steps of xoroshiro32++
+73	391	XORO32 is two steps of xoroshiro32++
+73	392	XORO32 is two steps of xoroshiro32++
+74	396	ORG: limits, and it loads nothing by itself
+74	397	ORG: limits, and it loads nothing by itself
+76	397	DITTO, RES and structures, task pointers, FIFO use in ORGH blocks
+74	399	ORG: limits, and it loads nothing by itself
+74	400	ORG: limits, and it loads nothing by itself
+74	401	ORG: limits, and it loads nothing by itself
+75	403	Data lines: size words, @label offsets, alignment, FVAR, BYTEFIT
+75	404	Data lines: size words, @label offsets, alignment, FVAR, BYTEFIT
+74	405	ORG: limits, and it loads nothing by itself
+75	405	Data lines: size words, @label offsets, alignment, FVAR, BYTEFIT
+74	406	ORG: limits, and it loads nothing by itself
+75	406	Data lines: size words, @label offsets, alignment, FVAR, BYTEFIT
+93	407	Lists that had run together into one paragraph print as lists
+75	408	Data lines: size words, @label offsets, alignment, FVAR, BYTEFIT
+75	409	Data lines: size words, @label offsets, alignment, FVAR, BYTEFIT
+76	409	DITTO, RES and structures, task pointers, FIFO use in ORGH blocks
+75	411	Data lines: size words, @label offsets, alignment, FVAR, BYTEFIT
+75	412	Data lines: size words, @label offsets, alignment, FVAR, BYTEFIT
+75	413	Data lines: size words, @label offsets, alignment, FVAR, BYTEFIT
+76	416	DITTO, RES and structures, task pointers, FIFO use in ORGH blocks
+92	416	Figure captions carry one number each, D.1 to D.4 and R.1 in Part II
+97	30	Which alignment each size needs when cogs share it
+97	417	For shared words, ALIGNW is enough
+98	123	debug[N]() prints in full
+98	504	debug[N]() prints in full
+75	417	Data lines: size words, @label offsets, alignment, FVAR, BYTEFIT
+76	418	DITTO, RES and structures, task pointers, FIFO use in ORGH blocks
+92	418	Figure captions carry one number each, D.1 to D.4 and R.1 in Part II
+75	419	Data lines: size words, @label offsets, alignment, FVAR, BYTEFIT
+76	420	DITTO, RES and structures, task pointers, FIFO use in ORGH blocks
+74	421	ORG: limits, and it loads nothing by itself
+75	421	Data lines: size words, @label offsets, alignment, FVAR, BYTEFIT
+76	421	DITTO, RES and structures, task pointers, FIFO use in ORGH blocks
+74	422	ORG: limits, and it loads nothing by itself
+93	422	Lists that had run together into one paragraph print as lists
+74	423	ORG: limits, and it loads nothing by itself
+76	423	DITTO, RES and structures, task pointers, FIFO use in ORGH blocks
+76	426	DITTO, RES and structures, task pointers, FIFO use in ORGH blocks
+75	427	Data lines: size words, @label offsets, alignment, FVAR, BYTEFIT
+76	427	DITTO, RES and structures, task pointers, FIFO use in ORGH blocks
+74	428	ORG: limits, and it loads nothing by itself
+76	430	DITTO, RES and structures, task pointers, FIFO use in ORGH blocks
+74	431	ORG: limits, and it loads nothing by itself
+75	431	Data lines: size words, @label offsets, alignment, FVAR, BYTEFIT
+76	431	DITTO, RES and structures, task pointers, FIFO use in ORGH blocks
+93	431	Lists that had run together into one paragraph print as lists
+79	432	Timeouts with CMPM, interrupt setup, the 64-bit counter, the PC past the end of hub RAM
+92	432	Figure captions carry one number each, D.1 to D.4 and R.1 in Part II
+79	437	Timeouts with CMPM, interrupt setup, the 64-bit counter, the PC past the end of hub RAM
+77	439	DIR releases one cog's drive
+79	439	Timeouts with CMPM, interrupt setup, the 64-bit counter, the PC past the end of hub RAM
+77	440	DIR releases one cog's drive
+79	440	Timeouts with CMPM, interrupt setup, the 64-bit counter, the PC past the end of hub RAM
+77	441	DIR releases one cog's drive
+77	442	DIR releases one cog's drive
+77	443	DIR releases one cog's drive
+78	443	The Q register: what changes it, how to read it back, every use
+79	443	Timeouts with CMPM, interrupt setup, the 64-bit counter, the PC past the end of hub RAM
+77	444	DIR releases one cog's drive
+78	444	The Q register: what changes it, how to read it back, every use
+79	444	Timeouts with CMPM, interrupt setup, the 64-bit counter, the PC past the end of hub RAM
+79	445	Timeouts with CMPM, interrupt setup, the 64-bit counter, the PC past the end of hub RAM
+77	446	DIR releases one cog's drive
+77	447	DIR releases one cog's drive
+79	447	Timeouts with CMPM, interrupt setup, the 64-bit counter, the PC past the end of hub RAM
+77	448	DIR releases one cog's drive
+79	448	Timeouts with CMPM, interrupt setup, the 64-bit counter, the PC past the end of hub RAM
+81	449	Both timing figures on every branch and hub row
+81	451	Both timing figures on every branch and hub row
+81	452	Both timing figures on every branch and hub row
+81	453	Both timing figures on every branch and hub row
+81	454	Both timing figures on every branch and hub row
+81	455	Both timing figures on every branch and hub row
+81	456	Both timing figures on every branch and hub row
+81	457	Both timing figures on every branch and hub row
+81	458	Both timing figures on every branch and hub row
+81	459	Both timing figures on every branch and hub row
+81	461	Both timing figures on every branch and hub row
+81	462	Both timing figures on every branch and hub row
+82	464	NOP and BRK exceptions
+6	465	The alias does not make a test signed
+83	472	Descriptions corrected
+83	473	Descriptions corrected
+80	474	CORDIC shielding
+83	474	Descriptions corrected
+83	475	Descriptions corrected
+91	475	<<, --PTRA, --PTRB and the backslash print as typed
+83	476	Descriptions corrected
+91	476	<<, --PTRA, --PTRB and the backslash print as typed
+83	483	Descriptions corrected
+83	484	Descriptions corrected
+83	485	Descriptions corrected
+80	486	CORDIC shielding
+83	486	Descriptions corrected
+83	487	Descriptions corrected
+83	488	Descriptions corrected
+89	488	21 Spin2 names added, with the version that reserves each
+83	489	Descriptions corrected
+84	492	PI is floating-point only
+84	493	PI is floating-point only
+84	494	PI is floating-point only
+86	494	DEBUG symbols and the constant counts
+84	495	PI is floating-point only
+86	495	DEBUG symbols and the constant counts
+84	496	PI is floating-point only
+86	496	DEBUG symbols and the constant counts
+85	497	Cog start constants: pairs, returned ID, hub execution limits
+86	497	DEBUG symbols and the constant counts
+85	498	Cog start constants: pairs, returned ID, hub execution limits
+86	498	DEBUG symbols and the constant counts
+85	499	Cog start constants: pairs, returned ID, hub execution limits
+85	500	Cog start constants: pairs, returned ID, hub execution limits
+85	501	Cog start constants: pairs, returned ID, hub execution limits
+86	501	DEBUG symbols and the constant counts
+85	502	Cog start constants: pairs, returned ID, hub execution limits
+86	506	DEBUG symbols and the constant counts
+86	509	DEBUG symbols and the constant counts
+86	511	DEBUG symbols and the constant counts
+86	512	DEBUG symbols and the constant counts
+84	513	PI is floating-point only
+86	513	DEBUG symbols and the constant counts
+94	514	Value and description columns widened so constants stay in their column
+96	514	Example pin 56 becomes 20
+87	515	PWM example, filters, P_OUTBIT limits
+94	515	Value and description columns widened so constants stay in their column
+87	516	PWM example, filters, P_OUTBIT limits
+94	516	Value and description columns widened so constants stay in their column
+94	517	Value and description columns widened so constants stay in their column
+87	518	PWM example, filters, P_OUTBIT limits
+94	518	Value and description columns widened so constants stay in their column
+94	519	Value and description columns widened so constants stay in their column
+94	520	Value and description columns widened so constants stay in their column
+94	521	Value and description columns widened so constants stay in their column
+94	522	Value and description columns widened so constants stay in their column
+94	523	Value and description columns widened so constants stay in their column
+96	524	Example pins 44 and 56 become 24 and 20
+87	524	PWM example, filters, P_OUTBIT limits
+94	524	Value and description columns widened so constants stay in their column
+88	526	Exceptions to the common fields, X_ALT_ON, misaligned bases, audio and ADC examples
+88	534	Exceptions to the common fields, X_ALT_ON, misaligned bases, audio and ADC examples
+88	535	Exceptions to the common fields, X_ALT_ON, misaligned bases, audio and ADC examples
+88	536	Exceptions to the common fields, X_ALT_ON, misaligned bases, audio and ADC examples
+88	537	Exceptions to the common fields, X_ALT_ON, misaligned bases, audio and ADC examples
+89	539	21 Spin2 names added, with the version that reserves each
+89	540	21 Spin2 names added, with the version that reserves each
+89	542	21 Spin2 names added, with the version that reserves each
+89	544	21 Spin2 names added, with the version that reserves each
+89	546	21 Spin2 names added, with the version that reserves each
+6	549	The alias does not make a test signed
+89	549	21 Spin2 names added, with the version that reserves each
+89	551	21 Spin2 names added, with the version that reserves each
+89	552	21 Spin2 names added, with the version that reserves each
+89	553	21 Spin2 names added, with the version that reserves each
+89	554	21 Spin2 names added, with the version that reserves each
+89	555	21 Spin2 names added, with the version that reserves each
+89	556	21 Spin2 names added, with the version that reserves each
+89	559	21 Spin2 names added, with the version that reserves each
+89	560	21 Spin2 names added, with the version that reserves each
+90	561	Two glossary entries
+90	564	Two glossary entries
+90	566	Two glossary entries

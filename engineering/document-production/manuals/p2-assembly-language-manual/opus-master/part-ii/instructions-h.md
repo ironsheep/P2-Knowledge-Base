@@ -40,18 +40,21 @@ HUBSET configures the P2's global hub circuits. The single D operand both select
 The rest of this entry describes the clock generator mode, which controls clock source selection, crystal oscillator settings, and PLL configuration.
 
 **Clock Source Selection (D[1:0]):**
-- `%00` - RCFAST internal oscillator (~20-25 MHz, boot default)
+
+- `%00` - RCFAST internal oscillator (20 to 30 MHz, boot default)
 - `%01` - RCSLOW internal oscillator (~20 kHz, low power mode)
-- `%10` - Crystal or external clock on XI pin
-- `%11` - PLL output
+- `%10` - Crystal or external clock on XI pin (requires CC != %00)
+- `%11` - PLL output (requires CC != %00 and E = 1)
 
 **Crystal Configuration (D[3:2]):**
+
 - `%00` - XI/XO pins disabled (Hi-Z)
-- `%01` - XI/XO with 1MΩ feedback, no capacitors
-- `%10` - XI/XO with 1MΩ feedback, 15pF capacitors
-- `%11` - XI/XO with 1MΩ feedback, 30pF capacitors
+- `%01` - XI/XO with 1MΩ impedance, no capacitors
+- `%10` - XI/XO with 1MΩ impedance, 15pF capacitors per pin
+- `%11` - XI/XO with 1MΩ impedance, 30pF capacitors per pin
 
 **PLL Configuration:**
+
 - D[23:18] - Input divider (DDDDDD field, divides XI input by 1-64; stored as divider-1)
 - D[17:8] - VCO multiplier (MMMMMMMMMM, 10-bit; multiplies by 1-1024; stored as multiplier-1)
 - D[7:4] - Post divider (PPPP field): VCO/2, VCO/4, ..., VCO/30 for PPPP=0..14, and VCO/1 for PPPP=15 (the fast-overclock mode)
@@ -59,6 +62,7 @@ The rest of this entry describes the clock generator mode, which controls clock 
   - Note: the XI oscillator is enabled by the crystal-config field CC != %00, not by a dedicated bit.
 
 **Hard Reset and PRNG Seed (other D[31:28] values):**
+
 - D[31:28] == %0001 - hard reset, which reboots the chip: `HUBSET ##$1000_0000`
 - D[31] == 1 - seed the Xoroshiro128** PRNG: `{1'b1, D[30:0]}` is written into 32 bits of its 128-bit state
 
@@ -68,11 +72,13 @@ The clock selector controlled by the SS bits has a deglitching circuit: it waits
 
 **Warning:** Incorrectly switching away from the PLL setting (SS == %11 and CC != %00) with PPPP = %1111 can cause a clock glitch that hangs the chip until a reset occurs. To switch away safely, first switch to an internal RC oscillator (SS = %00 or %01) while keeping PPPP = %1111 and the same CC.
 
+The following sequences are for PASM-only programs. A Spin2 program changes the clock with CLKSET(), which also updates `clkmode` and `clkfreq`.
+
 Example: Enable a 20 MHz crystal with 15pF capacitors:
 
 ```pasm2
         hubset  ##%10_00              ' Enable 15pF crystal, stay RCFAST
-        waitx   ##20_000_000/100      ' Wait 10ms for stabilization
+        waitx   ##20_000_000/100      ' 6.7-10ms: covers the crystal's 5ms
         hubset  ##%10_10              ' Switch to crystal clock
 ```
 
@@ -82,7 +88,7 @@ Example: Configure the PLL to generate 80 MHz from a 20 MHz crystal:
         ' PLL on, XI /1, VCO x8, post divider /2, 15pF crystal;
         ' stay in RCFAST while the crystal and PLL stabilize:
         hubset  ##%1_000000_0000000111_0000_10_00
-        waitx   ##20_000_000/100  ' Wait ~10ms for crystal+PLL
+        waitx   ##30_000_000/100  ' 10-15ms for crystal+PLL
         ' Switch to PLL output:
         hubset  ##%1_000000_0000000111_0000_10_11
 ```

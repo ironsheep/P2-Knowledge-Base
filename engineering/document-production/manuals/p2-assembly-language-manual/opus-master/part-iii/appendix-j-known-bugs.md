@@ -8,7 +8,7 @@ This appendix documents known hardware bugs in the P2 silicon that affect instru
 
 **Bug Description:**
 
-When SETQ or SETQ2 precedes RDLONG, WRLONG, or WMLONG to set up a block transfer, an intervening ALTx, AUGS, or AUGD instruction cancels the special-case block-size PTRx delta. The expected number of longs transfers correctly, but PTRx takes the plain expression's own step (+4 for `ptra++`, +12 for `ptra++[3]`) instead of the block step. (Parallax names ALTx, AUGS and AUGD; ALTD was confirmed on silicon.)
+When SETQ or SETQ2 precedes RDLONG, WRLONG, or WMLONG to set up a block transfer, an intervening ALTx, AUGS, or AUGD instruction, including the AUGS or AUGD that a `##` operand adds, cancels the special-case block-size PTRx delta. The expected number of longs transfers correctly, but PTRx takes the plain expression's own step (+4 for `ptra++`, +12 for `ptra++[3]`) instead of the block step. After an ALTD, `++PTRx` and `--PTRx` also start one long from PTRx, not the block length. (Parallax names ALTx, AUGS and AUGD; ALTD was confirmed on silicon.)
 
 **Example of Bug:**
 
@@ -24,7 +24,7 @@ When SETQ or SETQ2 precedes RDLONG, WRLONG, or WMLONG to set up a block transfer
 
 **Workaround:**
 
-Nothing may sit between the SETQ or SETQ2 and the transfer it prepares: write them adjacent. The cost is the redirect, since the block's first register is then the one named in the transfer instruction's D field.
+Nothing may sit between the SETQ or SETQ2 and the transfer it prepares: write them adjacent. The cost is the redirect, since the block's first register is then the one named in the transfer instruction's D field. A block transfer that uses a PTRx expression also takes no `##` operand: use plain PTRA or PTRB, then ADD the block size to the pointer.
 
 ```pasm2
         ' Workaround: SETQ directly before the transfer
@@ -78,7 +78,7 @@ An AUGD pending across an intervening immediate-S ALTx is not taken by it: the A
 
 | Bug | Trigger Condition | Consequence | Workaround |
 |-----|-------------------|-------------|------------|
-| ALTx cancels block PTRx delta | ALTx/AUGS/AUGD between SETQ/SETQ2 and a block RD/WR/WMLONG with a PTRx expression | PTRx takes the plain expression's step (+4 for `ptra++`) instead of the block step | Nothing between SETQ/SETQ2 and the transfer (keep them adjacent) |
+| ALTx cancels block PTRx delta | ALTx/AUGS/AUGD (also from `##`) between SETQ/SETQ2 and a block RD/WR/WMLONG with a PTRx expression | PTRx takes the plain step (+4 for `ptra++`) instead of the block step | Keep SETQ/SETQ2 adjacent to the transfer; no `##` on it |
 | AUGS leaks to ALTx | ALTx with #S between AUGS and its target | ALTx receives the augmented value; its D register moves by the sign-extended S[17:9] | Use a register for ALTx S operand |
 
 ---

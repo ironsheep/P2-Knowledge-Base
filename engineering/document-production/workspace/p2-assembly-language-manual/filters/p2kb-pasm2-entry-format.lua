@@ -3,9 +3,11 @@
 --   1. Convert Markdown --- to tight LaTeX horizontal rules (minimal spacing)
 --   2. Process multiple instruction syntax forms with proper line breaks
 --   3. Wrap multi-form syntax blocks in syntaxforms environment for tight spacing
+--   4. Keep an entry header, a bold label or a lead-in line with what follows it
+--   5. Widen the first two columns of the 39-character binary constant tables
 --
--- Version: 1.4
--- Date: 2025-12-20
+-- Version: 1.5
+-- Date: 2026-12-27
 
 -- Convert HorizontalRule to a tight LaTeX rule
 -- Markdown --- becomes a full-width rule with minimal spacing
@@ -20,6 +22,148 @@ function HorizontalRule(elem)
     '\\vspace{-\\parskip}\\vspace{-2pt}\\noindent\\rule{\\linewidth}{0.4pt}\\vspace{-2pt}\\vspace{-\\parskip}'
   )
   return tight_rule
+end
+
+-- The Constant | Value | Description tables of Appendix F hold a 39-character
+-- binary value and names of up to 17 characters. The shared table filter's widths
+-- are a little too narrow for both, so the columns print into each other.
+function RawBlock(elem)
+  if elem.format ~= "latex" then return nil end
+  local text, n = elem.text:gsub(
+    "Q%[wd=0%.170\\linewidth, l%] Q%[wd=0%.430\\linewidth, l%] Q%[wd=0%.350\\linewidth, l%]",
+    "Q[wd=0.205\\linewidth, l] Q[wd=0.460\\linewidth, l] Q[wd=0.280\\linewidth, l]")
+  if n > 0 then return pandoc.RawBlock("latex", text) end
+  return nil
+end
+
+local function is_entry_header(b)
+  return b.t == "Div" and (b.classes:includes("instrheader")
+    or b.classes:includes("dirheader") or b.classes:includes("constheader"))
+end
+
+-- Height in lines of a tblr table, counting the cells whose text wraps. A line of
+-- small type holds about 88 characters in the code font and 110 in the text font.
+local function tblr_lines(text)
+  local per_line = text:find("font=\\ttfamily", 1, true) and 88 or 110
+  local widths = {}
+  for w in text:gmatch("Q%[wd=(%d*%.?%d+)") do table.insert(widths, tonumber(w)) end
+  local body = text:match("\n}%s*\n(.*)$") or text
+  local height = 1
+  for row in body:gmatch("(.-)\\\\ *\n") do
+    row = row:gsub("\\textless", "x"):gsub("\\textgreater", "x"):gsub("\\text%a+%s*{}", "x")
+      :gsub("\\&", "x"):gsub("\\%a+%s*{", ""):gsub("[\\{}]", "")
+    local col, most = 0, 1
+    for cell in (row .. "&"):gmatch("([^&]*)&") do
+      col = col + 1
+      if widths[col] then
+        local chars = utf8.len((cell:gsub("^%s+", ""):gsub("%s+$", ""))) or #cell
+        most = math.max(most, math.ceil(chars / (widths[col] * per_line)))
+      end
+    end
+    height = height + 1.5 + 0.9 * (most - 1)
+  end
+  return math.ceil(height)
+end
+
+-- Lines to keep on the page from the block a lead-in introduces. This filter runs
+-- after the table and code-coloring filters, so both are usually raw LaTeX here.
+local function keep_lines(blk)
+  if blk == nil then return 0 end
+  if is_entry_header(blk) then
+    return 11      -- an entry header with its syntax lines
+  elseif blk.t == "CodeBlock" then
+    return math.min(select(2, blk.text:gsub("\n", "")) + 3, 12)
+  elseif blk.t == "RawBlock" and blk.format == "latex" then
+    if blk.text:find("\\begin{Verbatim}", 1, true) then
+      return math.min(select(2, blk.text:gsub("\n", "")), 12)
+    elseif blk.text:find("\\begin{tblr}", 1, true) then
+      -- cannot split across pages, so its whole height counts
+      return math.min(tblr_lines(blk.text), 36)
+    elseif blk.text:find("\\begin{longt", 1, true) then
+      return 8     -- caption, header row and the first rows
+    end
+  elseif blk.t == "BulletList" or blk.t == "OrderedList" then
+    return #blk.content <= 4 and #blk.content + 2 or 3   -- a short list stays whole
+  end
+  return 3
+end
+
+local function is_table_or_code(b)
+  if b == nil then return false end
+  if b.t == "CodeBlock" then return true end
+  return b.t == "RawBlock" and b.format == "latex"
+    and (b.text:find("\\begin{Verbatim}", 1, true)
+      or b.text:find("\\begin{tblr}", 1, true)
+      or b.text:find("\\begin{longt", 1, true)) ~= nil
+end
+
+-- Lines taken by a block that only introduces the next one, or nil:
+--   a section heading (chapter headings start their own page);
+--   a paragraph ending in ":", or a paragraph that is one bold label.
+local function leadin_lines(b)
+  if b.t == "Header" then
+    return b.level >= 2 and 3 or nil
+  elseif b.t == "Para" then
+    local text = pandoc.utils.stringify(b)
+    local all_bold = true
+    for _, il in ipairs(b.content) do
+      if il.t ~= "Strong" and il.t ~= "Space" and il.t ~= "SoftBreak" then
+        all_bold = false
+      end
+    end
+    if all_bold or text:match(":%s*$") then
+      return math.ceil(#text / 95) + 1
+    end
+  end
+  return nil
+end
+
+-- The reserve an earlier filter put before a heading or a label, in lines.
+local function reserve_lines(b)
+  if b.t ~= "RawBlock" or b.format ~= "latex" then return nil end
+  return tonumber(b.text:match("^\\needspace{(%d+)\\baselineskip}$"))
+end
+
+-- Keep a run of headings, labels and lead-in lines on the page with the start of
+-- what they introduce. A run gets ONE reserve, before its first block: separate
+-- reserves would let a page end inside the run and strand its upper lines.
+function Pandoc(doc)
+  local blocks, out = doc.blocks, {}
+  local i = 1
+  while i <= #blocks do
+    local run, n, floor, j = {}, 0, 0, i
+    while blocks[j] do
+      local lines, reserve = leadin_lines(blocks[j]), reserve_lines(blocks[j])
+      -- a sentence or two between a heading and its table or listing goes with them
+      if not lines and not reserve and #run > 0 and run[#run].t == "Header"
+          and blocks[j].t == "Para" and is_table_or_code(blocks[j + 1]) then
+        local text = pandoc.utils.stringify(blocks[j])
+        if #text <= 200 then lines = math.ceil(#text / 95) + 1 end
+      end
+      if lines then
+        n = n + lines
+        table.insert(run, blocks[j])
+      elseif reserve then
+        floor = math.max(floor, reserve)
+      else
+        break
+      end
+      j = j + 1
+    end
+    if #run > 0 or (blocks[j] and is_entry_header(blocks[j])) then
+      n = n + keep_lines(blocks[j])
+    end
+    n = math.min(math.max(n, floor), 42)
+    if n > 0 then
+      table.insert(out, pandoc.RawBlock("latex",
+        string.format("\\needspace{%d\\baselineskip}", n)))
+      for _, b in ipairs(run) do table.insert(out, b) end
+    end
+    if blocks[j] then table.insert(out, blocks[j]) end
+    i = j + 1
+  end
+  doc.blocks = out
+  return doc
 end
 
 -- Check if a paragraph is a syntax definition block

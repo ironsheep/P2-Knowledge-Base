@@ -6,7 +6,9 @@ The nineteen `DEBUG_*` configuration names are reserved and counted below. A pro
 
 **Important:** Since Spin2 and PASM2 share a single compiler, **all reserved words from both languages apply** regardless of whether the source is pure PASM2 or mixed Spin2/PASM2 code.
 
-**Total Reserved Words: 864** (498 PASM2 + 366 Spin2; P_*/X_* hardware constants add ~194 more — see Grand Total below)
+**Language versions:** a name introduced by a Spin2 version later than v41 is reserved only when a `{Spin2_vNN}` comment in the source enables that version, so raising the version can make an existing name collide. The categories below give the version for such names.
+
+**Total Reserved Words: 885** (498 PASM2 + 387 Spin2; `P_*` and `X_*` hardware constants add ~194 more — see Grand Total below)
 
 ## Quick Reference Index
 
@@ -28,8 +30,9 @@ ANDN        ANDZ        ARCHIVE     ASMCLK      AUGD        AUGS
 ```
 BACKCOLOR   BITMAP      BITC        BITH        BITL        BITNC
 BITNOT      BITNZ       BITRND      BITZ        BLACK       BLNPIX
-BLUE        BMASK       BOX         BRK         BYTE        BYTEFILL
-BYTEFIT     BYTEMOVE    BYTES_1BIT  BYTES_2BIT  BYTES_4BIT
+BLUE        BMASK       BOOL        BOOL_       BOX         BRK
+BYTE        BYTECOMP    BYTEFILL    BYTEFIT     BYTEMOVE    BYTESWAP
+BYTES_1BIT  BYTES_2BIT  BYTES_4BIT
 ```
 
 ### C
@@ -40,14 +43,15 @@ CLKFREQ     CLKMODE     CLKSET      CLOSE       CMP         CMPM
 CMPR        CMPS        CMPSUB      CMPSX       CMPX        COGBRK
 COGCHK      COGEXEC     COGEXEC_NEW COGEXEC_NEW_PAIR        COGATN
 COGID       COGINIT     COGSPIN     COGSTOP     COLOR       CON
-CRCBIT      CRCNIB      CYAN
+CRCBIT      CRCNIB      CYAN        C_Z
 ```
 
 ### D
 ```
 DAT         DEBUG       DEBUG_BAUD  DEBUG_COGINIT
 DEBUG_COGS  DEBUG_DELAY DEBUG_DISABLE           DEBUG_DISPLAY_LEFT
-DEBUG_DISPLAY_TOP       DEBUG_HEIGHT            DEBUG_LEFT
+DEBUG_DISPLAY_TOP       DEBUG_END_SESSION
+DEBUG_HEIGHT            DEBUG_LEFT
 DEBUG_LOG_SIZE          DEBUG_MAIN  DEBUG_MASK  DEBUG_PIN
 DEBUG_PIN_RX            DEBUG_PIN_TX            DEBUG_TIMESTAMP
 DEBUG_TOP   DEBUG_WIDTH DEBUG_WINDOWS_OFF
@@ -61,10 +65,11 @@ DRVL        DRVNC       DRVNOT      DRVNZ       DRVRND      DRVZ
 
 ### E
 ```
-ELSE        ELSEIF      ELSEIFNOT   ENCOD       END         EVENT_ATN
-EVENT_CT1   EVENT_CT2   EVENT_CT3   EVENT_FBW   EVENT_INT   EVENT_PAT
-EVENT_QMT   EVENT_SE1   EVENT_SE2   EVENT_SE3   EVENT_SE4   EVENT_XFI
-EVENT_XMT   EVENT_XRL   EVENT_XRO   EXECF
+ELSE        ELSEIF      ELSEIFNOT   ENCOD       END         ENDIANL
+ENDIANW     EVENT_ATN   EVENT_CT1   EVENT_CT2   EVENT_CT3   EVENT_FBW
+EVENT_INT   EVENT_PAT   EVENT_QMT   EVENT_SE1   EVENT_SE2   EVENT_SE3
+EVENT_SE4   EVENT_XFI   EVENT_XMT   EVENT_XRL   EVENT_XRO   EXECF
+EXP         EXP10       EXP2
 ```
 
 ### F
@@ -122,11 +127,12 @@ JXFI        JXMT        JXRL        JXRO
 ### L
 ```
 LINE        LINESIZE    LOC         LOCKCHK     LOCKNEW     LOCKREL
-LOCKRET     LOCKTRY     LOGIC       LONG        LONGFILL    LONGMOVE
+LOCKRET     LOCKTRY     LOG         LOG10       LOG2        LOGIC
+LONG        LONGCOMP    LONGFILL    LONGMOVE    LONGSWAP
 LONGS_16BIT LONGS_1BIT  LONGS_2BIT  LONGS_4BIT  LONGS_8BIT
 LOOKDOWN    LOOKDOWNZ   LOOKUP      LOOKUPZ     LSTR        LSTR_
-LUMA8       LUMA8W      LUMA8X      LUT1        LUT2        LUT4
-LUT8        LUTCOLORS
+LSTRING     LUMA8       LUMA8W      LUMA8X      LUT1        LUT2
+LUT4        LUT8        LUTCOLORS
 ```
 
 ### M
@@ -146,10 +152,11 @@ NIXINT3     NOP         NOT
 
 ### O
 ```
-OBJ         OBOX        ONES        OPACITY     OR          ORANGE
-ORC         ORG         ORGF        ORGH        ORIGIN      ORZ
-OTHER       OUTA        OUTB        OUTC        OUTH        OUTL
-OUTNC       OUTNOT      OUTNZ       OUTRND      OUTZ        OVAL
+OBJ         OBOX        OFFSETOF    ONES        OPACITY     OR
+ORANGE      ORC         ORG         ORGF        ORGH        ORIGIN
+ORZ         OTHER       OUTA        OUTB        OUTC        OUTH
+OUTL        OUTNC       OUTNOT      OUTNZ       OUTRND      OUTZ
+OVAL
 ```
 
 ### P
@@ -161,7 +168,7 @@ PINWRITE    PLOT        POLAR       POLLATN     POLLCT      POLLCT1
 POLLCT2     POLLCT3     POLLFBW     POLLINT     POLLPAT     POLLQMT
 POLLSE1     POLLSE2     POLLSE3     POLLSE4     POLLXFI     POLLXMT
 POLLXRL     POLLXRO     POLXY       POP         POPA        POPB
-POS         POSX        PR0         PR1         PR2         PR3
+POS         POSX        POW         PR0         PR1         PR2         PR3
 PR4         PR5         PR6         PR7         PRECISE     PRECOMPILE
 PRI         PTRA        PTRB        PUB         PUSH        PUSHA
 PUSHB
@@ -249,10 +256,10 @@ WAITCT3     WAITFBW     WAITINT     WAITMS      WAITPAT     WAITSE1
 WAITSE2     WAITSE3     WAITSE4     WAITUS      WAITX       WAITXFI
 WAITXMT     WAITXRL     WAITXRO     WC          WCZ         WFBYTE
 WFLONG      WFWORD      WHITE       WHILE       WINDOW      WITH
-WMLONG      WORD        WORDFILL    WORDFIT     WORDMOVE    WORDS_1BIT
-WORDS_2BIT  WORDS_4BIT  WORDS_8BIT  WRBYTE      WRC         WRFAST
-WRLONG      WRLUT       WRNC        WRNZ        WRPIN       WRWORD
-WRZ         WXPIN       WYPIN       WZ
+WMLONG      WORD        WORDCOMP    WORDFILL    WORDFIT     WORDMOVE
+WORDSWAP    WORDS_1BIT  WORDS_2BIT  WORDS_4BIT  WORDS_8BIT  WRBYTE
+WRC         WRFAST      WRLONG      WRLUT       WRNC        WRNZ
+WRPIN       WRWORD      WRZ         WXPIN       WYPIN       WZ
 ```
 
 ### X-Z
@@ -361,19 +368,18 @@ XORO32      XSTOP       XZERO       ZEROX
 
 Directives control the assembly process and code organization:
 
-### Block/Section Identifiers (7)
+### Block/Section Identifiers (6)
 
 These keywords define the major sections of a Spin2/PASM2 source file:
 
 - **CON** - Constants block (define named constants)
 - **DAT** - Data block (contains PASM2 code and data)
-- **FILE** - Include binary file in DAT section
 - **OBJ** - Objects block (instantiate child objects)
 - **PRI** - Private method block
 - **PUB** - Public method block
 - **VAR** - Variables block (instance variables)
 
-### Assembly-Time Directives (14)
+### Assembly-Time Directives (15)
 
 - **ALIGNL** - Align to next long boundary (4-byte alignment)
 - **ALIGNW** - Align to next word boundary (2-byte alignment)
@@ -381,7 +387,8 @@ These keywords define the major sections of a Spin2/PASM2 source file:
 - **BYTEFIT** - Declare byte data with compile-time range validation
 - **DEBUG** - Insert debug statements (Spin2 feature)
 - **DITTO** - Repeat the lines up to `DITTO END` a given number of times; `$$` is the iteration index (Spin2 v50+)
-- **FIT** - Verify code fits in cog memory
+- **FILE** - Include binary file in DAT section
+- **FIT** - Verify code fits within an address limit
 - **LONG** - Reserve/initialize long-sized data (32 bits)
 - **ORG** - Set assembly origin (cog address)
 - **ORGF** - Set assembly origin with fill
@@ -453,7 +460,7 @@ Always provide special functions when accessed:
 
 ## Event Constants (17 words)
 
-Event and interrupt-source numbers (0-15), PASM only. The values are those the P2 Documentation gives; EVENT_INT and INT_OFF share value 0:
+Event and interrupt-source numbers (0-15), PASM only. The values are those the P2 Documentation gives; EVENT_INT and INT_OFF share value 0, and §5.4.1 lists the rest:
 
 ```
 EVENT_INT   INT_OFF     EVENT_CT1   EVENT_CT2   EVENT_CT3   EVENT_SE1
@@ -465,7 +472,7 @@ EVENT_XFI   EVENT_XRO   EVENT_XRL   EVENT_ATN   EVENT_QMT
 
 ## Condition Keywords (66 words)
 
-Conditional execution prefixes (IF_xxx) that can be applied to any instruction. These test the C (Carry) and Z (Zero) flags:
+Conditional execution prefixes (IF_xxx) that can be applied to any instruction except NOP (a false condition does not stop a BRK breakpoint). These test the C (Carry) and Z (Zero) flags:
 
 ### Primary Condition Codes (16)
 
@@ -490,7 +497,7 @@ These are the canonical condition names:
 
 ### Comparison Aliases (15)
 
-Convenient aliases for post-comparison conditional execution. Two equivalent terminology styles are available — both encode to identical condition codes:
+Convenient aliases for post-comparison conditional execution. Two equivalent terminology styles are available — both encode to identical condition codes. Signedness comes from the compare instruction, CMP (unsigned) or CMPS (signed), not from the alias:
 
 **Magnitude terminology aliases:**
 
@@ -582,7 +589,7 @@ When naming labels, variables, and symbols in PASM2 code:
 1. **Check this reference** before choosing identifiers
 2. **Use descriptive names** that clearly differ from reserved words
 3. **Add prefixes/suffixes** to avoid conflicts (e.g., `my_add`, `loop_counter`)
-4. **Case sensitivity:** PASM2 is case-insensitive - `MOV`, `mov`, and `Mov` are all reserved
+4. **Case sensitivity:** PASM2 is case-insensitive, so a reserved word stays reserved in lower or mixed case
 
 ### Common Naming Strategies
 
@@ -611,7 +618,7 @@ byte_data       long  $0
 
 ## Summary
 
-The Propeller 2 compiler reserves **864 identifiers** across PASM2 and Spin2, counted from the lists in this appendix (each word counted once):
+The Propeller 2 compiler reserves **885 identifiers** across PASM2 and Spin2, counted from the lists in this appendix (each word counted once):
 
 **PASM2-Specific Reserved Words (498):**
 
@@ -626,15 +633,15 @@ The Propeller 2 compiler reserves **864 identifiers** across PASM2 and Spin2, co
 | Effects | 9 | Flag modification suffixes |
 | **PASM2 Subtotal** | **498** | |
 
-**Spin2-Specific Reserved Words (366):**
+**Spin2-Specific Reserved Words (387):**
 
 | Category | Count | Purpose |
 |----------|-------|---------|
-| Language Keywords | 22 | Core Spin2 constructs |
-| DEBUG Parameters | 121 | Debug output formatting and configuration |
+| Language Keywords | 23 | Core Spin2 constructs |
+| DEBUG Parameters | 125 | Debug output formatting and configuration |
 | Graphics/Color | 35 | Color names and display |
-| String/Data Methods | 22 | Memory/string manipulation |
-| Math/Conversion | 11 | Math functions |
+| String/Data Methods | 31 | Memory/string manipulation |
+| Math/Conversion | 18 | Math functions |
 | Task Methods and Constants | 10 | Multitasking |
 | Pin Methods | 14 | High-level pin control |
 | Condition Shortcuts | 32 | Underscore-prefixed conditions |
@@ -643,7 +650,7 @@ The Propeller 2 compiler reserves **864 identifiers** across PASM2 and Spin2, co
 | Graphics Drawing | 31 | Graphics primitives |
 | Text/Display | 13 | Text rendering |
 | Lookup/Misc | 22 | Table lookup and other |
-| **Spin2 Subtotal** | **366** | |
+| **Spin2 Subtotal** | **387** | |
 
 **Hardware Constants (194+):**
 
@@ -653,48 +660,56 @@ The Propeller 2 compiler reserves **864 identifiers** across PASM2 and Spin2, co
 | Streamer (X_*) | ~78 | Streamer modes |
 | **Constants Subtotal** | **~194** | |
 
-**Grand Total: 1,058+ reserved identifiers** (864 + 194)
+**Grand Total: 1,079+ reserved identifiers** (885 + 194)
 
 **Cross-References:**
 
-- **Part II** — Complete documentation of instructions, directives, constants, and special registers
+- **Part II** — Complete documentation of instructions, directives, and special registers
 - **Chapter 3** — Detailed explanation of condition codes and effect modifiers
+- **Appendix E** — predefined constants, including the DEBUG configuration names
 - **Appendix F** — smart pin mode constants (P_* symbols, approximately 116 constants)
 - **Appendix G** — streamer mode constants (X_* symbols, approximately 78 constants)
 
-**Note on P_* and X_* Constants:** The smart pin configuration constants (P_*) and streamer mode constants (X_*) are predefined symbols that function as reserved words when programming the P2's smart pins and streamer hardware. These are documented in their own appendices due to their specialized nature and extensive count. While not included in the 498-word PASM2 count above, they are effectively reserved and cannot be used as user-defined symbols.
+**Note on P_* and X_* Constants:** The smart pin configuration constants (`P_*`) and streamer mode constants (`X_*`) are predefined symbols that function as reserved words when programming the P2's smart pins and streamer hardware. These are documented in their own appendices due to their specialized nature and extensive count. While not included in the 498-word PASM2 count above, they are effectively reserved and cannot be used as user-defined symbols.
 
 
 ## Spin2 Reserved Words
 
 Since the Propeller 2 uses a single compiler for both Spin2 and PASM2, **all Spin2 reserved words are also reserved in PASM2**. None of these identifiers can be used as labels, symbols, or variable names in assembly code, even in pure PASM2.
 
-**Total Spin2-Only Reserved Words: 366**
+**Total Spin2-Only Reserved Words: 387**
 
 The following sections list Spin2 reserved words organized by category.
 
 
 
-### Language Keywords (22 words)
+### Language Keywords (23 words)
 
 Core Spin2 language constructs (block names CON, DAT, VAR, PUB, PRI, OBJ are listed under PASM2 Assembly Directives):
 
 ```
 ABORT       CASE        CASE_FAST   ELSE        ELSEIF      ELSEIFNOT
 END         FIELD       FROM        IF          IFNOT       NEXT
-OTHER       QUIT        REPEAT      RETURN      SIZEOF      STRUCT
-TO          UNTIL       WHILE       WITH
+OFFSETOF    OTHER       QUIT        REPEAT      RETURN      SIZEOF
+STRUCT      TO          UNTIL       WHILE       WITH
 ```
 
 `FIELD[ptr]` is the variable alias for a field pointer; `SIZEOF(Structure)` returns a structure's size in bytes.
 
-**Note:** STRUCT requires Spin2 v45 or later; WITH is the REPEAT positive-count loop-counter binding (`REPEAT <count> WITH <var>`).
+**Note:** STRUCT and SIZEOF require Spin2 v45 or later, and OFFSETOF v53; WITH is the REPEAT positive-count loop-counter binding (`REPEAT <count> WITH <var>`).
 
 
 
-### DEBUG Command Parameters (121 words)
+### DEBUG Command Parameters (125 words)
 
-Debug output formatting commands and their variants, then the nineteen `DEBUG_*` configuration names. A program uses a `DEBUG_*` name by declaring it in a `CON` block.
+Debug output formatting commands and their variants, then the nineteen `DEBUG_*` configuration names. A program uses a `DEBUG_*` configuration name by declaring it in a `CON` block.
+
+**Other DEBUG names:**
+```
+BOOL        BOOL_       C_Z         DEBUG_END_SESSION
+```
+
+BOOL and BOOL_ require Spin2 v45, C_Z v46, and DEBUG_END_SESSION, a constant that ends the debug session, v52.
 
 **Signed decimal (SDEC) variants:**
 ```
@@ -791,14 +806,18 @@ LUT8        LUTCOLORS
 
 
 
-### String and Data Methods (22 words)
+### String and Data Methods (31 words)
 
 Memory and string manipulation:
 
 ```
-BYTEFILL    BYTEMOVE    LONGFILL    LONGMOVE    STRCOMP     STRCOPY
-STRING      STRSIZE     WORDFILL    WORDMOVE
+BYTECOMP    BYTEFILL    BYTEMOVE    BYTESWAP    ENDIANL     ENDIANW
+LONGCOMP    LONGFILL    LONGMOVE    LONGSWAP    LSTRING     STRCOMP
+STRCOPY     STRING      STRSIZE     WORDCOMP    WORDFILL    WORDMOVE
+WORDSWAP
 ```
+
+LSTRING requires Spin2 v43; the COMP and SWAP methods v45; ENDIANL and ENDIANW v52.
 
 **Bit-packing constants:**
 ```
@@ -809,14 +828,17 @@ LONGS_1BIT  LONGS_2BIT  LONGS_4BIT  LONGS_8BIT  LONGS_16BIT
 
 
 
-### Math and Conversion Methods (11 words)
+### Math and Conversion Methods (18 words)
 
-Mathematical functions available in Spin2:
+Mathematical functions and operators available in Spin2:
 
 ```
-FABS        FLOAT       FRAC        FSQRT       MULDIV64    NAN
-QCOS        QSIN        ROUND       SQRT        TRUNC
+EXP         EXP10       EXP2        FABS        FLOAT       FRAC
+FSQRT       LOG         LOG10       LOG2        MULDIV64    NAN
+POW         QCOS        QSIN        ROUND       SQRT        TRUNC
 ```
+
+The EXP and LOG methods and the POW operator require Spin2 v51.
 
 
 
@@ -968,10 +990,10 @@ SET         SIGNED      SIZE        STEP
 The complete list of smart pin configuration constants (116 constants) is documented in **Appendix F: Smart Pin Mode Constants**. These include:
 
 - Pin mode constants (P_ASYNC_TX, P_ASYNC_RX, P_SYNC_TX, etc.)
-- DAC configuration (P_DAC_*, P_BITDAC)
-- ADC configuration (P_ADC_*)
-- Filter and logic modes (P_FILT*, P_LOGIC_*, P_COMPARE_*)
-- Output drive strength (P_HIGH_*, P_LOW_*)
+- DAC configuration (`P_DAC_*`, P_BITDAC)
+- ADC configuration (`P_ADC_*`)
+- Filter and logic modes (`P_FILT*`, `P_LOGIC_*`, `P_COMPARE_*`)
+- Output drive strength (`P_HIGH_*`, `P_LOW_*`)
 - Many more specialized pin configurations
 
 All P_* constants are reserved words and cannot be used as user-defined symbols.
@@ -982,9 +1004,9 @@ All P_* constants are reserved words and cannot be used as user-defined symbols.
 
 The complete list of streamer mode constants (78 constants) is documented in **Appendix G: Streamer Mode Constants**. These include:
 
-- Immediate mode constants (X_IMM_*)
-- RF byte/word/long modes (X_RFBYTE_*, X_RFWORD_*, X_RFLONG_*)
-- DAC output configurations (X_*DAC*)
+- Immediate mode constants (`X_IMM_*`)
+- RF byte/word/long modes (`X_RFBYTE_*`, `X_RFWORD_*`, `X_RFLONG_*`)
+- DAC output configurations (`X_*DAC*`)
 - Control flags (X_PINS_ON, X_PINS_OFF, X_WRITE_ON, X_WRITE_OFF, etc.)
 
 All X_* constants are reserved words and cannot be used as user-defined symbols.
