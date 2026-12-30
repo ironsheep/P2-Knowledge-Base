@@ -198,7 +198,7 @@ agent's understanding before you let it proceed** — is itself part of the meth
 | **Part III** (Act III) | `act3-agent-seed-transcription.md` — **26 principles (P-1…P-26)** synthesized from the **same twelve projects**, walked in the same order, capturing where an agent helped (or didn't). |
 | **Appendix A** | `architecture/decomposition/spatial-computing.yaml` + the decomposition layer's borrowed vocabulary. |
 | **Appendix B** | the citation canon already carried in `decomposition-method.yaml` (the logical + physical/concurrent reading axes). |
-| **"P1 note" sidebars** | `engineering/ingestion/P1-DOCUMENT-LINEAGE.md` (P1↔P2 edges) + `central-analysis/p1-p2-comparison/P1-P2-FEATURE-COMPARISON.md`. |
+| **"P1 note" sidebars** | `engineering/ingestion/P1-DOCUMENT-LINEAGE.md` (P1↔P2 edges) for each P1 figure; the KB for the P2 side. |
 
 ### 4.2 Authority hierarchy
 The KB YAML is the canonical home for every fact and for the decomposition reasoning. Where YAML is silent, the

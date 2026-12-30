@@ -298,7 +298,7 @@ Per-document adoption state is `engineering/document-production/PLATFORM-FEATURE
 
 ### F-280 — published documents name the compiler `pnut_ts`, a command that does not exist — `PARTIAL` (found 2026-08-17; every master corrected 2026-08-25, «#301»)
 > **KB decision:** not KB: publication only
-**Where:** the published Getting Started, Architect's Guide, PNut-Term-TS Guide and P2AN003 to P2AN007, until each is released again.
+**Where:** the published Getting Started, PNut-Term-TS Guide and P2AN003 to P2AN007, until each is released again.
 **Fix:** none in the masters. Close each when its released PDF reads `pnut-ts`.
 
 ### F-316 — published PDFs carry no copyright or licence in their metadata — `PARTIAL` (found 2026-08-21; the mechanism proven 2026-08-22)
@@ -318,7 +318,7 @@ Per-document adoption state is `engineering/document-production/PLATFORM-FEATURE
 
 ### F-300 — published PDFs have empty Title and Author properties — `PARTIAL` (found 2026-08-19; 10 of 17 adopted, 2026-09-21, «#344»)
 > **KB decision:** not KB: PDF metadata
-**Where:** empty on 2026-09-21: P2AN003, P2AN005, P2AN006, P2AN007, Architect's Guide, Debug Window, XBYTE.
+**Where:** empty on 2026-09-21: P2AN003, P2AN005, P2AN006, P2AN007, Debug Window, XBYTE.
 **Fix:** the identity strings live once, in `request.json`, through the `\Doc*` macros. Each document adopts at its next render; re-measure with `pdfinfo` on the released files. Reconcile F-317 first.
 
 ### F-299 — wide 6-column tables extend 5 to 6pt past the text edge — `CONFIRMED` (found 2026-08-19; polish, inside the 20pt margin tolerance)
@@ -370,7 +370,7 @@ v1.27.0 changed 832 YAML files, in every part of the KB, so it reaches the decla
 
 | Document | Flag held in | Already located |
 |---|---|---|
-| Assembly Reference · Streamer Guide · Architect's Guide · Debug Window | each one's `workspace/<slug>/PUNCH-LIST.md` | reach file |
+| Assembly Reference · Streamer Guide · Debug Window | each one's `workspace/<slug>/PUNCH-LIST.md` | reach file |
 | Getting Started | its `PUNCH-LIST.md` | `getting-started-body.md:632-634`: the no-cog-free value is `$8000_000F` (EF-120), not −1 |
 | I/O & Smart Pins | this row | reach file, ~32 sites; F-424 |
 | deSilva Tutorial | this row | reach file, ~13 sites |

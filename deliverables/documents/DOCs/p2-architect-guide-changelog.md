@@ -10,6 +10,36 @@ to commits). Newest entry first.
 
 ---
 
+## v1.1.2 (2026-12-30)
+
+**The budget counts what a debug build takes, and lock-free hand-offs name their one condition.**
+
+### Added
+
+- **What `debug()` costs** (Chapter 6, observability): the cog that runs it waits, a debug build takes hub RAM, two pins and a lock, and a build without debug has none of it
+- **Signals that care which pin they get** (Chapter 1): the boot and serial pins, streamer pin groups, and streamer DAC channels
+
+### Changed
+
+- **Latest-wins mailbox** (Chapters 5 and 7): the producer never waits; it keeps its newest command and offers it again on its next pass
+- **Plainer wording** throughout: shorter lead-ins and fewer figures of speech, with the same method
+
+### Fixed
+
+- **Atomic hub access** holds for a byte always, and for a word or a long when it is aligned
+- **Globally asynchronous, locally synchronous** is an analogy for the P2: all cogs and the hub share one clock
+- **LUT sharing** works within the pairs 0–1, 2–3, 4–5, and 6–7, by writes
+- **Memory in each cog** includes 512 longs of LUT
+- **The robot's I²C buses** are counted as pins, not as smart pins
+- **CORDIC**: each cog has its own turn, so cogs never contend for it
+- **The second application**: sharing or copying a frame is a choice about slots in hub RAM, not bandwidth
+- **Figure 7.1**: every label and box is fully visible
+- **Ordinary words** such as "call" print in lower case; only named instructions are capitals
+- **Conventions**: lists only what the guide uses
+- **Where to Next** names the Spin2 language manual that is published
+
+---
+
 ## v1.1.1 (2026-10-03)
 
 **The latest-wins mailbox states its handshake, as measured on silicon.**

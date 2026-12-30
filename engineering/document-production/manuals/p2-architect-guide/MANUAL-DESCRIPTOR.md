@@ -2,7 +2,7 @@
 manual_slug: p2-architect-guide
 doc_class: reference            # narrative DESIGN/METHOD book — classed reference for grounding rigor (no hallucination/voice pass); see note below
 code_line_budget_K: 76          # platform reference K; the book carries ZERO code by design (voice-guide §4) — budget applies only if a future snippet is ever added
-last_published_tag: p2-architect-guide-v1.1.1   # baseline for Dimension #15 (released 2026-10-04, 60pp)
+last_published_tag: p2-architect-guide-v1.1.2   # baseline for Dimension #15 (released 2026-12-30, 59pp)
 guide_paths:
   creation_guide: ./creation-guide.md
   voice_guide: ./voice-guide.md
@@ -38,9 +38,9 @@ fact-tracing. Coverage is **deliberately non-exhaustive and non-cataloguing** �
 method and links OUT to the reference manuals and *Getting Started* — so "doesn't cover X" is by
 design, never a Dimension-C coverage finding.
 
-**Structure (Dimension #10).** Three acts — Part I *Getting a Project Off the Ground* · Part II
-*Thinking in P2* (the decomposition method + two derivations) · Part III *The Same Work, with an
-Agent* — plus *In Closing* and Appendices A–B. 4 TikZ figures; **no example ZIP** (0 embedded code
+**Structure (Dimension #10).** Four parts — Part I *Getting a Project Off the Ground* · Part II
+*Thinking in P2* (the decomposition method + two derivations) · Part III *Building and Shipping* ·
+Part IV *The Same Work, with an Agent* — plus *In Closing* and Appendices A–B. 4 TikZ figures; **no example ZIP** (0 embedded code
 by design). Front matter = house standard.
 
 **Origin.** The design/realization companion to the reference manuals; took the decomposition +

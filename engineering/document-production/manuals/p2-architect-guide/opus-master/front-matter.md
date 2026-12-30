@@ -122,7 +122,7 @@ None of them will tell you which cog should own what.
 
 That question — how a whole embedded application gets carved across eight independent cogs and sixty-four smart pins — is the one the reference shelf cannot answer, and it is where a P2 design most often goes wrong. It cannot be answered there because the answer is different for every application: it comes from *that* application's wires, rates, and deadlines. What generalizes is not the answer but the **method for deriving one**. Teaching that method is what this book is for.
 
-By the end of it you should be able to sit down with hardware you have never seen — a new sensor, an unfamiliar bus, a deadline tighter than the last one — and derive a sound architecture for it: which cog owns which resource, what each seam between cogs promises, what adapts where two cadences meet, how deep each branch layers, and whether the whole thing fits on the chip. Not recall an architecture that resembles it. Derive one.
+By the end of it you should be able to sit down with hardware you have never seen — a new sensor, an unfamiliar bus, a deadline tighter than the last one — and derive a sound architecture for it: which cog owns which resource, what each seam between cogs promises, what adapts where two cadences meet, how deep each branch layers, and whether the whole thing fits on the chip.
 
 The book walks one project twice, in the order a project runs: once by hand, and once more with an agent.
 
@@ -134,7 +134,7 @@ The book walks one project twice, in the order a project runs: once by hand, and
 
 **Part IV** walks all of that again with an AI agent in the loop, asking one question at each step: what changes when you have one? The answer is never that the agent decides. It is that most steps get cheaper, and a few things that were out of reach come within it.
 
-Four parts, one story — but not four equal ones. **Part II is the book's center of gravity**, and considerably its longest; Parts I and III are the work on either side of it, and Part IV its amplifier. That proportion is deliberate, and it is worth knowing before you start.
+Four parts, one story — but not four equal ones. **Part II is the book's center of gravity**, and considerably its longest; Parts I and III are the work on either side of it, and Part IV its amplifier.
 
 A few things this book deliberately is not. It is not an orientation manual: **Getting Started with the Propeller 2** is its prerequisite, and this book opens where that one ends — it assumes you can already launch a cog, drive a pin, share data through hub, and choose between Spin2 and PASM2 for a given job. It is not a Spin2 or PASM2 reference and it does not duplicate the subsystem manuals; where you need depth, it names the manual that carries it. It contains no code at all, by design — the mechanics belong to those manuals, and the design reasoning is what this one is for. And it is not prescriptive: it will not tell you what to build, or hand you an architecture to copy. Every worked example in it is one application's answer, shown to make the method visible.
 
@@ -152,8 +152,6 @@ This is a short, narrative guide, not a reference manual — it is meant to be *
 A few conventions run through the whole guide:
 
 - **"cog," never "CPU" or "core."** The P2 community treats a cog as *the computer*, and so do we.
-- **Code shows named constants, not raw numbers.** Examples use the compiler's symbolic constants (a pin's name, `_clkfreq`) the way you'd actually write them — and every code example compiles.
-- **Code blocks are colored by language** — Spin2 in **blue**, PASM2 (assembly) in **green** — the same IDE-aligned scheme as the rest of the P2 manual family, so code is recognizable at a glance.
 - **"P1 note" sidebars** (bronze boxes) are short asides for readers migrating from the Propeller 1, each labeled *same as P1*, *changed in P2*, or *new in P2*. A newcomer can skip every one of them without losing the thread.
 - **Inline markers are used sparingly** — **Tip** for a non-obvious orientation insight, **Watch out** for a genuine pitfall. This is a narrative guide, not a reference peppered with boxes.
 

@@ -46,7 +46,7 @@
     \draw[spokestyle] (cog\i) -- ({\angle}:1.05cm);
 }
 \node[annotation, text width=10cm, align=center] at (0, -4.3)
-    {All COGs access Hub simultaneously --- Max 8 clocks wait};
+    {All COGs access Hub simultaneously --- Turn wait at most 7 clocks};
 \node[annotation, text width=10cm, align=center] at (0, -4.75)
     {Each COG: Independent processor with 2KB RAM + 2KB LUT};
 \node[annotation, text width=10cm, align=center] at (0, -5.2)
@@ -79,8 +79,8 @@
 \draw[linestyle] (cog0lut) -- ($(hub.north) + (-1.5,0)$);
 \draw[linestyle] (cog7ram) -- ($(hub.north) + (1.5,0)$);
 \draw[linestyle] (cog7lut) -- ($(hub.north) + (3,0)$);
-\node[annotation] at (0, -3) {COG RAM/LUT: Fast, private access (2 cycles)};
-\node[annotation] at (0, -3.5) {Hub: Slower, shared access (up to 8 cycles via egg-beater)};
+\node[annotation] at (0, -3) {Cog registers: 2 clocks. LUT: 3 clocks to read, 2 to write};
+\node[annotation] at (0, -3.5) {Hub: Slower, shared access (turn wait at most 7 clocks)};
 \end{tikzpicture}
 \end{center}
 }
@@ -144,7 +144,7 @@
   % ---- Orchestrator (top, centered) ----
   \node[rectangle, draw=diagram-border, fill=diagram-highlight, rounded corners=2pt,
         align=center, text width=8cm, minimum height=0.95cm, text=diagram-text] (orch) at (6,11)
-       {\textbf{Orchestrator / sequencer}\\\scriptsize owns cog launch order \textperiodcentered{} hosts the safety supervisor (can halt \emph{all} motion)};
+       {\textbf{Orchestrator / sequencer}\\\scriptsize owns cog launch order\\\scriptsize hosts the safety supervisor (can halt \emph{all} motion)};
   % ---- COG A: body-control, 4-tier motion stack (left); NAME off to the left ----
   \node[toptier] (t1) at (3.2,7.5) {Gait / pose policy};
   \node[tier]    (t2) at (3.2,6.7) {Leg inverse-kinematics};
@@ -155,24 +155,26 @@
   \node[sidelbl, anchor=east, text width=3cm] at ([xshift=-8pt]cogA.west)
        {COG A --- body-control\\[1pt]\scriptsize\mdseries owns I\textsuperscript{2}C bus 1\\\scriptsize\mdseries servos \textperiodcentered{} IMU \textperiodcentered{} battery (\textasciitilde50 Hz)\\\scriptsize\mdseries 3 coop tasks: sense \textperiodcentered{} motion \textperiodcentered{} dispatch};
   % per-unit servo calibration (cross-cutting) --- feeds the servo side, below COG A
-  \node[xbox, text width=3cm] (cal) at (3.2,3.4) {Per-unit servo calibration (trims)};
+  \node[xbox, text width=3cm] (cal) at (3.2,3.4) {Per-unit servo\\calibration (trims)};
   \draw[diagram-border, thin, densely dotted] (cal.north) -- (cogA.south);
   % ---- COG B: I/O cog (right) --- voice + smart-pin-timed discretes; NAME off to the right ----
   \node[tier, text width=3.9cm] (vd) at (10,7.3) {Voice driver (I\textsuperscript{2}C bus 2)};
-  \node[xbox, text width=3.9cm] (xl) at (10,6.5) {Voice-to-command translator\\\tiny (anti-corruption edge)};
-  \node[tier, text width=3.9cm] (disc) at (10,5.55) {Discretes --- smart-pin timed, no jitter\\\tiny WS2812 P8 \textperiodcentered{} buzzer P10 \textperiodcentered{} ultrasonic P9/P11};
+  % each box hangs from the one above, so a taller box cannot cover its neighbor
+  \node[xbox, text width=3.9cm, anchor=north] (xl) at ([yshift=-6pt]vd.south) {Voice-to-command translator\\\tiny (anti-corruption edge)};
+  \node[tier, text width=3.9cm, anchor=north] (disc) at ([yshift=-6pt]xl.south) {Discretes, timed by\\smart pins: no jitter\\\tiny WS2812 P8 \textperiodcentered{} buzzer P10\\\tiny ultrasonic P9/P11};
   \draw[diagram-border, thin] (vd)--(xl) (xl)--(disc);
   \node[cogwrap, fit=(vd)(disc)] (cogB) {};
   \node[sidelbl, anchor=west, text width=2.9cm] at ([xshift=8pt]cogB.east)
        {COG B --- I/O cog\\[1pt]\scriptsize\mdseries non-blocking multiplex\\\scriptsize\mdseries discretes + the voice I\textsuperscript{2}C bus};
   % ---- Seams: staggered, arrow visible before & after each label ----
-  \draw[seam] (2.4,10.45) -- node[seamlbl, pos=0.32]{\textbf{CONTROL}\\command \textperiodcentered{} latest-wins} (2.4,7.85);
-  \draw[seam] (4.2,7.85) -- node[seamlbl, pos=0.68]{\textbf{DATA}\\telemetry \textperiodcentered{} lock-free} (4.2,10.45);
-  \draw[seam] (8.6,10.45) -- node[seamlbl, pos=0.32]{\textbf{CONTROL}\\task mailbox} (8.6,7.85);
-  \draw[seam] (9.9,7.85) -- node[seamlbl, pos=0.68]{\textbf{EVENT}\\word \textperiodcentered{} distance} (9.9,10.45);
+  % Arrows run between box edges. In each pair the left label sits high and the right one low.
+  \draw[seam] (orch.south -| 2.3,0) -- node[seamlbl, pos=0.30]{\textbf{CONTROL}\\command \textperiodcentered{} latest-wins} (t1.north -| 2.3,0);
+  \draw[seam] (t1.north -| 4.2,0) -- node[seamlbl, pos=0.38]{\textbf{DATA}\\telemetry \textperiodcentered{} lock-free} (orch.south -| 4.2,0);
+  \draw[seam] (orch.south -| 8.5,0) -- node[seamlbl, pos=0.30]{\textbf{CONTROL}\\task mailbox} (vd.north -| 8.5,0);
+  \draw[seam] (vd.north -| 9.9,0) -- node[seamlbl, pos=0.38]{\textbf{EVENT}\\word \textperiodcentered{} distance} (orch.south -| 9.9,0);
   % ---- anti-prescription banner ----
   \node[note, text width=12cm, text=diagram-accent] at (6,1.7)
-       {\textbf{An illustration --- one application's derived structure, not a template.}
+       {\textbf{An illustration --- one application's derived structure,\\not a template.}
         A different hardware mix yields a different, equally sound shape.};
 \end{tikzpicture}}
 \end{center}

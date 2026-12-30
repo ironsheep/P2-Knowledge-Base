@@ -74,11 +74,11 @@ character, and you make them before you write a line.
 ## Feasibility comes before design
 
 The first real one is rarely *how* — it's *is this even practical, and what will it cost me in
-parts and pins?* Feasibility comes before design. The sharpest version of the question is to ask
-what the hardware can even do before you build around it. On one imaging project the useful
+parts and pins?* Feasibility comes before design. Ask
+what the hardware can do before you build around it. On one imaging project the useful
 question wasn't "how do I display this data" but "how fast can I even *read* the sensor?" — and the
 answer, on the order of thirteen hundred frames a second, reshaped everything downstream. Paired
-with it is the honest question of what's *practical*: sixty frames a second is already more than an
+with it is the question of what's *practical*: sixty frames a second is already more than an
 eye needs, so the real design lives in the gap between what's possible and what's worth doing.
 
 ## Choosing the parts, the buses, and the partition
@@ -92,7 +92,6 @@ the whole design embedded and simple. And some parts do the hard work *for* you 
 merely *configure* instead of *program*. A trainable voice sensor that just sends
 an integer for each word it recognizes — so your only job is to receive those integers and translate
 them into actions — can delete an entire subsystem before you start.
-Picking one of those is a design decision worth making on purpose.
 
 Sometimes the largest early choice is what the P2 *shouldn't* do at all. The P2 has no operating
 system and no network stack; when a project needs the web, a filesystem, or the time of day, you
@@ -111,7 +110,7 @@ answer bounds everything that follows.
 
 # Chapter 2: Learning the Hardware
 
-Now the part nobody advertises: on a real project, most of the early effort goes into simply
+On a real project, most of the early effort goes into simply
 finding out *how the parts work.*
 
 ## Datasheets, and what to do without one
@@ -132,15 +131,17 @@ Then the physical realities the software never mentions. Voltage: the P2's pins 
 plenty of devices want 5 V, so you need level shifters — and if you mean to run the part *fast*,
 the shifters have to keep up, which quietly narrows your options before you've chosen anything.
 
-Pins. This is the "Pins" the book's title promises, and it's where a design first meets the wall
-of a finite resource. You count what the part needs, and sometimes it just doesn't fit — too many
+Pins are where a design first meets a finite resource. You count what the part needs, and sometimes it just doesn't fit — too many
 signals to hand-wire, more than a single adapter's worth of lines. When that happens the answer
 isn't to drop a feature; it's to build the interface hardware: a small board carrying the level
 shifters, the connectors, and — if you're wise — a spare row of pins for a logic analyzer. A HUB75
 matrix needed more than eight and fewer than sixteen pins per adapter, impossible to hand-wire, so
 a custom adapter board got designed — and eventually Parallax sold it as a product. Deciding the
 pin *layout* is a real design act too, and the P2's any-pin-any-function flexibility means you get
-to make it well rather than accept whatever the package forces.
+to make it well rather than accept whatever the package forces. A few signals do care where they
+land, so place those first: P58 through P63 carry booting and the serial link, a streamer's pin group
+starts on a multiple of its own width (8 at most), and each streamer DAC channel reaches only
+every fourth pin.
 
 ## What you have to build yourself
 
@@ -150,14 +151,14 @@ time-of-flight sensors aimed to sweep 180° only mean something if a 3D-printed 
 their exact angles; putting the P2 and a voice sensor onto the dog took two rounds of 3D printing.
 The mechanical build is part of the project whether you planned for it or not.
 
-A special case worth naming: some devices don't run *your* code at all — they run *their own*,
+Some devices don't run *your* code at all — they run *their own*,
 which you upload first. What you "download" for such a part is a binary image you load *into* the
 device; only once it's running its own firmware can you open communications with it. That means
 building a loader before you can even say hello, as the time-of-flight sensor demanded.
 
 ## The logic analyzer
 
-Through all of it, one instrument does the heavy lifting: the logic analyzer. The first question on
+Through all of it, the instrument you rely on most is the logic analyzer. The first question on
 any new part is blunt — *am I talking to it correctly, and am I getting anything back?* — and the
 logic analyzer is how you answer it, which is why it pays to design every rig so you can always
 attach one. Sometimes the rig itself is the test: two of the same chip wired together so each
@@ -172,14 +173,14 @@ so it observes the net without disturbing it; the streamer can then sample it at
 hub RAM. The chip becomes its own logic analyzer, on the pins that are actually doing the talking.
 That is how the microSD file-system project verifies its card transactions, on a connector no probe
 can reach. Building one is more advanced than this book goes — the *P2 Streamer Programming Guide*
-shows how, in its chapter on capturing pins — but it is worth knowing the option exists before you
+shows how, in its chapter on capturing pins — but consider it before you
 decide a bus cannot be observed.
 
 ## Where this leaves you
 
 That's the work before the cut. You decided what to build and what the P2 should and shouldn't do;
-you learned the parts, wired them, and proved they talk. Not one cog has been assigned yet — and
-that is the point. All of this is the raw material **Part II** works on.
+you learned the parts, wired them, and proved they talk. Not one cog has been assigned yet.
+All of this is the raw material **Part II** works on.
 
 Part II takes exactly this — a wired-up, understood embedded application with a pin map, a set of
 parts that talk, and a feel for their rates and deadlines — and derives the software architecture
@@ -199,17 +200,16 @@ started, and it's behind you. What's left is the part that turns a working progr
 place — how to carve the embedded application into the right set of cooperating pieces. You're
 ready for that now, and this part is about how it's done.
 
-We're going to do something different now. So far — in the material that brought you this
-far — the work has been to *describe*: the chip, and the system you're building around it.
+So far, the work has been to *describe* the chip and the system you're building around it.
 This part *reasons* instead. Functional decomposition — the
 craft of cutting a system into parts — is a real engineering discipline with decades of
 literature behind it, and we're going to treat it that way: carefully, and without
-pretending it's easy. The good news is that the P2 makes the reasoning unusually concrete.
+pretending it's easy. The P2 makes the reasoning unusually concrete.
 On a lot of processors, "how should I structure this?" is a matter of taste. On the P2, as
 you'll see, the structure is mostly *derived* — the hardware and the timing hand you most
 of the answer, if you know how to ask.
 
-One thing before we start, and it matters enough that it shapes this whole part: **there
+**There
 is no single right answer that this part can hand you.** Every embedded application is different,
 so every good decomposition is different. What you can learn — what generalizes — is the
 *method* for deriving one. So that's what we'll teach: the forces that do the cutting, the
@@ -219,16 +219,16 @@ moves, never to copy the answer — your application will give a different, equa
 
 # Chapter 3: Computing in Space, Not Just in Time
 
-Start with the idea that makes the rest of this part worth the effort. It's the one you
+Start with an idea you
 first met in *Getting Started*, where each cog just keeps running its own job,
-independently. Here's where we cash it in.
+independently.
 
 There are two very different ways a chip can compute. A conventional microcontroller
 computes **in time**: one core runs a sequence of instructions, one after another, and the
 way it does more is by going faster or by slicing that one core into time-shared pieces.
 An FPGA sits at the opposite pole — it computes **in space**: you lay out function as
 actual parallel hardware, many things happening physically at once, with no single
-instruction stream at all. These aren't just two speeds; they're two fundamentally
+instruction stream at all. These are two fundamentally
 different shapes of computation.
 
 The Propeller 2 lives between them, and closer to the spatial side than you might expect.
@@ -241,10 +241,10 @@ data flows, not by how many instructions any one stage runs. Decomposed badly, t
 same silicon collapses back into a slow sequential machine: one cog doing everything in
 turn while the other seven idle.
 
-That sentence is the reason this part exists. The whole discipline of P2 decomposition
-is, at bottom, the practice of keeping your design on the *spatial* side of that line — of
+P2 decomposition
+is the practice of keeping your design on the *spatial* side of that line — of
 spreading function across the fabric instead of funnelling it back through a single core
-out of habit. Everything that follows is in service of that.
+out of habit.
 
 ```{=latex}
 \SpaceTimeSpectrumDiagram
@@ -264,20 +264,20 @@ cog code; the hub is sixteen times larger. The instinct transfers intact — you
 far more space to spread into, and more reason to.
 :::
 
-The deep treatment of this space-versus-time framing — including an honest account of what
-the P2 borrows from FPGA thinking and, just as importantly, what it *doesn't* — is in
-Appendix A. Here, the thesis is enough: **the P2 computes in space when you let it, and
+The deep treatment of this space-versus-time framing — including what
+the P2 borrows from FPGA thinking and what it *doesn't* — is in
+Appendix A. In short: **the P2 computes in space when you let it, and
 decomposition is how you let it.**
 
 # Chapter 4: Where Object Shape Comes From
 
-Here's the central move of this whole part, stated plainly: on the P2, the shape of your
-object set is not a matter of taste picked from a menu. It is *derived* by reconciling a
+On the P2, the shape of your
+object set is *derived* by reconciling a
 small number of physical and architectural forces. Change the buses, the deadlines, or the
 data rates, and the correct object set changes with them. A good decomposition is therefore
 an *answer to constraints*, not a style choice.
 
-That distinction has a practical payoff. If decompositions were chosen by taste, the most
+If decompositions were chosen by taste, the most
 you could do is collect examples and imitate the nearest one. Because they're derived, you
 can learn the forces that do the deriving — and then produce a sound design for an embedded application
 you have never seen before, because you're reasoning from its wiring rather than
@@ -303,15 +303,14 @@ points you to.
 
 The P2 adds a *second* axis, a physical one: **allocation onto a finite, heterogeneous
 resource lattice** — eight cogs, sixty-four smart pins, one shared CORDIC, sixteen locks, a
-bounded amount of hub bandwidth, adjacent-cog LUT sharing, the streamer. And here is the
-insight that makes the P2 special to design for: *that physical axis is not only a
-constraint — it's a decomposition tool in its own right.* A cog is the strongest
+bounded amount of hub bandwidth, LUT sharing within a pair of cogs, the streamer. That
+physical axis is a constraint, and *it's also a decomposition tool in its own right.* A cog is the strongest
 encapsulation boundary the silicon offers: private memory, deterministic timing, no
 interference from its neighbors. A smart pin can *delete an entire software module* by
 absorbing its function into hardware. So "where does this boundary go?" and "what hardware
-runs it?" are not two questions asked in sequence — they're one decision, made together.
+runs it?" are one decision, made together.
 
-The two axes are co-designed, and they keep each other honest. A boundary chosen on the
+The two axes are co-designed, and each checks the other. A boundary chosen on the
 logical axis that ignores the lattice gives you an elegant module that can't actually run —
 no cog free to host it, or the hub saturated feeding it. A boundary chosen on the physical
 axis that ignores cohesion gives you a cog that owns three unrelated jobs and is impossible
@@ -320,8 +319,8 @@ artifact we'll build later in this part — is what decides.
 
 ## The failure this prevents
 
-It's worth naming the mistake all of this exists to prevent, because it's the natural thing
-to do and it looks fine right up until it doesn't. Call it the **flat device list**: every
+The mistake all of this exists to prevent is the natural thing
+to do, and it looks fine at first. Call it the **flat device list**: every
 chip gets a driver, every driver is a sibling reachable from `main()`, and the shape was
 chosen by analogy to some example rather than derived from how the hardware is actually
 wired. It compiles. It even runs during single-cog bring-up. Then it fails — as
@@ -339,7 +338,7 @@ at a time, and we'll lead each with the *question it asks*, because that questio
 your own embedded application — is the technique you're meant to carry away. The robot dog and the I²C
 buses you'll see are illustrations of a force in motion, never a rule to transplant.
 
-A word on emphasis before we start: for each force, the *why* matters more than the *what*.
+For each force, the *why* matters more than the *what*.
 An engineer who knows why a force exists on the P2 specifically will generalize it to
 hardware we never imagined; one who memorizes a rule will eventually meet the case the rule
 didn't cover and apply it wrongly. The sections below therefore lead with the reasoning, not the
@@ -359,17 +358,17 @@ The reason is physical, and it comes straight out of the silicon. P2 pin outputs
 OR'd together — there is no hardware referee arbitrating who gets the pin. If two cogs both
 drive the same SDA and SCL lines, they don't take polite turns; their outputs combine, and
 a bus transaction — which is a multi-step sequence (start, address, acknowledge, data, stop)
-that assumes a single agent in charge — is corrupted. This isn't "a race you might lose." A
+that assumes a single agent in charge — is corrupted. A
 bus is a stateful protocol, and a stateful protocol with two uncoordinated drivers is
-*guaranteed* to break. The chip gives you sixteen locks and atomic single-long hub access to
-coordinate shared *data* — but a lock can't un-corrupt a half-issued I²C frame. The clean
+*guaranteed* to break. The chip gives you sixteen locks and atomic hub access to an
+aligned long to coordinate shared *data* — but a lock can't un-corrupt a half-issued I²C frame. The clean
 coordination is therefore *structural*: make the resource un-shareable by giving it a single
 owning object in a single cog. The hardware's lack of a referee is precisely *why* ownership
 has to be explicit and singular in your software.
 
 So Force 1 makes the primary cut, and it's usually a cog boundary. Group the devices by
 which wire they sit on and what timing that wire has to meet; give each group one owning cog
-and one transport object. And notice what decides the *shape* of that transport — it's the
+and one transport object. The *shape* of that transport comes from the
 sharing topology, not the protocol. Several devices sharing one bus inside one cog want a
 single shared transport with one configuration that the device drivers call into. One device
 alone on its own bus wants a self-contained transport with nothing to coordinate. You can end
@@ -377,8 +376,8 @@ up with the *same protocol implemented twice with two different state models* �
 correct, because how many things share the wire, not which protocol it is, decided the shape.
 
 **Watch out:** the flat device list is this force ignored. The moment two cogs touch one
-bus, you get silent corruption that presents as flaky hardware — intermittent, timing-
-dependent, and miserable to debug from the symptom, because the symptom is three layers away
+bus, you get silent corruption that presents as flaky hardware — intermittent,
+timing-dependent, and miserable to debug from the symptom, because the symptom is three layers away
 from the cause. A design that picks its shape from *how many devices exist* rather than *who
 shares a wire* has this failure built in from the start.
 
@@ -390,7 +389,7 @@ right here — the P2 hasn't relaxed it. What the P2 adds (next force but one) i
 move some of those resources off cogs entirely.
 :::
 
-### One owner, several shapes
+### Three forms an owner can take
 
 "One owner per resource" is the rule, but the *shape* that owner takes depends on who needs
 the wire — and picking the shape is part of the cut. Three shapes cover almost everything:
@@ -403,13 +402,13 @@ the wire — and picking the shape is part of the cut. Three shapes cover almost
   arbiter and no cog-independent DMA (the streamer and FIFO each belong to one cog). So a
   resident **broker cog** owns the bus, and every other cog posts its request into a private
   mailbox slot the broker services in turn. The owning cog *is* the arbiter.
-- **The same bus, replicated.** Two identical I²C trees, say. The trap here is believing "one
-  owner" forces one shared copy of the driver code — it doesn't. *One owner per bus* is the
+- **The same bus, replicated.** Two identical I²C trees, say. "One
+  owner" does not force one shared copy of the driver code. *One owner per bus* is the
   correctness rule; a single shared code image is merely its cheapest **encoding** when there's
   exactly one bus. With two, give each bus its own state — index the state by bus, or hand each
   its own context — and keep exactly one writer per bus. The rule holds; only the encoding changed.
 
-The through-line is worth carrying away: don't confuse the *rule* (one owner) with the cheapest
+Don't confuse the *rule* (one owner) with the cheapest
 *encoding* of it (a single shared image). Keep the rule; let the sharing topology pick the shape.
 The P2 coordination mechanisms themselves (locks, atomic access, cog attention) are in the
 *P2 Assembly Language Reference*.
@@ -425,8 +424,9 @@ That promise is called the **contract** for the seam, and choosing it *is* a dec
 decision, because the coupling you can tolerate determines where the boundary goes. A few
 contracts you'll reach for: a *blocking call*, where the caller waits on the callee's
 worst-case latency (tight coupling); a *latest-wins mailbox*, a single slot holding only the
-newest command, where the consumer never waits and the producer waits only for the consumer to
-copy a command before posting the next (a command that fits in one long needs no wait at all);
+newest command, where neither side waits: while the consumer has yet to copy the last command,
+the producer keeps its newest one and offers it again on its next pass (a command that fits in one
+long can simply be overwritten);
 a *ring buffer*, which decouples the two rates while preserving every sample; *published
 telemetry*, where one writer puts values in hub and any number of readers take them with no
 lock at all; and — when one producer feeds *many* consumers with bulk frames rather than
@@ -434,7 +434,7 @@ single values — *fan-out publication*, a shared pool of frames with one queue 
 each reader taking frames at its own pace. Each contract names a different dependency
 direction, and choosing it draws the boundary.
 
-There's a design *stance* hiding in that second contract, worth pulling out because it shapes how a
+The second contract also shapes how responsive a
 system *feels*. For a sensor, the responsive move is almost always to **read it continuously and
 publish its latest value**, and have every consumer take that last-posted value from the mailbox —
 never to reach out and read the sensor at the moment a value is needed. Reading on demand couples the
@@ -443,17 +443,17 @@ Reading the last posted value instead is instant and never blocks, and the senso
 fast or slow — stops mattering to anyone downstream. The cost is a value that may be a cadence old;
 for most control and display work that staleness is invisible, and the responsiveness you buy is not.
 
-One of these carries a caution the others don't. Most contracts are cheap to change after the
+Most contracts are cheap to change after the
 fact — swap a latest-wins slot for a ring buffer later and little else moves. Fan-out
 publication is the exception: whether the consumers *share* one copy of each frame (a
 reference count) or each gets *its own* copy reaches into every place a frame is committed,
 released, and bounds-checked, so changing it later touches every seam. Decide it at derivation
 time, before the first consumer ships — it's the one contract you can't cheaply walk back.
 
-Why is this a *design* act on the P2 rather than a detail? Because the P2 has no operating
+This is a *design* act on the P2 because the P2 has no operating
 system underneath you — no message queue, no IPC layer, nothing imposing a coordination
-mechanism. Inter-cog coordination is whatever *you* build out of hub RAM, atomic single-long
-access, the sixteen locks, and cog-attention signalling. That absence is a feature: it means
+mechanism. Inter-cog coordination is whatever *you* build out of hub RAM, atomic access to
+aligned longs, the sixteen locks, and cog-attention signalling. That means
 you choose the exact coupling your timing budget allows, with nothing forced on you. An
 engineer who thinks "there's no free message queue here — I am *choosing* the coupling"
 designs the seam deliberately. One who reaches for a blocking call out of habit quietly
@@ -462,7 +462,7 @@ one.
 
 ### One seam, three planes
 
-Here's the part that sharpens Force 2 from a single choice into a real tool. Every seam
+Every seam
 between two cogs is really *three* relationships superimposed, and each wants its own
 mechanism:
 
@@ -476,7 +476,7 @@ mechanism:
   tools are cog-attention signalling, the event system, or deliberate polling. Get it wrong
   and you *miss a deadline* — and that one stays silent until the field.
 
-Notice they're ranked by the cost of getting them wrong, and you spend your design care in
+They're ranked by the cost of getting them wrong, and you spend your design care in
 the inverse order: an event-plane mistake is the most expensive and the hardest to see, so
 it deserves the most thought. The signature way to use the chip badly is to build all three
 planes on one mechanism — polling a hub flag (a control-plane tool) to deliver an urgent
@@ -484,12 +484,15 @@ event (an event-plane need), or pushing bulk data through mailbox words (control
 instead of the streaming path (data-plane). Naming the three planes is what lets you catch
 that conflation in your own design before it ships.
 
-There's one small discipline from the control plane worth carrying away by name, because it
+One discipline from the control plane
 recurs everywhere on the P2: when you publish a multi-field update through hub, write the
 payload first and bump the signalling counter *last*, and do not write the next update until
 the reader has copied this one — an acknowledgement, or a ring buffer's tail, hands the slot
-back. Because a single-long write is atomic, a reader that watches that counter then never
-catches a torn, half-written value, and the hand-off needs no lock. Publish-last on its own
+back. Because the write of an aligned long is atomic, a reader that watches that counter then never
+catches a torn, half-written value, and the hand-off needs no lock. (Any single value that stays
+inside one hub long is atomic: a byte always, a word or a long whenever it is aligned. Put `ALIGNL` on
+the line before shared longs, or `ALIGNW` before shared words. A word or long that straddles a long
+boundary takes two accesses, and a reader can catch it half old and half new.) Publish-last on its own
 guards only the first update: a second write landing while the reader is still copying tears
 it. It costs almost nothing and it removes a whole category of glitch.
 
@@ -519,10 +522,11 @@ eight deterministic cores and sixty-four autonomous pins are *for*. But the inst
 you've created the software equivalent of a clock-domain crossing — the same problem
 hardware engineers handle deliberately at the boundary between two clocks — and, like its
 hardware namesake, it produces glitches if you don't handle it on purpose. (The literature
-has an exact name for a chip shaped like this — *globally asynchronous, locally synchronous* —
-and Appendix B points you to it.)
+has a name for the hardware version — *globally asynchronous, locally synchronous* — and
+Appendix B points you to it. For the P2 it is an analogy: each cog runs at its own cadence,
+though all of them share one system clock.)
 
-Two kinds of adapter fall out, and they're worth telling apart:
+There are two kinds of adapter:
 
 - A **sampler or buffer**, where a fast producer and a slow consumer meet. The rule for
   picking which is a question about the consumer: does it need *every* sample, or only the
@@ -535,19 +539,19 @@ Two kinds of adapter fall out, and they're worth telling apart:
   both the policy that knows *what* to do and the driver that knows *how* to talk to the chip.
   Pulling the ramp out of both is what keeps both of them clean.
 
-There's a placement question hiding inside the sampler, and it's worth surfacing because it's
-easy to get lazily wrong. When one fast producer feeds several consumers at *different* reduced
+The sampler also raises a placement question, and it's
+easy to get wrong. When one fast producer feeds several consumers at *different* reduced
 rates — a sensor sampled at full speed but shown on a display at sixty a second and logged at
 one a second — where does the rate-reduction actually live? You can **fold** it into the
-producer as a plain one-in-N skip: cheap, no extra object, but the decision then happens
+producer, which simply keeps one sample in N: cheap, no extra object, but the decision then happens
 invisibly, buried inside a commit. Or you can **promote** it to its own visible stage — which
-you'll want when the reduction is more than a skip (averaging, peak-hold, an adaptive rate), or
-when you simply need to *watch* the decision at runtime. That second reason is a real one, and
-it's the first hint of a judging tool we'll sharpen later: a cut can be correct and still be one
+you'll want when the reduction does more than drop samples (averaging, peak-hold, an adaptive rate), or
+when you simply need to *watch* the decision at runtime. That second reason
+returns later as a judging tool: a cut can be correct and still be one
 you can't observe.
 
-And there's a third situation that belongs to this force, where it collides with Force 1 in a
-way worth seeing. Suppose several devices share *one* bus but want *different* cadences —
+In a third situation, this force collides with Force 1.
+Suppose several devices share *one* bus but want *different* cadences —
 servos at fifty hertz, an IMU at a hundred, a battery at one. Force 3 says "different cadences
 want separating," but Force 1 flatly forbids splitting the bus across cogs. They can't both
 win by cutting. The resolution isn't a second cog on the bus — it's **cooperative tasks
@@ -567,9 +571,9 @@ straight to the actuator with no ramp between intent and motion.
 **New room to cross into.** Rate adaptation was always a concern, but the P2 hands
 you far more places to put a time domain — sixty-four smart pins that each hold their own
 cadence autonomously, where the P1 had thirty-two plain pins and often a spare cog pressed
-into bit-banging. That's a gift, but it's also *more cadence boundaries to cross*: every time
+into bit-banging. That also means *more cadence boundaries to cross*: every time
 you push a job out to a smart pin, you've created a crossing back to the cog that needs an
-adapter. The fabric got wider; mind the seams between its cells.
+adapter.
 :::
 
 The implementation patterns for samplers, easing engines, and cooperative tasking live in the
@@ -583,7 +587,7 @@ talk across the gaps. The fourth is the *vertical* consequence that falls out on
 drawn the structure — which is why we call it emergent rather than primary. It answers the
 question every programmer eventually asks: *how much code goes in one object?*
 
-The honest answer is not a line count and not a component count. It's this: **split where the
+The answer does not come from a line count or a component count: **split where the
 unit changes, or where the axis of change changes.** Stack the objects within an ownership
 domain so that each tier does exactly one unit conversion and changes for exactly one reason.
 The canonical stack climbs from *bits on a wire*, to *device registers*, to *physical units*
@@ -594,13 +598,13 @@ The principle underneath is an old and durable one — Parnas's *information hid
 around the things that change independently, not around processing steps. Two pieces of code
 that will *always* change together for the same reason belong in one object. Two that change
 for different reasons — a new chip versus a new behavior — belong in different objects, even
-when they sit in the same call chain. A line-count rule would never produce a clean
+when they sit in the same chain of calls. A line-count rule would never produce a clean
 four-tier device stack; the unit-conversion rule produces it automatically, because each unit
 boundary is exactly a place where the code above and below it change for different reasons.
 
-On the P2 this force negotiates against a hard limit, and you should know it's there: cog-
-local memory is *tiny* — 512 longs of register RAM, of which 496 are usable for PASM code and
-data. Unlimited layering isn't free; each tier boundary costs a call and a little state. So the
+On the P2 this force works against a hard limit:
+cog-local memory is *tiny* — 512 longs of register RAM, of which 496 are usable for PASM code and
+data, beside another 512 longs of lookup RAM (LUT). Unlimited layering isn't free; each tier boundary costs a call and a little state. So the
 default is one tier per unit conversion, with an explicit escape: when a cog is genuinely tight
 on memory, fold two adjacent tiers together — but say so, and never fold two tiers that change
 for *different* reasons just to save space, because that quietly rebuilds the monolith you were
@@ -613,8 +617,8 @@ concerns, and the clean place you *would* have tested at is gone.
 
 ## Reconciling the forces
 
-Here's the thing the four-forces list can hide: the real skill isn't applying each force, it's
-*reconciling* them, because they pull against each other and against plain simplicity. You've
+The real skill is
+*reconciling* the forces, because they pull against each other and against plain simplicity. You've
 already seen one tension — Force 1 says "one cog per bus," Force 3 says "different cadences want
 separating," and when three cadences share one bus, the resolution is cooperative tasks inside
 the one owner. There are more like it. Force 2's instinct to decouple every seam reconciles
@@ -662,7 +666,7 @@ labeled **C1–C5** here so the glossary and the appendices can point back at th
 There's a reason several of these have to be *explicit* on the P2 specifically rather than
 emergent. Cogs are independent — which is wonderful, because a hung cog won't drag the others
 down, but also means a hung cog won't stop driving its pins on its own, and means init ordering
-*isn't* implied by your call structure the way it is in a single-threaded program, because cogs
+*isn't* implied by the order of your calls the way it is in a single-threaded program, because cogs
 launch concurrently. The chip gives you deterministic, isolated cores; these cross-cutting
 objects are how you reimpose whole-application guarantees — safety, ordering, calibration — back on
 top of that isolation. You can't assume they'll fall out of the design. You place them on
@@ -681,18 +685,18 @@ you when you've drawn them wrong.
 
 The P2's resource lattice is *finite*, and you should treat that as a design invariant rather than
 a thing you discover at the end. There are eight cogs, sixty-four smart pins, sixteen locks, one
-shared CORDIC, a bounded hub bandwidth, LUT sharing only between adjacent cog pairs, and 512 longs
-of memory per cog. None of those is negotiable. So a useful habit is to keep a **resource budget** —
+shared CORDIC, a bounded hub bandwidth, LUT sharing only within the cog pairs 0–1, 2–3, 4–5, and
+6–7, and, in each cog, 512 longs of register RAM and 512 of LUT. None of those is negotiable. So a useful habit is to keep a **resource budget** —
 an allocation table you fill in *as you derive*, not a report you write afterward — listing which
 cog owns which timing domain, which pins run which mode, where each lock goes, how much hub traffic
 you're generating, and how much of each finite thing remains. A blank row in that table is a
 resource you forgot to account for.
 
-The budget earns its keep through one sharp signal. **"Running out of cogs" is the P2's concrete way
+The budget gives you one clear signal. **"Running out of cogs" is the P2's concrete way
 of telling you the design is too *coupled*.** When the lattice can't hold your proposed allocation,
 the boundaries are wrong — not the chip. So when you run short, the move is to *re-cut, not cram*:
 look for a funnel cog that's quietly doing several jobs, a protocol a smart pin could absorb to free
-a cog, or a seam whose coupling is so high it shouldn't have been cut where it was. There's an honest
+a cog, or a seam whose coupling is so high it shouldn't have been cut where it was. There is one
 escape — when every cog genuinely owns one irreducible real-time job and nothing can be absorbed, the
 design is at capacity, and the answer is to reduce *scope* or move a concern off-chip, not to
 time-slice a real-time job onto a shared cog. But reach for that escape last, after you've tried to
@@ -710,25 +714,25 @@ than having filled all eight by reflex.
 ## Judging the cut
 
 You can now *propose* a decomposition. The last piece of the method is how to *judge* one — to look at
-two candidate cuts and say, with more than a feeling, which is better. This is the part most worth
-slowing down for, because it turns "that seems cleaner" into something you can actually check.
+two candidate cuts and say, with more than a feeling, which is better. Take this part
+slowly: it turns "that seems cleaner" into something you can actually check.
 
-Four tools, in increasing sharpness:
+There are four tools:
 
 **Coupling, as a countable integer.** On the P2, the coupling between two cogs is physical and
-*countable* — it stops being a vibe. Across any boundary you draw, count the longs that cross it per
+*countable*. Across any boundary you draw, count the longs that cross it per
 unit time, the fields that share an invariant (data that must change together to stay correct), and
 the locks held across the cut. Minimize that number. Two candidate cuts can be compared directly by
 their counts, and the lower one wins unless cohesion argues otherwise.
 
-**Change-coupling — the sharpest tool.** The second tool sharpens the first: rather than *count* what
+**Change-coupling.** The second tool refines the first: rather than *count* what
 crosses, ask what must *change together*. Two pieces of code are **change-coupled** — the design
 literature calls this *connascence* — if changing one forces a change in the other to stay correct. It comes in *static* forms, visible right in the source (two
 sides agreeing on a name, a type, a field order), and *dynamic* forms, true only at runtime (two
 sides agreeing on execution order, on timing, on a value relationship). The governing rule is:
 maximize change-coupling *inside* a boundary, minimize what *crosses* it, and *convert* the strong
-dynamic forms into weak static ones right at the seam. On the P2 the dangerous case is specific and worth
-memorizing: **dynamic change-coupling that crosses a cog boundary** — a timing assumption, an
+dynamic forms into weak static ones right at the seam. On the P2 the dangerous case is specific:
+**dynamic change-coupling that crosses a cog boundary** — a timing assumption, an
 execution-order assumption, a shared runtime value — because the hardware will faithfully express it as
 *jitter and races*. The publish-last discipline from Force 2 is exactly this conversion in action: it
 takes a dynamic execution-order dependency between two cogs and makes it safe by construction.
@@ -741,7 +745,7 @@ value or the algorithm a **single owner**, and let everyone else reach it throug
 reading it through an accessor that hides *how* it's composed, so the composition can change in one
 place without touching a caller. Duplicated logic sitting across a boundary is a reliable signal
 that the boundary is in the wrong place; the cure is to move the shared thing to one side and let
-the other call in.
+the other side ask for it.
 
 **Back-pressure, as a min-cut.** Put the two together and you can state precisely what a good boundary
 *is*. Every boundary carries a back-pressure equal to the change-coupling forced to cross it times the cost
@@ -754,21 +758,27 @@ signal that one of the forces placed a boundary wrong, and you redraw it.
 
 **Observability — can you watch it work?** The first three tools all optimize for *correctness* and
 *cost*; none of them can tell you that a cut, however clean, is one you'll never be able to *see*
-running. That's a fourth axis, and on the P2 it's nearly free to have: once a boundary is drawn, ask
-whether each side's decisions can be surfaced at runtime — in a `debug()` on live hardware, in
-production — *without* reaching inside a critical section to do it. A decision folded into an atomic
+running. That's a fourth axis, and on the P2 it's cheap to have: once a boundary is drawn, ask
+whether each side's decisions can be surfaced at runtime — in a `debug()` on the bench, in published
+state in production — *without* reaching inside a critical section to do it. A decision folded into an atomic
 commit is invisible; the same decision kept as its own small stage can be watched. (This is the judging
 tool the fold-versus-promote choice back in Force 3 was pointing at.)
 
-There's a P2-specific gift in this fourth tool. Because a seam can publish its state lock-free
+The P2 makes this fourth tool easy to use. Because a seam can publish its state lock-free
 (Force 2's published telemetry), you can aim a *separate cog* at it purely to watch — an observer
 that reads the same longs the consumer reads and never writes back. On most machines, instrumenting
 a live path *perturbs* it: the watcher steals cycles from the very thing it's watching, so you end
 up measuring a system you changed by measuring it. Here the observer runs on its *own* cog and its
 reads don't contend, so it slows neither the producer nor the consumer — you **observe without
-perturbing**. And there's no rule of one: several cogs can watch the same seam at once, because
+perturbing**. Several cogs can watch the same seam at once, because
 lockless reads don't compete for it. Designing a seam so it can carry a silent bystander — or
-several — is, on this chip, nearly free, and worth doing on purpose.
+several — costs a cog for each one, and is worth doing on purpose.
+
+The observer is also the right home for `debug()`, because that statement is not free. The cog that
+runs it waits while the message goes out, so inside a timed loop it changes the timing you meant to
+watch. A debug build also takes the top 16 KB of hub RAM, pins P62 and P63, and one of the sixteen
+locks, so put those in the budget; and a build without debug has no `debug()` in it at all, so what
+you need to see after shipping has to be published some other way.
 
 Keep it distinct from the
 testability seam we met earlier: that one asked *can I bring this layer up standalone before assembly?*
@@ -782,7 +792,7 @@ go deeper when a problem outgrows this part.
 
 ## A decomposition is revisable — expect to dial it in
 
-The four tools help you *judge* a cut, but they carry one honest caveat: a decomposition is not
+The four tools help you *judge* a cut, but a decomposition is not
 *right* simply because you balanced the forces carefully the first time. The forces give you a sound
 *starting* structure, derived from what you knew when you drew it — and you rarely know everything
 then. As the system actually comes together, you'll see things the derivation couldn't: a seam that
@@ -802,8 +812,8 @@ forces.
 Experience shifts the odds. The more decompositions you've derived, the fewer times you'll have to
 rip one up and lay it down again — you learn to see the awkward seam or the hidden cadence *before*
 it reaches code. But no amount of experience closes the door entirely: a genuinely new element can
-still hand you a fact your instinct hadn't met, and force a rethink. That isn't a failure of skill;
-it's the nature of designing against hardware. (The retrospective form of this discipline —
+still hand you a fact your instinct hadn't met, and force a rethink. That is
+the nature of designing against hardware. (The retrospective form of this discipline —
 comparing what you *derived* against what you actually *built*, once the code ships — is the
 as-built audit in the next chapter.)
 
@@ -848,33 +858,32 @@ You start from the **hardware edge and the timing budget**, and let the structur
 9. **Reconcile.** Where do two forces disagree, and does the result fit the budget? *(Always runs — the
    reconciliation against the hardest deadline is what makes the output sound.)*
 
-One more property worth knowing: the procedure is **fractal**. After the top-level pass, you can run the
+The procedure is also **fractal**. After the top-level pass, you can run the
 very same routine *inside* a cog that owns a bus — it has its own internal cadences, its own seams between
 cooperative tasks, its own layers. Apply it at whatever altitude you're working.
 
 When you're done, you hold two things: the object-and-cog set, and the resource budget that proves it
 fits. Judge it with the four tools from the last section before you commit a line of code.
 
-One more practice belongs to the method even though it runs *after* the code ships — because it's what
-keeps the method honest. Once the application is running, go back and compare the decomposition you
+One more practice belongs to the method even though it runs *after* the code ships.
+Once the application is running, go back and compare the decomposition you
 *derived* against the one you actually *built*: which cuts survived to code, and which quietly changed.
 Tag each divergence by the kind of reasoning behind the original cut — a hard hardware-or-timing fact, a
 durable principle, or a softer heuristic. The pattern is reliable enough to count on: cuts anchored in
 the hardware survive, cuts anchored in a pattern you merely liked tend to drift. That comparison — an
-**as-built audit** — tells you which of your forces were truly load-bearing, and it catches the one
-thing a forward derivation never can: the mechanism you *built but only half-adopted* (a wake path wired
+**as-built audit** — tells you which of your forces really mattered, and it catches
+what a forward derivation never can: the mechanism you *built but only half-adopted* (a wake path wired
 into a buffer manager but used by only one of three consumers, say). Catching those quiet
 divergences is what the as-built audit is for.
 
 ## Watching the method run: a walking robot
 
 Let's watch the whole method run, once, end to end, on a single application — a small walking robot, a
-quadruped "dog." Before we start, the one thing that matters most about this section: **this is one
+quadruped "dog." **This is one
 application's answer, shown to make the method visible — it is not a template.** Your application will be
 different, so the object set you derive will be different. Read for the *moves* — which force fires at
 each step and why — never for the result. If you ever catch yourself copying a boundary from here into a
-design of your own, stop, and run the procedure against *your* wiring instead. That's the whole point of
-having a method rather than a catalogue.
+design of your own, stop, and run the procedure against *your* wiring instead.
 
 Here's the only input we start from — the hardware, nothing else:
 
@@ -894,11 +903,10 @@ the *timing* — so no cog bit-bangs any of them. But timing isn't ownership: ea
 *serviced* — the LED frame stepped, the tone set, the ping fired and its echo read — and because the
 smart pins carry the timing jitter-free, the three don't each need a cog. They collapse onto **one
 non-blocking I/O cog** that multiplexes all of them, tasked by the top level through a mailbox. The
-two I²C buses are multi-byte stateful protocols; they survive triage and need software owners — but
-hold on to the distinction the budget will hold you to: *no smart pin can own the I²C protocol*, yet
-each bus still rides a **pair of smart pins** (an SCL clock and an SDA data line, configured together
-for speed and for their position relative to each other), so the two buses consume four smart pins
-even though a cog drives them. What the physical axis bought here isn't fewer *owners* — it's fewer
+two I²C buses are multi-byte stateful protocols; they survive triage and need software owners.
+*No smart pin can own the I²C protocol*, yet
+each bus still takes a **pair of pins** (an SCL clock and an SDA data line), so the two buses
+consume four pins even though a cog drives them. What the physical axis bought here is fewer
 *cadences*: peripherals that might each have demanded a cog fold onto one low-work cog because the
 smart pins carry their timing.
 
@@ -920,13 +928,13 @@ command has to become a smooth servo trajectory, so a slew engine is going to be
 **Step 6 — draw the seams, per plane.** The orchestrator-to-motion seam is a *control-plane* link: a
 latest-wins command mailbox with a sequence/acknowledge handshake: arguments written first and the
 sequence counter bumped last, and the orchestrator posts again only after motion has copied the
-command and acknowledged it. The bump-last order alone does not prevent a torn read; the
+command and acknowledged it. Until then it keeps its newest command and carries on. The bump-last order alone does not prevent a torn read; the
 acknowledgement is what keeps a second post from landing mid-copy. Motion-to-everyone is a
 *data/telemetry* link: lock-free published telemetry — attitude, battery, mode, leg angles — sitting in
-atomic single longs with one writer and any number of lockless readers. Inbound device events (a finished
+aligned longs with one writer and any number of lockless readers. Inbound device events (a finished
 ping, a recognized word) are an *event-plane* link: a value plus a bumped freshness counter that the slow
 poll edge-detects. Nothing waits on a slow partner — the 50 Hz loop never waits on the orchestrator,
-and the orchestrator waits only for motion's copy of a command, never on a device.
+and the orchestrator never waits on motion or on a device.
 
 **Step 7 — layer the motion branch.** It splits by unit conversion into four tiers: the PWM-chip register
 driver (changes if the chip changes); then servo pulse-width and channel semantics (changes if the wiring
@@ -947,9 +955,9 @@ guards or spans it.
 | Resource | This application uses | Of the limit |
 |----------|-------------------|--------------|
 | cogs | orchestrator, body-control (I²C bus 1: servos/IMU/battery), I/O cog (discretes + voice bus 2) — three | 8 |
-| Smart pins | discretes P8–P11 (WS2812, buzzer, ultrasonic trig/echo) + two I²C SCL/SDA pairs — about eight | 64 |
+| Pins | discretes on smart pins P8–P11 (WS2812, buzzer, ultrasonic trig/echo) + two I²C SCL/SDA pairs — about eight | 64 |
 | Locks | none — telemetry is single-writer atomic publish | 16 |
-| CORDIC | one shared engine, uncontended at this scale | one shared |
+| CORDIC | one shared engine; each cog has its own turn every 8 clocks | one shared |
 | Hub bandwidth | modest — mailbox words, no bulk streaming | egg-beater rotation |
 
 It fits, with cogs to spare, and nothing forces a re-cut. Now judge it: coupling is
@@ -965,8 +973,8 @@ by the publish-last discipline. This is a min-cut.
 The object-and-cog map this derivation produced — read it for the moves, not the result. A different hardware mix yields a different, equally sound shape.
 :::
 
-Now step back and notice what just happened — and especially what *didn't*. We never started from a parts
-list and reached for the nearest matching template. We started from the *wires and the timing*, ran the
+We did not start from a parts
+list and reach for the nearest matching template. We started from the *wires and the timing*, ran the
 forces in order, and the object set *fell out*. Three things appeared that no catalogue could have handed
 us: the two I²C transports are the same protocol with different state models, decided by sharing topology;
 the rate adapters — the in-cog cooperative tasks and the slew engine — correspond to no chip and no feature,
@@ -976,8 +984,8 @@ object set, equally sound. The shape is the routine's output, not its input.
 
 ## A second application, a different answer
 
-The strongest evidence that this is a method and not a catalogue is to watch it produce a *different*
-answer on a different application — so let's do that, quickly. Swap the robot, a control-plane application that
+The same method gives a *different*
+answer on a different application. Swap the robot, a control-plane application that
 mostly shuffles small command words, for a *data-plane* one: a fast image sensor streaming full frames out
 to two displays at once. Run the *same* nine steps, and three things come out visibly different from the
 robot's — not because we changed the method, but because the wiring is different.
@@ -994,10 +1002,9 @@ purpose, the jitter-and-delta trick that lifts an 8×8 sensor to an effective 16
 then writes into **two more FIFOs, one per display**, and each display runs flat-out, draining its own FIFO
 and drawing whatever it finds. A FIFO at every stage — sensor to FIFO, FIFO to decimator, decimator to two
 display FIFOs — not one wire from sensor to screen; the same force as the robot's rate adapter, a genuinely
-different object. Third, the budget line that binds is
-no longer cogs — it's **hub bandwidth**, because bulk frames move through the pool and the streamer, and the
-choice of whether the displays *share* one copy of a frame or each take their own is a bandwidth trade the
-robot never had to weigh.
+different object. Third, the budget gains a line the
+robot barely used — **hub RAM**, because bulk frames move through a shared pool there, and whether the
+displays *share* one copy of a frame or each take their own decides how many slots that pool needs.
 
 ```{=latex}
 \StreamingPipelineDiagram
@@ -1007,16 +1014,16 @@ robot never had to weigh.
 The second example's data-plane pipeline: a *single* tile sensor into a capture FIFO, a *single* decimator that sets the rate (plain decimation or delta-compositing, up to 32×32), then two **peer** output paths — a FIFO and a display each, OLED and HDMI. A FIFO at every stage; the rate is the decimator's to set, and the two displays are equals hanging off it.
 :::
 
-One nuance from this application's triage step is worth keeping, because it guards against applying a rule too
+This application's triage step also guards against applying a rule too
 hard. One display is an OLED whose entire frame is a single ~17 ms blocking SPI transfer. A smart pin *can*
 absorb SPI — the triage flags it as a candidate — and yet here a tight hand-written streaming loop meets the
-frame budget better, so bit-banging it is the *right* call. The point isn't the answer; it's that "you're
+frame budget better, so bit-banging it is the *right* call. That "you're
 bit-banging something a pin could do" is a **signature to check, not a verdict**. You check it, and if you
 override it you *record why*, along with the one thing that would reverse the decision (here: the day that
 transfer moves onto the streamer). A named deviation is a decision; an unexamined one is the bug.
 
-Notice what did and didn't carry over from the robot. None of these boundaries did — not the cog map, not
-the fan-out, not the OLED call. The *procedure* did. That is the entire claim of this part in one line:
+None of these boundaries came from the robot — not the cog map, not
+the fan-out, not the OLED call. The *procedure* did:
 **carry the method, never the map.**
 
 ## Where this leaves you
@@ -1027,7 +1034,7 @@ objects across the fabric, then judge that set against a crisp objective rather 
 skill that keeps you on the spatial side of the line we drew at the start: function spread across the chip,
 not funnelled back through one core.
 
-A closing word on how to hold all this. The forces, the procedure, and the judging tools are the
+The forces, the procedure, and the judging tools are the
 method; the two worked applications — the robot dog and the streaming pipeline — were only the method
 made visible, run once each on deliberately different hardware. The method is what you keep.
 
@@ -1036,7 +1043,7 @@ asked whether a smart pin could absorb a protocol outright — a question you ca
 as you know the full catalogue of pin modes. The reconciliation in Chapter 5 was given no formula,
 because there isn't one; you were told to hold the forces together and let them argue, which is
 straightforward advice and slow work the first several times you follow it. The as-built audit at
-the end of this chapter is a practice most projects skip, not because it lacks value but because by
+the end of this chapter is a practice most projects leave out, not because it lacks value but because by
 the time the code ships there is rarely anyone left with time to run it. And the motion branch's
 third tier — foot position to joint angles — is inverse kinematics, the kind of tier that has
 stopped a real project at the edge of its author's mathematics rather than the chip's limits.
@@ -1071,7 +1078,7 @@ someone will *think* about the thing. The strongest move is to unify. Study how 
 communities already reason about the problem, then design one interface a person from any of those
 backgrounds can pick up and use. The motor-control work reached servos, brushless motors, and
 wheeled drive through a single interface, so you come to it however you learned motors and still
-know how to drive it. And a lesson that repays attention: every time you layer a new capability
+know how to drive it. Every time you layer a new capability
 *on top of* your own driver, it tends to *improve the driver itself*, because the new thing needs
 something you didn't anticipate — adding a morphing-digit display on top of a matrix driver made
 the driver's own interface richer.
@@ -1086,7 +1093,7 @@ digit-to-digit transition tables that were then baked into the object.
 
 ## Chasing performance
 
-Then there's the thing that keeps a P2 developer up at night in the best way: *performance.* The
+Then there is *performance.* The
 reference drivers rarely run as fast as the P2 can, and matching what they do while going faster —
 and staying error-free at speed — is often the entire point. An eight-port serial (UART) driver pushed past two megabits
 per second on every port at once, error-free; the matrix driver is a standing chase after the
@@ -1096,15 +1103,15 @@ best frame rate the panels will give.
 
 You also *characterize* the hardware — measure how it truly behaves, not how the datasheet claims
 it should. How wheels behave against a motor's top speed under different batteries; how repeatably
-a servo returns to a commanded position. And here's the quiet payoff: those measurements don't stay
-in a lab notebook — they *become the features and the limits of the product.* Characterizing which
+a servo returns to a commanded position. Those measurements
+*become the features and the limits of the product.* Characterizing which
 batteries could drive the motor platform turned directly into its supported-battery spec. Then you
-verify: checksums, round-trip confirmation, and again the logic analyzer as the court of final
-appeal, proving the protocol is tight before you call it done.
+verify: checksums, round-trip confirmation, and again the logic analyzer,
+proving the protocol is tight before you call it done.
 
-## When the limit is yours, not the chip's
+## When a project goes beyond your own expertise
 
-One honest note before we move on. Sometimes a project meets *your own* limits, not the chip's. A
+Sometimes a project meets *your own* limits, not the chip's. A
 six-axis arm stalled at the edge of one engineer's comfort with the mathematics of inverse
 kinematics — the code was reachable, the math wasn't, so the demo could pick a thing up and move it
 but not much more. The opposite happens too: a project you bring deep prior expertise to almost
@@ -1116,7 +1123,7 @@ Where your own ceiling sits is part of the real shape of a project — and it's 
 
 A project isn't done when it runs. On every one of these the same closing ritual runs: *document it
 so the driver is genuinely usable, post it to the repository in a form people can pick up, and
-announce that it exists.* Skip any of the three and you've wasted the work.
+announce that it exists.* Leave out any of the three and you've wasted the work.
 
 ## Documenting so the work is usable
 
@@ -1128,9 +1135,9 @@ of the specific one, let it be configured per device instead of hard-coded, reco
 each thing lives on. The servo work became a standalone, reusable driver extracted from the arm
 that first needed it.
 
-## The long tail
+## Keeping up after the first release
 
-And then the long tail the first release never shows you. Vendors ship new firmware and new code;
+Then comes the work after the first release. Vendors ship new firmware and new code;
 keeping up means diffing their changes against what you built and deciding what to fold back in — a
 chore heavy enough to stall a project for a year. The time-of-flight driver still carries a known
 gap, a coordinate table and some angle math left undone, with a pile of newer vendor code waiting
@@ -1143,7 +1150,7 @@ That's a project from end to end: you decided what to build, learned the hardwar
 cog owns what, built each piece into something usable and fast, characterized it, and shipped it
 with its documentation.
 
-And a promise to close on. **Part IV** comes back to this very list — every phase you have now
+**Part IV** comes back to this very list — every phase you have now
 read, the decomposition included — and asks it again with an AI agent at your side. Because every
 one of these things, from hunting down a datasheet in a language you don't read, to reconciling a
 vendor's new code, to reaching past your own math, changes when you have one.
@@ -1155,7 +1162,7 @@ You now know a project end to end by hand: the work before the cut (Part I), the
 in the same order, with an AI agent in the loop, asking one question of each step: *what changes
 when you have an agent at your side?*
 
-Be clear about what does **not** change. The agent removes none of the judgment. You still decide
+The agent removes none of the judgment. You still decide
 what to build, you still own the pin map and hold the logic-analyzer probe, and you still judge the
 cut against the hardest deadline. What the agent changes is the *cost* and the *reach* of each
 step — and, on the real projects behind this book, that change was large enough to measure in weeks
@@ -1166,8 +1173,8 @@ there, then walk the work.
 # Chapter 10: Sufficient Guidance, Not the Perfect Prompt
 
 There is a popular idea that working with an agent is about finding the right *prompt* — the magic
-phrasing that unlocks a good answer. That is not the mindset this chapter teaches. The question
-worth asking is never "what words summon the result," it is: *how do I give the agent sufficient
+phrasing that unlocks a good answer. This chapter teaches a different mindset. The question
+to ask is: *how do I give the agent sufficient
 guidance to do high-quality work?* When you ask it to generate code, that guidance runs along three
 dimensions. It needs the **requirements** — what the code must actually do. It needs the
 **process** — how to go about building it. And it needs a **foundational understanding of the
@@ -1193,10 +1200,9 @@ the same one that slips into a release costs far more. Success — result meetin
 reached far more reliably by closing the understanding gap *before* the work than by correcting the
 output after it. Don't let the agent move ahead until everything is understood.
 
-The reason this matters is the shape of the change an agent makes. The right image is not a faster
-typist; it is an **exoskeleton**. Agentic help is to development time what an exoskeleton is to
+The right image for an agent is an **exoskeleton**. Agentic help is to development time what an exoskeleton is to
 human strength — it *amplifies*, letting you do things you could not have done on your own, and do
-them in far less time. And the corollary is important: you amplify what you *already know*, you
+them in far less time. You amplify what you *already know*, you
 don't abandon it. You needn't leave your comfort zone or stop doing the things you're good at. The
 goal is to have more fun and reach farther, keeping your own hard-won knowledge and letting the
 agent extend it.
@@ -1205,12 +1211,12 @@ Two habits follow from that image, and they run through every chapter ahead. The
 there is **no single "the agent."** Different tools are built for different work — some are stronger
 at images, some at broad web research. A question that wants a wide survey of what exists, at what
 price, is natural to put to a web-based research tool; the build work lives with the agent in your
-terminal. This is not a rule about which product to use — it's a permission slip: bring whatever
+terminal. Bring whatever
 agents you're comfortable with, and don't let anyone, including this book, prescribe one. The
 second habit is that the agent changes *how you arrive at an answer*. A broader search surfaces
 more possibilities, so the answer you commit to is no longer the first one that worked or the
 easiest one to reach — it's the **best-researched** one, and you're more convinced of it because
-you saw what you were choosing among. That is a better way to learn, not just a faster one.
+you saw what you were choosing among.
 
 # Chapter 11: Deciding and Learning, with an Agent
 
@@ -1236,7 +1242,7 @@ Learning the hardware is the single biggest time-sink of Part I, and the agent a
 directly. Datasheets it reads and summarizes; a datasheet in a language you don't read, it
 translates — and where the agent itself won't translate, a web browser's translation of the PDF
 will, and the agent studies the result. A folder of half-working example code in three languages
-it digests and explains. The move worth naming here is the **theory of operations**: on first
+it digests and explains. The key step is the **theory of operations**: on first
 contact with an unfamiliar codebase, have the agent inventory it — how many programs, which are
 libraries, which matter to you — and then write, for each important piece, *what it does, why, and
 how*, regardless of the language it's in. You come away understanding code you never read a line
@@ -1256,7 +1262,7 @@ for a scope or any external instrument. It will even guide the physical hookup i
 describe the rig and the pins you have, and it will walk you through wiring it step by step and hand
 you the mapping document, though your hands still hold the wire.
 
-Which is the boundary worth stating plainly. The agent can read every datasheet in the world and
+That is the boundary. The agent can read every datasheet in the world and
 still cannot hold the probe, bolt the sensor to its fixture, or see that a mechanism limits a
 servo's travel. **You are its senses and hands in the physical world**, and the constraints only
 you can observe are yours to supply — the range of travel a mounted servo actually has (so it
@@ -1274,12 +1280,10 @@ within it, the agent works.
 # Chapter 12: Through the Decomposition, with an Agent
 
 Chapter 11 walked Part I again. This chapter walks Part II — the decomposition itself — and
-it is the place an agent is most easily misunderstood, in both directions. It does not derive your
-architecture for you. Nor does it merely type faster while you do all of the thinking. The true
-account is narrower and more specific than either, and describing it in the abstract tends to
-produce exactly the two misreadings above.
+an agent's part in it is easily misunderstood. It does not derive your
+architecture for you, and it does more than type faster while you do all of the thinking.
 
-So we will not describe it. We will run a derivation you have already watched: the walking robot
+To see exactly what it does, we will run a derivation you have already watched: the walking robot
 from Chapter 7 — the same hardware, the same nine steps, in the same order. Recall the input, which
 was all Chapter 7 started from: two I²C buses, one carrying a servo/PWM controller driving thirteen
 servos plus an IMU and a battery ADC behind a hard 50 Hz motion deadline, the other carrying a
@@ -1297,14 +1301,14 @@ the agent will walk you through the hookup step by step, hand you a wiring-map d
 annotate the code with the pin-and-probe map you spoke aloud while wiring it — so the map and the
 code stay together, which is what a hand-kept journal eventually stops doing.
 
-The triage is the step an agent changes most, and it is worth being precise about why. Step 2 asks
+The triage is the step an agent changes most. Step 2 asks
 whether a smart pin can absorb a peripheral's protocol outright. Answering it well has always
 depended on holding the whole catalogue of pin modes in your head — which is a memory problem, not a
 design problem, and it is exactly the kind of question an agent grounded in the Knowledge Base
 answers directly: not "yes" or "no," but *here are the two or three ways the P2 offers to do this,
 and here is what each costs.* On the dog it produced the same triage Chapter 7 reached — the LED
 chain, the buzzer, and the ultrasonic ping-and-echo each map onto a pin mode that carries the
-timing; the multi-byte I²C transactions do not. What you gained is not the answer; it is confidence
+timing; the multi-byte I²C transactions do not. What you gained is confidence
 that the answer was chosen from the whole menu rather than the part of it you happened to remember.
 
 **Watch out:** an enumeration is not a verdict. Chapter 7's second application made the point
@@ -1352,7 +1356,7 @@ here: the PWM-chip register driver, then servo pulse-width and channel semantics
 kinematics, then gait and pose policy. An agent does not improve that reasoning. What it changes is
 the cost of having been *wrong* about it.
 
-That matters more than it sounds. Force 4's whole justification is that tiers which change for
+Force 4's whole justification is that tiers which change for
 different reasons should not be fused — and the proof only ever arrives later, when the hardware
 changes shape and a fused stack makes you re-test the walk cycle to swap a chip. Moving a servo
 object *behind* a PWM-generation chip, so it now speaks to the chip that drives the servo, is
@@ -1377,11 +1381,11 @@ override (C1) moves the other way: a hard-halt latch is built from limits only y
 the travel a mounted servo actually has, the current the platform actually draws — so it is a place
 where the agent depends entirely on what you bring back from the bench.
 
-The other three (C2, C3, C5) are largely unchanged, which is worth saying plainly rather than
-inflating: naming a translator, separating per-unit trim from design constants, and owning a launch
+The other three (C2, C3, C5) are largely unchanged:
+naming a translator, separating per-unit trim from design constants, and owning a launch
 order are judgment calls of the same size with or without help.
 
-**Step 9 — reconcile.** The tally against the lattice — three cogs of eight, about eight smart pins
+**Step 9 — reconcile.** The tally against the lattice — three cogs of eight, about eight pins
 of sixty-four, no locks — is bookkeeping, and bookkeeping is a document like any other: tell the
 agent what the budget is for and when it must be updated, as Chapter 13 describes for the rest of
 the documentation, and keeping it current stops being your job. The judgment it supports does not
@@ -1391,13 +1395,13 @@ calls against a deadline you own.
 
 ## What the agent does not own
 
-The reconciliation. The forces still argue, the hardest deadline still wins, and the final call —
+The reconciliation. The forces still argue, the hardest deadline still wins, and the final decision —
 which cog owns what, where the seam goes, what adapts between cadences — is still yours. The agent
 is a fast, well-read partner in that judgment, one that has the whole Knowledge Base at hand and can
 enumerate the techniques the P2 offers for a given problem in seconds. It is not a substitute for
 the judgment itself.
 
-It is worth being exact about the division, because it holds at every step above. The agent is
+One division holds at every step above. The agent is
 strongest where the work is *recall* — which pin modes exist, what a datasheet says, which of the
 P2's mechanisms apply to a problem — and where the work is *mechanical* — reshaping a stack around a
 new indirection, writing the test that proves a layer, keeping a budget current. It is weakest
@@ -1426,11 +1430,11 @@ in the middle — a FIFO, say — you build it as a **standalone object with an 
 regression test**, proven before it's wired in, so that by the time it's inside the whole
 application it's a *tested component* and no longer a suspect when something breaks.
 
-There's a deeper shift underneath all of this. A **hosted** agent that holds the whole P2 toolchain
+A **hosted** agent that holds the whole P2 toolchain
 — the `pnut-ts` compiler, the `pnut-term-ts` terminal-and-debug host, and the P2 Knowledge Base on
 tap — can close the *entire* loop by itself: write the code, compile it, download it to a P2,
-run it, read the `DEBUG` output and logs that come back, and go around again. It isn't drafting code
-for you to run and report back on; it is running its own experiment on silicon and reading its
+run it, read the `DEBUG` output and logs that come back, and go around again. It is
+running its own experiment on silicon and reading its
 own result, round-trip after round-trip. That autonomy is what lets the isolation tests above
 actually get written *and passed* without you in the loop for every cycle — and it's the line
 between an agent that merely *suggests* and one that *converges*: you set the target and the check
@@ -1454,8 +1458,8 @@ tell it which documents do what, why, and when each must be updated, it will kee
 catalog, and a changelog of what changed each pass, consistent for you. When a one-off deserves to
 become a reusable part, the agent recognizes the standalone pieces, suggests publishing them to
 OBEX, and — because it's grounded in the Knowledge Base — enriches the public documentation with
-the P2 techniques a reader should know but you didn't think to mention. And the long tail, the most
-demoralizing part of Part III, is where the agent earns its keep most surprisingly. A vendor ships new
+the P2 techniques a reader should know but you didn't think to mention. And keeping up after the first release, the most
+demoralizing part of Part III, is where the agent helps a great deal. A vendor ships new
 code and the year-long stall of reconciling it becomes surgical: take your original source, diff
 the new release, apply just the meaningful changes, pull the new binaries, and run — days instead
 of weeks, which is why a stalled time-of-flight project becomes worth reviving at all. The same
@@ -1466,7 +1470,7 @@ against better examples and fixed bugs to unlock speed that wasn't reachable whe
 ## After it ships: the as-built audit becomes practical
 
 Part II left one practice openly unfinished — the as-built audit, comparing the decomposition you
-*derived* against the one you actually *built*, which most projects skip for want of anyone with
+*derived* against the one you actually *built*, which most projects leave out for want of anyone with
 time left to run it.
 
 That comparison is a diff between a design document and a codebase, and reading a whole tree to
@@ -1480,10 +1484,8 @@ you liked. But the audit stops being a practice you agree is valuable and never 
 
 # Chapter 14: Beyond What You Could Build Alone
 
-Every phase you've just walked with an agent got cheaper, and that is the smaller half of the
-story. The change worth ending this part on is not the speed — it's the **reach**. The most
-important thing an agent changes is not the work you could already do, done faster; it's the work
-you *couldn't do at all* coming within reach.
+Every phase you've just walked with an agent got cheaper.
+The larger change is the **reach**: work you *couldn't do at all* comes within it.
 
 That reach shows up as new ceilings lifted, one after another. The math ceiling — inverse
 kinematics, a vision system that finds an object and places it — we've already met. There is also a
@@ -1498,7 +1500,7 @@ handle the characteristics to expose, the GATT, the device-side implementation, 
 itself, on Android or iOS. What once required *being* a mobile developer is now within reach of any
 embedded developer with agentic help; you supply the intent and, on iOS, the tooling license.
 
-Notice, too, that the same tool reads differently to different people. To an expert it is
+The same tool reads differently to different people. To an expert it is
 amplification — more of what they already do well, faster and broader. To a newcomer it is passage
 onto ground they'd never have crossed alone. Both are the exoskeleton; they only differ in where
 your own feet already stood. And amplification compounds: once the agent makes a hard core
@@ -1525,7 +1527,7 @@ sound design for *that* application, different from every example here and corre
 reasons. That is the difference between a catalogue and a craft: a catalogue runs out at the edge of
 what it listed; a craft doesn't run out.
 
-There's a symmetry worth ending on. The knowledge an agent draws on to help you think in P2 — the
+The knowledge an agent draws on to help you think in P2 — the
 architecture, the instructions, the very decomposition reasoning of Part II — is the same curated
 body this guide was written from. The better that knowledge grows, the better a partner it makes.
 You are, in a sense, holding one end of it, and the community is writing the other.
@@ -1563,7 +1565,7 @@ position: spatial in how you allocate function, temporal in how each element act
 
 ## What transfers, and what doesn't
 
-The FPGA *mindset* transfers; the FPGA *claims* do not. Three honest qualifications keep the
+The FPGA *mindset* transfers; the FPGA *claims* do not. Three qualifications keep the
 borrowing safe:
 
 - **The P2 is coarse-grained, not fine-grained.** An FPGA's fabric is a sea of logic gates and
@@ -1579,7 +1581,7 @@ borrowing safe:
   silicon. Every spatial behavior on the P2 is something you *arrange in software*, which is also
   why a sloppy decomposition can throw it away (the whole argument of Part II).
 
-Hold those three in mind and the vocabulary is a gift: it imports decades of hardware-design
+Hold those three in mind and the vocabulary is useful: it imports decades of hardware-design
 reasoning about pipelines, latency, and dataflow into a software setting where it genuinely
 applies. Forget them, and the same words mislead.
 
@@ -1596,7 +1598,7 @@ as parallel hardware:
 | Coarse-grained | Processing elements larger than a single gate | Each element is a whole 32-bit processor or a smart pin | This is the defining gap — the P2 is far coarser than even a coarse-grained array |
 | Pipeline | Data through chained hardware stages, throughput set by the clock | Data through a chain of cogs, throughput set by the pipeline rate, not instruction count | Each cog stage runs software with its own latency; stages are not register-locked like hardware |
 | Dataflow | Computation driven by data availability along channels | cogs exchanging data through hub channels and mailboxes; correctness by data order | There is no hardware firing rule; the dataflow discipline is something you implement |
-| Systolic array | A regular array of cells rhythmically passing data to neighbors | cogs as pipeline stages handing data along, sometimes via adjacent-cog LUT sharing | Only adjacent cog pairs share a LUT; it is a small, irregular array, not a large regular mesh |
+| Systolic array | A regular array of cells rhythmically passing data to neighbors | cogs as pipeline stages handing data along, sometimes via LUT sharing within a cog pair | Only the pairs 0–1, 2–3, 4–5, and 6–7 share, each cog writing into its partner's LUT; it is a small, irregular array, not a large regular mesh |
 
 Then the vocabulary for the *resources, timing, and dataflow* of the machine — ending with the one
 term that does not cross over at all:
@@ -1607,10 +1609,10 @@ term that does not cross over at all:
 | Back-pressure | A downstream consumer signalling it cannot keep up, throttling upstream | A slow consumer forcing a fast producer to wait at a seam; managed with buffers and the hub FIFO | Same concept, implemented in software at hub seams |
 | Latency / throughput | Time through a stage; rate of completed items | The same, measured against the system clock and the egg-beater rotation | Transfers cleanly — this pair means the same on both sides |
 | Latency-insensitive | Design so correctness depends on data order, not arrival time | Hub channels designed so hub jitter is harmless by construction | A discipline you adopt, not a property the silicon enforces for you |
-| GALS (globally asynchronous, locally synchronous) | Synchronous islands joined by an asynchronous interconnect | Locally-synchronous, deterministic cogs joined by the asynchronous hub fabric | An exact characterization — this one transfers well |
-| Place-and-route | The synthesis step mapping a design onto physical gates and wires | *(no equivalent)* — you write software and launch cogs; nothing is synthesized | The sharpest "does not transfer": there is no P2 place-and-route at all |
+| GALS (globally asynchronous, locally synchronous) | Synchronous islands joined by an asynchronous interconnect | Deterministic cogs, each at its own cadence, joined by the hub | An analogy: the cogs and the hub all share one system clock, so only the cadences are independent |
+| Place-and-route | The synthesis step mapping a design onto physical gates and wires | *(no equivalent)* — you write software and launch cogs; nothing is synthesized | Does not transfer: there is no P2 place-and-route at all |
 
-The last row is the one to remember. The P2 borrows the FPGA's *way of thinking about parallel
+The P2 borrows the FPGA's *way of thinking about parallel
 work* while remaining, start to finish, a software machine. Appendix B points you to the literature
 behind both halves of that sentence.
 
@@ -1633,7 +1635,7 @@ and the generative stance the whole approach takes.
   Program and Systems Design.* Prentice-Hall, 1979.** Where *coupling* and *cohesion* come from —
   the measures behind a good seam: low coupling across cogs, high cohesion within one.
 - **Page-Jones, M. — *Fundamentals of Object-Oriented Design in UML.* Addison-Wesley, 1999.** Its
-  treatment of *connascence* (this guide's **change-coupling**) is the sharpest tool in Chapter 6's "judging the cut" section — and the
+  treatment of *connascence* (this guide's **change-coupling**) is one of the four tools in Chapter 6's "judging the cut" section — and the
   source of the static-versus-dynamic distinction that, on the P2, separates a safe seam from a
   race.
 
@@ -1661,8 +1663,8 @@ and the generative stance the whole approach takes.
   no. 9, 2001, pp. 1059–1076.** Correctness by data *order*, not arrival *time* — the formal bridge
   to the spatial domain and the discipline that makes hub jitter harmless.
 - **Chapiro, D.M. — *Globally-Asynchronous Locally-Synchronous Systems.* PhD thesis, Stanford
-  University, 1984.** The exact characterization of the P2 — locally synchronous cogs, an
-  asynchronous hub fabric — and the source of the clock-domain-crossing discipline Force 3 borrows.
+  University, 1984.** The analogy for cogs that each keep their own cadence, though
+  the P2 runs them all from one clock — and the source of the clock-domain-crossing discipline Force 3 borrows.
 
 ## Boundaries, real-time, and the generative stance
 
@@ -1718,8 +1720,8 @@ configuration, testability seam, and lifecycle/init order.
 bulk movement (data), commands and state (control), signalling and urgency (event) — each wanting
 its own mechanism.
 
-**Data-flow contract (Force 2).** The promise a seam makes: blocking call, latest-wins mailbox, ring
-buffer, request/response, or published telemetry. The contract sets the dependency direction and
+**Data-flow contract (Force 2).** The promise a seam makes: a blocking wait, latest-wins mailbox, ring
+buffer, request/response, published telemetry, or fan-out publication. The contract sets the dependency direction and
 helps place the boundary.
 
 **Flat device list.** The failure mode Force 1 prevents: every chip a sibling driver under `main()`,
@@ -1729,9 +1731,9 @@ hardware the moment two cogs touch one resource.
 **Funnel.** A "smell": all data routed through one cog, rebuilding a sequential bottleneck whose
 loop rate caps the whole system.
 
-**GALS (globally asynchronous, locally synchronous).** The exact shape of the P2 — deterministic,
-locally-synchronous cogs joined by an asynchronous hub fabric — and the reason cadence crossings
-need deliberate handling.
+**GALS (globally asynchronous, locally synchronous).** Hardware built as synchronous
+islands with no common clock. An analogy for the P2, whose cogs each run at their own cadence but share
+one system clock, and the reason cadence crossings need deliberate handling.
 
 **Latency-insensitive.** A channel designed so correctness depends on the order data arrives, not
 the time — making hub jitter harmless by construction.
@@ -1745,7 +1747,7 @@ pipeline's rate, not by any one stage's instruction count.
 **Publish-last.** The discipline of writing a multi-field update's payload first and bumping its
 signalling counter last, and not writing the next update until the reader has handed the slot back
 (an acknowledgement, or a ring buffer's tail), so a reader never catches a torn value — a lockless
-hand-off made safe by single-long atomicity.
+hand-off made safe because the write of an aligned long is atomic.
 
 **Rate adaptation (Force 3).** The force that inserts objects wherever two cadences meet:
 samplers/buffers at rate-domain crossings, and slew/easing engines where a discrete intent must
@@ -1783,7 +1785,7 @@ of a device stack, the one that speaks bits on the wire.
 This guide is the orientation layer; the reference manuals are where you go for depth. Here is the
 map.
 
-- **To write the high-level language** — the *Spin2 Reference Manual* (current revision v55): the
+- **To write the high-level language** — the *Spin2 Language Documentation* (Parallax, v55): the
   full object model, every built-in method and operator, the language's syntax in complete detail.
 - **To write assembly** — the *P2 Assembly Language Reference*: the PASM2 instruction set, the
   execution pipeline, cog start/stop, and the inter-cog coordination primitives (locks, atomic
@@ -1795,7 +1797,7 @@ map.
 - **For high-speed data** — the *P2 Streamer Programming Guide*: the streamer in full, including the
   video (VGA, HDMI, composite), audio, and capture modes.
 - **For debugging and bring-up** — the *P2 Debug Window Manual* and the *P2 Single-Step Debugger
-  Manual*: the on-chip DEBUG output windows and the single-step debugger, the tools behind Part
+  Manual*: the DEBUG windows that open on your computer and the single-step debugger, the tools behind Part
   II's per-layer bring-up tests (cross-cutting force C4).
 - **For the silicon itself** — the *Parallax Propeller 2 Documentation v35 - Rev B/C*: the foundational reference — CORDIC operations,
   the event system, boot sources, and the hardware-timing details the other manuals build on.
@@ -1803,6 +1805,6 @@ map.
   (the reading list behind every force, plane, and judgment tool): the published canon Part II's
   method rests on, in more depth than a single part can carry.
 
-That is the library. Start where your current job points you, and let the picture, the language,
+Start where your current job points you, and let the picture, the language,
 and the working shape you brought from *Getting Started*, and the method from Part II, guide how
 you put the pieces together.

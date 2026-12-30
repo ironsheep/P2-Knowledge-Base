@@ -77,6 +77,10 @@ the *Getting Started* orientation already — write **to a peer who knows the ch
 | "the obvious decomposition is wrong" · "it is tempting to give each device its own cog" · "read that derivation again" | **Reader-as-foil** — tells the reader their (wrong) answer, then corrects it; doubly bad here, it *prescribes* the very outcome §2.4 forbids | state the correct move as a question the reader asks of *their* design; let them draw the contrast |
 | "this is the most elegant part of the method" · "the derivation is beautiful" · "nothing else captures design like this" | **Self-admiration** — the text praising its subject or its own explanation | say what the technique lets the reader *do*; let them judge it |
 | "and here is the trap" · "but there's a catch we'll reach" · "hold that boundary" | **Staged reveal** — withholding a fact to manufacture a beat | deliver the fact where it belongs, unstaged |
+| "Here's the central move of this whole part, stated plainly:" · "One more property worth knowing:" · "One honest note before we move on." | **Announced point** — saying that a point is coming, or how much it matters | start with the point: "The procedure is also fractal." |
+| "The point isn't the answer; it's that…" · "These aren't just two speeds; they're…" | **Empty denial** — denying what nobody claimed | say what it is. A contrast that corrects a real mistake stays ("the sharing topology, not the protocol") |
+| "earns its keep" · "the court of final appeal" · "it stops being a vibe" | **Costume metaphor** — an image where the plain fact is shorter | state the fact. The exoskeleton and the spatial fabric explain something, so they stay |
+| "The long tail" · "One owner, several shapes" (as headings) | **Heading that hints** — clear only after reading the section | name the subject: "Keeping up after the first release" |
 
 ### 2.3 The anti-glibness rule (Act II)
 Functional decomposition is not lightweight, so we never make it *sound* lightweight. No "it's easy," no "just
@@ -124,7 +128,7 @@ Two protections specific to this book:
 - **Declared refrains are structure, not beats.** The deliberate, announced devices — *"Carry the
   method, never the map,"* the "one application's answer, shown to make the method visible" framing
   on each derivation — are load-bearing structure (§2.4, §5.3). Keep them; they do not count against
-  the budget.
+  the budget. They are not announced points either (§2.2).
 - **The send-off is an earned beat.** §5.5 "In Closing" is *meant* to land — *"So go build
   something"* is the book's one fully-earned crescendo. Protect it, and precisely *because* the
   ending earns its beat, keep the chapter closers before it flat, so the send-off stands alone.

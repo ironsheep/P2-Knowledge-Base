@@ -215,7 +215,7 @@ before publish** — marked NEEDS-VERIFICATION until checked (§12). A short cor
 | **Act I** (design the system) | `deliverables/ai/P2/architecture/` — the designer's view: `p2-architecture-mental-model.yaml`, `cog.yaml`, `hub.yaml`, `smartpins/` + smart-pin mode data (which peripherals the P2 absorbs on-chip), `cordic.yaml`, `streamer/`, `event_system.yaml`, `lookup_ram.yaml`, `fifo.yaml`; the **P2 datasheet** (pin table, electrical envelope); the Smart Pins manual (link-out target). *Peripheral datasheets are external, cited not duplicated.* |
 | **Act II** (decompose onto the P2) | `architecture/decomposition/` — **all 15 entries** (see §6a for the current list + what's new since Ch4 was drafted). Golden home (§7). |
 | **Act III** (realize with agents) | **repo-mined evidence of where we actually used agents** (§16.3) — our own sprint/build history, plan docs, retrospectives; the toolchain docs (FlexProp / SPIN Tools IDE / VS Code+spin2+PNut-TS — external, cited); the Debug window manual (the observe step). |
-| Migration sidebars | `engineering/ingestion/P1-DOCUMENT-LINEAGE.md` (P1↔P2 edges) + `central-analysis/p1-p2-comparison/P1-P2-FEATURE-COMPARISON.md` |
+| Migration sidebars | `engineering/ingestion/P1-DOCUMENT-LINEAGE.md` (P1↔P2 edges) for each P1 figure; the KB for the P2 side |
 
 ### 6a. KB decomposition-layer delta to incorporate into Act II (capstone fidelity, §7)
 Ch4 was drafted (2026-06-23) against the **12-entry** decomposition layer. The layer has since grown to **15
@@ -269,7 +269,7 @@ We just produced the P1→P2 delta catalogue. Fold it in as **woven "P1 note:" s
 (not a back-matter appendix): same (8 cogs, hub round-robin, locks), changed (hub egg-beater, clock setup,
 64 pins), new-in-P2 (smart pins, CORDIC, streamer, events/interrupts, LUT, XBYTE). Sidebars let a P1 vet
 navigate by "what's different" in-context, while a newcomer can ignore them. Uniquely ours; directly serves
-the existing P1 community. Source: `P1-DOCUMENT-LINEAGE.md` edges + `P1-P2-FEATURE-COMPARISON.md`.
+the existing P1 community. Source: `P1-DOCUMENT-LINEAGE.md` edges for P1, the KB for P2.
 
 ## 10. Voice & tone (the "how to voice it" half)
 
