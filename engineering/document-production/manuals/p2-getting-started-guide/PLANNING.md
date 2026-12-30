@@ -114,7 +114,7 @@ reference manuals and OUT to the sibling design book (*The P2 Architect's Guide*
 | Ch1 | `deliverables/ai/P2/architecture/` — `p2-architecture-mental-model.yaml` (the AI-facing half, **already written**), `cog.yaml`, `hub.yaml`, `cordic.yaml`, `streamer/`, `event_system.yaml`, `interrupts.yaml`, `clock_system.yaml`, `boot-rom/`, `locks.yaml`, `lookup_ram.yaml`, `fifo.yaml`, `xbyte_engine.yaml`; the architecture spec; P2 datasheet |
 | Ch2 | `guides/spin2-getting-started.yaml`, `guides/pasm2-getting-started.yaml`; `serial_loader.yaml` / `boot-rom/`; `language/` YAML |
 | Ch3 | `language/spin2/` + `language/pasm2/` (cog launch, pin I/O, object/run-time model, hub sharing); `guides/spin2-getting-started.yaml`, `guides/pasm2-getting-started.yaml`; Smart Pins / Streamer guides (link-out targets) |
-| Migration sidebars | `engineering/ingestion/P1-DOCUMENT-LINEAGE.md` (P1↔P2 edges) + `central-analysis/p1-p2-comparison/P1-P2-FEATURE-COMPARISON.md` |
+| Migration sidebars | `engineering/ingestion/P1-DOCUMENT-LINEAGE.md` (P1↔P2 edges) for each P1 figure; the P2 side from the KB files listed for Ch1 |
 
 ## 7. Dual-target rendering — RESOLVED (D4)
 **Dual-target, separately SHAPED — not a 1:1 mirror.** The human manual (warm narrative) and the AI-facing
@@ -132,7 +132,7 @@ We just produced the P1→P2 delta catalogue. Fold it in as **woven "P1 note:" s
 (not a back-matter appendix): same (8 cogs, hub round-robin, locks), changed (hub egg-beater, clock setup,
 64 pins), new-in-P2 (smart pins, CORDIC, streamer, events/interrupts, LUT, XBYTE). Sidebars let a P1 vet
 navigate by "what's different" in-context, while a newcomer can ignore them. Uniquely ours; directly serves
-the existing P1 community. Source: `P1-DOCUMENT-LINEAGE.md` edges + `P1-P2-FEATURE-COMPARISON.md`.
+the existing P1 community. Source: `P1-DOCUMENT-LINEAGE.md` edges for P1, the KB for P2.
 
 ## 9. Voice & tone (the "how to voice it" half)
 

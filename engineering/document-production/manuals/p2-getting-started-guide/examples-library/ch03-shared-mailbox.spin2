@@ -4,7 +4,7 @@
 ''   Purpose....  A hub long as the meeting point - one cog writes it,
 ''                another reads it, with no copy passed between them
 ''   Manual.....  Getting Started with the Propeller 2
-''   Version....  v1.0.4 (2026-09-10)
+''   Version....  v1.0.5 (2026-12-30)
 ''   Appears in.  Chapter 3: Putting It to Work -- Sharing data between
 ''                Cogs
 ''   Authors....  Iron Sheep Productions, LLC
@@ -19,25 +19,34 @@
 '' ===========================================================================
 
 CON
-  _clkfreq = 200_000_000
-  LED      = 56
+  _clkfreq    = 200_000_000
+  LED         = 56
+  TICK_MS     = 100             ' ten counts a second
+  STACK_LONGS = 64
 
 VAR
-  long stack[64]
+  long stack[STACK_LONGS]
   long count                    ' a hub variable - every cog can see it
 
 PUB main()
+'' Show on an LED whether another cog's count is odd or even.
+''
+
   cogspin(NEWCOG, ticker(@count), @stack)   ' worker updates count in hub
   repeat
-    if count & 1                ' read what the worker left for us
+    if count & 1                ' odd? read what the worker left for us
       pinhigh(LED)
     else
       pinlow(LED)
 
-PRI ticker(p)
+PRI ticker(pCount)
+' Count up forever in a hub long.
+'
+' @param pCount - address of the long to count in
+
   repeat
-    long[p]++                   ' bump the shared value in hub
-    waitms(100)
+    long[pCount]++              ' bump the shared value in hub
+    waitms(TICK_MS)
 
 {{
  ---------------------------------------------------------------------------

@@ -1,0 +1,21 @@
+1	1	Version 1.0.5, December 2026
+2	4	The Spin2 manual named as the published one; Conventions shortened to fit the page
+3	6	Figure 2: the wait for a hub turn is at most 7 clocks
+3	8	Figure 3: the same, and 2 to 3 clocks for cog RAM and LUT
+4	8	LUT sharing: an even/odd pair, by writes
+5	8	The hub wait depends on the rotation, not on the other cogs
+6	10	Events: the CORDIC has no "finished" event
+7	11	The fast internal oscillator: typically 24 MHz
+8	12	Boot: how long the ROM listens for a serial download
+9	14	Every Spin2 program needs a PUB; an all-PASM2 program has none
+10	15	How to read the comments under a method header
+11	16	serial.start takes four arguments
+12	18	Programs: constants named, methods documented (all four)
+13	19	Board check is now a table: LED pins, polarity, LED switch
+14	20	cogspin failure: test for less than zero, not for -1
+15	21	A long is read whole only when it is aligned
+16	22	Two bullets shortened to keep the listing on one page
+17	4	Other manuals called by their published titles
+18	16	The serial example names its pins, mode and baud rate
+19	13	Six kinds of block; PUB/PRI and locks reworded
+20	14	"call" in lower case; stray spaces after two hyphens gone

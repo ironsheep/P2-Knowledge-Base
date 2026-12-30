@@ -100,7 +100,7 @@ which the rest of this chapter is about.
 
 For the assembly-level execution details — the instruction pipeline, how a cog
 fetches and runs code, starting and stopping cogs from PASM2 — see Part I of the
-*P2 Assembly Language Reference*.
+*P2 Assembly Language Reference Manual*.
 
 ## Memory — three tiers, from tiny-and-fast to big-and-shared
 
@@ -131,8 +131,9 @@ The memory tiers. Each cog's private RAM and LUT sit right next to the processor
 **Changed in P2:** The shape is familiar — private cog RAM plus a shared
 hub — but the sizes are transformed. The P1 had 32 KB of hub; the P2 has **512 KB**.
 The 512-long cog register space is the same size you know, but the P2 *adds* the
-512-long LUT alongside it, which the P1 didn't have at all — and adjacent cogs can
-even share their LUTs for fast hand-offs.
+512-long LUT alongside it, which the P1 didn't have at all — and an even/odd pair of
+cogs (0 and 1, 2 and 3, and so on) can let each other write into their LUTs for fast
+hand-offs.
 :::
 
 ### How Cogs share the hub — the "egg beater"
@@ -146,7 +147,8 @@ to come around. And once you're streaming a block of data, it flows at a rate of
 long per clock. There's no bus contention to reason about and no priority fights;
 the hardware takes turns, forever, on schedule.
 
-This is the one place where a cog's timing depends on the others, and even here it's
+This is the first place we've met where a cog may have to wait. How long depends on
+where the rotation happens to be, not on how busy the other cogs are, so the wait is
 bounded and knowable rather than random — which is exactly what you want when you're
 counting cycles.
 
@@ -158,7 +160,7 @@ keeps up with high-speed work in a way the P1's hub couldn't.
 :::
 
 Memory addressing, alignment, and the details of hub timing are covered in the
-*P2 Assembly Language Reference* (Part I) and the *Parallax Propeller 2 Documentation v35 - Rev B/C*.
+*P2 Assembly Language Reference Manual* (Part I) and the *Parallax Propeller 2 Documentation v35 - Rev B/C*.
 
 ## Pins and smart pins — I/O that thinks for itself
 
@@ -166,8 +168,8 @@ Around the outside of the chip are **64 I/O pins**, numbered P0 through P63. Any
 can read or drive any pin, so pins aren't owned by a particular processor — they're a
 shared resource, and you decide by convention which cog looks after which pin.
 
-What makes the P2's pins special is that each one is a **smart pin**: a small, self-
-contained piece of hardware built into the pin itself. You configure a smart pin for
+What makes the P2's pins special is that each one is a **smart pin**: a small,
+self-contained piece of hardware built into the pin itself. You configure a smart pin for
 a job — measure a pulse, count edges, output a PWM signal, run a serial protocol, do
 analog-to-digital or digital-to-analog conversion — and then it just *does that job
 on its own*, without your cog babysitting it. Your cog sets it up once, and
@@ -213,8 +215,8 @@ shared. The complete list of operations and exactly how to invoke them lives in 
 ::: p1note
 **New in P2:** The P1 had no hardware math engine — it shipped log,
 antilog, and sine *tables* in ROM and you did the rest in software. The P2 replaces
-that with the CORDIC solver, so the trigonometry and multiply/divide you used to hand-
-code are now hardware operations.
+that with the CORDIC solver, so the trigonometry and multiply/divide you used to
+hand-code are now hardware operations.
 :::
 
 ## The streamer — moving data at full speed
@@ -243,7 +245,7 @@ general-purpose data mover — video is just one of the things it does.
 ## Events and interrupts — noticing when something happens
 
 Sometimes a cog needs to react to something: a pin changed, a timer reached a count,
-the CORDIC finished, the streamer is done. The P2 gives each cog a small **event**
+another cog asked for its attention, the streamer is done. The P2 gives each cog a small **event**
 system for exactly this. A cog can watch for a hardware condition and then choose how
 to respond — check on it when convenient, pause until it happens, or let it trigger an
 **interrupt** that drops into a handler.
@@ -262,15 +264,16 @@ it.
 :::
 
 The full set of event sources and how interrupts dispatch are documented in the
-*P2 Assembly Language Reference* (Part I) and the *Parallax Propeller 2 Documentation v35 - Rev B/C*.
+*P2 Assembly Language Reference Manual* (Part I) and the *Parallax Propeller 2 Documentation v35 - Rev B/C*.
 
 ## The clock — one setting, the whole chip
 
 All eight cogs and the hardware around them run from a single system clock, and you
 choose its speed. The P2 has two built-in internal oscillators for when you don't
-need anything special — a fast one (around 20 MHz) that it starts up on, and a very
-slow, low-power one — and for real work you attach a crystal and let the P2's on-chip
-PLL multiply it up to the speed you want, comfortably into the hundreds of megahertz.
+need anything special — a fast one (typically 24 MHz, anywhere from 20 to 30) that it
+starts up on, and a very slow, low-power one. For real work your board supplies a
+precise clock, from a crystal or an oscillator, and the P2's on-chip PLL multiplies it
+up to the speed you want, comfortably into the hundreds of megahertz.
 You set this once, near the top of your program, and the whole chip runs from it.
 
 The practical thing to remember: clock setup is a one-time decision you make up front,
@@ -285,12 +288,14 @@ P2 runs many times faster, well into the hundreds of megahertz.
 
 ## Booting — how a program starts running
 
-When the P2 powers up, a small program baked into its **ROM** takes over for the first
-few milliseconds. It looks at a few designated pins to decide where your program
-should come from — a serial connection from a host, an SPI flash chip, or a microSD
-card — loads it, and hands control to Cog 0. That ROM also carries a couple of handy
-extras: a built-in monitor for poking at a running chip, and even a small Forth
-interpreter.
+When the P2 powers up, a small program baked into its **ROM** takes over first. It
+looks at a few designated pins to decide where your program should come from — a serial
+connection from a host, an SPI flash chip, or a microSD card — loads it, and hands
+control to Cog 0. Your board's boot switches set those pins, and they also decide how
+long the ROM listens for a serial download: a tenth of a second before it turns to the
+flash chip, for example, or up to a minute when serial is the only source. That ROM
+also carries a couple of handy extras: a built-in monitor for poking at a running chip,
+and even a small Forth interpreter.
 
 For everyday work you mostly don't think about this — your development tools handle
 loading — but it's good to know the path exists and that the pins used for booting
@@ -354,7 +359,7 @@ DAT                           ' data, tables, and PASM2 code live here
   greeting  byte  "hi", 0
 ```
 
-At the top level, every P2 file is just an arrangement of six blocks:
+At the top level, every P2 file is just an arrangement of six kinds of block:
 
 - **`CON` — constants.** Fixed values with names: the clock speed, pin numbers, sizes.
   A file starts in `CON` mode even before you write the word, so constants can sit at
@@ -363,9 +368,9 @@ At the top level, every P2 file is just an arrangement of six blocks:
   code. More on these below.
 - **`VAR` — variables.** This object's own data. Every separate instance of the object
   gets its own copy of its `VAR`s.
-- **`PUB` — public methods.** The object's *interface* — the methods other code may
-  call. **Every program needs at least one**, and the **first `PUB` is where execution
-  begins** (the boot ROM from Chapter 1 starts it on Cog 0).
+- **`PUB` — public methods.** The object's *interface* — the methods other code can
+  use. **Every program with Spin2 code needs at least one**, and the **first `PUB` is where
+  execution begins** (on Cog 0, once the boot ROM from Chapter 1 has loaded the program).
 - **`PRI` — private methods.** Internal helpers, callable only from inside this object.
 - **`DAT` — data.** Tables and fixed data — and, as we'll see, PASM2 code.
 
@@ -446,7 +451,10 @@ A few small things, and you'll have seen every kind of token the examples use:
   *value*; sometimes a method needs to reach the variable (or buffer) itself, and you
   hand it the address with `@` — you'll see `@stack`, `@count`, `@"some text"` in the
   examples ahead.
-- **A comment** starts with a single quote `'` and runs to the end of the line.
+- **A comment** starts with a single quote `'` and runs to the end of the line. Notes
+  directly under a method's header say what the method does, and a line there that starts
+  with `@param` describes one of its parameters. Under a `PUB` those notes start with two
+  single quotes, which marks them as documentation for whoever uses the object.
 - **`...` continues a line.** A line that ends in three dots `...` continues onto the
   next, as if the break weren't there — and the rest of the line after the `...` is
   ignored, so a comment can sit there. We lean on this in the guide to keep a long
@@ -466,11 +474,17 @@ block pulls in *another* Spin2 file and gives it a name; you then call that file
 methods through the name:
 
 ```spin2
+CON
+  RX_PIN = 63                       ' the board's serial pins
+  TX_PIN = 62
+  MODE   = %0000                    ' plain serial, nothing inverted
+  BAUD   = 115_200
+
 OBJ
   serial : "jm_fullduplexserial"    ' the driver file, as "serial"
 
 PUB main()
-  serial.start(63, 62, 115_200)     ' call a method through the name
+  serial.start(RX_PIN, TX_PIN, MODE, BAUD)  ' call a method by name
   serial.str(@"hello")
 ```
 
@@ -478,7 +492,7 @@ PUB main()
 method inside it. This is exactly how you use the community's drivers and your own code:
 each object minds its own data and exposes methods, and a top-level object wires several
 together. (The full object model — instances, arrays of objects, parameters — is in the
-*Spin2 Reference Manual*.)
+*Spin2 Language Documentation*.)
 
 ## The other language: PASM2
 
@@ -503,7 +517,7 @@ immediate value" — a literal number or address, not a register; `##` means a *
 but don't need yet: some instructions end in a **flag effect** like `wc` or `wz` (the
 instruction updates a status flag), and any instruction can carry a **condition** prefix
 like `if_z` (run only when a flag is set). The deep meaning of all of these is the
-*P2 Assembly Language Reference*'s job; here, you just need to parse the line.
+*P2 Assembly Language Reference Manual*'s job; here, you just need to parse the line.
 
 PASM2 shows up in two places. A whole cog program lives in a **`DAT` block**; and a short
 burst can be dropped right inside a Spin2 method between `org` and `end`:
@@ -516,7 +530,8 @@ PUB toggle(pin)
 ```
 
 Either way — and this is the thread back to Chapter 1's boot story — even a program
-that's "all assembly" still lives inside a Spin2 file. Spin2 is always the host.
+that's "all assembly" still lives inside a Spin2 file, one with only `CON` and `DAT`
+blocks and no `PUB`. Spin2 is always the host.
 
 ::: p1note
 **Changed in P2.** PASM2 will look familiar to a P1 assembly programmer — the
@@ -556,13 +571,17 @@ Here is a complete, working P2 program. It blinks an LED.
 CON
   _clkfreq = 200_000_000        ' system clock: 200 MHz
   LED      = 56                 ' the pin our LED is on
+  BLINK_MS = 250                ' a quarter second
 
 PUB main()
+'' Blink one LED forever.
+''
+
   repeat                        ' do this forever
     pinhigh(LED)                ' LED on
-    waitms(250)                 ' wait a quarter second
+    waitms(BLINK_MS)            ' wait a quarter second
     pinlow(LED)                 ' LED off
-    waitms(250)
+    waitms(BLINK_MS)
 ```
 
 A few things in that program are worth noticing, because they're true of every P2
@@ -576,11 +595,23 @@ program:
   point; the chip runs it on Cog 0 when your program loads.
 - `pinhigh`, `pinlow`, and `waitms` are built-in Spin2 methods. Driving a pin really
   is that direct — name the pin, set it high or low.
-- **One board check before you run it.** `56` is the LED pin on a P2 Eval Board and on
-  the standard P2 Edge Module, but the **P2 Edge 32MB Module** puts its two LEDs on
-  **P38 and P39** — and P56 there is a PSRAM clock line, so as written this program
-  would light nothing and write to the memory bus instead. Change `LED` to match your
-  board.
+
+**One board check before you run it.** The examples are written for the standard P2 Edge
+Module. The LED pin depends on your board:
+
+| Board | LED pins | LED is lit when the pin is |
+|-------|----------|----------------------------|
+| P2 Edge Module | P56, P57 | high |
+| P2 Edge 32MB Module | P38, P39 | high |
+| P2 Eval Board | P56 to P63 | low |
+
+- **On a P2 Edge, turn on the DIP switch marked LED.** It powers the two LEDs, and it's
+  usually off on a new module. With it off, a perfectly good program lights nothing.
+- **On the 32MB Module, change the pins before you run anything.** P56 and P57 there are
+  control lines for the module's extra memory, so the programs as printed would drive
+  the memory instead of an LED. Where a program uses two LEDs, P38 and P39 are the pair.
+- **On the Eval Board, on and off trade places.** `pinhigh` turns the LED off there and
+  `pinlow` turns it on.
 
 ::: tip
 You don't load this onto the chip by hand — your development tool
@@ -604,43 +635,53 @@ the one you're already on.
 
 ```{.spin2 caption="ch03-two-cog-blink.spin2"}
 CON
-  _clkfreq = 200_000_000
-  LED_A    = 56
-  LED_B    = 57
+  _clkfreq    = 200_000_000
+  LED_A       = 56
+  LED_B       = 57
+  FAST_MS     = 250
+  SLOW_MS     = 1_000
+  STACK_LONGS = 64
 
 VAR
-  long stack[64]                ' work space for the second cog
+  long stack[STACK_LONGS]       ' work space for the second cog
 
-PUB main() | cog
-  cog := cogspin(NEWCOG, blink(LED_A, 250), @stack)  ' run on another cog
-  blink(LED_B, 1000)            ' this cog keeps the slower blink for itself
+PUB main()
+'' Blink two LEDs at two rates, each from its own cog.
+''
 
-PRI blink(pin, ms)
+  cogspin(NEWCOG, blink(LED_A, FAST_MS), @stack)  ' run on another cog
+  blink(LED_B, SLOW_MS)         ' this cog keeps the slower blink for itself
+
+PRI blink(pin, periodMs)
+' Toggle a pin forever.
+'
+' @param pin - the pin to toggle
+' @param periodMs - milliseconds between toggles
+
   repeat
     pintoggle(pin)
-    waitms(ms)
+    waitms(periodMs)
 ```
 
 When this runs, **two cogs are blinking at once** — one cog flips `LED_A` four times a
 second, the other flips `LED_B` once a second, and neither one waits on the other.
-That's the P2's whole personality in five lines: when you want something to happen in
+That's the P2's whole personality in two lines of `main`: when you want something to happen in
 parallel, you don't reach for a timer interrupt or a scheduler — you hand the job to a
 cog and let it run.
 
-Three details that generalize:
+A few details that generalize:
 
 - `NEWCOG` means "any free cog" — you usually don't care which one. `cogspin` returns
-  the cog number it actually used (or −1 if all eight were busy).
-- That −1 travels in one direction only. It is what you get *back* on failure, never
-  something you pass *in*. If you meet `coginit(-1, ...)` in older or P1-shaped code, it
-  is not asking for "any free cog": the value arrives as `$FFFF_FFFF`, whose low six
+  its number, or a negative number if all eight were busy: test for `< 0`, not for −1.
+- Don't pass −1 *in*, either. If you meet `coginit(-1, ...)` in older or P1-shaped code,
+  it is not asking for "any free cog": the value arrives as `$FFFF_FFFF`, whose low six
   bits read as `%111111`, and that starts an even/odd **pair** of cogs — quietly using
   two where one was meant. `NEWCOG` is the symbol that means "any free one".
-- The new cog needs a little **stack** space in hub to work with; that's the
-  `long stack[64]` we hand it with `@stack` (the `@` means "the address of").
+- The new cog needs a little **stack** space in hub to work with; that's the `stack` array
+  we hand it with `@stack` (the `@` means "the address of").
 - `blink` is written once and used by both cogs. A `PUB` method is the public face of
-  your code; a `PRI` method is private to the object. That `PUB`/`PRI` split *is* the
-  P2's run-time model in miniature, which we'll come back to.
+  your code; a `PRI` method is private to the object. We'll come back to that
+  `PUB`/`PRI` split when we look at objects.
 
 ## Sharing data between Cogs
 
@@ -650,40 +691,50 @@ reads it — a mailbox.
 
 ```{.spin2 caption="ch03-shared-mailbox.spin2"}
 CON
-  _clkfreq = 200_000_000
-  LED      = 56
+  _clkfreq    = 200_000_000
+  LED         = 56
+  TICK_MS     = 100             ' ten counts a second
+  STACK_LONGS = 64
 
 VAR
-  long stack[64]
+  long stack[STACK_LONGS]
   long count                    ' a hub variable - every cog can see it
 
 PUB main()
+'' Show on an LED whether another cog's count is odd or even.
+''
+
   cogspin(NEWCOG, ticker(@count), @stack)   ' worker updates count in hub
   repeat
-    if count & 1                ' read what the worker left for us
+    if count & 1                ' odd? read what the worker left for us
       pinhigh(LED)
     else
       pinlow(LED)
 
-PRI ticker(p)
+PRI ticker(pCount)
+' Count up forever in a hub long.
+'
+' @param pCount - address of the long to count in
+
   repeat
-    long[p]++                   ' bump the shared value in hub
-    waitms(100)
+    long[pCount]++              ' bump the shared value in hub
+    waitms(TICK_MS)
 ```
 
 Here one cog does nothing but increment `count` ten times a second, and the other cog
-watches `count` and lights the LED on odd values. Neither cog calls the other; they
-just agree on a spot in hub memory. Single hub reads and writes are *atomic* — a cog
-always sees a whole value, never half-written — so this simple mailbox is safe. When a
+watches `count` and lights the LED on odd values (even values on an Eval Board). Neither
+cog calls the other; they just agree on a spot in hub memory. A single aligned long is
+read or written *atomically* — a cog always sees a whole value, never half-written — and
+`count` is aligned, because only longs come before it in `VAR`. (After a `byte` or
+`word`, put `ALIGNL` on the line before a long you share.) So this simple mailbox is
+safe. When a
 hand-off is more than one value, or several cogs might write at once, the P2 gives you
 **locks** (16 hardware locks) to guard the exchange. The
-*P2 Assembly Language Reference* covers the coordination patterns in depth.
+*P2 Assembly Language Reference Manual* covers the coordination patterns in depth.
 
 ::: p1note
-**Changed in P2:** Sharing through hub variables works just as it did on the
-P1, and locks are still how you guard a multi-step exchange. What changed underneath is
-the egg-beater hub access from Chapter 1: hand-offs and block transfers move faster and
-stay just as predictable.
+**Changed in P2:** Hub variables and locks work much as they did on the P1.
+What changed is the egg-beater hub access from Chapter 1: hand-offs are faster.
 :::
 
 ## Spin2 or PASM2? A decision, not a syntax tour
@@ -693,14 +744,13 @@ piece of work be written in **Spin2** or **PASM2**? It helps to see it as a spec
 three options, not a binary.
 
 - **Spin2** is the high-level language: objects, methods, expressions, quick to write
-  and to read. It runs as interpreted bytecode, so it's slower than assembly, but your
-  program can be large because the bytecodes live in the roomy hub. Reach for Spin2 for
-  application logic, coordination, setup, and anything not on a tight timing budget.
+  and to read. It runs as interpreted bytecode, so it's slower than assembly, but it
+  lives in the roomy hub, so your program can be large. Reach for it whenever timing
+  is not tight.
 - **PASM2** is native assembly: it runs with the deterministic, cycle-exact timing from
   Chapter 1 — most register-to-register instructions execute in just two clocks, while
   branches and hub accesses take more. Reach for a dedicated PASM2 cog when a
-  job must be fast and precise — a video driver, a bit-banged protocol, a tight control
-  loop.
+  job must be fast and precise.
 - **Inline PASM2** sits between them: a short burst of assembly dropped right inside a
   Spin2 method, for when you need native speed for a moment without dedicating a whole
   cog to it.
@@ -712,13 +762,21 @@ instruction:
 CON
   _clkfreq = 200_000_000
   LED      = 56
+  BLINK_MS = 250
 
 PUB main()
+'' Blink one LED, with the toggle done in PASM2.
+''
+
   repeat
     toggleFast(LED)
-    waitms(250)
+    waitms(BLINK_MS)
 
 PRI toggleFast(pin)
+' Toggle a pin with one PASM2 instruction.
+'
+' @param pin - the pin to toggle
+
   org
     drvnot  pin                 ' one native instruction, full speed
   end
@@ -731,29 +789,35 @@ a program and drop to the metal exactly where it pays off.
 The honest guidance is the one most experienced P2 developers converge on: **write the
 application in Spin2, and give the time-critical jobs their own PASM2 cogs.** A typical
 P2 program uses both, and that's not a compromise — it's the intended shape. For the
-full languages, the *Spin2 Reference Manual* and the *P2 Assembly Language Reference*
+full languages, the *Spin2 Language Documentation* and the *P2 Assembly Language Reference Manual*
 are the deep references; this guide only wants you to know *which* tool fits *which*
 job.
 
 ## Objects and the run-time model
 
 A P2 program is built from **objects**. An object is a file with its own constants,
-variables, and methods; you pull one in with an `OBJ` block and call its methods
+variables, and methods; you pull one in with an `OBJ` block and use its methods
 through a name:
 
 ```spin2
+CON
+  RX_PIN = 63
+  TX_PIN = 62
+  MODE   = %0000
+  BAUD   = 115_200
+
 OBJ
   serial : "jm_fullduplexserial"   ' a driver object, by filename
 
 PUB main()
-  serial.start(63, 62, 115_200)    ' call one of its methods
+  serial.start(RX_PIN, TX_PIN, MODE, BAUD)  ' call one of its methods
 ```
 
 That's how you use the community's drivers and your own: each object minds its own data
 and exposes methods, and your top-level object wires them together. It's the same
 mental model as the `PUB`/`PRI` split you've already seen — public methods are the
 object's interface, private ones are its internals — scaled up to whole files. The
-*Spin2 Reference Manual* is the place for the full object model (instances, arrays of
+*Spin2 Language Documentation* is the place for the full object model (instances, arrays of
 objects, parameter passing).
 
 ## How it boots and runs
@@ -782,12 +846,12 @@ thought, and it's what the companion *P2 Architect's Guide* is about.
 This guide is the orientation layer; the reference manuals are where you go for depth. Here is the
 map.
 
-- **To write the high-level language** — the *Spin2 Reference Manual* (current revision v55): the
+- **To write the high-level language** — the *Spin2 Language Documentation* (Parallax, v55): the
   full object model, every built-in method and operator, the language's syntax in complete detail.
-- **To write assembly** — the *P2 Assembly Language Reference*: the PASM2 instruction set, the
+- **To write assembly** — the *P2 Assembly Language Reference Manual*: the PASM2 instruction set, the
   execution pipeline, cog start/stop, and the inter-cog coordination primitives (locks, atomic
   access, cog attention). For a gentler, tutorial-style on-ramp
-  to PASM2, the *DeSilva PASM2 Tutorial* teaches the assembly language from the ground up.
+  to PASM2, *P2 Assembly Programming* teaches the assembly language from the ground up.
 - **For I/O** — the *P2 I/O & Smart Pins User Guide*: every smart-pin mode, with
   examples — your first stop whenever a protocol might be absorbable at the pin.
 - **For high-speed data** — the *P2 Streamer Programming Guide*: the streamer in full, including the

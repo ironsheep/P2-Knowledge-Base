@@ -46,7 +46,7 @@
     \draw[spokestyle] (cog\i) -- ({\angle}:1.05cm);
 }
 \node[annotation, text width=10cm, align=center] at (0, -4.3)
-    {All COGs access Hub simultaneously --- Max 8 clocks wait};
+    {All COGs share the Hub --- a wait of at most 7 clocks for a turn};
 \node[annotation, text width=10cm, align=center] at (0, -4.75)
     {Each COG: Independent processor with 2KB RAM + 2KB LUT};
 \node[annotation, text width=10cm, align=center] at (0, -5.2)
@@ -79,8 +79,8 @@
 \draw[linestyle] (cog0lut) -- ($(hub.north) + (-1.5,0)$);
 \draw[linestyle] (cog7ram) -- ($(hub.north) + (1.5,0)$);
 \draw[linestyle] (cog7lut) -- ($(hub.north) + (3,0)$);
-\node[annotation] at (0, -3) {COG RAM/LUT: Fast, private access (2 cycles)};
-\node[annotation] at (0, -3.5) {Hub: Slower, shared access (up to 8 cycles via egg-beater)};
+\node[annotation] at (0, -3) {COG RAM/LUT: Fast, private access (2 to 3 clocks)};
+\node[annotation] at (0, -3.5) {Hub: Slower, shared access (first a wait of at most 7 clocks)};
 \end{tikzpicture}
 \end{center}
 }

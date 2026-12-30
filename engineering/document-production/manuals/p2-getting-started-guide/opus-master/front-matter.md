@@ -108,7 +108,7 @@ This guide stands on work done by others:
 This guide is a distillation, not a primary source. It draws on, and points you back to, these trusted P2 reference documents:
 
 - **The Parallax Propeller 2 Documentation v35 - Rev B/C** (Chip Gracey, Parallax Inc.) — the architectural ground truth behind Chapter 1.
-- **The Spin2 Reference Manual and the P2 Assembly Language Reference** — the language facts behind Chapter 2 ("Reading P2 Code").
+- **The Spin2 Language Documentation v55 (Parallax Inc.) and the P2 Assembly Language Reference Manual** — the language facts behind Chapter 2 ("Reading P2 Code").
 - **The P2 reference manuals** (Assembly Language, I/O & Smart Pins, Streamer, Debug) — the depth this orientation deliberately leaves to them (see *Where to Next*).
 
 ## How to Use This Guide
@@ -124,11 +124,11 @@ This is a short, narrative guide, not a reference manual — it is meant to be *
 
 A few conventions run through the whole guide:
 
-- **"cog," never "CPU" or "core."** The P2 community treats a cog as *the computer*, and so do we.
-- **Code shows named constants, not raw numbers.** Examples use the compiler's symbolic constants (a pin's name, `_clkfreq`) the way you'd actually write them — and every code example compiles.
-- **Code blocks are colored by language** — Spin2 in **blue**, PASM2 (assembly) in **green** — the same IDE-aligned scheme as the rest of the P2 manual family, so code is recognizable at a glance.
+- **"cog," never "CPU" or "core."** The P2 community treats a cog as *the computer*; so do we.
+- **Code shows named constants, not raw numbers.** Examples use the compiler's symbolic constants (a pin's name, `_clkfreq`) the way you'd write them, and every example compiles.
+- **Code blocks are colored by language** — Spin2 in **blue**, PASM2 (assembly) in **green** — the same scheme as the rest of the P2 manual family.
 - **"P1 note" sidebars** (bronze boxes) are short asides for readers migrating from the Propeller 1, each labeled *same as P1*, *changed in P2*, or *new in P2*. A newcomer can skip every one of them without losing the thread.
-- **Callouts are used sparingly** — the occasional **Tip** box flags a non-obvious orientation insight. This is a narrative guide, not a reference peppered with boxes.
+- **Callouts are used sparingly** — the occasional **Tip** box flags a non-obvious insight.
 
 ```{=latex}
 \clearpage

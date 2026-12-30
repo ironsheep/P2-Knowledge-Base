@@ -104,7 +104,7 @@ One folder each, beside this file: `<slug>/` with `<slug>-side-by-side.pdf`, the
 | P2AN005 | v1.0.2, 12 pages | v1.0.3, 14 pages | 19 | `P2AN005/` | 2026-12-27 |
 | P2AN006 | v1.0.2, 14 pages | v1.0.3, 16 pages | 20 | `P2AN006/` | 2026-12-28, with the updated utility |
 | P2AN007 | v1.0.4, 16 pages | v1.0.5, 19 pages | 19 | `P2AN007/` | 2026-12-27 |
-| Getting Started Guide | v1.0.4, 25 pages | v1.0.5, 24 pages | 16 | `p2-getting-started-guide/` | 2026-12-27 |
+| Getting Started Guide | v1.0.4, 25 pages | v1.0.5, 25 pages | 20 | `p2-getting-started-guide/` | 2026-12-27 |
 | Single-Step Debugger Manual | v1.0.2, 47 pages | v1.0.3, 47 pages | 18 | `p2-single-step-debugger-manual/` | 2026-12-27 |
 | PNut-Term-TS User Guide | v1.0.1, 47 pages | v1.0.2, 47 pages | 20 | `pnut-term-ts-user-guide/` | 2026-12-28; Question 3 answered and done |
 | P2 Architect's Guide | v1.1.1, 60 pages | v1.1.2, 59 pages | 17 | `p2-architect-guide/` | 2026-12-28, with the wording pass |
@@ -138,7 +138,7 @@ Stephen approves each document's content here. The release still waits for his p
   **Reopened 2026-12-28** for the wording pass he asked for; second look approved 2026-12-29. **Released 2026-12-30.**
   Then v1.1.3, the corrections from two whole reads of the guide: **released 2026-12-30.**
 - Getting Started Guide v1.0.5: approved 2026-12-28, no corrections. He asked for the source of the 24 MHz RCFAST
-  figure: Parallax P2 datasheet 2022/11/01, p.48 (20 / 24 / 30 MHz) and p.18.
+  figure: Parallax P2 datasheet 2022/11/01, p.48 (20 / 24 / 30 MHz) and p.18. **Released 2026-12-30.**
 - Single-Step Debugger Manual v1.0.3: approved 2026-12-28, with the clock paragraph (page 9) reworded, because the
   compiler normally selects the clock, and the clock taken out of the "Debugger never appears" row (page 46).
 - PNut-Term-TS User Guide v1.0.2: approved 2026-12-28, with both forms of `DEBUG_END_SESSION` (pages 35, 39, 42),

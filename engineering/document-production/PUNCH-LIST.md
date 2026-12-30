@@ -403,19 +403,15 @@ document's list if one is created. For the next documentation pass (documentatio
 
 ---
 
-## Front-matter `\markboth{}{}` missing in four manuals — OPEN
+## Front-matter `\markboth{}{}` missing in two manuals — OPEN
 
 **Status:** ⏳ Open — relocated here 2026-08-15 from a stale auto-memory during the Sprint-2
 entry check. Verified still owed at relocation time, not carried forward on trust.
 
-XBYTE's front matter carries the copyright-page `\markboth{}{}` one-liner; **four manuals do
-not.** Measured 2026-08-15 (`grep -c markboth opus-master/front-matter.md`): XBYTE **1**;
-Streamer, Architect's Guide, Getting Started, Debug Window all **0**.
-
-**Two of the four — Streamer and Debug Window — are in Sprint 2's release wave.** They are
-being re-rendered and patch-bumped anyway, so the one-liner should ride those renders rather
-than earn its own cycle later. Architect's Guide and Getting Started are not in the wave and
-wait for their next render.
+The copyright-page `\markboth{}{}` one-liner is in the front matter of Assembly, Debug Window, P2 Errata,
+Streamer and XBYTE, and not in **Architect's Guide** and **Getting Started** (measured 2026-12-30,
+`grep -c markboth opus-master/front-matter.md`). Both were released on 2026-12-30 without it. It waits for
+their next render; it does not earn a release of its own.
 
 **Sibling item, verified DONE and NOT carried:** the platform `\needspace 7→3` change is
 already applied in `platform/templates/p2kb-platform-foundation.sty` (§194 documents the

@@ -139,7 +139,7 @@ paths explicitly.
 | Ch1 — Meet the Propeller 2 | `deliverables/ai/P2/architecture/` — `p2-architecture-mental-model.yaml`, `cog.yaml`, `hub.yaml`, `cordic.yaml`, `streamer/`, `event_system.yaml`, `interrupts.yaml`, `clock_system.yaml`, `boot-rom/`, `locks.yaml`, `lookup_ram.yaml`, `fifo.yaml`, `xbyte_engine.yaml`; P2 Documentation v35; P2 datasheet |
 | Ch2 — Reading P2 Code | `language/` YAML (Spin2 syntax/methods/operators, PASM2 instruction shape); `guides/spin2-getting-started.yaml`, `guides/pasm2-getting-started.yaml`; Spin2 v55 + PASM2 manual (for link-outs) |
 | Ch3 — Putting It to Work | `guides/spin2-getting-started.yaml`, `guides/pasm2-getting-started.yaml`; `serial_loader.yaml` / `boot-rom/`; `language/` YAML; Spin2 v55 + PASM2 manual (for link-outs) |
-| "P1 note:" sidebars | `engineering/ingestion/P1-DOCUMENT-LINEAGE.md` (P1↔P2 edges) + `central-analysis/p1-p2-comparison/P1-P2-FEATURE-COMPARISON.md` |
+| "P1 note:" sidebars | `engineering/ingestion/P1-DOCUMENT-LINEAGE.md` (P1↔P2 edges) for each P1 figure; the P2 side from the KB files listed for Ch1 |
 
 > Decomposition source material (`architecture/decomposition/`) → that lives in the design book,
 > *The P2 Architect's Guide* (`manuals/p2-architect-guide/creation-guide.md`).

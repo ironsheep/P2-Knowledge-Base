@@ -294,8 +294,8 @@ Per-document adoption state is `engineering/document-production/PLATFORM-FEATURE
 
 ### F-280 — published documents name the compiler `pnut_ts`, a command that does not exist — `PARTIAL` (found 2026-08-17; every master corrected 2026-08-25, «#301»)
 > **KB decision:** not KB: publication only
-**Where:** the published Getting Started, PNut-Term-TS Guide and P2AN003 to P2AN007, until each is released again.
-**Fix:** none in the masters. Close each when its released PDF reads `pnut-ts`.
+**Where:** the published PNut-Term-TS Guide and P2AN003 to P2AN007, until each is released again. Also three pages beside the PDFs, in `deliverables/documents/` (found 2026-12-30): `README.md:17`, `HOW-THESE-MANUALS-ARE-MADE.md:53`, `WHY-YOU-CAN-TRUST-THESE-MANUALS.md:59-68`, `:137`.
+**Fix:** none in the masters. Close each when its released PDF reads `pnut-ts`. The three pages: write `pnut-ts`.
 
 ### F-316 — published PDFs carry no copyright or licence in their metadata — `PARTIAL` (found 2026-08-21; the mechanism proven 2026-08-22)
 > **KB decision:** not KB: PDF metadata
@@ -368,7 +368,7 @@ v1.27.0 changed 832 YAML files, in every part of the KB, so it reaches the decla
 |---|---|---|
 | Assembly Reference | drained: released against KB v1.27.2 as v3.1.13, 2026-12-30 | — |
 | Streamer Guide · Debug Window | each one's `workspace/<slug>/PUNCH-LIST.md` | reach file |
-| Getting Started | its `PUNCH-LIST.md` | `getting-started-body.md:632-634`: the no-cog-free value is `$8000_000F` (EF-120), not −1 |
+| Getting Started | drained: released against KB v1.27.2 as v1.0.5, 2026-12-30 | — |
 | I/O & Smart Pins | this row | reach file, ~32 sites; F-424 |
 | deSilva Tutorial | this row | reach file, ~13 sites |
 | Interpreters & Emulators (XBYTE) | this row | reach file, ~13 sites |

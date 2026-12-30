@@ -4,7 +4,7 @@
 ''   Purpose....  The same blink with one native instruction dropped
 ''                inline, showing where Spin2 ends and PASM2 begins
 ''   Manual.....  Getting Started with the Propeller 2
-''   Version....  v1.0.4 (2026-09-10)
+''   Version....  v1.0.5 (2026-12-30)
 ''   Appears in.  Chapter 3: Putting It to Work -- Spin2 or PASM2? A
 ''                decision, not a syntax tour
 ''   Authors....  Iron Sheep Productions, LLC
@@ -21,13 +21,21 @@
 CON
   _clkfreq = 200_000_000
   LED      = 56
+  BLINK_MS = 250
 
 PUB main()
+'' Blink one LED, with the toggle done in PASM2.
+''
+
   repeat
     toggleFast(LED)
-    waitms(250)
+    waitms(BLINK_MS)
 
 PRI toggleFast(pin)
+' Toggle a pin with one PASM2 instruction.
+'
+' @param pin - the pin to toggle
+
   org
     drvnot  pin                 ' one native instruction, full speed
   end

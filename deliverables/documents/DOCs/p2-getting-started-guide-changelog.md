@@ -10,6 +10,40 @@ commits). Newest entry first.
 
 ---
 
+## v1.0.5 (2026-12-30)
+
+**The first program tells you what to set for your board.**
+
+### Added
+
+- **Board table** (Putting It to Work): LED pins, and whether a high or a low pin lights the LED, for three boards
+- **The LED switch**: on a P2 Edge, the LED DIP switch must be on before any program can light an LED
+- **Comments under a method header** (Reading P2 Code): what they describe, and how to read `@param`
+
+### Changed
+
+- **The four programs** name their timings and stack sizes, and document each method
+- **References** point to the *Spin2 Language Documentation* for the full language
+- **The serial examples** name their pins, mode and baud rate
+- **Ordinary words** such as "call" print in lower case
+
+### Fixed
+
+- **A failed `cogspin`** returns a negative number: test the result with `< 0`
+- **`serial.start`** takes four arguments: the two pins, the mode and the baud rate
+- **Shared values**: a long is read and written whole only when it is aligned
+- **The wait for a hub turn** is at most 7 clocks, however busy the other cogs are
+- **Cog RAM and LUT** take 2 to 3 clocks in the memory figure
+- **Events**: the CORDIC has no "finished" event
+- **LUT sharing** works by writes, between an even/odd pair of cogs
+- **Boot time**: the ROM can wait for a serial download for a tenth of a second, or up to a minute
+- **The fast internal oscillator** typically runs at 24 MHz, anywhere from 20 to 30
+- **`PUB` blocks**: a program that is all PASM2 has none
+- **The P1 note on sharing** says hub variables and locks work much as they did on the P1
+- **Two manuals** carry their published titles: *P2 Assembly Language Reference Manual* and *P2 Assembly Programming*
+
+---
+
 ## v1.0.4 (2026-09-10)
 
 **The one cog-launch value that means the opposite of what it looks like.**

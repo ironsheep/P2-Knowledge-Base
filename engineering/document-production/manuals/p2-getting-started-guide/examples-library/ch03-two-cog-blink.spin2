@@ -4,7 +4,7 @@
 ''   Purpose....  Two LEDs at two rates, because the second cog runs the
 ''                same method independently rather than taking turns
 ''   Manual.....  Getting Started with the Propeller 2
-''   Version....  v1.0.4 (2026-09-10)
+''   Version....  v1.0.5 (2026-12-30)
 ''   Appears in.  Chapter 3: Putting It to Work -- Adding a second Cog
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
@@ -18,21 +18,32 @@
 '' ===========================================================================
 
 CON
-  _clkfreq = 200_000_000
-  LED_A    = 56
-  LED_B    = 57
+  _clkfreq    = 200_000_000
+  LED_A       = 56
+  LED_B       = 57
+  FAST_MS     = 250
+  SLOW_MS     = 1_000
+  STACK_LONGS = 64
 
 VAR
-  long stack[64]                ' work space for the second cog
+  long stack[STACK_LONGS]       ' work space for the second cog
 
-PUB main() | cog
-  cog := cogspin(NEWCOG, blink(LED_A, 250), @stack)  ' run on another cog
-  blink(LED_B, 1000)            ' this cog keeps the slower blink for itself
+PUB main()
+'' Blink two LEDs at two rates, each from its own cog.
+''
 
-PRI blink(pin, ms)
+  cogspin(NEWCOG, blink(LED_A, FAST_MS), @stack)  ' run on another cog
+  blink(LED_B, SLOW_MS)         ' this cog keeps the slower blink for itself
+
+PRI blink(pin, periodMs)
+' Toggle a pin forever.
+'
+' @param pin - the pin to toggle
+' @param periodMs - milliseconds between toggles
+
   repeat
     pintoggle(pin)
-    waitms(ms)
+    waitms(periodMs)
 
 {{
  ---------------------------------------------------------------------------
