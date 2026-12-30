@@ -57,14 +57,14 @@ The released set. The technical manuals here (all on the shared `p2kb-platform` 
 | P2AN005 — Cooperative Multitasking / TASK (C1) | app-note | 1.0.2 | ✅ | ✅ | ✅ | — | ✅ | ✅ |
 | P2AN006 — Sizing Cog & Task Stacks (C3) | app-note | 1.0.2 | ✅ | ✅ | ✅ | — | ✅ | ✅ |
 | P2AN007 — Data Structures, in-cog + cross-cog (C2) | app-note | 1.0.4 | ✅ | ✅ | ✅ | — | ✅ | ✅ |
-| AI Privacy Guide | guide | — | ✅ | ✅ | — | ✅ | ✅ | ✅ |
+| AI Privacy Guide | guide | 2.0.0 | ✅ | ✅ | ✅ | — | — | ✅ |
 | Single-Step Debugger | manual | 1.0.2 | ✅ | ✅ | ✅ | ⏳ | ✅ | ✅ |
 | PNut-Term-TS User Guide | tool-guide | 1.0.1 | ✅ | ✅ | ✅ | — | — | ✅ |
 
 Legend: ✅ done · 🔄 in progress · ⏳ awaiting · — n/a · _(blank)_ not yet reached. `Chip`/`Comm`
 review are **independent** gates (a manual can be released with chip review still outstanding — see
 Assembly/DeSilva). `Platform` ✅ = on the shared `p2kb-platform` stack (`—` = a class that doesn't
-ride it, e.g. the presentation-class AI Privacy Guide). It is deliberately **coarse** —
+ride it). It is deliberately **coarse** —
 on the stack or not. **Per-FEATURE adoption state (which shared features a document has
 actually taken) lives in `PLATFORM-FEATURE-ADOPTION.md`**, and that is the table
 `prepare-manual` consults. App notes carry no separate chip-review gate
@@ -216,7 +216,8 @@ Prior **v1.0.0 (2026-07-07, 12pp)** — Family C3 (companion to C1); techniques-
 **v1.0.0 (2026-07-13, 16pp) — INITIAL release.** Family **C2**. Techniques-catalog: the Spin2 `STRUCT` facility + the worked code for sharing records safely across cogs, through 6 recipes — in-cog record/array, lock-free SPSC ring buffer, latest-wins mailbox, locked multi-writer queue (real P2 `LOCKNEW`/`LOCKTRY`/`LOCKREL`), plus the two STRUCT facilities added since v45: **R5** member bitfields (`{Spin2_v54}`) packing a whole record into one atomically-published long, and **R6** `OFFSETOF` (`{Spin2_v53}`) for computed offsets under raw addressing. R1–R4 stay `{Spin2_v45}`. **The only reader-facing P2 doc covering `OFFSETOF` or struct bitfields.** Every cross-cog claim **hardware-confirmed on real P2 silicon** (two cogs contending; each discipline measured against a deliberately-broken control that was REQUIRED to fail — EF-036…EF-040). Headline empirical result: a record packed into one long is **not** atomic unless published in one store (in-place field writes tore 116,452 / 200,000; staged one-store publish tore 0). First render carrying the F-214 mnemonic-bold hyphen fix. Implementation-only; the contract decision is cited to the Architect's Guide.
 
 **AI Privacy Guide** · `ai-privacy-guide` · guide
-Released; both reviews complete; presentation-class (rides pristine `p2kb-foundation.sty`).
+**v2.0.0 released 2026-12-30** (12pp, Letter) — a rewrite from Anthropic's current pages: what leaves the computer, project setup, secrets in Spin2 and in build output, confidential code. On the standard route (`manuals/ai-privacy-guide/`) and the shared platform stack, with the ISP cover. Its statements about Claude Code are rechecked against their sources at every release (`creation-guide.md`). Not about the P2, so it has no row in the announcement post. The chip and community reviews recorded for v1.0 are not carried over to the rewrite.
+Prior **v1.0** (September 2025, 12pp, A4) — published without a tag.
 
 **P2 Single-Step Debugger Manual** · `p2-single-step-debugger-manual` · manual
 **v1.0.2 released 2026-11-06** (47pp) — names in capitals stay whole at a line end (F-634). The `BREAK/INIT/DEBUG/MAIN` row on p15 breaks at its slash through `\allowbreak{}` in the source, since that table is raw LaTeX and outside the filter. No technical content changed.
@@ -316,8 +317,8 @@ publication:
 > All live technical publications are now reconciled onto the shared
 > `p2kb-platform-*` stack — the **Assembly Language Reference** completed migration in
 > **v3.0.0 (2026-06-10)**, retiring the last bespoke fork (`p2kb-pasm2-*`; its
-> `p2kb-pasm2-content.sty` is now vestigial). The AI Privacy Guide is
-> presentation-class and does not ride the shared stack.
+> `p2kb-pasm2-content.sty` is now vestigial). The AI Privacy Guide
+> joined the shared stack at v2.0.0 (2026-12-30), with the ISP cover.
 
 > **Note:** In the I/O & Smart Pins guide the assembly/PASM2 code-block
 > environment is named `IOSPBlock` (guide-specific name) but is colored **green**
@@ -356,6 +357,7 @@ that PDF was generated. This ledger is the detector.
 > migration on 2026-06-10 (v3.0.0) and now appears in the ledger like the others.
 
 ```
+2026-12-30 13:23  PUBLISH   ai-privacy-guide                 (v2.0.0, 12pp = prior v1.0, 98.6% of the released words gone: the approved rewrite; every statement about Claude Code rechecked 2026-12-30 against Anthropic's pages, all hold; four printed listings compile; pp1, 4, 6, 8, 12 viewed, full text read; 12pp log clean, max overfull 9.86pt on p12; release gates green; cover December 2026 / Version 2.0.0.)
 2026-12-29 14:56  PLATFORM  filters/p2kb-platform-mnemonic-bold.lua   (or/and/not before "instruction", "long data", and debug, call, push and skip as ordinary words no longer print in capitals; a named instruction and `debug()` still do. Fixture `platform/tests/mnemonic-english-test.md`. All 18 documents re-rendered from their staged text, old and new `.tex` compared word by word: capitals only, in Assembly 98 words, Debug Window 11, PNut-Term-TS 10, XBYTE 7, Single-Step Debugger 4, Streamer 3, Architect 2, Getting Started 1; the other ten identical. No page count changed. Time is the edit's, not a commit's: uncommitted until the releases.)
 2026-11-07 01:38  PUBLISH   p2-assembly-language-manual      (v3.1.12, 524pp, prior 522, +2 from the FVAR section and the §2.7.1 note; F-625, F-626, F-631, F-634, F-635, F-639, F-268: pp47, 56, 83, 100-101, 107, 284, 296, 330, 385-386, 466 read, word diff against v3.1.11 read and traced to the source diff; no false all-caps breaks by `pdftotext -layout`, prior had 23 hits; 524pp log, 0 serious signatures, max overfull 19.64pt; release gates green; cover November 2026 / Version 3.1.12; FVAR example and worked bytes compile and match the binary. `interrupt-free zone` on p101, F-642.)
 2026-11-07 00:01  PUBLISH   p2-io-and-smart-pins-user-guide  (v1.0.12, 397pp = prior; F-356, F-202, F-639 for this manual, F-634: pp55, 63, 65, 109, 179-180, 189, 257, 337 read, word diff against v1.0.11 read and every change traced to the source diff; no all-caps breaks by `pdftotext -layout`, prior had 3; 397pp log, 0 serious signatures, max overfull 16.93pt; release gates green; cover November 2026 / Version 1.0.12; Chapter 11 block compiles; ZIP repacked.)
@@ -475,6 +477,7 @@ lives in the Live-section detail above — not repeated here.)
 | `P2AN003` | 1.0.3 | ✅ current | rebuilt 11-06 22:02 (20pp) — above every platform line |
 | `P2AN005` | see roster | ⏳ behind 09-10 | last rebuilt 08-08 (licensing wave); behind `foundation.sty` 09-10 23:09 onward |
 | `pnut-term-ts-user-guide` | 1.0.1 | ✅ current | rebuilt 11-06 23:17 (47pp) — above every platform line |
+| `ai-privacy-guide` | 2.0.0 | ✅ current | built 12-30 13:23 (12pp) — above every platform line |
 | `p2-layout-torture-test` | — | ✅ served its purpose 09-11 | behind several platform files + `diagrams.sty`. **Was the F-319 negative control, and it earned its keep on 2026-09-11**: rendered unadopted against the 09-10 fix and came back with `"; licensed under "` anyway, which is what exposed the real cause (`@` at catcode 12, so `\@empty` was never the kernel's empty macro). Completed fix then proven on it in all four branches |
 
 > **2026-11-05 mnemonic-bold line (F-634):** by the ledger's rule every filter consumer except

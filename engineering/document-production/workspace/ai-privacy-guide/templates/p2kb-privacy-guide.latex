@@ -1,0 +1,51 @@
+% Privacy Guide for P2 Developers Using Claude Code - main template
+% Author: Iron Sheep Productions, LLC
+%
+% A short guide with no Parts and no Chapters: the body's top headings are
+% sections (## in the markdown), as in an application note. The shared platform
+% layers carry the layout; the ISP cover layer carries the identity, because this
+% is an Iron Sheep Productions-only document.
+
+\documentclass[11pt,letterpaper,oneside]{book}
+
+\usepackage{p2kb-platform-foundation}  % shared: geometry, penalties, titlesec, fonts
+\usepackage{p2kb-platform-content}     % shared: code and reference box family
+\usepackage{p2kb-platform-isp-cover}   % shared: ISP-only cover standard
+
+% No chapters, so no heading numbers ("0.1 Welcome").
+\setcounter{secnumdepth}{0}
+
+% ==================== DOCUMENT METADATA ====================
+% Single source: every identity string comes from request.json and reaches both
+% the PDF info dictionary and the cover. \renewcommand, not \newcommand: the
+% foundation has already provided these.
+\renewcommand{\DocTitle}{$title$}
+\renewcommand{\DocSubtitle}{$subtitle$}
+\renewcommand{\DocVersion}{$version$}
+\renewcommand{\DocDate}{$date$}
+\renewcommand{\DocAuthor}{$author$}
+\renewcommand{\DocCopyright}{$copyright$}
+\renewcommand{\DocLicense}{$license$}
+
+\title{\DocTitle}
+\author{\DocAuthor}
+\date{\DocDate}
+
+% ==================== LONG URLs MUST BREAK ====================
+\Urlmuskip=0mu plus 1mu\relax
+\def\UrlBreaks{\do\/\do\-\do\.\do\?\do\=\do\&\do\_}
+\hypersetup{breaklinks=true}
+
+% Tighter spacing for prose
+\setlength{\parskip}{6pt}
+
+% ==================== DOCUMENT STRUCTURE ====================
+\begin{document}
+
+\thispagestyle{empty}
+\enlargethispage{2cm}
+
+% The cover comes first in the body, from front-matter.md
+$body$
+
+\end{document}
