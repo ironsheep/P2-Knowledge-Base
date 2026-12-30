@@ -177,6 +177,12 @@ def build_gates(slug: str, phase: str, pdfs: list[str] | None):
             sys.exit(f"ERROR: no authored markdown under {doc}/opus-master -- "
                      "the scan is mis-scoped and would pass over nothing.")
         G += [
+            # Prepare only: the read belongs before the build. Architect v1.1.2 shipped a
+            # pointer to the wrong chapter that two editions had carried: every gate
+            # compared the text with something else, and nobody had read the book
+            # against itself.
+            ("read-through", f"{V}/audit-read-through.py", ["--slug", slug], True,
+             "this exact text must have been read whole, by two readers, with no mistake open"),
             ("code-line-length", f"{V}/audit-code-line-length.py", srcs, True,
              "code boxes do not wrap; an over-long line is an authorship defect"),
             ("inline-code-ascii", f"{V}/audit-inline-code-ascii.py", srcs, True,

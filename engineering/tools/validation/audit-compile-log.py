@@ -12,6 +12,8 @@ WHAT IT CHECKS
     3. the page count of the LAST "Output written" line equals the PDF's. Earlier
        passes report fewer pages, because the contents list has not settled. A
        mismatch also means the log belongs to another build.
+    4. the LAST pass has no undefined reference and does not ask for another run,
+       which would leave "??" or a wrong page number. Earlier passes always ask.
 
     Overfull boxes are audit-render-overfulls.py's job.
 
@@ -38,6 +40,11 @@ SERIOUS = (
     "No pages of output", "Missing character",
 )
 WRITTEN = re.compile(r"Output written on .*?\((\d+)\s+pages?", re.S)
+PASS_START = "This is XeTeX"
+UNSETTLED = re.compile(
+    r"LaTeX Warning: (?:Reference|Citation|Hyper reference) .*undefined"
+    r"|There were undefined (?:references|citations)"
+    r"|Rerun to get")
 
 
 def findings_in(text, pdf_pages):
@@ -45,6 +52,9 @@ def findings_in(text, pdf_pages):
     for n, line in enumerate(text.splitlines(), 1):
         if any(s in line for s in SERIOUS):
             out.append(f"line {n}: {line.strip()[:150]}")
+    for line in text[max(text.rfind(PASS_START), 0):].splitlines():
+        if UNSETTLED.search(line):
+            out.append(f"last pass: {line.strip()[:150]}")
     # xelatex wraps its log at 79 columns, so the line may be split.
     written = WRITTEN.findall(text)
     if not written:
@@ -77,6 +87,14 @@ def self_test():
         "lost float": ("LaTeX Warning: Float(s) lost.\n" + good, 5, True),
         "ordinary word 'lost'": ("(./lost-pulses.png)\n" + good, 5, False),
         "unfinished build": ("nothing\n", 5, True),
+        "rerun asked by an earlier pass": (
+            f"{PASS_START}\nLabel(s) may have changed. Rerun to get cross-references right.\n"
+            f"{PASS_START}\n" + good, 5, False),
+        "rerun asked by the last pass": (
+            f"{PASS_START}\n{PASS_START}\nLabel(s) may have changed. Rerun to get cross-references right.\n"
+            + good, 5, True),
+        "undefined reference in the last pass": (
+            f"{PASS_START}\nLaTeX Warning: Reference `x' on page 2 undefined on input line 9.\n" + good, 5, True),
     }
     ok = True
     for name, (text, pages, expect) in cases.items():
@@ -107,7 +125,7 @@ def main():
         for f in out[:20]:
             print("  " + f)
         return 1
-    print(f"CLEAN  {pages} pages, 0 serious signatures, 0 missing characters")
+    print(f"CLEAN  {pages} pages, 0 serious signatures, 0 missing characters, references settled")
     return 0
 
 

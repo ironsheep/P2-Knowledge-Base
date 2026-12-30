@@ -136,6 +136,7 @@ Stephen approves each document's content here. The release still waits for his p
 - Architect's Guide: approved 2026-12-28, out of order, with one addition he asked for: atomic access for bytes and
   words on page 21. From here he names the next document himself.
   **Reopened 2026-12-28** for the wording pass he asked for; second look approved 2026-12-29. **Released 2026-12-30.**
+  Then v1.1.3, the corrections from two whole reads of the guide: **released 2026-12-30.**
 - Getting Started Guide v1.0.5: approved 2026-12-28, no corrections. He asked for the source of the 24 MHz RCFAST
   figure: Parallax P2 datasheet 2022/11/01, p.48 (20 / 24 / 30 MHz) and p.18.
 - Single-Step Debugger Manual v1.0.3: approved 2026-12-28, with the clock paragraph (page 9) reworded, because the
