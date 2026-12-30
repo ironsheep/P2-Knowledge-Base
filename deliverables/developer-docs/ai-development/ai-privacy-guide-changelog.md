@@ -12,10 +12,12 @@ If you set up a project from version 1.0, read *Set Up Before You Start* again.
 - **Secrets in Spin2**: a separate object with dummy values, and why build output and git history hold secrets too
 - **If something confidential was already shared**: what to replace, what to delete, and where
 - **Links** to Anthropic's own pages for every term the guide summarizes
+- **Copyright and license** page, with the revision history
 
 ### Changed
 
 - **Working with confidential code**: three ways to work, by how much of the project is private
+- **Checklists**: what to check before you start, while you work, and when you finish
 
 ### Fixed
 
