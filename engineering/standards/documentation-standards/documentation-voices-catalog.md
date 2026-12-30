@@ -40,7 +40,7 @@
 **Example**: Multiple explanation levels for same concept
 **Strength**: Can adjust to reader's apparent understanding
 **When to Use**: AI-assisted documentation, adaptive tutorials
-**Failure mode** (the well-documented one): drifts into a **recognizably-AI register** — the whole of **R3**'s anti-pattern family at once (self-admiration, reader-as-foil, staged reveal, tutorial filler), plus a **metronomic closing beat** on nearly every section (**R4**). "Instantly recognizable and rapidly fatiguing." Worst, a closing flourish *manufactures a payoff*, smuggling in an overstated or unsourced claim (**R1**/**R2**). This voice needs the four house rules below more than any other. Detected by [[document-audit]] Dimensions #4c (payoff-sentence sweep) and #3c; R1 and R4 are the write-time guard.
+**Failure mode** (the well-documented one): drifts into a **recognizably-AI register** — the whole of **R3**'s anti-pattern family at once (self-admiration, reader-as-foil, staged reveal, tutorial filler, announced point, empty denial, costume metaphor), plus a **metronomic closing beat** on nearly every section (**R4**). "Instantly recognizable and rapidly fatiguing." Worst, a closing flourish *manufactures a payoff*, smuggling in an overstated or unsourced claim (**R1**/**R2**). This voice needs the four house rules below more than any other. Detected by [[document-audit]] Dimensions #4c (payoff-sentence sweep) and #3c; R1 and R4 are the write-time guard.
 
 ### 6. Recipe/Cookbook Voice
 **Characteristics**: Direct problem→solution format
@@ -104,7 +104,7 @@ nothing / impossible / free / the single most`?
 
 ### R3 — The anti-pattern family
 
-Four register defects, named as one family:
+Eight register defects, named as one family:
 
 | anti-pattern | what it is |
 |---|---|
@@ -112,9 +112,31 @@ Four register defects, named as one family:
 | **Reader-as-foil** (besserwisser) | imputing a belief to the reader in order to correct it — "the obvious way is wrong", "it is tempting to…" |
 | **Self-admiration** | the text praising its subject or its own explanation — "elegant", "free money", "the single most…" |
 | **Staged reveal** | manufactured suspense — "and here is the trap", "hold that result" |
+| **Announced point** | a sentence, or the front half of one, that says a point is coming or how much it matters, instead of making it — "All this has a flip side worth stating plainly:", "The interrupt routine has two rules to keep", "One honesty marker, which matters:" |
+| **Empty denial** | denying something nobody claimed, to add weight to what follows — "This is not folklore; the hardware tracks it", "The map is not decoration" |
+| **Costume metaphor** | an image or a dramatic word where the plain fact is shorter and clearer — "the same idea wearing a different hat", "it has just been cut in half" |
+| **Heading that hints** | a heading whose meaning is clear only after reading the section — "Running twice, and why the stack cares" becomes "Running twice: pop the `$1FF` first". A wording pass reads every heading on its own, as it stands in the contents list |
 
 A voice guide may adopt, adapt, or reject **each row independently** — this is a
-family, not a block.
+family, not a block. The last four rows were added on 2026-12-28, after Stephen's
+review of the XBYTE guide. A guide with no entry for them adopts them.
+
+**The test for an announced point, an empty denial or a costume metaphor: delete the phrase and read what is left.** If no fact
+is gone, the phrase was the defect, so leave it out.
+
+| written | instead |
+|---|---|
+| "The interrupt routine has two rules to keep, because it shares the cog with the engine:" | "The interrupt routine shares the cog with the engine, so:" |
+| "All this has a flip side worth stating plainly: **an interrupt can land in the middle of your handler.**" | "**An interrupt can also land in the middle of your handler.**" |
+| "This is not folklore; the hardware tracks it explicitly." | "The hardware tracks this." |
+| "The same idea wearing a different hat: they do not select a table, they change which register `HL` means." | "They change which register `HL` means; they do not select a table." |
+
+**What these rows do not ban:**
+
+- A plain lead-in to a list: "The interrupt routine must:".
+- A denial that corrects a mistake readers really make: "The address is the low 10 bits, not the high ones."
+- An analogy that explains a mechanism the reader has not met.
+- A warning that says what goes wrong.
 
 ### R4 — Cadence budget (the metronome)
 

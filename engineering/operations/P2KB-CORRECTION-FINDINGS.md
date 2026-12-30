@@ -32,7 +32,7 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 
 **Served text carries no citation.** The fact goes in the served field, the citation in the file's `source:` field, which the delivery filter strips (`engineering/ingestion/AUTHORITATIVE-SOURCES.md` §1.7.1; `.claude/doctrine-overlay.md`, *Provenance is for us*). Where a scope limit matters to code, the served line gives the form that is right beyond it, never the limit as prose. A missing figure, rating, count or rule is not served at all (Stephen, 2026-12-23).
 
-**Next finding ID: `F-835`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter.
+**Next finding ID: `F-854`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter.
 
 **Archives** (local and git-ignored; this file's git history holds the same text) — search them before re-filing; a finding that reappears is usually a regression:
 - F-001…F-124 → `correction-sweeps/2026-06-13-P2KB-CORRECTION-FINDINGS-archive.md`
@@ -94,6 +94,133 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 **Where:** the p2kb-mcp server's OBEX summary; the KB files are right (`community/obex/objects/2842.yaml`).
 **Evidence:** probed on p2kb-mcp 1.5.0. Objects 4442, 4571, 4581, 4616 and 4617 have no download on OBEX, and a link built from the id answers `invalid!`.
 **Fix:** `engineering/tools/p2kb-mcp/MCP-OBEX-SUMMARY-CHANGE-REQUEST.md` (for 1.5.1), acceptance probes O1-O7 there.
+
+---
+
+## Knowledge base — goes with an app note's release
+
+### F-835 — the P2AN001 companion describes the programs of v1.0.6; three of its lines are wrong once v1.0.7 is released — `CONFIRMED` (found 2026-12-27, «#596»)
+> **KB decision:** pending: ship with the P2AN001 v1.0.7 release, not before
+**Where:** `application-notes/p2an001-single-pin-instrumentation-adc.yaml:64` ("the program does not clamp a reading below GIO"), `:67` (the same advice for the three-pin program), `:70` (edit the literal `3_300_000` in the `QMUL` line; "FULLSCALE_UV only sets the test DAC").
+**Evidence:** `adc-single-pin-base.spin2`, `adc-three-pin.spin2` and `adc-filter-cascade.spin2` as updated 2026-12-27: all three scale by `FULLSCALE_UV`, and the first two hold a reading below GIO at 0.
+**Fix:** each recipe says "set FULLSCALE_UV to the pin group's actual VIO" and nothing more about clamping or the literal. `:70` adds that each stage keeps an average, so no stage overflows.
+
+### F-836 — the P2AN002 companion describes the programs of v1.0.5; two of its lines are wrong once v1.0.6 is released — `CONFIRMED` (found 2026-12-27, «#597»)
+> **KB decision:** pending: ship with the P2AN002 v1.0.6 release, not before
+**Where:** `application-notes/p2an002-cordic-for-real-work.yaml`, the `pipeline-throughput` recipe ("Do not copy the program's middle loop …") and `prerequisites` ("the throughput and log/exp recipes use assembly").
+**Evidence:** `cordic-pipeline-throughput.spin2` as updated 2026-12-27 has no middle loop: it issues seven commands and reads seven results in each batch. `cordic-fixed-point.spin2` calls `QLOG()` and `QEXP()`.
+**Fix:** the recipe note ends at "one result every 8 clocks"; the prerequisite names the throughput recipe alone.
+
+### F-837 — the P2AN003 companion describes the programs of v1.0.3; two of its lines are wrong once v1.0.4 is released — `CONFIRMED` (found 2026-12-27, «#598»)
+> **KB decision:** pending: ship with the P2AN003 v1.0.4 release, not before
+**Where:** `application-notes/p2an003-dac-analog-signal-generation.yaml:85` ("swept over codes 0 to $FC00"), `:105` ("the R5 mix clamp to +/-$7FFF").
+**Evidence:** `dac-dithering.spin2` and `dac-mixing-panning.spin2` as updated 2026-12-27.
+**Fix:** `:85` "swept over 0 to $FF00 in steps of $40, a quarter of an 8-bit level"; `:105` "+/-$7F00". Add to Recipe 5: its three QROTATEs are overlapped, because three taken one at a time do not fit in 256 clocks.
+
+---
+
+### F-839 — the P2AN004 companion warns about the programs of v1.0.4, and its R1 timing sequence floats the pin one step late — `CONFIRMED` (found 2026-12-27, «#599»)
+> **KB decision:** pending: ship with the P2AN004 v1.0.5 release, not before
+**Where:** `application-notes/p2an004-frequency-rotation-rc-timing-measurement.yaml`: the `light-to-freq-reader` note under `runnable_code` ("Do not copy its counter start … its fraction print … Its wait on IN has no timeout"); `r1_mechanism` and the `pinlow.yaml`/`pinfloat.yaml` comments ("pinl … floats the pin").
+**Evidence:** the three programs as updated 2026-12-27; `language/spin2/methods/pinfloat.yaml` (PINFLOAT clears OUT as well as DIR, so with `P_OE | P_LOW_FLOAT` the pin floats at PINF; PINL starts the timing).
+**Fix:** drop the three warnings and say what the program now does (both DIR bits raised by one PINLOW, every wait on IN time-limited, two-digit fraction); in `r1_mechanism` give the float to `pinf` and the start of timing to `pinl`.
+
+### F-840 — the P2AN005 companion describes the programs of v1.0.2; four of its lines are wrong once v1.0.3 is released — `CONFIRMED` (found 2026-12-27, «#600»)
+> **KB decision:** pending: ship with the P2AN005 v1.0.3 release, not before
+**Where:** `application-notes/p2an005-cooperative-multitasking-tasks.yaml`: the `halt-resume-flow` note ("Do not copy the program's start"); `toolchain` ("all four recipes use debug()"); the `verify` entry under `gotchas` ("one heartbeat line per 13 crunch-pass lines", "worker-census=0").
+**Evidence:** the four programs as updated 2026-12-27; R1 has no `debug()` in the released version either.
+**Fix:** the producer's first line is `TASKHALT(THISTASK)`, so the warning goes; R2 to R4 use `debug()`; R2 prints about four heartbeat lines per pass (391 turns, one line per 100), checksum `$2A06_B550`; R3's `EXTRA_YIELDS = 3` shows state 2; R4 ends with "workers after shutdown = 0".
+
+### F-841 — the P2AN006 companion explains a gap before the sentinel wrongly, and its verify line does not fit the v1.0.3 programs — `CONFIRMED` (found 2026-12-27, «#601»)
+> **KB decision:** pending: ship with the P2AN006 v1.0.3 release, not before
+**Where:** `application-notes/p2an006-sizing-cog-task-stacks.yaml`, under `gotchas`: the sentinel pitfall ("or the check reads the wrong long") and the `verify` entry ("R1/R3/R4: silent guard = pass").
+**Evidence:** `isp_stack_check.spin2`: `prepStackForCheck`, `isStackGuardIntact` and `checkStack` all compute the same address, the long just past the buffer. The programs as updated 2026-12-27.
+**Fix:** if that long belongs to another variable, `prepStackForCheck` overwrites it and its next write reads as an overflow. R3 prints three step names, then "all steps done"; R4 prints a depth line once a second; only R1 is silent.
+
+### F-842 — the P2AN007 companion describes the mailbox recipe of v1.0.4, whose writer waits — `CONFIRMED` (found 2026-12-27, «#602»)
+> **KB decision:** pending: ship with the P2AN007 v1.0.5 release, not before
+**Where:** `application-notes/p2an007-data-structures-new-facilities.yaml`: the `latest-wins-mailbox` note ("The writer waits for the worker's ack"); the R3 pitfall under `gotchas` ("THREE separate reads", "For a writer that must never wait: pack the payload"); the `verify` entry ("R3: 5 exec lines op 1..5").
+**Evidence:** the programs as updated 2026-12-27.
+**Fix:** R3's writer keeps the newest command and offers it again on its next pass, as in `spin2_latest_wins_mailbox.yaml`. Verify: ops 1, 2, 6, 10, 15, 19, 20, then "issued 20, posted 7". R4's writers offer a job again when the queue is full.
+
+---
+
+## Knowledge base — next release
+
+### F-838 — no `.yaml` file says that a raw 1x ADC reading is not 0 at GIO or full scale at VIO — `CONFIRMED` (found 2026-12-27, «#598»)
+> **KB decision:** pending: a gap, not an error; for the next KB release
+**Where:** `architecture/smart-pins/smart-pin-11000-adc-internal-clock.yaml` (`gain_mode_window` covers 3x to 100x only). It affects code that sends raw readings straight to a DAC, as in `application-notes/p2an003-dac-analog-signal-generation.yaml`, Recipe 4.
+**Evidence:** EF-359 (12 pins: GIO at 0.153 to 0.193 of the range, VIO at 0.821 to 0.852), EF-024, EF-231.
+**Fix:** say that at 1x the GIO and VIO readings lie well inside the raw range, so a raw reading must be scaled between them; give the form `(pin - gio) / (vio - gio)`.
+
+### F-843 — no `.yaml` file says which break condition is armed when the single-step debugger opens — `CONFIRMED` (found 2026-12-27, «#604»)
+> **KB decision:** pending: a gap, not an error; for the next KB release
+**Where:** `language/spin2/debug-commands/debug.yaml` and `language/spin2/constants/special-configuration-symbols.yaml` (`DEBUG_MAIN` says only that `DEBUG()` statements are ignored until "DEBUG" is selected).
+**Evidence:** `ingestion/sources/spin2-v55/spin2-v55-text-2026-11-27.txt:3486, 3493`.
+**Fix:** a plain `DEBUG` opens the window with DEBUG armed; `DEBUG_COGINIT` arms INIT and `DEBUG_MAIN` arms MAIN. DEBUG excludes every other condition but INIT, so to single-step from a plain `DEBUG` the user arms MAIN first.
+
+### F-844 — two decomposition `.yaml` files disagree on whether copying frames costs hub bandwidth — `NEEDS-VERIFICATION` (found 2026-12-27, «#606»)
+> **KB decision:** pending: for the next KB release
+**Where:** `architecture/decomposition/data-flow-contracts.yaml:111` ("The cost is POOL SLOTS, not bandwidth") against `worked-derivation-streaming-pipeline.yaml:13, 92, 104, 119-121` (hub bandwidth is "THE BINDING CONSTRAINT"; copy or refcount is a "bandwidth/pool-pressure trade").
+**Evidence:** `architecture/hub.yaml:76, 201`: every cog reaches a hub slice on every clock, up to 32 bits per clock each, so cogs do not share one hub bandwidth. The frames are 128 bytes at under 400 a second.
+**Fix:** probably the streaming file: name what binds that design (pool slots, PSRAM traffic or something else) from the project's own record. The Architect's Guide v1.1.2 speaks of pool slots only.
+
+### F-845 — no `.yaml` file gives the signal level of a VGA color line, or which DAC mode drives it — `NEEDS-VERIFICATION` (found 2026-12-27, «#608»)
+> **KB decision:** pending: a gap, not an error; for the next KB release
+**Where:** `architecture/streamer/dac-routing.yaml` (names `P_DAC_124R_3V` with no VGA level).
+**Evidence:** `ingestion/external-inputs/source-code/obex-projects/2847-VGA_Text_routines/vga_tile_driver.spin2:207-208` uses `P_DAC_124R_3V` for sync and `P_DAC_75R_2V` for the colors. Into 75 ohms those give about 1.25 V and 1.0 V at full scale (derived, not measured).
+**The level (found 2026-12-28):** VESA Video Signal Standard (VSIS) Version 1, Rev. 1, March 2000: maximum luminance voltage 0.700 V, +0.07/−0.035 V, into 75 Ω. So neither mode may be driven at full scale. Working drivers scale it down: #2847 uses `P_DAC_75R_2V` with intensity 80 of 128 (about 0.63 V); `p2videodrv` uses the 75 Ω mode with 90 of 128 (about 0.70 V).
+**Fix:** state the 0.700 V level citing VSIS, and that the colors use `P_DAC_75R_2V` scaled to about 90/128 of full scale. The Streamer Guide's §15.1 does this from v1.1.5, on Stephen's word (2026-12-28), and gives the level as calculated.
+
+### F-846 — `xbyte_engine.yaml` forbids a bytecode routine to call hub code, then gives the restart that makes it work — `CONFIRMED` (found 2026-12-27, «#609»)
+> **KB decision:** pending: a wording fix; for the next KB release
+**Where:** `architecture/xbyte_engine.yaml:247` ("nor call or jump to hub code. To change the stream it restarts RDFAST #0 …").
+**Evidence:** the v55 Spin2 interpreter does it as a matter of course: `Spin2_interpreter.spin2:705-713` (`getptr pb`, the hub call, then `callgo rdfast #0,x`, "return from hub, start new bytecode read") and the hub-bytecode routines from `:902`. Silicon Doc: hub execution takes over the FIFO, so the stream has to be started again.
+**Fix:** "Hub code takes over the FIFO: a routine that calls it restarts the stream with `RDFAST #0` at the next bytecode address before the next dispatch." The XBYTE Guide §12.3 already teaches this and is unchanged.
+
+### F-847 — `logic.yaml` gives LINESIZE without its unit — `CONFIRMED` (found 2026-12-27, «#611»)
+> **KB decision:** pending: a wording fix; for the next KB release
+**Where:** `language/spin2/debug-displays/logic.yaml:43` ("waveform line thickness, 1..32 (default 3)"). `scope.yaml:36` and `fft.yaml:35` say half-pixels.
+**Evidence:** EF-027 with its 2026-07-14 correction: LOGIC widths of 1, 3, 5, 11 and 17 pixels at 1, 3, 7, 20 and 32 follow half a pixel per step; EF-041 measured the same law on SCOPE.
+**Fix:** "in half-pixels, 1..32 (default 3)". The Debug Window Manual already says so.
+
+### F-848 — `precedence.yaml` leaves unary `+` out of level 2 — `NEEDS-VERIFICATION` (found 2026-12-27, «#613»)
+> **KB decision:** pending: a small addition; for the next KB release
+**Where:** `language/spin2/operators/precedence.yaml:14` (the level 2 operator list).
+**Evidence:** pnut-ts 1.55.13 compiles unary `+` in CON and DAT expressions. The Assembly manual's §2.9.2 lists it at level 2, as it did before.
+**Fix:** add unary `+` with its level from the language document or the compiler source, or say why it is absent.
+
+### F-849 — `augd.yaml` does not say whether the AUGD that `##` adds takes its own skip-pattern bit — `NEEDS-VERIFICATION` (found 2026-12-27, «#613»)
+> **KB decision:** pending: a gap, not an error; for the next KB release
+**Where:** `language/pasm2/augd.yaml`; `augs.yaml:44` states it for AUGS (EF-091).
+**Evidence:** none for AUGD. The Assembly manual states it for AUGS only.
+**Fix:** check whether EF-091's run covered AUGD; if so state it, otherwise note it for a bench run.
+
+### F-850 — `special-configuration-symbols.yaml` describes `DEBUG_MAIN` two ways — `CONFIRMED` (found 2026-12-27, «#613»)
+> **KB decision:** pending: for the next KB release
+**Where:** `special-configuration-symbols.yaml:291` (each cog's debugger starts at its COGINIT) against `:382` (enter the PASM debugger at main).
+**Evidence:** the two lines of the same file. The Assembly manual's Appendix E says only that the debugger is entered at program start.
+**Fix:** settle from the language document which cogs break, and say it once.
+
+### F-851 — `smart_pins.yaml` warns against every `WRPIN` with DIR high, but the reason applies only to a change of smart-pin mode — `CONFIRMED` (found 2026-12-28, «#596»)
+> **KB decision:** pending: one sentence, for the next KB release
+**Where:** `architecture/smart_pins.yaml:36`. `language/pasm2/wrpin.yaml` already limits it to selecting a new mode; `application-notes/p2an001-single-pin-instrumentation-adc.yaml:48` teaches live source switching.
+**Evidence:** Silicon Doc v35 gives the reason: the pin's state bits are re-multiplexed in the newly selected mode, which does not happen when `%SSSSS` stays the same. Chip Gracey's own programs switch the ADC source with the pin running (`OnePinADC.spin2`, `ThreePinADC.spin2`, OBEX #4858). On our bench EF-449 changed only the M bits with the pin running, 10 starts a cell at four periods, and settled as the flush rule predicts.
+**Fix:** limit the warning to a change of smart-pin mode, and say that an ADC source change in the same mode is allowed with the pin running, after which the first reports are discarded.
+
+### F-852 — Two files read as if a P2 Edge must declare `_xinfreq`; `_clkfreq` alone runs it — `CONFIRMED` (found 2026-12-29, Stephen's review of the Debug Window Manual)
+> **KB decision:** pending: two lines, for the next KB release (Stephen, 2026-12-29)
+**Where:** `language/spin2/patterns/applications/hardware_specific_app.yaml:97` lists `_clkfreq` alone on an oscillator board as an anti-pattern; `language/spin2/methods/clkset.yaml:42` says to declare `_xinfreq` on the Edge modules. The rules themselves (`architecture/clock_system.yaml`, `special-configuration-symbols.yaml`) are right, and right for a custom board: `_xinfreq` for an external clock signal, `_xtlfreq` for a crystal, either one needed when the source is not 20 MHz.
+**Evidence:** pnut-ts gives `$010009FB` for `_clkfreq = 200_000_000` alone and `$010009F7` with `_xinfreq = 20_000_000`: same source frequency and PLL fields, different `%CC`. The bench ledger records runs on a bare P2 Edge with the first (its CLKMODE `$010009FB` entries). Parallax's own `64013_RTC_Example.spin2` calls the line optional, with a 20 MHz default.
+**Fix:** change these two lines only; the general clock rules stay as they are.
+- `hardware_specific_app.yaml:97`: drop `_clkfreq` alone from the anti-pattern where the source is 20 MHz. A source of another frequency still needs its own symbol.
+- `clkset.yaml:42`: on the Edge modules `_clkfreq` alone is enough; `_xinfreq = 20_000_000` is optional there.
+
+### F-853 — Four files say values shared between cogs must be long-aligned; a byte needs nothing and a word needs word alignment — `CONFIRMED` (found 2026-12-29, Stephen's review of the Assembly manual)
+> **KB decision:** pending: a wording fix; for the next KB release
+**Where:** `architecture/hub.yaml:100`, `language/pasm2/alignl.yaml:28`, `language/pasm2/alignw.yaml:26` and `language/spin2/assembly-directives/alignl.yaml:6` say to keep "values shared between cogs long-aligned". The advice is safe, but stricter than bytes and words need, and `alignw.yaml` gives it in the file for word alignment.
+**Evidence:** `hub.yaml:100` itself says a hub access within one long is atomic. `language/pasm2/rdword.yaml:18` and `wrword.yaml:18` say a word crosses only when address bits 1..0 are %11, which a word-aligned address never has. EF-389 and EF-417 cover the crossing word and long.
+**Fix:** give the rule by size: a byte is always whole; `ALIGNW` before words that cogs share; `ALIGNL` before longs; otherwise a lock.
 
 ---
 
@@ -181,7 +308,7 @@ Per-document adoption state is `engineering/document-production/PLATFORM-FEATURE
 
 ### F-317 — seven app notes' `request.json` subtitles contradict their printed covers, and that string becomes the PDF Subject at adoption — `PARTIAL` (found 2026-08-22; 2 of 9 resolved, re-verified 2026-10-05, «#386»)
 > **KB decision:** not KB: PDF metadata
-**Where:** P2AN001 to P2AN007, `request.json` `metadata.subtitle`.
+**Where:** P2AN001 to P2AN007, `request.json` `metadata.subtitle`. P2AN001 and P2AN002 are corrected in the working tree (2026-12-27) and close at their releases, v1.0.7 and v1.0.6.
 **Fix:** the cover wins («#283»). Correct it before staging the document. Decide per note whether the cover's descriptive line or the catalog tagline is the subtitle; do not sweep one reading across all seven.
 
 ### F-301 — the cross-reference filter's adopt-at-next-release rule was passed over about a dozen times — `PARTIAL` (found 2026-08-19; re-verified 2026-10-05, «#386»)

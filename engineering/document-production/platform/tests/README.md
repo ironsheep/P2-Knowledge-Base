@@ -96,6 +96,25 @@ pagination`, pandoc args `--top-level-division=chapter --toc --toc-depth=2`.
 
 ---
 
+## `mnemonic-english-test.md` — `p2kb-platform-mnemonic-bold.lua` (or, and, not, long, call, push, skip, debug)
+
+**Proves:** these words stay lowercase as ordinary English ("data or instruction", "long data",
+"debug interrupt", "call depth"), in paragraphs, lists and tables, while a named instruction ("the or
+instruction", "debug()") still uppercases and the author's own capitals are left as written.
+
+| Case | Expect |
+|---|---|
+| `CASE-OR/AND/NOT/LONG/CALL/PUSH/SKIP/DEBUG/LIST/TABLE-n` | **lowercase**, as in the source |
+| `CASE-NEG-1` | **OR**, **AND** and **NOT** instruction; the joining "and" stays lowercase |
+| `CASE-NEG-2` | **CALL** and **PUSH** instruction; "the long directive" and "the debug instruction" stay lowercase, as they did before ("the" in front is taken as English for these two) |
+| `CASE-NEG-3/4` | **DEBUG()**; **SKIP**, **SHL**, **MOV**, **DRVH** |
+| `CASE-UPPER-1` | unchanged |
+
+Read each `CASE-` line in `output.tex`. First proven 2026-12-29, run `mnemonic-english-v1`: all as
+expected. Request: as for the skip fixture below.
+
+---
+
 ## `mnemonic-skip-test.md` — `p2kb-platform-mnemonic-bold.lua` (the word "skip")
 
 **Proves:** a lowercase "skip" reads as English in the noun phrase "skip pattern(s)" and as a verb

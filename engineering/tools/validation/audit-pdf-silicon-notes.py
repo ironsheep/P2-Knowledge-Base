@@ -15,7 +15,8 @@ WHY THIS EXISTS
 
 WHAT IT CHECKS
     1  every index line "<topic> — <chapter>; <section> — page N" names a page
-       that carries a Rev C chip AND the section it names
+       that carries a Rev C chip AND the section it names (or continues that
+       section from a page before that has no chip)
     2  the index has one line per silicon note in the source (when --source is
        given): a short index is a dropped note, a long one a duplicate
     3  a source that asks for an index (::: silicon-note-index) whose PDF prints
@@ -94,7 +95,12 @@ def main():
     for topic, chapter, section, n in entries:
         n = int(n)
         text = " ".join(pages[n - 1].split()) if 0 < n <= len(pages) else ""
-        if "Rev C" not in text or section not in text:
+        before = " ".join(pages[n - 2].split()) if 1 < n <= len(pages) else ""
+        # A section can start at the foot of one page with its note at the top of the
+        # next. The entry is right when the page it names has the chip and the page
+        # before has the heading and no chip of its own.
+        runs_on = section in before and "Rev C" not in before
+        if "Rev C" not in text or not (section in text or runs_on):
             near = [p for p in (n - 1, n + 1)
                     if 0 < p <= len(pages) and "Rev C" in pages[p - 1]
                     and section in " ".join(pages[p - 1].split())]

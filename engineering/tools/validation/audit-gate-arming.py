@@ -90,7 +90,7 @@ HEADS = {
         "audit-font-glyphs.py", "audit-spin2-ascii.py", "audit-tex-artifacts.py",
         "audit-pdf-metadata.py", "audit-pdf-margin-overflow.py",
         "audit-pdf-silicon-notes.py", "audit-render-overfulls.py",
-        "audit-pdf-caps-line-breaks.py",
+        "audit-pdf-caps-line-breaks.py", "audit-compile-log.py",
         "audit-descriptor-baseline.py", "audit-license-block.py",
         "audit-review-scaffolding.py", "verify-published-zip-currency.py",
         "verify-example-corpus-identity.py", "sync-manual-examples.py",

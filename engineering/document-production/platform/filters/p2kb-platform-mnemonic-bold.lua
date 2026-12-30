@@ -109,6 +109,13 @@ local function is_ambiguous(word)
   return ambiguous_words[word:lower()] ~= nil
 end
 
+-- Words that point at a name: "the OR instruction", "an AND operation". Without one
+-- of these in front, "data or instruction" is a conjunction.
+local naming_words = {
+  ["the"] = true, ["a"] = true, ["an"] = true, ["this"] = true, ["that"] = true,
+  ["each"] = true, ["every"] = true,
+}
+
 -- Grammar patterns that indicate English usage (NOT an instruction)
 -- prev_word is the word before, next_word is the word after
 -- suffix is any trailing characters after the word (like "-level" in "BYTE-level")
@@ -131,12 +138,8 @@ local function is_english_context(word, prev_word, next_word, suffix)
 
   -- "and" as conjunction: "X and Y", "and the", "and then", "and also"
   if w == "and" then
-    -- If followed by instruction/directive keywords, it's the instruction
-    if next == "instruction" or next == "performs" then
-      return false
-    end
-    -- If preceded by instruction-like context, it's the instruction
-    if prev == "the" and next == "instruction" then
+    -- "the and instruction" names it; "code and instruction" does not
+    if naming_words[prev] and (next == "instruction" or next == "performs") then
       return false
     end
     -- "configuration AND operation" - AND as conjunction
@@ -150,8 +153,9 @@ local function is_english_context(word, prev_word, next_word, suffix)
 
   -- "or" as conjunction: "X or Y", "either...or", "or the"
   if w == "or" then
-    -- If followed by instruction/directive keywords, it's the instruction
-    if next == "instruction" or next == "performs" or next == "operation" then
+    -- "the or instruction" names it; "data or instruction" does not
+    if naming_words[prev] and
+       (next == "instruction" or next == "performs" or next == "operation") then
       return false
     end
     -- Otherwise, "or" in prose is almost always a conjunction
@@ -161,8 +165,9 @@ local function is_english_context(word, prev_word, next_word, suffix)
 
   -- "not" as negation: "not the", "does not", "is not", "will not", "do not", "can not"
   if w == "not" then
-    -- If followed by instruction/directive keywords, it's the instruction
-    if next == "instruction" or next == "performs" or next == "operation" then
+    -- "the not instruction" names it; "hub slot, not instruction fetch" does not
+    if naming_words[prev] and
+       (next == "instruction" or next == "performs" or next == "operation") then
       return false
     end
     -- Otherwise, "not" in prose is almost always negation
@@ -180,7 +185,7 @@ local function is_english_context(word, prev_word, next_word, suffix)
        next == "way" or next == "period" or next == "run" then
       return true
     end
-    if next == "instruction" or next == "directive" or next == "data" then
+    if next == "instruction" or next == "directive" then
       return false
     end
     -- Default: "long" in prose is the adjective/noun (long time, a long, etc.)
@@ -304,7 +309,10 @@ local function is_english_context(word, prev_word, next_word, suffix)
        next == "those" or next == "when" or next == "whenever" then
       return true
     end
-    return false
+    -- Default: "call" in prose is the common noun/verb ("call depth", "call stack",
+    -- "jump and call instructions"); the CALL instruction is written `CALL`, CALL,
+    -- or "the call instruction", caught above.
+    return true
   end
 
   -- "fit" as verb: "fit in", "to fit", "will fit", "does fit", "you fit"
@@ -345,7 +353,9 @@ local function is_english_context(word, prev_word, next_word, suffix)
        next == "responsibility" or next == "logic" or next == "computation" then
       return true
     end
-    return false
+    -- Default: the verb/noun ("on each push", "the push operation", "both push
+    -- their own"); "the push instruction" is caught above.
+    return true
   end
 
   -- "pop" as verb/noun: "pop the", "to pop"
@@ -426,7 +436,13 @@ local function is_english_context(word, prev_word, next_word, suffix)
     -- "skip pattern(s)" is the domain's noun phrase (the bits EXECF/XBYTE hand to
     -- SKIPF are a "skip pattern" too); it printed as "SKIP pattern" 31 times in the
     -- XBYTE guide v1.1.0, naming an instruction the sentence was not about.
-    if word == "skip" and (next == "pattern" or next == "patterns") then
+    -- "Skip Pattern" is the same phrase in a title.
+    if word ~= word:upper() and (next == "pattern" or next == "patterns" or
+       next == "sequence" or next == "sequences") then
+      return true
+    end
+    -- "GETBRK reports skip and execution state"
+    if word == "skip" and prev == "reports" then
       return true
     end
     -- After a subject or a modal it is the verb: "three of the four patterns skip",
@@ -459,7 +475,13 @@ local function is_english_context(word, prev_word, next_word, suffix)
     if next == "instruction" or next == "performs" then
       return false
     end
-    return false
+    -- "debug()" names the Spin2 statement
+    if suf:match("^%(") then
+      return false
+    end
+    -- Default: the common English word ("debug interrupt", "debug session", "without
+    -- debug"). The statement is written `DEBUG`, DEBUG or debug().
+    return true
   end
 
   -- "sets" as verb: "sets direction", "sets the", "DIRZ sets"

@@ -36,11 +36,11 @@ A gate that cannot run is reported SKIP and **never counts as a pass**. A missin
 dependency, an absent artifact, or a document with no example corpus disarms that
 check -- and a disarmed check that reads green is worse than no check, because it
 buys confidence it did not earn. The verdict line always states how many gates
-actually ran.
+actually ran. In the release phase there are no skips: a gate that cannot run FAILS.
 
 USAGE
     validate-manual-release.py --slug <slug> --phase prepare
-    validate-manual-release.py --slug <slug> --phase release [--pdf <path>]
+    validate-manual-release.py --slug <slug> --phase release --pdf <path>
     validate-manual-release.py --list
 
 Exit 0 = every applicable gate passed. Exit 1 = at least one BLOCKING failure.
@@ -281,8 +281,8 @@ def build_gates(slug: str, phase: str, pdfs: list[str] | None):
                       ["--manual", str(doc)], True,
                       "the published ZIP must match the corpus, byte for byte"))
         # The .tex + compile log the Forge hands back are the only artifacts
-        # showing what LaTeX actually RECEIVED. Wired when present; a missing
-        # hand-back is a SKIP, never a pass.
+        # showing what LaTeX actually RECEIVED. A missing hand-back fails the
+        # release phase, as every check that could not run there does (see main).
         ob = DOCPROD / "outbound" / slug
 
         def handback(stem, suffix):
@@ -300,6 +300,12 @@ def build_gates(slug: str, phase: str, pdfs: list[str] | None):
             tex, log = handback(stem, ".tex"), handback(stem, ".compile.log")
             pdf = next((p for p in pdfs if Path(p).stem == stem),
                        None if multi else (pdfs[0] if pdfs else None))
+            G.append((per_doc("compile-log", stem),
+                      f"{V}/audit-compile-log.py" if log and pdf else None,
+                      [str(log), "--pdf", pdf] if log and pdf else None, True,
+                      "errors, glyphs that printed nothing, and the log's page count"
+                      if log and pdf else
+                      "no compile log in outbound" if not log else "no --pdf given"))
             G.append((per_doc("tex-artifacts", stem), f"{V}/audit-tex-artifacts.py",
                       [str(tex)] if tex else None, True,
                       "markup that leaked into LaTeX: F-284 ate an AND, F-285 printed "
@@ -456,8 +462,15 @@ def main():
 
     print(f"manual-release gates — {args.slug} — phase {args.phase}\n")
     failed, skipped, passed, known, advisory = [], [], [], [], []
+    phase_blocks_on_skip = args.phase == "release"
     for name, script, argv, blocking, why in gates:
         if script is None or argv is None:
+            # At a release a check that cannot run is a stop. Otherwise a missing
+            # .tex or log would let a build out that nobody had read.
+            if phase_blocks_on_skip:
+                print(f"  \033[1mFAIL\033[0m    {name:<22} could not run: {why}")
+                failed.append(name + " (not run)")
+                continue
             print(f"  SKIP    {name:<22} {why}")
             skipped.append(name)
             continue
@@ -482,14 +495,12 @@ def main():
                 print(f"            {line}")
             failed.append(name + " (wiring)")
         elif rc in (124, 125):
+            if phase_blocks_on_skip:
+                print(f"  \033[1mFAIL\033[0m    {name:<22} could not run ({out.strip()[:60]})")
+                failed.append(name + " (not run)")
+                continue
             print(f"  SKIP    {name:<22} could not run ({out.strip()[:60]})")
             skipped.append(name)
-        elif blocking == "advisory":
-            print(f"  ADVISORY {name} — {why}")
-            for line in out.strip().splitlines():
-                if line.strip():
-                    print(f"            {line}")
-            advisory.append(name)
         elif not blocking:
             # Declared non-blocking: a KNOWN, RECORDED gap. It is printed every
             # run precisely so it cannot fade into background -- but it does not

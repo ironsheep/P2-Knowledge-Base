@@ -69,8 +69,8 @@ const CONFIG = {
   RETENTION_DAYS: parseInt(process.env.FORGE_RETENTION_DAYS) || 7,
   CLEANUP_ON_STARTUP: process.env.FORGE_CLEANUP_ON_STARTUP !== 'false',
   MAX_QUEUE_SIZE: parseInt(process.env.FORGE_MAX_QUEUE) || 100,
-  TEX_TIMEOUT_MS: 300000,    // 5 minutes
-  PDF_TIMEOUT_MS: 600000,    // 10 minutes
+  TEX_TIMEOUT_MS: 1800000,   // 30 minutes (the 525-page Assembly manual)
+  PDF_TIMEOUT_MS: 1800000,   // 30 minutes (the 525-page Assembly manual)
   THUMBNAIL_TIMEOUT_MS: 30000, // 30 seconds
 };
 
@@ -774,19 +774,11 @@ class SharedWorkspaceMonitor {
     cmd += ' --listings';
     cmd += ` --resource-path="${SHARED_PATH}:${workDir}"`;
 
-    // Metadata hierarchy: test > request > defaults
-    const defaultMetadata = {
-      title: 'Test Document',
-      author: 'PDF Forge Test',
-      date: new Date().getFullYear().toString(),
-      documentclass: 'book',
-      fontsize: '11pt',
-      papersize: 'a4paper'
-    };
-
+    // Metadata hierarchy: test > request. No defaults, because generate-pdf.js has
+    // none: documentclass=book alone makes pandoc raise every heading one level,
+    // so a test render would not match the production PDF.
     const testMetadata = test.metadata || {};
     const variables = {
-      ...defaultMetadata,
       ...requestMetadata,
       ...testMetadata,
       ...(test.variables || {})
