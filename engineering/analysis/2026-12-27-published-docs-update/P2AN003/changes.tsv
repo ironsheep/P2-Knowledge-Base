@@ -1,0 +1,37 @@
+1	1	Version 1.0.4, December 2026; dithering line reworded
+23	1	An audio DAC that takes 16-bit samples
+2	2	"16-bit", no longer "audio-quality"
+23	2	An analog output that takes 16-bit values
+3	3	The two dither modes, compared by what the P2 documentation says
+4	4	The largest valid DAC value is $FF00
+5	5	The streamer path is 8-bit
+6	6	Constants named, methods and locals documented (all programs)
+7	6	The harmonic's angle stays within one circle
+22	6	Output on pin 24, clear of the 32 MB Edge's RAM (all programs)
+4	7	Amplitudes sum to no more than $7F00
+8	8	Sine centered on $7F80
+8	9	Sawtooth and triangle scaled to end at $FF00
+9	10	Rounded corners show a filter that cuts too low
+10	10	Steps by a quarter of an 8-bit level
+3	11	The two dither modes, compared by what the P2 documentation says
+10	11	What the finer staircase shows
+11	12	The first two ADC readings are not sent on
+4	13	One clamp, at $FF00
+12	13	The readings are raw, so the copy is not calibrated
+13	14	The three sines overlap in the CORDIC solver
+22	14	Left on pin 24, right on pin 25
+13	15	The three sines overlap in the CORDIC solver
+13	16	Why the overlap matters
+14	16	What a fourth voice takes
+4	16	The mix is held within +/-$7F00
+5	17	The streamer path is 8-bit
+15	17	EZ Sound offered for beeps and notes
+16	18	The program holds its level instead of ending
+17	18	Reading the level back with P2AN001's ADC cog
+22	18	Read back on pin 25
+18	18	New troubleshooting point: a level that vanishes
+18	19	New troubleshooting point: flattened peaks
+19	19	New pitfall on $FF00; why the period is a multiple of 256
+3	20	Conclusion: dynamic range against a fixed tone
+20	21	Reference 2 shortened
+21	21	Revision History in the short form
