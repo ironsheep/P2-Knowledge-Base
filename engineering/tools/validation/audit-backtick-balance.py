@@ -32,9 +32,14 @@ WHY PARAGRAPH-WISE, NOT LINE-WISE
 USAGE
     audit-backtick-balance.py [--quiet] <markdown-file> [<markdown-file> ...]
 
+ALSO CHECKED
+    Two bare wildcard names on one line (P_REG_*, P_COUNT_*). Their asterisks
+    pair up as emphasis marks and neither prints. Written with a backslash, the
+    escape script prints the backslash. Name each constant, or use a code span.
+
 EXIT STATUS
-    0  every prose paragraph balances
-    1  one or more unbalanced paragraphs (gate failure)
+    0  every prose paragraph balances, and every wildcard asterisk prints
+    1  one or more findings (gate failure)
     2  usage error (a path that is not a file)
 
 FIX
@@ -54,6 +59,24 @@ FENCE_RE = re.compile(r'^\s*(?:```|~~~)')
 DOUBLE_SPAN_RE = re.compile(r'``.+?``', re.DOTALL)
 # Authoring headers live in HTML comments and never reach the page.
 COMMENT_RE = re.compile(r'<!--.*?-->', re.DOTALL)
+# Two bare wildcard names, `P_REG_*, P_COUNT_*`: pandoc pairs the asterisks as
+# emphasis marks and prints neither. An asterisk before a space cannot open
+# emphasis, and emphasis does not cross a table cell.
+CODE_SPAN_RE = re.compile(r'`[^`]*`')
+WILDCARD_PAIR_RE = re.compile(r'(?<!\*)_\*(?=[^\s*|])[^|]*?_\*(?!\*)|_\\\*')
+
+
+def eaten_wildcards(path):
+    """Return [(line_no, line)] for prose lines whose wildcard asterisks would vanish."""
+    text = open(path, encoding='utf-8', errors='replace').read()
+    text = COMMENT_RE.sub(lambda m: re.sub(r'[^\n]', ' ', m.group(0)), text)
+    hits, in_fence = [], False
+    for i, line in enumerate(text.split('\n'), 1):
+        if FENCE_RE.match(line.lstrip('> ')):
+            in_fence = not in_fence
+        elif not in_fence and WILDCARD_PAIR_RE.search(CODE_SPAN_RE.sub('', line)):
+            hits.append((i, line.strip()))
+    return hits
 
 
 def unbalanced_paragraphs(path):
@@ -106,25 +129,36 @@ def main():
     ap.add_argument('files', nargs='+')
     args = ap.parse_args()
 
-    total = 0
+    total = wildcards = 0
     for path in args.files:
         if not os.path.isfile(path):
             print(f'not a file: {path}', file=sys.stderr)
             return 2
         hits = unbalanced_paragraphs(path)
+        eaten = eaten_wildcards(path)
+        if eaten:
+            wildcards += len(eaten)
+            print(f'FINDINGS  {os.path.basename(path)}  ({len(eaten)})')
+            for line_no, body in eaten:
+                print(f'  {path}:{line_no}: wildcard name will misprint; '
+                      'name each constant or use a code span')
+                print(f'      {body[:160]}')
         if hits:
             total += len(hits)
             print(f'FINDINGS  {os.path.basename(path)}  ({len(hits)})')
             for line_no, body in hits:
                 print(f'  {path}:{line_no}: unbalanced inline-code backticks')
                 print(f'      {body[:160]}')
-        elif not args.quiet:
+        elif not eaten and not args.quiet:
             print(f'CLEAN  {os.path.basename(path)}')
 
     if total:
         print(f'\n{total} unbalanced paragraph(s)')
         print('FIX: promote the single-backtick span whose body contains a '
               'backtick to a ``double-backtick`` span.')
+    if wildcards:
+        print(f'\n{wildcards} line(s) with a wildcard name that will misprint')
+    if total or wildcards:
         return 1
     if not args.quiet:
         print('\nCLEAN')

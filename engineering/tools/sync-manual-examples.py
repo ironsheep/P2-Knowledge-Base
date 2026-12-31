@@ -298,8 +298,13 @@ def chapters_naming(opus: Path):
     return {n: sorted(cs, key=rank.get) for n, cs in found.items()}
 
 
-def body_updated_month(basename):
-    """Month of the newest commit that changed this example's BODY (F-420).
+def body_updated_month(basename, body):
+    """Month of the newest change to this example's BODY (F-420).
+
+    `body` is the file's body as it stands in the working tree. When it differs
+    from the last committed one the change is this month's: a release writes the
+    headers before it commits, so history alone names the month of the change
+    before, and the check then fails as soon as the release is committed.
 
     Walks the file's history newest-first, strips each revision's generated
     header + licence footer, and returns the first revision whose body differs
@@ -330,6 +335,8 @@ def body_updated_month(basename):
         blob = git("show", f"{sha}:{path}", default=None)
         return None if blob is None else split_file(blob)[1]
 
+    if body_at(revs[0][0]) != body:
+        return datetime.date.today().strftime("%b %Y")
     newer = None
     for sha, when in revs:
         cur = body_at(sha)
@@ -566,7 +573,7 @@ def main():
         # than forcing a re-release: P2AN001/002 shipped Jun/Jul/Aug dates, which
         # is when their code was actually last written, and the old rule wanted
         # to rewrite them to September purely because the header was added then.
-        updated = body_updated_month(f.name) or started
+        updated = body_updated_month(f.name, blk_body) or started
         new = build_header(f.name, purpose, title, version, where,
                            started or "unknown", updated or "unknown",
                            archive=archive)

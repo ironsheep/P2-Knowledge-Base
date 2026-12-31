@@ -110,6 +110,15 @@ CHECKS = [
      re.compile(r"\\\^\{\}\\\{\\\}"),
      False),
 
+    # Two wildcard names on one line, `P_REG_*, P_COUNT_*`: pandoc takes the
+    # asterisks as emphasis marks, so both vanish and the text between is italic.
+    # Written `P_REG_\*`, the escape script turns the backslash into a printed one.
+    ("wildcard-eaten",
+     "a wildcard name such as P_REG_* lost its asterisk or gained a backslash. "
+     "Name each constant, or put the name in a code span",
+     re.compile(r"\\_\\(?:(?:emph|textbf)\{|textbackslash\{\}\*)"),
+     False),
+
     # A raw-latex passthrough block that leaked its own marker.
     ("latex-passthrough-leak",
      "'{=latex}' passthrough marker leaked into output",
