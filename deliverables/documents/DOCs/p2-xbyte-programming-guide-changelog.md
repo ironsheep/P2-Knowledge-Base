@@ -13,6 +13,7 @@
 - **`RDFAST` block wrap** and how soon the first `RFBYTE` may follow (§5.1)
 - **How much LUT the engine needs** (§3.5): 256 longs at full size, 16 in the smallest mode, in a PASM2 cog of its own
 - **A column map** on the shared `LDA`/`LDX`/`LDY` body (§16.3)
+- **Front matter**: the P2 instruction table joins the sources, and the **Rev C** tag is explained
 
 ### Changed
 
@@ -37,6 +38,8 @@
 - **The F-bit example** (§11.4) names its register `stride`, which is not a reserved word
 - **An interrupt taken before a handler's work** (§7.4) must return to that same guest instruction, at `PB` − 1
 - **The guest survey** (§8.2, Appendix C): the working 6502 is on rung 2, the 68000 on rung 1, and the 8086 on both
+- **The two 8086 emulators** (§7.2) are by one author
+- **The dispatch loop in Appendix C.5** is five instructions
 - **Two-stage dispatch** (§16.4) is the 65816 core's method, not the 68000's
 - **Figure 9.1** braces clocks 2 to 7 as the 6-clock overhead
 - **`RFWORD` and `RFLONG`** are in the encoding summary (Appendix B)
