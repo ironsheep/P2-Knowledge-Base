@@ -8,7 +8,7 @@
 
 - **What changes in Spin2** (Your First Session): stepping moves through the interpreter, and a method's variables are in hub RAM
 - **What debugging takes from your program**: the top 16 KB of hub RAM, P62 and P63, one lock, and an interrupt at every cog start
-- **The clock the debugger needs**: a crystal or oscillator, at least 10 MHz, which a DEBUG build selects for you unless you ask for `_rcfast` or `_rcslow`
+- **The clock the debugger needs**: a crystal or oscillator, at least 10 MHz; a DEBUG build selects it unless you ask for `_rcfast` or `_rcslow`
 - **`DEBUG_MAIN` holds back your `DEBUG` statements** until you press **D**
 - **A caution for interrupts**: a `DEBUG` can stop a repeating smart-pin interrupt for good
 - **Two troubleshooting rows**: silent `DEBUG` statements, and programs that fail only with `-d`
@@ -28,7 +28,7 @@
 - **LUT memory** belongs to one cog; its pair partner can only write into it, with permission
 - **PA and PB** have their real uses in the register table
 - **PASM example** (Working Sessions): it ends in a loop and gives `b` a value
-- **Two-cog example**: it sets the clock, and says which pin to use on a 32MB Module
+- **Two-cog example**: it sets the clock, stops `main` at its first `DEBUG`, and says which pin to use on a 32MB Module
 - **`DEBUG` output** starts with the cog number
 - **Display windows**: the spectrogram joins the list
 - **Heat maps** show what has just changed; a read does not show
@@ -36,6 +36,10 @@
 - **Marker 17** in the third pass sits on the hub heat map
 - **Interrupt breakpoints**: right-click the button, so that MAIN stays armed
 - **The B key** selects BREAK; only I, D and M are toggles
+- **Ctrl with a letter**: five combinations reach other commands, and the rest do nothing
+- **Left and right clicks** differ in four regions, once **Go** is set aside, and only while the cog is halted
+- **The wheel in the hub-data column** takes its biggest step with no key held
+- **The hint bar** starts with the clock frequency, and describes most regions, not all
 - **Feature Availability by Version** agrees with Parallax's release notes: the debugger arrived in v35t, auto-triggering in v44
 
 ## v1.0.2 (2026-11-05)
