@@ -412,7 +412,7 @@ Make the LED blink in a pattern: short-short-long:
         mov     short, ##20_000_000    ' 0.1 second (at 200 MHz)
         mov     long_d, ##60_000_000   ' 0.3 seconds (at 200 MHz)
         
-.pattern drvh    #56                    ' Short pulse 1
+.pattern drvh   #56                    ' Short pulse 1
         waitx   short
         drvl    #56
         waitx   short
@@ -524,7 +524,7 @@ Before we move on, let me save you some debugging time:
 
 4. **Cog already running** - If you `coginit` to a specific cog that's already running something else, it will be stopped and replaced. Use `COGEXEC_NEW` to automatically find a free cog.
 
-5. **`-1` is not "any free cog"** - You may meet `coginit(-1, ...)` in older code, or in code carried over from the P1, where that was the idiom. It does not mean what it looks like here. `-1` reaches COGINIT as `$FFFF_FFFF`, and the silicon reads only the low six bits — `%111111` — which asks for a free even/odd *pair* of cogs — and, because bit 5 is set too, asks them to start in **hub-exec** mode, beginning execution at the address you passed as though it were code sitting in hub RAM. So you do not merely spend two cogs where you wanted one; you spend two cogs *not running your program*, because a cog-exec DAT blob is not a hub program. Say `COGEXEC_NEW` when you mean "any free cog". And don't look for `-1` coming *back* either: when no cog is free, Spin2's `coginit()` returns a negative number, `$8000_000F`, so test the result with `< 0`.
+5. **`-1` is not "any free cog"** - You may meet `coginit(-1, ...)` in older code, or in code carried over from the P1, where that was the idiom. It does not mean what it looks like here. COGINIT receives `-1` as `$FFFF_FFFF`, and the silicon reads only the low six bits — `%111111` — which asks for a free even/odd *pair* of cogs — and, because bit 5 is set too, asks them to start in **hub-exec** mode, beginning execution at the address you passed as though it were code sitting in hub RAM. So you do not merely spend two cogs where you wanted one; you spend two cogs *not running your program*, because a cog-exec DAT blob is not a hub program. Say `COGEXEC_NEW` when you mean "any free cog". And don't look for `-1` coming *back* either: when no cog is free, Spin2's `coginit()` returns a negative number, `$8000_000F`, so test the result with `< 0`.
 
 ## What We've Learned
 
@@ -743,8 +743,8 @@ Every cog reads the same free-running 64-bit system counter (with **GETCT**), an
         getct   time
 .loop   addct1  time, ##10_000_000
         waitct1                ' Wait for next 10M clock interval
-        drvnot  #56           ' Toggle LED
-        jmp     #.loop        ' Perfectly periodic!
+        drvnot  #56            ' Toggle LED
+        jmp     #.loop         ' Perfectly periodic!
 ```
 
 The beauty? Each cog has its own CT1/CT2/CT3 compare targets, so your timed waits never collide with another cog's. No shared-resource conflicts!
@@ -786,12 +786,12 @@ Let's read four different sensors simultaneously:
 ' Each cog runs this with different parameters
 sensor_reader
         rdlong  sensor_pin, ptra[0]    ' Get pin assignment
-        rdlong  hub_addr, ptra[1]       ' Where to store results
+        rdlong  hub_addr, ptra[1]      ' Where to store results
         
 read_loop
         ' Read sensor (simplified - real sensors need protocols)
         testp   sensor_pin wc
-        rcl     value, #1               ' Accumulate bits
+        rcl     value, #1              ' Accumulate bits
         
         ' Every 32 reads, store to hub
         incmod  counter, #31 wc
@@ -1008,8 +1008,8 @@ The **MOV** family - your bread and butter:
 ```pasm2
 ' Basic move
         mov     dest, source    ' dest = source
-        mov     x, #42         ' x = 42 (immediate)
-        mov     x, ##70000     ' x = 70000 (32-bit immediate)
+        mov     x, #42          ' x = 42 (immediate)
+        mov     x, ##70000      ' x = 70000 (32-bit immediate)
 
 ' But wait, there's more!
         not     dest, source    ' dest = NOT source (inverted)
@@ -1107,8 +1107,8 @@ Moving bits around:
         jmp     target         ' Jump to address in target register
         
 ' Relative jumps
-        jmp     #$-4          ' Jump back 4 longs (= 4 instructions)
-        jmp     #$+8          ' Jump forward 8 longs (= 8 instructions)
+        jmp     #$-4           ' Jump back 4 longs (= 4 instructions)
+        jmp     #$+8           ' Jump forward 8 longs (= 8 instructions)
 ```
 
 ### Conditional Execution (The Magic)
@@ -1294,15 +1294,15 @@ When you reference a label, you need to tell the assembler what you want:
 
 ```pasm2
 ' In cog code (after ORG):
-        jmp     #my_routine     ' # = immediate cog address
-        call    #.helper        ' # works for local labels too
-        mov     x, #data_table  ' Get cog address of data
+        jmp     #my_routine      ' # = immediate cog address
+        call    #.helper         ' # works for local labels too
+        mov     x, #data_table   ' Get cog address of data
 
 ' For hub addresses, in a PASM-only file:
         mov     ptr, ##@hub_data ' ##@ = full hub address of label
 ```
 
-The `#` means "immediate value" - use this for jumps and calls within cog code. The `@` means "hub address" in a Spin2 method and in a PASM-only file. In a Spin2 object's DAT block, `##@` and `long @` give the offset from the start of the object, so take the address with `@` in Spin2 and pass it in through PTRA.
+The `#` means "immediate value" - use this for jumps and calls within cog code. The `@` means "hub address" in a Spin2 method and in a PASM-only file. In a Spin2 object's DAT block, `long @` and `##@` give the offset from the start of the object, so take the address with `@` in Spin2 and pass it in through PTRA.
 
 ### Scope Boundaries: When Local Labels Reset
 
@@ -1441,11 +1441,11 @@ The P2 is quite forgiving about alignment - it can read a LONG from any address.
 ```pasm2
 DAT
 some_bytes      byte    1, 2, 3         ' 3 bytes
-                alignw                   ' Align to word boundary
+                alignw                  ' Align to word boundary
 next_word       word    $1234           ' Now properly aligned
 
 more_bytes      byte    "ABC"           ' 3 bytes
-                alignl                   ' Align to long boundary
+                alignl                  ' Align to long boundary
 next_long       long    $DEADBEEF       ' Now on a 4-byte boundary
 ```
 
@@ -1643,7 +1643,7 @@ Q isn't a flag at all—it's a 32-bit register you load with **SETQ**/**SETQ2**.
 ### SKIP - The Instruction Skipper
 
 ```pasm2
-        skip    ##%00001010    ' LSB first: 1=skip, 0=execute
+        skip    ##%00001010   ' LSB first: 1=skip, 0=execute
         add     x, #1         ' Executed (bit 0 = 0)
         add     y, #1         ' Skipped! (bit 1 = 1)
         add     z, #1         ' Executed (bit 2 = 0)
@@ -1747,6 +1747,10 @@ Master these 9 instructions and you can write real programs!
    rdlong  x, ++ptra      ' Pre-increment then read
    rdlong  x, ptra--      ' Read and auto-decrement
    rdlong  x, ptra[5]     ' Read from ptra + 5*4
+```
+
+```{=latex}
+\needspace{4\baselineskip}
 ```
 
 4. **Address confusion**:
@@ -1909,7 +1913,7 @@ Here's where P2 gets serious about speed:
 
 ```pasm2
 ' Start the FIFO
-        rdfast  #0, ##data_start  ' Start fast read
+        rdfast  #0, ##data_start ' Start fast read
         
 ' Now read at maximum speed
 .loop   rflong  value            ' Read from FIFO
@@ -2043,12 +2047,12 @@ Remember doing this with shifts and adds? Those days are over!
         qdiv    dividend, divisor ' Start the operation
         
 ' Get results (takes 55 clocks)
-        getqx   quotient         ' Get quotient
-        getqy   remainder        ' Get remainder
+        getqx   quotient          ' Get quotient
+        getqy   remainder         ' Get remainder
         
 ' Fractional division
         qfrac   numerator, denominator
-        getqx   fraction         ' 32-bit fraction
+        getqx   fraction          ' 32-bit fraction
 ```
 
 ## 64-Bit Operations
@@ -2161,11 +2165,11 @@ if_be   mov     result, y        ' If x <= y, result = y
 
 ```pasm2
 ' Z Flag - Zero detection
-        sub     x, y wz          ' Z=1 if x equals y
+        sub     x, y wz         ' Z=1 if x equals y
 if_z    jmp     #equal          ' Jump if equal
 
 ' C Flag - Carry/Borrow
-        add     x, y wc          ' C=1 if overflow
+        add     x, y wc         ' C=1 if overflow
 if_c    jmp     #overflow       ' Handle overflow
 ```
 
@@ -2187,7 +2191,7 @@ if_lt   jmp     #less           ' x < y (signed)
 ## Skip Patterns - Conditional Blocks
 
 ```pasm2
-        skipf   pattern          ' Set skip pattern
+        skipf   pattern         ' Set skip pattern
         add     x, #1           ' Maybe executed
         sub     y, #1           ' Maybe executed
         mov     z, #0           ' Maybe executed
@@ -2276,8 +2280,8 @@ Let me show you something that, on most processors, would take a coffee break of
 ' Rotate point (x,y) by angle - that's it!
         setq    y_coord         ' Set Y coordinate
         qrotate x_coord, angle  ' Start rotation by angle
-        getqx   new_x          ' Get rotated X (55 clocks later)
-        getqy   new_y          ' Get rotated Y
+        getqx   new_x           ' Get rotated X (55 clocks later)
+        getqy   new_y           ' Get rotated Y
 ```
 
 Read that again. *Four lines*, and a 2D rotation is done. No floating-point library. No lookup tables. No iterative approximation. The P2 has a hardware trigonometric coprocessor—a single CORDIC solver in the hub that every cog can call on—just waiting for you to wake it up. You're about to learn how.
@@ -2299,7 +2303,7 @@ CORDIC stands for COordinate Rotation DIgital Computer. It's a method invented i
 Think of CORDIC as your mathematical co-processor that can:
 
 - Rotate points around the origin
-- Convert between rectangular and polar coordinates  
+- Convert between rectangular and polar coordinates
 - Calculate sine and cosine (tangent by dividing sine by cosine)
 - Compute square roots and magnitudes
 - Find arctangent (angle between points)
@@ -2318,8 +2322,8 @@ Here's the beautiful part: CORDIC operations are pipelined. While one calculatio
         mov     sample_ptr, ##sample_buffer
 
 generate
-        qrotate ##$7FFF_FFFF, angle   ' D=radius, S=angle
-        add     angle, ##$0100_0000   ' Increment angle (no wait!)
+        qrotate ##$7FFF_FFFF, angle  ' D=radius, S=angle
+        add     angle, ##$0100_0000  ' Increment angle (no wait!)
         
         ' Do other work while CORDIC calculates
         sub     count, #1
@@ -2355,7 +2359,7 @@ Here's a subtle detail: CORDIC operations work on 2D coordinates (X, Y), but the
 The angle format is special: it's a 32-bit unsigned value where:
 
 - $0000_0000 = 0 degrees
-- $4000_0000 = 90 degrees  
+- $4000_0000 = 90 degrees
 - $8000_0000 = 180 degrees
 - $C000_0000 = 270 degrees
 - $FFFF_FFFF = just under 360 degrees
@@ -2398,7 +2402,7 @@ Let's rotate a sprite around its center:
 ' (PTRA for vertex iteration — only PTRA/PTRB support ++ post-increment.)
 rotate_sprite
         mov     ptra, ##sprite_data
-        mov     vertex_count, #4        ' 4 corners
+        mov     vertex_count, #4       ' 4 corners
 
 next_vertex
         rdlong  x, ptra++              ' Get X coordinate, advance pointer
@@ -2452,7 +2456,7 @@ Starting code:
         mov     angle, #0
         mov     radius, ##100          ' 100 pixel radius
 
-.loop   qrotate radius, angle         ' D=X (radius), S=angle
+.loop   qrotate radius, angle          ' D=X (radius), S=angle
         ' Add code to:
         ' 1. Get X,Y coordinates
         ' 2. Add screen center offset
@@ -2611,7 +2615,7 @@ Generate perfect sine waves for audio:
 ' (AUDIO_PIN must already be running as a 16-bit smart-pin DAC)
 tone_generator
         mov     phase, #0
-        mov     frequency, ##$0100_0000  ' ~1.4 deg/sample (1/256 rot)
+        mov     frequency, ##$0100_0000 ' ~1.4 deg/sample (1/256 rot)
         getct   sample_time             ' Start our 48kHz metronome
         
 sample_loop
@@ -2845,13 +2849,13 @@ read_button
         
 check_button
         testp   #BUTTON_PIN wc
-   if_c add     debounce, #1    ' Count high readings
-  if_nc mov     debounce, #0    ' Reset on any low
+   if_c add     debounce, #1      ' Count high readings
+  if_nc mov     debounce, #0      ' Reset on any low
         
         cmp     debounce, #10 wcz ' Need 10 consecutive highs
   if_ae jmp     #button_confirmed
         
-        waitx   ##200_000        ' Wait 1ms at 200MHz
+        waitx   ##200_000         ' Wait 1ms at 200MHz
         jmp     #check_button
         
 button_confirmed
@@ -2953,8 +2957,8 @@ Feeling overwhelmed by all these pin operations? Here's the simplified prescript
 
 ```pasm2
         testp   #PIN wc ' Read it
-   if_c jmp     #high  ' It's high
-  if_nc jmp     #low   ' It's low
+   if_c jmp     #high   ' It's high
+  if_nc jmp     #low    ' It's low
 ```
 
 **Timed pattern:**
@@ -3022,7 +3026,7 @@ Even without smart pins, controlling a servo is easy:
 ```pasm2
 ' Standard servo control (1-2ms pulse every 20ms)
 servo_control
-        mov     position, ##300_000    ' 1.5ms = center at 200MHz
+        mov     position, ##300_000   ' 1.5ms = center at 200MHz
 
 servo_loop
         drvh    #SERVO_PIN
@@ -3122,7 +3126,7 @@ The FIFO (First In, First Out) is P2's streaming engine. Think of it as a convey
 
 ```pasm2
 ' Start FIFO reading
-        rdfast  #0, ##data_start  ' Start fast read at data_start
+        rdfast  #0, ##data_start ' Start fast read at data_start
         
 ' Now read data at maximum speed
 stream_loop
@@ -3180,14 +3184,14 @@ The streamer is the FIFO's partner - a dedicated DMA engine that paces data out 
 
 ```pasm2
 ' Configure streamer for video output
-        setxfrq ##PIXEL_NCO       ' pixel rate / clkfreq * $8000_0000
-        drvl    ##PIXEL_PINS      ' The pins must be outputs
+        setxfrq ##PIXEL_NCO         ' pixel rate / clkfreq * $8000_0000
+        drvl    ##PIXEL_PINS        ' The pins must be outputs
         
 ' Point the FIFO at the pixel data in hub
         rdfast  #0, ##frame_buffer  ' FIFO starts reading from the hub
         
 ' Start streaming video data to pins
-        xinit   ##STREAM_CMD, #0  ' Start streamer
+        xinit   ##STREAM_CMD, #0    ' Start streamer
         ' Data flows hub -> FIFO -> streamer -> pins automatically!
 ```
 
@@ -3472,12 +3476,12 @@ cog_code
         call    #hub_function   ' Call into hub
         ' Back in cog mode here
         
-        orgh    $1000          ' Switch to hub addresses
+        orgh    $1000           ' Switch to hub addresses
         
 hub_function
         ' This runs from hub RAM via FIFO
         ' Can be huge!
-        ret                    ' Returns to cog code
+        ret                     ' Returns to cog code
 ```
 
 The magic happens automatically. No mode switching instructions needed!
@@ -4943,7 +4947,7 @@ wait_ready
 Instead of polling with **TESTP**, you can use the event system:
 
 ```pasm2
-        setse1  #%110<<6 + PIN   ' Event while IN is high
+        setse1  #%110<<6 + PIN    ' Event while IN is high
         waitse1                   ' Sleep until ready - no polling!
         rdpin   result, #PIN      ' Read the result
 ```
@@ -5053,7 +5057,7 @@ read_adc
 
 ## Configuration Values Demystified
 
-Don't worry, you don't have to memorize all 32 mode bit-patterns. The mode values like `P_ASYNC_TX` are constants defined by the assembler. But here's what's happening behind the scenes, in case you're curious:
+Don't worry, you don't have to memorize all 32 mode bit-patterns. Mode values like `P_ASYNC_TX` are constants defined by the assembler. But here's what's happening behind the scenes, in case you're curious:
 
 The **WRPIN** D value is a 32-bit configuration:
 
@@ -5212,7 +5216,7 @@ wait_rx testp   #RX_PIN wc      ' Check over and over
 
 ' NEW WAY: Sleep until data arrives (zero cog cycles!)
         setse1  #%110<<6 + RX_PIN  ' Wake when IN is high
-        waitse1                     ' Sleep until event
+        waitse1                    ' Sleep until event
         rdpin   data, #RX_PIN
 ```
 
@@ -5292,6 +5296,8 @@ While dedicated cogs are usually better than interrupts (see Chapter 11), someti
 | `EVENT_ATN` | %1110 | Another cog signaled attention |
 | `EVENT_QMT` | %1111 | GETQX/GETQY read with no CORDIC result available |
 
+Table: The EVENT_* constants and the events they name.
+
 **Using EVENT_* with SETINT:**
 
 ```pasm2
@@ -5315,13 +5321,17 @@ While dedicated cogs are usually better than interrupts (see Chapter 11), someti
 
 **Pro tip**: These `EVENT_*` constants are only for **SETINT1/2/3**. The **WAITSE1..4**/**POLLSE1..4** instructions are dedicated per-channel opcodes that take no event-number operand—you configure their trigger with the SETSE mode bits (the table above this one) and then just wait or poll the matching channel.
 
+```{=latex}
+\needspace{9\baselineskip}
+```
+
 ### Smart Pin Events
 
 The most common use is waiting for a smart pin to have data:
 
 ```pasm2
 ' Wait for smart pin on pin 15 to be ready
-        setse1  #%110<<6 + 15   ' IN high on pin 15
+        setse1  #%110<<6 + 15    ' IN high on pin 15
         waitse1                  ' Sleep until ready
         rdpin   data, #15        ' Get the data
 ```
@@ -5333,7 +5343,7 @@ You can also wait for raw pin edges (without smart pin):
 ```pasm2
 ' Wait for rising edge on pin 5
         setse1  #%001<<6 + 5    ' Rising edge on pin 5
-        waitse1                  ' Sleep until edge
+        waitse1                 ' Sleep until edge
         ' Edge detected!
 
 ' Wait for falling edge on pin 10
@@ -5348,10 +5358,10 @@ For precise timing, use the counter comparison events:
 
 ```pasm2
 ' Wait exactly 1 millisecond (at 200 MHz)
-        getct   target          ' Current time
+        getct   target             ' Current time
         add     target, ##200_000  ' +1ms at 200MHz
-        addct1  target, #0      ' Set CT1 target
-        waitct1                  ' Sleep until CT has passed CT1
+        addct1  target, #0         ' Set CT1 target
+        waitct1                    ' Sleep until CT has passed CT1
 
 ' Alternative using WAITX (simpler but less precise)
         waitx   ##200_000       ' Wait ~1ms at 200MHz
@@ -5427,7 +5437,7 @@ Time to put events to work. Three patterns you'll reach for again and again:
 ```pasm2
 ' Wait for serial data, but give up after 100ms
 wait_with_timeout
-        setse1  #%110<<6 + RX_PIN     ' Serial ready: IN is high
+        setse1  #%110<<6 + RX_PIN      ' Serial ready: IN is high
 
         getct   timeout
         add     timeout, ##20_000_000  ' 100ms at 200MHz
@@ -5454,13 +5464,13 @@ wait_with_timeout
 ' Wait for clean button press with debounce
 debounced_button
         setse1  #%001<<6 + BUTTON  ' Rising edge
-        waitse1                     ' Wait for press
+        waitse1                    ' Wait for press
 
         waitx   ##2_000_000        ' 10ms debounce at 200MHz
 
         testp   #BUTTON wc         ' Verify still pressed
   if_nc jmp     #debounced_button  ' Bounce - try again
-        ret                         ' Clean press!
+        ret                        ' Clean press!
 ```
 
 ### Precise Periodic Sampling
@@ -5470,7 +5480,7 @@ debounced_button
 sample_loop
         getct   next_sample
 
-.loop   addct1  next_sample, ##20_000  ' 100us period at 200MHz
+.loop   addct1  next_sample, ##20_000   ' 100us period at 200MHz
         waitct1                         ' Wait for next slot
 
         rdpin   sample, #ADC_PIN        ' Read sample
@@ -5486,7 +5496,7 @@ The ATN (attention) system lets cogs signal each other:
 
 ```pasm2
 ' cog 0: Signal another cog
-        cogatn  #%0000_0010     ' Send ATN to cog 1
+        cogatn  #%0000_0010      ' Send ATN to cog 1
 
 ' cog 1: Wait for attention
         waitatn                  ' Sleep until ATN received
@@ -5891,7 +5901,7 @@ sensor_cog
         ' Convert to distance...
         wrlong  distance, ##DISTANCE_SENSOR
         
-        waitx   ##10_000_000         ' 50ms at 200MHz
+        waitx   ##10_000_000          ' 50ms at 200MHz
         jmp     #sensor_cog
 
 ' cog 2: Left Motor Driver
@@ -5964,7 +5974,7 @@ Requirements:
 
 - Cog 0: Main sequencer
 - Cog 1: North-South lights
-- Cog 2: East-West lights  
+- Cog 2: East-West lights
 - Cog 3: Pedestrian button watcher
 - Cog 4: Timer/scheduler
 
@@ -6142,11 +6152,15 @@ This teaching manual focuses on concepts, patterns, and building your understand
 : Complete PASM2 instruction details including syntax, timing, and flag effects for all 300+ instructions. Quick lookup reference for day-to-day development.
 
 **Parallax Propeller 2 Documentation** *(v35, Rev B/C silicon, 2021-05-18)*
-: Parallax's official P2 Documentation, covering hardware specifications, electrical characteristics, and detailed register maps.
+: The official P2 Documentation from Parallax, covering hardware specifications, electrical characteristics, and detailed register maps.
 
 **The P2 Architect's Guide**
 : Where this manual taught you to write PASM2, that one teaches you how to decide what goes in which cog — how to derive a design from the physical facts of your project rather than guess at one. The natural next book if you have finished here and are staring at a blank page wondering how to carve up your own system.
 
+```{=latex}
+% The last contents page takes the one line that would otherwise fill a page alone.
+\addtocontents{toc}{\protect\enlargethispage{2\baselineskip}}
+```
 
 # Appendix A: Platform Comparison
 

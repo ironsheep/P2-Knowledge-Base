@@ -27,15 +27,43 @@ tutorial. Every line was read by both; the first reader had seen the second's fi
 | Summaries of Ch 3, 11, 13, 14 | bullets starting in lower case |
 | Instruction figure | labels said to be for jumps only; Chapter 3 uses them for data too |
 
+## Pages looked at
+
+Every page of the built v3.0.11 was looked at, then every page that the layout fixes changed. The faults, all fixed:
+
+| Where | Fault |
+|---|---|
+| About thirty listings | the comments stood one or two columns out of line |
+| Ch 1, Ch 3, Ch 14 | a line after inline code started with a stray space |
+| Contents | one entry alone on its last page |
+| Long headings | split with a hyphen, or stretched |
+| Instruction figure (Ch 3), `WRPIN` figure (Ch 14) | captions touched; fields drawn out of proportion and cut off |
+| Ch 4 | a list item split over the page foot |
+| Ch 15 | Table 15.1 had a number and no title; a lead-in parted from its listing |
+| Callouts | tables tight under the text |
+
+The passages changed for these were read again by both readers.
+
+## Open
+
+- p. 158, the middle page of the robot listing (Ch 16): no "continues on next page" note at its foot. The shared style
+  files print it from the 2026-12-30 change on; look at the page in the next build, then set the count below to 0.
+
 ## Looked at and left
 
 - The storyteller's "15 years of Propeller programming" (Ch 11) and first P2 project (Epilogue) belong to the voice.
+- The last bullet of the CT timer list starts a page (Ch 15).
 - Ch 1 blinks pin 56 although Edge 32MB boards use 38 and 39: its first sidetrack says so.
 
 ## Record
 
 second-reader: yes
 open: 0
+pages: 175
+pages-viewed: 175
+page-faults-open: 1
 pointers: 82
-file: 296c2e8650f60562f80308da3d4d9781e3587842a7cac408bd62b7c082a15477 6477 manuals/p2-pasm-desilva-style/opus-master/COMPLETE-OPUS-MASTER.md
-file: 852c82d5819a7771652ed0a066e3f6a668a150d21632848b3bff7f2e9a1bbb54 438 workspace/p2-pasm-desilva-style/templates/p2kb-desilva-diagrams.sty
+file: 7c3b6ec6db269552bf4794c95a0418161ba65a5faa6aca5bf46924d27f4b1fc1 6491 manuals/p2-pasm-desilva-style/opus-master/COMPLETE-OPUS-MASTER.md
+file: 1bf0c19571918be40a3cce71e046ef380b1db663bdb781d7de9b9b3d2a9c1b93 438 workspace/p2-pasm-desilva-style/templates/p2kb-desilva-diagrams.sty
+file: 29221e0d9869ecfb3c77d7aa79d1f75393c4043b5473f97781d666c50ba23139 117 workspace/p2-pasm-desilva-style/templates/p2kb-desilva-local.sty
+file: 36a03338a449de8e34de08cb85be0df61a53e37e4e21a30f3a20755eb612b0c6 73 workspace/p2-pasm-desilva-style/templates/p2kb-desilva.latex

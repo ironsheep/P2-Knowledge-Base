@@ -3,7 +3,7 @@ manual_slug: p2-pasm-desilva-style
 doc_class: tutorial                               # deSilva teaching voice — tutorial voice IS permitted (Dimension #9)
 code_line_budget_K: 76                            # platform-inherited (creation-guide "Code Line Budget"); LM-Mono calibrated
 spin2_blocking_rules: 2.1, 2.4, 3.1, 3.2, 3.4, 4.1, 4.2, 4.2.1, 4.5, 4.9, 5.0, 5.1, 5.2, 5.3, 5.4.1   # 0 sites when armed, 2026-12-27
-last_published_tag: p2-pasm-desilva-style-v3.0.11   # baseline for Dimension #15 (released 2026-12-30, 176pp)
+last_published_tag: p2-pasm-desilva-style-v3.0.11   # baseline for Dimension #15 (released 2026-12-30, 175pp)
 guide_paths:
   creation_guide: ./creation-guide.md
   voice_guide: ./voice-guide.md                   # thin per-document guide: ADOPT/ADAPT/REJECT against house rules R1-R4 (added 2026-08-15); voice rationale in ./why-desilva-voice-works.md
@@ -38,6 +38,9 @@ against the reference KB read from disk under `deliverables/ai/P2/language/` (no
 serves the lagging published index) and P2 Documentation v35 for architecture claims. **Dimension #9
 permits tutorial voice** — the deSilva voice (encouragement, "Your Turn", Medicine Cabinet,
 celebration moments) is intentional per `./desilva-style-guide.md` and is NOT a finding.
+
+**Settled by Stephen, never a finding and never raised again:** the Chip Gracey quote at the front
+of the book stays as printed (2026-12-30: "leave the quote!"). It needs no source.
 
 **Unreleased efforts since `last_published_tag`** (the changeset-integrity baseline, Dimension #15):
 **None. The baseline is clean** — the effort below shipped in **v3.0.8 on 2026-09-22**, alongside

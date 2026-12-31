@@ -75,6 +75,7 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 - closed 2026-12-26 at the v1.27.1 release and its live read (F-566, F-819 `WONTFIX`, F-820 … F-832) → `correction-sweeps/2026-12-26-v1.27.1-P2KB-CORRECTION-FINDINGS-archive.md`
 - closed 2026-12-26 at the v1.27.2 release and its live read (F-834) → `correction-sweeps/2026-12-26-v1.27.2-P2KB-CORRECTION-FINDINGS-archive.md`
 - closed 2026-12-30 at the Assembly Reference v3.1.13 release (F-642) → `correction-sweeps/2026-12-30-p2-assembly-language-manual-v3.1.13-P2KB-CORRECTION-FINDINGS-archive.md`
+- closed 2026-12-30 at the deSilva v3.0.11 release (F-641) → `correction-sweeps/2026-12-30-p2-pasm-desilva-style-v3.0.11-P2KB-CORRECTION-FINDINGS-archive.md`
 - closed 2026-12-30 at the I/O & Smart Pins v1.0.13 release (F-424) → `correction-sweeps/2026-12-30-p2-io-and-smart-pins-user-guide-v1.0.13-P2KB-CORRECTION-FINDINGS-archive.md`
 
 ---
@@ -275,11 +276,6 @@ The application notes' `.yaml` companions were corrected in v1.27.0. These entri
 ---
 
 ## Manuals — for each manual's next release
-
-### F-641 — a layout blemish seen reading released pages — `PARTIAL` (found 2026-11-06; the Debug Window half closed at v1.1.6, 2026-12-30)
-> **KB decision:** not KB: the document master, fixed at the document's next release
-**Where:** deSilva v3.0.11 p44 (v3.0.10 p43): the code span `long @` splits across two lines.
-**Fix:** reword so the span does not fall at a line end, or write `long @label`.
 
 ### F-854 — two public pages say the Debug Window Manual's pictures are the output of the exact programs on its pages — `CONFIRMED` (found 2026-12-30, the v1.1.6 release)
 > **KB decision:** not KB: public pages beside the PDFs

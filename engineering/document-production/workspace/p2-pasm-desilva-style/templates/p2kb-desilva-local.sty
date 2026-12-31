@@ -21,6 +21,19 @@
 
 % tcolorbox + skins/breakable + needspace come from p2kb-platform-foundation.
 
+% ==================== HEADINGS WRAP ON WHOLE WORDS ====================
+% The platform's heading styles, with ragged right and no hyphens: a two-line
+% heading otherwise breaks inside a word. Chapters already do this.
+\titleformat*{\section}{\needspace{3\baselineskip}\raggedright\hyphenpenalty=10000\sffamily\bfseries\LARGE}
+\titleformat*{\subsection}{\raggedright\hyphenpenalty=10000\sffamily\bfseries\Large}
+\titleformat*{\subsubsection}{\raggedright\hyphenpenalty=10000\sffamily\bfseries\large}
+
+% ==================== SPACE ABOVE TABLES IN CALLOUTS ====================
+% Paragraphs inside a callout have no space between them, so a table's top rule
+% touches the label above it. Outside the callouts \parskip already parts them.
+\RequirePackage{etoolbox}
+\BeforeBeginEnvironment{tblr}{\ifdim\parskip<2pt\par\addvspace{5pt}\fi}
+
 % ==================== PEDAGOGICAL COLOR PALETTE ====================
 \definecolor{desilva-medicine-bg}{HTML}{FFF8F0}        % Warm cream — band-aid light
 \definecolor{desilva-medicine-border}{HTML}{D2A679}    % Band-aid tan

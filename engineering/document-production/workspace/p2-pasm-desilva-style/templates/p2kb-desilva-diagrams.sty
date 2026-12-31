@@ -245,8 +245,8 @@
 \node[font=\bfseries] at (0, 2) {PASM2 Instruction Format:};
 
 % Fields (left to right)
-\node[optfield, minimum width=1.4cm] (lbl) at (-6.0, 0.8) {label};
-\node[optfield, minimum width=1.8cm] (cond) at (-4.0, 0.8) {condition};
+\node[optfield, minimum width=1.4cm] (lbl) at (-6.6, 0.8) {label};
+\node[optfield, minimum width=1.8cm] (cond) at (-4.4, 0.8) {condition};
 \node[field, minimum width=2.2cm] (instr) at (-1.7, 0.8) {instruction};
 \node[field, minimum width=1.5cm] (dest) at (0.5, 0.8) {dest};
 \node[font=\ttfamily] at (1.5, 0.8) {,};
@@ -254,8 +254,8 @@
 \node[optfield, minimum width=1.2cm] (flags) at (4.8, 0.8) {flags};
 
 % Labels below
-\node[label] at (-6.0, -0.1) {optional\\(names a place)};
-\node[label] at (-4.0, -0.1) {optional\\(if\_z, if\_c, ...)};
+\node[label] at (-6.6, -0.1) {optional\\(names a place)};
+\node[label] at (-4.4, -0.1) {optional\\(if\_z, if\_c, ...)};
 \node[label] at (-1.7, -0.1) {operation\\(add, mov, ...)};
 \node[label] at (0.5, -0.1) {target\\register};
 \node[label] at (2.8, -0.1) {data/value\\\# = immediate};
@@ -274,6 +274,7 @@
         rectangle,
         draw=diagram-border,
         minimum height=0.9cm,
+        inner xsep=0pt, % the bit count alone sets each box's width
         align=center,
         font=\ttfamily\footnotesize
     },
@@ -291,43 +292,42 @@
 % Title
 \node[font=\bfseries] at (0, 2.3) {WRPIN Configuration (32 bits):};
 
-% Calculate total width: 32 bits at 0.28cm each = 8.96cm
+% Total width: 32 bits at 0.36cm each = 11.52cm, from x = -5.76 to 5.76
 % Fields from MSB to LSB (left to right):
 % AAAA(4) BBBB(4) FFF(3) MMMMMMMMMMMMM(13) TT(2) SSSSS(5) 0(1)
 
-% Bit positions (31 down to 0)
-\node[bitnum] at (-4.34, 1.6) {31};
-\node[bitnum] at (-3.22, 1.6) {27};
-\node[bitnum] at (-2.10, 1.6) {23};
-\node[bitnum] at (-1.26, 1.6) {20};
-\node[bitnum] at (1.54, 1.6) {7};
-\node[bitnum] at (2.10, 1.6) {5};
-\node[bitnum] at (3.50, 1.6) {0};
+% Bit numbers: the top bit of each field, centered over that bit
+\node[bitnum] at (-5.58, 1.45) {31};
+\node[bitnum] at (-4.14, 1.45) {27};
+\node[bitnum] at (-2.70, 1.45) {23};
+\node[bitnum] at (-1.62, 1.45) {20};
+\node[bitnum] at (3.06, 1.45) {7};
+\node[bitnum] at (3.78, 1.45) {5};
+\node[bitnum] at (5.58, 1.45) {0};
 
-% Field boxes (positioned by center, width = bits * 0.28cm)
-% AAAA: 4 bits = 1.12cm, center at -3.78
-\node[bitfield, fill=red!20, minimum width=1.12cm] (aaaa) at (-3.78, 0.8) {AAAA};
-% BBBB: 4 bits = 1.12cm, center at -2.66
-\node[bitfield, fill=orange!20, minimum width=1.12cm] (bbbb) at (-2.66, 0.8) {BBBB};
-% FFF: 3 bits = 0.84cm, center at -1.68
-\node[bitfield, fill=yellow!30, minimum width=0.84cm] (fff) at (-1.68, 0.8) {FFF};
-% MMMMMMMMMMMMM: 13 bits = 3.64cm, center at 0.56
-\node[bitfield, fill=diagram-box, minimum width=3.64cm] (mmm) at (0.14, 0.8) {M...M};
-% TT: 2 bits = 0.56cm, center at 2.38
-\node[bitfield, fill=green!20, minimum width=0.56cm] (tt) at (1.82, 0.8) {TT};
-% SSSSS: 5 bits = 1.40cm, center at 3.08
-\node[bitfield, fill=blue!20, minimum width=1.40cm] (sssss) at (2.80, 0.8) {SSSSS};
-% 0: 1 bit = 0.28cm, center at 3.78
-\node[bitfield, fill=gray!30, minimum width=0.28cm] (zero) at (3.64, 0.8) {0};
+% Field boxes (positioned by center, width = bits * 0.36cm)
+% AAAA: bits 31-28
+\node[bitfield, fill=red!20, minimum width=1.44cm] (aaaa) at (-5.04, 0.8) {AAAA};
+% BBBB: bits 27-24
+\node[bitfield, fill=orange!20, minimum width=1.44cm] (bbbb) at (-3.60, 0.8) {BBBB};
+% FFF: bits 23-21
+\node[bitfield, fill=yellow!30, minimum width=1.08cm] (fff) at (-2.34, 0.8) {FFF};
+% MMMMMMMMMMMMM: bits 20-8
+\node[bitfield, fill=diagram-box, minimum width=4.68cm] (mmm) at (0.54, 0.8) {M...M};
+% TT: bits 7-6
+\node[bitfield, fill=green!20, minimum width=0.72cm] (tt) at (3.24, 0.8) {TT};
+% SSSSS: bits 5-1
+\node[bitfield, fill=blue!20, minimum width=1.80cm] (sssss) at (4.50, 0.8) {SSSSS};
+% 0: bit 0
+\node[bitfield, fill=gray!30, minimum width=0.36cm] (zero) at (5.58, 0.8) {0};
 
-% Field labels below
-\node[fieldlabel] at (-3.78, -0.3) {A input\\source\\(4 bits)};
-\node[fieldlabel] at (-2.66, -0.3) {B input\\source\\(4 bits)};
-\node[fieldlabel] at (-1.68, -0.3) {Filter\\(3 bits)};
-\node[fieldlabel] at (0.14, -0.3) {Low-level controls\\(13 bits)};
-\node[fieldlabel] at (1.82, -0.3) {Out\\(2)};
-\node[fieldlabel] at (2.80, -0.3) {Mode\\(5 bits)};
-\node[fieldlabel] at (3.64, -0.3) {};
+% Field labels below, tops aligned
+\node[fieldlabel, anchor=north] at (-5.04, 0.25) {A input\\source\\(4 bits)};
+\node[fieldlabel, anchor=north] at (-3.60, 0.25) {B input\\source\\(4 bits)};
+\node[fieldlabel, anchor=north] at (-2.34, 0.25) {Filter\\(3 bits)};
+\node[fieldlabel, anchor=north] at (0.54, 0.25) {Low-level controls\\(13 bits)};
+\node[fieldlabel, anchor=north] at (3.24, 0.25) {Out\\(2)};
+\node[fieldlabel, anchor=north] at (4.50, 0.25) {Mode\\(5 bits)};
 
 \end{tikzpicture}
 \end{center}

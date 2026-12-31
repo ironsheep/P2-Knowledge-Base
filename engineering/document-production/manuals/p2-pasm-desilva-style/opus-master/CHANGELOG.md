@@ -23,7 +23,7 @@
 - **The light chaser** (Chapter 8) runs on a row of LEDs that you wire up yourself
 - **Waiting on a smart pin** (Chapters 14, 15) asks whether IN is high, so a byte that came early is not missed
 - **The ring buffer** (Chapter 16) waits when it is full, and needs no lock for one writer and one reader
-- **Page layout**: short listings stay in one piece, and Goal, Hint and Success Check each start a line of their own
+- **Page layout**: short listings stay in one piece, comments line up, and Goal, Hint and Success Check each start a line
 
 ### Fixed
 
@@ -32,6 +32,7 @@
 - **The hub figure** (Chapter 2) shows a wait of at most 7 clocks for a hub turn
 - **Hub timing** (Chapters 9, 10, 12, 13, Appendix A): reads take 9–16 clocks and writes 3–10
 - **`send_byte`** (Chapter 3) waits on the transmitter's busy flag, which `RDPIN` returns in C
+- **The instruction figure** (Chapter 3) says that a label names a place, and keeps its captions apart
 - **DAT block rules** (Chapter 3): symbols have up to 30 characters, `RES` goes last, and `FILE` takes a bare name from the source folder
 - **`STRING()` and `LSTRING()`** (Chapter 3): the example shows what each one stores and prints the string
 - **The fast copy** (Chapter 3) ends with `RET`, and the complete DAT example declares its counter
@@ -48,8 +49,10 @@
 - **LUT sharing** (Chapter 13): the reader clears the ready flag first, because the LUT keeps old values
 - **The PWM reset examples** (Chapter 14) set both the frame length and the clocks per step
 - **PWM modes** (Chapter 14) drive the pin on and off; sawtooth and triangle describe the counter inside
+- **The `WRPIN` figure** (Chapter 14) shows every field whole and at its true width
 - **The ADC example** (Chapter 14) waits for each sample and discards the first two
 - **The event-mode figure** (Chapter 15) agrees with the table beside it: `%10x` is IN low, `%11x` is IN high
+- **Table 15.1** (Chapter 15), the `EVENT_*` constants, has a title
 - **`EVENT_XMT`** (Chapter 15) means the streamer took an `XCONT` or `XZERO` command
 - **Cogs sharing a pin** (Chapter 16): a cog's OUT bit counts only where that cog's own DIR bit is set
 - **The Serial Host and Serial Device boards** (Appendix A) are USB boards
