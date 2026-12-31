@@ -1,5 +1,61 @@
 # DeSilva PASM2 Tutorial Manual - Changelog
 
+## v3.0.11 (2026-12-30)
+
+**Hub and CORDIC timing, smart-pin waits, and the multi-cog examples.**
+
+### Added
+
+- **Eval Board LED reminders** (Chapter 1): the first blinker and the fading experiment say what LEDs that light on a low pin will show
+- **What a restarted cog still holds** (Chapter 1): old LUT contents, its hardware stack and some event flags
+- **LUT RAM in a cog running Spin2** (Chapters 9, 13): only the first 16 longs are free
+- **Circular FIFO buffers** (Chapter 9): a block is 64 bytes, and the buffer starts on a long boundary
+- **Hub data from hub code** (Chapter 10): reads take 9–26 clocks and writes 3–20
+- **Two limits to respect** (Chapter 12): a block copy must fit its cog buffer, and timed intervals must be shorter than one counter wrap
+- **Continuous synchronous transmit** (Chapter 14): its first word goes in while DIR is low
+- **Smart-pin events** (Chapter 15): when to wait on a level, when to arm an edge, and when not to clear an old event
+
+### Changed
+
+- **The multi-cog blinker** (Chapter 2) runs one cog for each LED, and says how to use more LEDs and which pins to avoid
+- **The counter exercise** (Chapter 2) gives each of its seven cogs a long in hub memory reserved for it
+- **Both multi-cog programs** (Chapter 2) set their clock to 200 MHz
+- **The light chaser** (Chapter 8) runs on a row of LEDs that you wire up yourself
+- **Waiting on a smart pin** (Chapters 14, 15) asks whether IN is high, so a byte that came early is not missed
+- **The ring buffer** (Chapter 16) waits when it is full, and needs no lock for one writer and one reader
+- **Page layout**: short listings stay in one piece, and Goal, Hint and Success Check each start a line of their own
+
+### Fixed
+
+- **The `##` gotcha** (Chapter 1) gives 50 million clocks for a 0.25-second `WAITX` at 200 MHz
+- **`COGINIT()`** (Chapter 1) returns a negative number when no cog is free, so test the result with `< 0`
+- **The hub figure** (Chapter 2) shows a wait of at most 7 clocks for a hub turn
+- **Hub timing** (Chapters 9, 10, 12, 13, Appendix A): reads take 9–16 clocks and writes 3–10
+- **`send_byte`** (Chapter 3) waits on the transmitter's busy flag, which `RDPIN` returns in C
+- **DAT block rules** (Chapter 3): symbols have up to 30 characters, `RES` goes last, and `FILE` takes a bare name from the source folder
+- **`STRING()` and `LSTRING()`** (Chapter 3): the example shows what each one stores and prints the string
+- **The fast copy** (Chapter 3) ends with `RET`, and the complete DAT example declares its counter
+- **Condition prefixes** (Chapter 6) govern the instruction they are written on
+- **CORDIC results** (Chapters 5, 7) are held, not queued: read them at the pace you issued them
+- **CORDIC facts** (Chapters 6, 7): four instructions rotate a point, logarithms are base 2, and other microcontrollers can have CORDIC hardware
+- **The tone generator** (Chapter 7) centers its output, keeps to 48 kHz, and expects its pin to be running as a smart-pin DAC
+- **`DRVNOT` with `WCZ`** (Chapter 8) puts the old OUT bit in C
+- **The streamer setup** (Chapter 9) gives `SETXFRQ` a fraction of the clock and makes the pins outputs
+- **A plain `JMP`** (Chapter 10) reaches anywhere in hub
+- **Interrupt setup** (Chapters 11, 15) loads `IJMPx` before it enables the interrupt
+- **The button watcher** (Chapter 11) starts at `ORG 0`, because it runs in its own cog
+- **Loop timing** (Chapter 12): the `REP` loop takes half the time of the traditional loop, and each copy loop states its clocks per long
+- **LUT sharing** (Chapter 13): the reader clears the ready flag first, because the LUT keeps old values
+- **The PWM reset examples** (Chapter 14) set both the frame length and the clocks per step
+- **PWM modes** (Chapter 14) drive the pin on and off; sawtooth and triangle describe the counter inside
+- **The ADC example** (Chapter 14) waits for each sample and discards the first two
+- **The event-mode figure** (Chapter 15) agrees with the table beside it: `%10x` is IN low, `%11x` is IN high
+- **`EVENT_XMT`** (Chapter 15) means the streamer took an `XCONT` or `XZERO` command
+- **Cogs sharing a pin** (Chapter 16): a cog's OUT bit counts only where that cog's own DIR bit is set
+- **The Serial Host and Serial Device boards** (Appendix A) are USB boards
+- **Pointers to other chapters and manuals** lead to the right place, and the index lists more of the chapters that teach each instruction
+- **The cover's color key** lists only the colors the book uses
+
 ## v3.0.10 (2026-11-06)
 
 **Hub-symbol fragments say where they apply.**

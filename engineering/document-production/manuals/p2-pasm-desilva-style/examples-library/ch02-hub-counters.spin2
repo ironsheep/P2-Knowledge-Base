@@ -1,15 +1,15 @@
 '' ===========================================================================
 ''
 ''   File.......  ch02-hub-counters.spin2
-''   Purpose....  Eight cogs running one routine, told apart only by the
+''   Purpose....  Seven cogs running one routine, told apart only by the
 ''                hub address each was handed in PTRA
 ''   Manual.....  DeSilva PASM2 Tutorial Manual
-''   Version....  v3.0.10 (2026-11-06)
+''   Version....  v3.0.11 (2026-12-30)
 ''   Appears in.  Chapter 2: Architecture Safari -- Your Turn: Experiments
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jun 2026
-''   Updated....  Jun 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -17,9 +17,16 @@
 ''
 '' ===========================================================================
 
-PUB main() | i
-    repeat i from 0 to 7
-        coginit(COGEXEC_NEW, @counter, $1000 + (i * 4))
+CON
+  _clkfreq = 200_000_000  ' 200 MHz system clock
+  COUNTER_COGS = 7        ' cog 0 is busy running Spin2
+
+VAR
+  long  counters[COUNTER_COGS]  ' One long of hub RAM for each cog
+
+PUB main() | which
+    repeat which from 0 to COUNTER_COGS - 1
+        coginit(COGEXEC_NEW, @counter, @counters[which])
     repeat
         ' Monitor the counters in hub RAM
         

@@ -2,7 +2,8 @@
 manual_slug: p2-pasm-desilva-style
 doc_class: tutorial                               # deSilva teaching voice — tutorial voice IS permitted (Dimension #9)
 code_line_budget_K: 76                            # platform-inherited (creation-guide "Code Line Budget"); LM-Mono calibrated
-last_published_tag: p2-pasm-desilva-style-v3.0.10   # baseline for Dimension #15 (released 2026-11-06, 171pp)
+spin2_blocking_rules: 2.1, 2.4, 3.1, 3.2, 3.4, 4.1, 4.2, 4.2.1, 4.5, 4.9, 5.0, 5.1, 5.2, 5.3, 5.4.1   # 0 sites when armed, 2026-12-27
+last_published_tag: p2-pasm-desilva-style-v3.0.11   # baseline for Dimension #15 (released 2026-12-30, 176pp)
 guide_paths:
   creation_guide: ./creation-guide.md
   voice_guide: ./voice-guide.md                   # thin per-document guide: ADOPT/ADAPT/REJECT against house rules R1-R4 (added 2026-08-15); voice rationale in ./why-desilva-voice-works.md

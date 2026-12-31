@@ -1,0 +1,91 @@
+1	1	Version 3.0.11, December 2026
+2	13	Companion manuals by their published names
+4	17	Eval Board LEDs light on low
+5	18	Register memory, not all of cog memory
+4	18	Eval Board LEDs light on low
+5	21	2KB of registers per cog
+4	22	The fade runs the other way on an Eval Board
+6	23	What a restarted cog still holds
+7	24	COGINIT() failure: test for < 0
+5	27	Registers and LUT are separate
+8	28	Figure redrawn: longest hub wait is 7 clocks
+9	29	One cog for each LED on the board
+3	29	The program sets its clock
+9	30	Using more LEDs, and pins to keep away from
+10	35	Counters have hub longs of their own
+11	43	Waits on the transmitter's busy flag
+12	45	30-character limit
+13	48	Register declared long 0
+13	49	RES goes at the very end
+14	50	FILE looks in the source file's folder
+15	51	What STRING and LSTRING store
+16	53	The fast copy ends in ret
+16	59	A plain # reaches 511
+17	64	CORDIC results are held, not queued
+18	68	Base-2 logarithm; C as a borrow
+40	73	Goal, Hint, Success Check on their own lines
+40	74	Goal, Hint, Success Check on their own lines
+17	75	Why a late read comes back wrong
+19	76	Tone generator keeps to 48 kHz
+19	77	Output centered for the DAC
+17	77	Held, not queued
+2	79	Smart pins are in Chapter 14
+20	81	DRVNOT WCZ returns the old OUT bit
+40	84	Goal, Hint, Success Check on their own lines
+2	87	Published name of the Smart Pins guide
+21	89	SETQ2 overwrites the Spin2 interpreter's LUT
+22	91	SETXFRQ takes a fraction; pins must be outputs
+23	92	Block is 64 bytes, long-aligned start
+40	93	Goal, Hint, Success Check on their own lines
+40	94	Goal, Hint, Success Check on their own lines
+24	95	Reads 9-16 clocks, writes 3-10
+24	97	Reads 9-16 clocks, writes 3-10
+24	98	From hub code: reads 9-26, writes 3-20
+40	100	Goal, Hint, Success Check on their own lines
+25	101	A plain jmp reaches anywhere in hub
+26	108	IJMP1 set before the interrupt is enabled
+27	111	The button watcher has its own org 0
+40	111	Goal, Hint, Success Check on their own lines
+28	116	Clocks per long
+28	117	Clocks per long
+28	118	The block copy must fit its buffer
+40	119	Goal, Hint, Success Check on their own lines
+24	120	Reads 9-16 clocks, writes 3-10
+29	121	Intervals shorter than one wrap
+24	123	Reads 9-16 clocks, writes 3-10
+21	125	Only 16 LUT longs are free beside Spin2
+30	125	Clear the ready flag first
+30	128	Clear the ready flag first
+2	130	Published name of the Smart Pins guide
+31	132	Synchronous transmit: first word while DIR is low
+32	134	Wait while IN is high
+33	136	Wait for each sample, discard the first two
+34	137	Frame length and clocks per step
+34	139	PWM output is on or off
+31	139	Synchronous transmit exception
+2	140	Published name of the Smart Pins guide
+32	142	Level wait, or arm the edge before DIRH
+35	143	Figure redrawn: event modes match the table
+36	145	EVENT_XMT meaning
+26	145	IJMPx set first
+32	145	Wait while IN is high
+37	147	Arm before DIRH starts the pins
+32	148	Wait while IN is high
+37	149	Clearing an old button press
+37	150	When clearing loses a byte
+37	152	Hint: arm before DIRH
+38	155	Ring buffer waits when full
+38	156	Ring buffer needs no lock here
+40	161	Goal, Hint, Success Check on their own lines
+24	167	Reads 9-16 clocks, writes 3-10
+39	171	Serial Host and Device boards are USB
+42	13	Plainer wording
+42	17	Plainer wording, two places
+42	34	Plainer wording
+42	36	Plainer wording
+42	56	Plainer wording
+42	79	Plainer wording
+42	132	Plainer wording
+43	68	Rotating a point takes four instructions
+43	79	CORDIC is not unique to the P2
+43	127	Points at the Streamer Guide

@@ -211,7 +211,7 @@
 }
 
 % P2 annotation - moved further down
-\node[annotation, text width=3cm, align=center] at (4, -1.5) {All COGs access\\simultaneously!\\Max 8 clocks wait};
+\node[annotation, text width=3cm, align=center] at (4, -1.5) {All COGs access\\simultaneously!\\Max 7 clocks wait};
 
 \end{tikzpicture}
 \end{center}
@@ -254,7 +254,7 @@
 \node[optfield, minimum width=1.2cm] (flags) at (4.8, 0.8) {flags};
 
 % Labels below
-\node[label] at (-6.0, -0.1) {optional\\(for jumps)};
+\node[label] at (-6.0, -0.1) {optional\\(names a place)};
 \node[label] at (-4.0, -0.1) {optional\\(if\_z, if\_c, ...)};
 \node[label] at (-1.7, -0.1) {operation\\(add, mov, ...)};
 \node[label] at (0.5, -0.1) {target\\register};
@@ -378,7 +378,7 @@
 % Mode values reference (compact) - two columns with adequate spacing
 \node[font=\scriptsize, align=left, anchor=north west] at (-4.2, -1.5) {%
 \begin{tabular}{ll}
-\texttt{\%000} & Disabled \\
+\texttt{\%000} & LUT or lock event \\
 \texttt{\%001} & IN rises \\
 \texttt{\%010} & IN falls \\
 \texttt{\%011} & IN changes \\
@@ -386,10 +386,10 @@
 
 \node[font=\scriptsize, align=left, anchor=north west] at (0.8, -1.5) {%
 \begin{tabular}{ll}
-\texttt{\%100} & Pin high \\
-\texttt{\%101} & Pin low \\
-\texttt{\%110} & Pin rises \\
-\texttt{\%111} & Pin falls \\
+\texttt{\%100} & IN is low \\
+\texttt{\%101} & IN is low \\
+\texttt{\%110} & IN is high \\
+\texttt{\%111} & IN is high \\
 \end{tabular}};
 
 \end{tikzpicture}

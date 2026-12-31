@@ -38,8 +38,7 @@ OPUS MASTER                    WORKSPACE                      OUTBOUND
 
 **Step 1: Copy Master to Workspace**
 ```bash
-cp ../../manuals/p2-pasm-desilva-style/opus-master/COMPLETE-OPUS-MASTER.md \
-   P2-PASM-deSilva-Style.md
+bash ./assemble-manual.sh
 ```
 
 **Step 2: Escape and Stage to Outbound**

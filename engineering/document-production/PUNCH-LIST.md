@@ -387,8 +387,8 @@ document's list if one is created. For the next documentation pass (documentatio
   figures with no document or bench result (PL-1).
 - **P2AN005** (`P2AN005.md:60`): cites "Chip Gracey clarification" as its source; Spin2 v55 states the
   fact (`spin2-v55-text-2026-11-27.txt:273`, `:2881` per the audit) — cite that (PL-2).
-- **deSilva** (`COMPLETE-OPUS-MASTER.md:1614`, `CHANGELOG.md:213`): ALTx "identical in cog-exec and
-  hub-exec" — the Silicon Doc only leaves ALTx off the hub-exec forbidden list (PL-4); `:210-211` — the
+- **deSilva** (both still so in v3.0.11, pp. 53 and 14): ALTx "identical in cog-exec and
+  hub-exec" — the Silicon Doc only leaves ALTx off the hub-exec forbidden list (PL-4); the
   Chip Gracey epigraph has no source (PL-13).
 - **I/O & Smart Pins** (`chapter-09-pwm-output.md:37-52`, `CHANGELOG.md:69`): "a complementary pair is
   always two Smart Pins … dead-band in software" — the Silicon Doc lists no complementary mode, nothing
@@ -399,6 +399,22 @@ document's list if one is created. For the next documentation pass (documentatio
 - **P2AN001** (`P2AN001.md:245`): the three-pin technique is the designer's forum technique; say that no
   document or bench result states it (PL-11; the served side is F-725).
 - **P2AN004** (`P2AN004.md:333`): "a few ppm" is a forum-derived figure (PL-12).
+
+---
+
+## deSilva Tutorial: seven layout blemishes on the page — OPEN
+
+Seen 2026-12-30 reading every page of v3.0.11; all seven are the same in v3.0.10. For its next render.
+
+- p. 137, WRPIN Configuration figure: the `M...M` box covers most of the 3-bit Filter box, which shows "F" and a
+  sliver (`p2kb-desilva-diagrams.sty`).
+- p. 37, instruction-format figure: the "condition" and "instruction" boxes touch (same file).
+- pp. 129 and 151: in a callout, a table's top rule touches the label above it ("LUT Memory Quick Reference",
+  "Event Modes:").
+- pp. 69, 71 and 160: one bullet in a list has a blank line after it, from a stray `\\` in the `.tex`.
+- p. 165, Further Reading: "Parallax's official P2 Doc-" runs 15.8pt past the text edge.
+- pp. 144-145: Table 15.1 has a number and no title.
+- p. 44: `LONG @` splits across a line (F-641).
 
 ---
 

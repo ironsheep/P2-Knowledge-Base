@@ -44,7 +44,6 @@
 \begin{itemize}[leftmargin=*, itemsep=1pt, topsep=2pt]
 \item \textcolor{green!50!black}{\textbf{Green}} -- PASM2
 \item \textcolor{blue!60!black}{\textbf{Blue}} -- Spin2
-\item \textcolor{purple!60!black}{\textbf{Purple}} -- CORDIC
 \item \textcolor{teal!70!black}{\textbf{Teal}} -- Multi-Cog
 \item \textcolor{red!60!black}{\textbf{Red}} -- Antipattern
 \end{itemize}
@@ -171,7 +170,7 @@ The only requirement is curiosity and a willingness to think a bit differently a
 
 **The Scenic Route** — Read the chapters in order. Each builds on the previous one, and I've hidden little gems of knowledge throughout that will make later chapters easier.
 
-**The Reference Approach** — Already know what you're looking for? The table of contents and index are your friends. The appendices contain every instruction, every smart pin mode, every CORDIC operation.
+**The Reference Approach** — Already know what you're looking for? The table of contents and index are your friends. For every instruction in full, keep the *P2 Assembly Language Reference Manual* beside you; for every smart pin mode, the *P2 I/O & Smart Pins User Guide*.
 
 ### What Makes the P2 Special?
 
@@ -198,7 +197,7 @@ Throughout this manual, you'll encounter the teaching spirit of deSilva. When yo
 - "Uff!" - We just got through something complex
 - "Have Fun!" - We mean it, this stuff is actually enjoyable
 
-These aren't just quirks; they're signals that we remember you're human and we're on this journey together.
+They're signals that we remember you're human and we're on this journey together.
 
 ### Ready?
 
@@ -238,6 +237,10 @@ Does this mean P2 is perfect for everything? Of course not. But if your projects
 
 For a full comparison to ARM, ESP32, Arduino, and PIC platforms, see [Appendix A](#appendix-a-platform-comparison). But you probably want to blink that LED first, don't you?
 
+```{=latex}
+\needspace{16\baselineskip}
+```
+
 ## The Hook: Making Light
 
 I know you're absolutely crazy to have your first instruction executed, so let's not waste any time. Here's a complete PASM2 program that blinks an LED on pin 56 (that's the built-in LED on the P2 Eval board):
@@ -276,7 +279,7 @@ And now a small cruelty of the universe, which you should hear from me rather th
 
 Our blinker blinks happily on either — it is, after all, only going back and forth. But if you are on an Eval board, read every `drvh #56  ' LED on` in this book as "LED off", and swap them in your head. Or better: swap `drvh` and `drvl` in the code and stop thinking about it. Well - you did want to know how the hardware really works.
 
-That difference is not cosmetic. On the 32MB module, P56 and P57 are the PSRAM **clock** and **chip-enable** lines - so `drvh #56` there doesn't light anything, and it *does* stamp on the memory bus. Change the pin number, don't fight it.
+That difference matters. On the 32MB module, P56 and P57 are the PSRAM **clock** and **chip-enable** lines - so `drvh #56` there doesn't light anything, and it *does* stamp on the memory bus. Change the pin number, don't fight it.
 
 Two more things that will save you an evening:
 
@@ -289,13 +292,13 @@ Two more things that will save you an evening:
 
 You may notice - before running any code at all - that brushing a pin with a finger, or clipping on a scope probe, or just draping a long wire nearby, lights an onboard LED. Nothing is broken. You have not damaged anything.
 
-The key is that these LEDs are **buffered**. Your P2 pin doesn't feed the LED directly; it feeds the *input* of a buffer, and the buffer drives the LED from board power when that input goes high. That buffer is what keeps the LEDs from loading down your signals - but its input is a high-impedance node, and out of reset your P2 pin isn't driving it either. A pin in that state is an antenna, and you - or your probe lead - are a fairly good one at mains frequency. It takes very little to push that floating input past the buffer's threshold, and when it crosses, the buffer switches: the LED doesn't glimmer, it comes **on**.
+The key is that these LEDs are **buffered**. Your P2 pin doesn't feed the LED directly; it feeds the *input* of a buffer, and the buffer drives the LED from board power when that input goes high (on the Eval board, when it goes *low*). That buffer is what keeps the LEDs from loading down your signals - but its input is a high-impedance node, and out of reset your P2 pin isn't driving it either. A pin in that state is an antenna, and you - or your probe lead - are a fairly good one at mains frequency. It takes very little to push that floating input past the buffer's threshold, and when it crosses, the buffer switches: the LED doesn't glimmer, it comes **on**.
 
-This isn't a quirk anyone is embarrassed about - the P2 Edge module guides say so outright, noting that because the P2's pins are high-impedance by default, "the LEDs will be sensitive to objects moving close to" those pins. It's the price of a deliberate trade: the buffer keeps the LEDs from loading those pins, so they stay completely free for you to use.
+The P2 Edge module guides say so outright, noting that because the P2's pins are high-impedance by default, "the LEDs will be sensitive to objects moving close to" those pins. It's the price of a deliberate trade: the buffer keeps the LEDs from loading those pins, so they stay completely free for you to use.
 
 On the P2 Eval board there's a second, entirely unmysterious reason for lit LEDs. The LEDs on **P58 through P63** are shared with the USB data lines and the memory signals, so they're genuinely busy during boot and after every reset. That's the board working, not a fault. P56 and P57 are the two left free for you.
 
-The cure is the same as the lesson: **a floating pin has no opinion.** The moment your code executes `drvh` or `drvl`, the cog's output driver wins and the flicker stops. And if you are reaching for the pull-up resistor you would have switched on somewhere else - there isn't one. The P2 has no bias resistors at all. What it has instead is a choice of *how hard to drive*: the same `drvh`, but through 15 kΩ rather than through a fast transistor, if you ask for it (Chapter 14). Read that as the deliberate trade it is - a weak drive is still a drive, so `dir` stays high either way, and a floating pin stays exactly as opinionless as it was. Uff - your first piece of hardware intuition, and you got it by accident.
+The cure is the same as the lesson: **a floating pin has no opinion.** The moment your code executes `drvh` or `drvl`, the cog's output driver wins and the flicker stops. And if you are reaching for the pull-up resistor you would have switched on somewhere else - there isn't one. The P2 has no bias resistors at all. What it has instead is a choice of *how hard to drive*: the same `drvh`, but through 15 kΩ rather than through a fast transistor, if you ask for it (Chapter 8). Read that as the deliberate trade it is - a weak drive is still a drive, so `dir` stays high either way, and a floating pin stays exactly as opinionless as it was. Uff - your first piece of hardware intuition, and you got it by accident.
 :::
 
 ## What's Really Happening
@@ -304,15 +307,19 @@ Well, now that you've seen it work (you did try it, right?), let's talk about wh
 
 ### The Instructions Decoded
 
-**`org 0`** - This tells the assembler to start placing code at cog address 0. Every cog has its own private 512 longs (2KB) of memory, and execution always starts at address 0 when a cog is loaded.
+**`org 0`** - This tells the assembler to start placing code at cog address 0. Every cog has its own private 512 longs (2KB) of register memory, and execution always starts at address 0 when a cog is loaded.
 
-**`drvh #56`** - This drives pin 56 high (3.3V). The 'h' means high. The '#' means we're using an immediate value (the actual number 56) rather than the contents of register 56. One instruction, and your LED is on!
+**`drvh #56`** - This drives pin 56 high (3.3V). The 'h' means high. The '#' means we're using an immediate value (the actual number 56) rather than the contents of register 56. One instruction, and your LED is on! (Or off, if yours is an Eval board, with its upside-down LEDs.)
 
 **`waitx ##50_000_000`** - This waits for 50 million clock cycles. At 200 MHz, that's 0.25 seconds. Notice the double '##'? That means this is a 32-bit immediate value. Single '#' only gives us 9 bits.
 
 **`drvl #56`** - Drive low. LED off. You get the pattern.
 
 **`jmp #$-6`** - Jump back 6 longs. The '$' means "current address", so '$-6' means "6 addresses back from here". Why 6? Each `##` immediate generates a hidden AUGD instruction (it augments the `waitx` destination operand), so we have 6 longs total: drvh, AUGD, waitx, drvl, AUGD, waitx. Infinite loop achieved!
+
+```{=latex}
+\needspace{20\baselineskip}
+```
 
 ### But Wait, There's More!
 
@@ -354,7 +361,7 @@ This tells the compiler to set the P2 to run at 200 MHz. With `_clkfreq` alone, 
 
 At 200 MHz with most instructions taking 2 clocks, each cog executes approximately 100 million instructions per second (100 MIPS). With 8 cogs running in parallel, that's 800 MIPS of total processing power—and that's before smart pins start handling I/O autonomously.
 
-**From here on, we'll omit this preamble from examples to keep them focused on the concept being taught.** When you create your own files, always include it at the top before your `PUB` or `DAT` sections.
+**From here on, we'll omit this preamble from code fragments to keep them focused on the concept being taught.** When you create your own files, always include it at the top before your `PUB` or `DAT` sections.
 :::
 
 ## Let's Make It Better
@@ -387,7 +394,7 @@ Here's something important: each cog is a complete processor with its own memory
 Think of it like this:
 
 - **Hub memory** is the meeting place (512KB shared by all)
-- **Cog memory** is private workspace (2KB per cog)
+- **Cog memory** is private workspace (2KB of registers per cog)
 - Loading a cog is like making a photocopy - the cog gets its own copy to run
 
 This is why our blinker keeps running even after the Spin2 code that launched it goes into an infinite repeat loop. The cog is independent!
@@ -397,7 +404,7 @@ This is why our blinker keeps running even after the Spin2 code that launched it
 Now for the fun part. Try these modifications:
 
 ### Experiment 1: Different Patterns
-Make the LED blink in a pattern: short-short-long (like SOS):
+Make the LED blink in a pattern: short-short-long:
 
 ```pasm2
         org     0
@@ -424,6 +431,10 @@ Make the LED blink in a pattern: short-short-long (like SOS):
         
 short   long    0
 long_d  long    0
+```
+
+```{=latex}
+\needspace{14\baselineskip}
 ```
 
 ### Experiment 2: Multiple LEDs
@@ -463,7 +474,7 @@ This one's a bit tricky - we'll use PWM to fade the LED:
 level   long    0
 ```
 
-What you should see: the LED climbs from dark to full over about a second and a third, then **snaps** back to dark and climbs again. That snap is `and level, #$FF` rolling 255 back to 0 in a single step - the brightness ramp is a sawtooth. Don't let the mode name mislead you: `P_PWM_TRIANGLE` describes the counter *inside* the smart pin, running at hundreds of kilohertz, not the shape of the brightness you see. If you'd rather it breathed in and out, ramp `level` back down instead of letting it wrap.
+What you should see: the LED climbs from dark to full over about a second and a third, then **snaps** back to dark and climbs again. (On an Eval board, turn that upside down: it fades from full to dark, then snaps back to full.) That snap is `and level, #$FF` rolling 255 back to 0 in a single step - the brightness ramp is a sawtooth. Don't let the mode name mislead you: `P_PWM_TRIANGLE` describes the counter *inside* the smart pin, running at hundreds of kilohertz, not the shape of the brightness you see. If you'd rather it breathed in and out, ramp `level` back down instead of letting it wrap.
 
 Don't worry if the PWM example seems complex - we'll cover smart pins in detail in Chapter 14!
 
@@ -494,7 +505,9 @@ When a cog is started with `coginit`, the hardware:
 2. Copies 504 longs from hub to cog memory (addresses 0-503); the top 8 (504-511) are special hardware registers, not loaded
 3. Starts execution at cog address 0
 
-This means every cog program starts fresh, with a clean slate. No residual state, no confusion. It's like each cog gets a fresh brain transplant every time it starts!
+This means every cog program starts with a fresh copy of its code and registers. It's like each cog gets a brain transplant every time it starts!
+
+One caution about that transplant: only those 504 longs are new. The cog's LUT RAM, its hardware stack and some of its event flags still hold whatever the last program left there, so set up any of them you rely on.
 
 The last 16 longs (addresses 496-511) have special functions: 496-503 are dual-purpose (usable as RAM if interrupts not used), and 504-511 are special-purpose registers (PTRA, PTRB, DIRA, DIRB, OUTA, OUTB, INA, INB). We'll explore these later.
 :::
@@ -503,7 +516,7 @@ The last 16 longs (addresses 496-511) have special functions: 496-503 are dual-p
 
 Before we move on, let me save you some debugging time:
 
-1. **Forgetting the ##** - Using `waitx #25_000_000` will NOT wait for 0.25 seconds! Single # only allows values up to 511.
+1. **Forgetting the ##** - Using `waitx #50_000_000` will NOT wait for 0.25 seconds! Single # only allows values up to 511.
 
 2. **Wrong pin number** - The P2 Eval board's eight LEDs are on pins 56-63. The P2 Edge Standard Module has two LEDs on pins 56-57; the 32MB Edge Module uses 56-57 for its PSRAM and places its two LEDs on pins 38-39 instead.
 
@@ -511,7 +524,7 @@ Before we move on, let me save you some debugging time:
 
 4. **Cog already running** - If you `coginit` to a specific cog that's already running something else, it will be stopped and replaced. Use `COGEXEC_NEW` to automatically find a free cog.
 
-5. **`-1` is not "any free cog"** - You may meet `coginit(-1, ...)` in older code, or in code carried over from the P1, where that was the idiom. It does not mean what it looks like here. `-1` reaches COGINIT as `$FFFF_FFFF`, and the silicon reads only the low six bits — `%111111` — which asks for a free even/odd *pair* of cogs — and, because bit 5 is set too, asks them to start in **hub-exec** mode, beginning execution at the address you passed as though it were code sitting in hub RAM. So you do not merely spend two cogs where you wanted one; you spend two cogs *not running your program*, because a cog-exec DAT blob is not a hub program. Say `COGEXEC_NEW` when you mean "any free cog"; `-1` is what you get *back* when the launch fails, not what you send in.
+5. **`-1` is not "any free cog"** - You may meet `coginit(-1, ...)` in older code, or in code carried over from the P1, where that was the idiom. It does not mean what it looks like here. `-1` reaches COGINIT as `$FFFF_FFFF`, and the silicon reads only the low six bits — `%111111` — which asks for a free even/odd *pair* of cogs — and, because bit 5 is set too, asks them to start in **hub-exec** mode, beginning execution at the address you passed as though it were code sitting in hub RAM. So you do not merely spend two cogs where you wanted one; you spend two cogs *not running your program*, because a cog-exec DAT blob is not a hub program. Say `COGEXEC_NEW` when you mean "any free cog". And don't look for `-1` coming *back* either: when no cog is free, Spin2's `coginit()` returns a negative number, `$8000_000F`, so test the result with `< 0`.
 
 ## What We've Learned
 
@@ -585,7 +598,7 @@ But here's the beautiful part: Cogs are identical. There's no "master" cog or "s
 
 ### The 512-Long Limit
 
-Each cog has exactly 512 longs (2048 bytes) of memory. The first 496 longs ($000–$1EF) are yours to use for code and data. The last 16 ($1F0–$1FF) have special roles: $1F0–$1F7 can serve as ordinary registers or hold the interrupt vectors and the PA/PB parameters, and $1F8–$1FF are the special-purpose registers (PTRA/PTRB, the I/O registers, and friends) — but not like P1; we'll get to that.
+Each cog has exactly 512 longs (2048 bytes) of register RAM. (The LUT RAM in the picture is another 512, and gets Chapter 13 to itself.) The first 496 longs ($000–$1EF) are yours to use for code and data. The last 16 ($1F0–$1FF) have special roles: $1F0–$1F7 can serve as ordinary registers or hold the interrupt vectors and the PA/PB parameters, and $1F8–$1FF are the special-purpose registers (PTRA/PTRB, the I/O registers, and friends) — but not like P1; we'll get to that.
 
 "Only 496 instructions?" you might cry. "That's tiny!"
 
@@ -624,32 +637,39 @@ Here's a simple demonstration of multiple cogs working together:
 
 ```{.spin2 caption="ch02-multicog-blink.spin2"}
 ' Multi-cog LED Pattern Demo
-PUB main() | i
-    repeat i from 0 to 3
-        coginit(COGEXEC_NEW, @cog_code, 56 + i)  ' Start 4 cogs
+CON
+  _clkfreq = 200_000_000  ' 200 MHz system clock
+  FIRST_LED = 56          ' 38 on the 32MB P2 Edge
+  LED_COUNT = 2           ' two LEDs, so two cogs
+
+PUB main() | led
+    repeat led from FIRST_LED to FIRST_LED + LED_COUNT - 1
+        coginit(COGEXEC_NEW, @cog_code, led)  ' One cog for each LED
     repeat  ' Main cog just watches
 
 DAT
         org     0
 cog_code
         mov     pin_num, ptra          ' Pin number was passed in via PTRA
+        mov     delay, pin_num         ' Our own delay, from our own pin:
+        shl     delay, #20             '  pin number * 1_048_576 clocks
 
 .loop   drvnot  pin_num                ' Toggle our LED
-        shl     pin_num, #24           ' Pin number to bits 24-31
-        or      pin_num, ##10_000_000  ' Combine with delay
-        waitx   pin_num                ' Wait (varies per cog!)
-        shr     pin_num, #24           ' Restore pin number
+        waitx   delay                  ' Wait (varies per cog!)
         jmp     #.loop
 
 pin_num long    0
+delay   long    0
 ```
 
 What's happening here:
 
-1. The main Spin2 code starts 4 cogs
-2. Each cog gets a different pin number (56, 57, 58, 59)
-3. Each cog blinks its LED at a slightly different rate
-4. All four LEDs blink independently and simultaneously!
+1. The main Spin2 code starts one cog for each LED
+2. Each cog gets a different pin number (56 and 57)
+3. Each cog works out its own delay from that number: about 0.29 seconds for pin 56, and 0.30 for pin 57
+4. Both LEDs blink independently and simultaneously. They start out in step and slowly drift apart!
+
+Got a row of LEDs of your own wired up? Point `FIRST_LED` at the first one, raise `LED_COUNT`, and you get a cog for each, up to seven. (Don't just count upward from pin 56, though: pins 58 to 63 also serve the flash, the SD card and your serial link.)
 
 ## Cog Communication: How They Talk
 
@@ -728,6 +748,10 @@ Every cog reads the same free-running 64-bit system counter (with **GETCT**), an
 ```
 
 The beauty? Each cog has its own CT1/CT2/CT3 compare targets, so your timed waits never collide with another cog's. No shared-resource conflicts!
+
+```{=latex}
+\needspace{18\baselineskip}
+```
 
 ## Why No Interrupts? (Usually)
 
@@ -832,7 +856,7 @@ Consider your car:
 
 These aren't taking turns - they're all happening simultaneously. The Propeller models this reality directly. Instead of one processor frantically time-slicing between tasks, you have eight processors each focused on their job.
 
-It's not just different - it's more natural.
+It's a more natural way to work.
 :::
 
 ## Common Gotchas
@@ -866,15 +890,26 @@ Look at what you now understand:
 - ✅ Why interrupts are usually unnecessary
 - ✅ How to think in parallel
 
+```{=latex}
+\needspace{24\baselineskip}
+```
+
 ## Your Turn: Experiments
 
 ### Experiment 1: Cog Counter
-Start cogs to increment different hub locations. With COGEXEC_NEW, the loop will start up to 7 new cogs (since cog 0 runs Spin2):
+Start cogs to increment different hub locations. There are 7 cogs to be had (since cog 0 runs Spin2), and each gets a long of its own:
 
 ```{.spin2 caption="ch02-hub-counters.spin2"}
-PUB main() | i
-    repeat i from 0 to 7
-        coginit(COGEXEC_NEW, @counter, $1000 + (i * 4))
+CON
+  _clkfreq = 200_000_000  ' 200 MHz system clock
+  COUNTER_COGS = 7        ' cog 0 is busy running Spin2
+
+VAR
+  long  counters[COUNTER_COGS]  ' One long of hub RAM for each cog
+
+PUB main() | which
+    repeat which from 0 to COUNTER_COGS - 1
+        coginit(COGEXEC_NEW, @counter, @counters[which])
     repeat
         ' Monitor the counters in hub RAM
         
@@ -892,7 +927,7 @@ value   long    0
 ```
 
 ### Experiment 2: Parallel Pattern
-Make 8 LEDs display a moving pattern, with each cog controlling one LED:
+Make 7 LEDs display a moving pattern, with each of your seven spare cogs controlling one LED:
 
 ```pasm2
 ' Each cog gets a 2-long parameter block (pin, delay) in ptra
@@ -920,7 +955,7 @@ In Chapter 3, "Speaking PASM2", we'll dive deep into the instruction set:
 - Math operations that actually make sense
 - Why PASM2 is unlike any assembly you've used
 
-But for now, appreciate what you've learned: you understand the Propeller's parallel philosophy. That's not just technical knowledge - it's a new way of thinking about computing.
+But for now, appreciate what you've learned: you understand the Propeller's parallel philosophy. That's a new way of thinking about computing.
 
 
 **Have Fun!** Remember, parallel processing isn't harder - it's different. And different can be wonderful.
@@ -1100,6 +1135,10 @@ The basic conditions:
 | `if_c_eq_z` | If C equals Z |
 | `if_c_ne_z` | If C not equal to Z |
 
+```{=latex}
+\needspace{10\baselineskip}
+```
+
 And the comparison conditions (use after **CMP**):
 
 | Condition | Meaning |
@@ -1139,6 +1178,10 @@ add_and_ret2
 ```
 
 The `_RET_` prefix says: "Execute this instruction, then return." It's like getting a free return ticket with your instruction. The add happens, flags get set normally, and then—pop!—you're back at the caller.
+
+```{=latex}
+\needspace{10\baselineskip}
+```
 
 **When does _RET_ NOT return?**
 
@@ -1214,9 +1257,10 @@ Enter local labels. Prefix a name with a dot (`.`) and it becomes local:
 DAT             org
 
 send_byte       rdbyte  x, ptr
-.loop           testp   tx_pin    wc    ' Local to send_byte
-        if_nc   jmp     #.loop
                 wypin   x, tx_pin
+                waitx   #1              ' Give "busy" time to show
+.loop           rdpin   x, tx_pin wc    ' Local to send_byte
+        if_c    jmp     #.loop          ' C = 1: still sending
                 ret
 
 receive_byte    testp   rx_pin    wc    ' New scope begins here
@@ -1229,6 +1273,10 @@ receive_byte    testp   rx_pin    wc    ' New scope begins here
 ```
 
 Each global label starts a new "scope". The `.loop` under `send_byte` is completely separate from the `.loop` under `receive_byte`. You can reuse `.loop`, `.done`, `.retry`, `.exit` to your heart's content.
+
+```{=latex}
+\needspace{9\baselineskip}
+```
 
 ### The Colon Alternative
 
@@ -1288,10 +1336,10 @@ This is wonderfully useful - your utility routines can all use `.loop` and `.don
 
 2. **Scope surprise**: A *labelled* data definition (`LONG`, `WORD`, `BYTE`) is a global label, so it also starts a new scope. If you put labelled data between two parts of a routine, your local labels won't work!
 
-3. **The 32-character limit**: A symbol may be up to 32 characters long. This one is exactly 32, and it squeaks through:
+3. **The 30-character limit**: A symbol may be up to 30 characters long. This one is exactly 30, and it squeaks through:
 
 ```pasm2
-this_is_a_really_long_label_name
+this_is_a_really_long_lab_name
 ```
 
    Add one more character and the compiler stops being friendly. It is rarely a real constraint — it is, however, an excellent way to lose ten minutes to a typo you cannot see.
@@ -1309,6 +1357,10 @@ DAT
 my_byte         byte    $FF             ' 1 byte (8 bits)
 my_word         word    $1234           ' 2 bytes (16 bits)
 my_long         long    $DEADBEEF       ' 4 bytes (32 bits)
+```
+
+```{=latex}
+\needspace{7\baselineskip}
 ```
 
 When do you use each? Well:
@@ -1354,6 +1406,10 @@ mixed_init      byte    $AA, $BB, 0[10], $CC, $DD
                 '       Two vals, then 10 zeros, then two more
 ```
 
+```{=latex}
+\needspace{11\baselineskip}
+```
+
 ### BYTEFIT and WORDFIT: The Safety Net
 
 Here's a subtle trap. What if you accidentally write:
@@ -1370,7 +1426,7 @@ Enter the safety net:
 ```pasm2
 DAT
 safe_byte       bytefit 100, 200, 255   ' OK - all fit in a byte
-danger_byte     bytefit 100, 200, 300   ' ERROR! 300 > 255, error!
+danger_byte     bytefit 100, 200, 300   ' ERROR! 300 > 255
 
 safe_word       wordfit 1000, 50000     ' OK - all fit in a word
 danger_word     wordfit 1000, 70000     ' ERROR! 70000 > 65535
@@ -1401,6 +1457,10 @@ When does alignment matter? Mostly when you're:
 
 If you're just starting out, don't worry about it. Add alignment when you hit problems.
 
+```{=latex}
+\needspace{16\baselineskip}
+```
+
 ### A Complete Example
 
 Let's put it all together:
@@ -1428,6 +1488,7 @@ sin_table       word    0, 1608, 3212, 4808, 6393   ' Sine table
 ' Working storage
                 alignl
 buffer_addr     long    0               ' Set by Spin2 at startup
+count           long    0
 temp            long    0
 result          long    0
 
@@ -1460,7 +1521,7 @@ Notice the pattern: code first, then constants, then working storage, then reser
 
 3. **RES is in longs**: `res 10` reserves 10 *longs* (40 bytes), not 10 bytes. This trips up everyone at least once.
 
-4. **Alignment after RES**: `res` doesn't affect alignment. If you need alignment after reserved space, add an explicit `alignl` or `alignw`.
+4. **RES goes last**: `res` sets registers aside without putting anything in the program image. Whatever you write *after* it - code or data - is assembled for a higher address than the one it actually gets loaded into. So keep every `res` at the very end.
 
 ### Including External Files: FILE
 
@@ -1475,10 +1536,7 @@ lut_table       file    "precalc.dat"       ' Pre-computed values
 
 The assembler reads the file at compile time and drops its raw bytes right into your DAT block. The label gives you a way to reference where the data starts.
 
-**Where does it search?**
-
-1. Same folder as your source file
-2. Library paths (if configured)
+**Where does it search?** In the same folder as your source file. Give the bare file name, with no path in front of it.
 
 **Practical example - embedded bitmap:**
 
@@ -1516,6 +1574,10 @@ err_msg byte    "Error: ", 0
 
 The string lives in your DAT block, and in a PASM-only file `##@label` gives its hub address; in a Spin2 object, take `@label` in Spin2 and pass it in. Spin2 has an even shorter shortcut - `@"Hello!"` composes the string and hands back its address with no separate label - but that one is Spin2-only, not PASM.
 
+```{=latex}
+\needspace{12\baselineskip}
+```
+
 **STRING("text") and LSTRING("text")**
 
 These work similarly but in different contexts:
@@ -1523,13 +1585,14 @@ These work similarly but in different contexts:
 ```spin2
 {Spin2_v43}                       ' enable LSTRING (a v43+ keyword)
 ' In Spin2 code (not PASM):
-debug(STRING("Temperature: "))    ' Zero-terminated string address
-debug(LSTRING("Status"))          ' Length byte first, then string
+msg := STRING("Temperature: ")    ' Address of a zero-terminated string
+debug(zstr_(msg))                 ' ...and that string, printed
+msg := LSTRING("Status")          ' Length byte first, then the string
 ```
 
 `STRING()` returns the hub address of a zero-terminated string - same as what C programmers expect. `LSTRING()` puts a length byte at the front, which is handy when you need to know the string length without scanning for null. `LSTRING()` is a newer keyword, so it needs a `{Spin2_v43}` (or later) directive at the top of your file before the compiler will recognize it.
 
-**BYTE[], WORD[], LONG[] - Data Arrays**
+**BYTE(), WORD(), LONG() - Data Arrays**
 
 In Spin2, you can compose inline data and get its address:
 
@@ -1550,6 +1613,10 @@ These are primarily Spin2 features, but they generate hub data that your PASM co
 | `@"text"` | String address | Quick inline strings (Spin2 shortcut) |
 | `STRING("text")` | Zero-terminated string address | Spin2 string constants |
 | `LSTRING("text")` | Length-prefixed string | Spin2, needs `{Spin2_v43}` |
+
+```{=latex}
+\needspace{18\baselineskip}
+```
 
 ## The Flags: C and Z (plus the Q register)
 
@@ -1627,8 +1694,8 @@ fast_copy
         rep     #2, ##256              ' Repeat 256 times
         rdlong  temp, ptra++           ' Read and increment
         wrlong  temp, ptrb++           ' Write and increment
-        ' 1024 bytes (256 longs) copied with no loop overhead!
-        
+        ret                            ' 1024 bytes (256 longs) copied
+                                       '  with no loop overhead!
 temp    long    0
 ```
 
@@ -1761,7 +1828,7 @@ Most assembly languages are thin wrappers over hardware. PASM2 is different - it
 3. **Conditional everything**: Not just jumps, ANY instruction
 4. **No special cases**: General-purpose registers, no accumulator
 
-This isn't accident - it's philosophy. The P2 was designed to make assembly programming pleasant.
+The P2 was designed to make assembly programming pleasant.
 :::
 
 ## What We've Learned
@@ -1771,7 +1838,7 @@ This isn't accident - it's philosophy. The P2 was designed to make assembly prog
 - ✅ Hardware multiply and divide (!)
 - ✅ Conditional execution on any instruction
 - ✅ Special instructions (**SKIP**, **REP**, the **ALT** family)
-- ✅ flag operations and testing
+- ✅ Flag operations and testing
 - ✅ Why PASM2 is human-friendly
 
 ## Coming Up Next
@@ -1780,7 +1847,6 @@ Chapter 4, "The Hub Connection", explores:
 
 - Reading and writing hub memory
 - The FIFO and fast block transfers
-- Hub execution mode
 - Sharing data between cogs
 
 You now speak basic PASM2. Time to learn how cogs communicate!
@@ -1859,13 +1925,13 @@ Here's where P2 gets serious about speed:
 ' Fast screen clear using block transfer
 ' Assumes a 640x480 screen at 8 bits per pixel:
 '   640*480 = 307,200 bytes = 76,800 longs, well inside the 512KB hub
-' Note: SETQ/SETQ2 maximum is 511 (for 512 longs)
-' For larger fills, we loop in 512-long chunks
+' A plain # reaches 511, which asks for 512 longs,
+' so we fill in 512-long chunks
 clear_screen
         mov     hub_ptr, ##screen_buffer
         mov     chunks, ##640*480/4/512 ' 76,800 longs = 150 chunks
 
-.loop   setq    #512-1                  ' Transfer 512 longs (max)
+.loop   setq    #512-1                  ' Transfer 512 longs
         wrlong  #0, hub_ptr             ' Immediate D = fill value (black)
         add     hub_ptr, ##512*4        ' Advance 512 longs (2KB)
         djnz    chunks, #.loop
@@ -1930,7 +1996,7 @@ In Chapter 5, we'll unleash the P2's mathematical muscle:
 - Hardware multiply and divide that don't require library calls
 - 64-bit arithmetic without sweating
 - A preview of the CORDIC coprocessor (it gets a full chapter later)
-- Fixed-point math for fast trigonometry
+- Fixed-point math
 
 But first, take a break. Hub access is one of those topics where letting it sit a day helps it lock in. Try one of the experiments above tomorrow.
 
@@ -2032,7 +2098,7 @@ For everyday integer work, **MUL**/**MULS** are 2 clocks and you're done. For pr
 
 Stretch your math muscles:
 
-1. **Compute the average:** Read 8 longs from hub, sum them with **ADD**, then divide by 8 using a **SHR** (or **QDIV** if you want exact). Compare both approaches.
+1. **Compute the average:** Read 8 longs from hub, sum them with **ADD**, then divide by 8 using a **SHR** (or **QDIV** if you also want the remainder). Compare both approaches.
 
 2. **Fractional reciprocal:** Use **QFRAC** to compute `2^32 / x` for various x values (x >= 2, so that D = 1 stays less than S). You've just built a hardware reciprocal table.
 
@@ -2050,7 +2116,7 @@ The math instructions hide a few traps:
 
 3. **GETQX/GETQY block until ready** — They wait for the CORDIC. If you call them too early, your cog stalls. If you call them later than necessary, you've wasted cycles. The sweet spot is starting the CORDIC, doing exactly 55 clocks of other work, then reading.
 
-4. **Don't outrun the CORDIC pipeline** — The CORDIC is a 54-stage pipeline, so you *may* issue several operations before reading; **GETQX**/**GETQY** return their results in issue order. Results are only lost if you let too many accumulate before reading, or if an enabled interrupt steals clocks during the overlap—so keep interrupts disabled while juggling. And keep **RDLONG**/**WRLONG** out of the middle of the pipelined sequence (Chapter 7 shows how).
+4. **Don't outrun the CORDIC pipeline** — The CORDIC is a 54-stage pipeline, so you *may* issue several operations before reading. But finished results don't wait in a queue for you: only the latest one is held, and the next to arrive overwrites it. Operations issued eight clocks apart must be read eight clocks apart. Issue up to seven, then read all seven at that pace, and keep interrupts disabled while juggling. And keep **RDLONG**/**WRLONG** out of the middle of the pipelined sequence (Chapter 7 shows how).
 
 ## What We've Learned
 
@@ -2059,7 +2125,7 @@ A whole arithmetic library, in your back pocket:
 - ✅ Hardware multiply (**MUL**, **MULS**) in just 2 clocks
 - ✅ Division and modulo via **QDIV** + **GETQX**/**GETQY**
 - ✅ Fractional division via **QFRAC** for fast reciprocals
-- ✅ 64-bit chains using **ADD**/**ADDX**, **SUB**/**SUBX** with **WC**
+- ✅ 64-bit chains using **ADD**/**ADDX** with **WC**
 - ✅ Fixed-point patterns for 16.16 math
 
 You no longer have to write multiply-by-shift-and-add. Those days really are over.
@@ -2134,7 +2200,7 @@ if_lt   jmp     #less           ' x < y (signed)
 - **WC** — write the C flag with the instruction's carry-out
 - **WZ** — write the Z flag based on result == 0
 - **WCZ** — write both flags
-- **IF_C**, **IF_NC** — execute next instruction only if C set / clear
+- **IF_C**, **IF_NC** — execute this instruction only if C set / clear
 - **IF_Z**, **IF_NZ** — same for Z
 - **IF_A**, **IF_B**, **IF_AE**, **IF_BE** — unsigned comparisons after **CMP**
 - **IF_GT**, **IF_LT**, **IF_GE**, **IF_LE** — signed comparisons after **CMPS**
@@ -2165,7 +2231,7 @@ The conditional mindset has its own traps:
 
 3. **One instruction follows the prefix** — `IF_C mov x, y` conditionally runs *only* the **MOV**. The instruction after that runs unconditionally. To skip a block, use **SKIPF**.
 
-4. **C flag inversion on subtract** — **SUB** sets C on *borrow*, not carry. So after `sub a, b wc`, C=1 means `a < b` (unsigned). Many P1 programmers expect the opposite — re-check.
+4. **C flag inversion on subtract** — **SUB** sets C on *borrow*, not carry. So after `sub a, b wc`, C=1 means `a < b` (unsigned). It is easy to read backwards the first time — re-check.
 
 5. **Skip patterns are LSB-first** — In **SKIPF**, bit 0 controls the next instruction, bit 1 the one after, etc. The numbering can feel backward; sketch it out.
 
@@ -2185,9 +2251,9 @@ You've learned to write branchless code that preserves deterministic timing. Tha
 
 Chapter 7 reveals the CORDIC coprocessor in full — the math beast you glimpsed in Chapter 5. Trigonometry at the speed of logic gates:
 
-- Rotate points in three instructions
+- Rotate points in four instructions
 - Polar↔Cartesian conversion
-- Hardware square root and natural log
+- Hardware magnitudes and base-2 logarithms
 - Pipelined operations for graphics and signal processing
 
 If you thought hardware multiply was nice, wait until you see what the CORDIC does.
@@ -2268,6 +2334,10 @@ generate
 
 This loop overlaps only the two instructions between `qrotate` and `getqy` with the 55-clock latency, so `getqy` still stalls for most of it each pass. To *truly* hide the latency you software-pipeline across iterations: issue the next sample's `qrotate` before reading the previous sample's `getqy`, keeping a command in flight while you harvest the last result. Uff! That's how you get free math!
 
+```{=latex}
+\needspace{20\baselineskip}
+```
+
 ## Core CORDIC Operations
 
 ### QROTATE - The Rotation Engine
@@ -2315,6 +2385,10 @@ CORDIC uses 32-bit precision throughout:
 - Coordinates: 32 bits signed
 - Results: Full 32-bit or 64-bit when needed
 
+```{=latex}
+\needspace{16\baselineskip}
+```
+
 ## Real-World Example: Spinning a Sprite
 
 Let's rotate a sprite around its center:
@@ -2361,6 +2435,10 @@ next_vertex
         add     rotation_angle, ##$0100_0000  ' ~1.4 deg (1/256 rotation)
 ```
 
+```{=latex}
+\needspace{24\baselineskip}
+```
+
 ## Your Turn: CORDIC Experiments
 
 ::: your-turn
@@ -2384,7 +2462,9 @@ Starting code:
 ```
 
 Goal: Make a dot trace a perfect circle on screen
-Hint: After qrotate, use getqx/getqy to get coordinates
+
+Hint: After qrotate, use getqx and getqy to get coordinates
+
 Success Check: Smooth circular motion, no gaps
 :::
 
@@ -2408,7 +2488,9 @@ Starting code:
 ```
 
 Goal: Calculate the distance between the two points
+
 Hint: qvector dx, dy gives you radius (distance) in QX
+
 Success Check: Distance should be 50 units
 :::
 
@@ -2482,7 +2564,11 @@ process_points
         wrlong  x0, ##point_array
 ```
 
-See what happened? We started four CORDIC operations back to back, then collected the four results, instead of waiting 55 clocks after each one. The first result is ready 55 clocks after its hand-off, and each of the others was handed off one hub slot (8 clocks) after the one before, so you are not paying 55 clocks four times over. The hub reads happen before the fill, and the hub write happens after the drain. Put an **RDLONG** or **WRLONG** in the middle of the pipelined part and the numbers come back wrong, with no warning at all.
+See what happened? We started four CORDIC operations back to back, then collected the four results, instead of waiting 55 clocks after each one. The first result is ready 55 clocks after its hand-off, and each of the others was handed off one hub slot (8 clocks) after the one before, so you are not paying 55 clocks four times over. The hub reads happen before the fill, and the hub write happens after the drain. Put an **RDLONG** or **WRLONG** in the middle of the pipelined part and the numbers can come back wrong, with no warning at all: the hub access takes time, you read a result late, and by then the next one has already overwritten it.
+
+```{=latex}
+\needspace{26\baselineskip}
+```
 
 ## CORDIC for Graphics
 
@@ -2522,35 +2608,40 @@ Generate perfect sine waves for audio:
 
 ```pasm2
 ' Audio tone generator using CORDIC
+' (AUDIO_PIN must already be running as a 16-bit smart-pin DAC)
 tone_generator
         mov     phase, #0
         mov     frequency, ##$0100_0000  ' ~1.4 deg/sample (1/256 rot)
+        getct   sample_time             ' Start our 48kHz metronome
         
 sample_loop
         ' Hub reads go before the CORDIC hand-off, never in the middle
-        rdlong  volume, ##volume_addr
+        rdlong  volume, ##volume_addr   ' 0 (silent) to $7F00 (full)
         
         qrotate ##$7FFF_FFFF, phase     ' D=radius, S=angle
         add     phase, frequency        ' Increment phase
         
         getqy   sample                  ' Get sine value
-        sar     sample, #16             ' Scale to 16-bit
-        muls    sample, volume          ' Apply volume
+        sar     sample, #16             ' Scale to signed 16-bit
+        muls    sample, volume          ' Apply volume...
+        sar     sample, #15             ' ...and scale back to 16-bit
+        add     sample, ##$8000         ' Center it: a DAC has no minus
         
-        ' Output to DAC
+        ' Wait for this sample's moment, then output to DAC
+        addct1  sample_time, ##4166     ' 200MHz / 48kHz
+        waitct1
         wypin   sample, #AUDIO_PIN
-        
-        ' Wait for sample period (48kHz)
-        waitx   ##4166                  ' 200MHz / 48kHz
         
         jmp     #sample_loop
 ```
+
+Two details in there are easy to miss. A sine wave swings below zero, but the DAC takes only positive levels, so we add `$8000` to put silence in the middle of its range. And the loop is paced by **ADDCT1** and **WAITCT1**, the periodic timing you met in Chapter 2, not by a plain **WAITX**: the hub read and the CORDIC take time of their own, and a fixed wait on top of them would leave every note a little flat.
 
 ## Common CORDIC Gotchas
 
 Before you pull your hair out debugging, know these:
 
-1. **Mind the pipeline depth** - The P2 has one shared CORDIC solver in the hub (not one per cog). You may have several operations in flight at once (about six or seven per cog)—results queue and are read in issue order via **GETQX**/**GETQY**. They're lost if you outrun the 54-stage pipeline before reading, or if an enabled interrupt steals enough clocks during the overlap. And keep hub access (**RDLONG**/**WRLONG**) out of both the fill and the drain: read your inputs into cog registers first, write the results back after the last **GETQY**. On P2 silicon, a **RDLONG** inside the fill loop or a **WRLONG** inside the drain loop returned wrong results silently—no flag, no stall, nothing to warn you. Other hub operations weren't tested, so don't read more into it than that: keep hub access out of both loops.
+1. **Mind the pipeline depth** - The P2 has one shared CORDIC solver in the hub (not one per cog). You may have several operations in flight at once: up to seven, if you issue them all and then read them all. Results are held, not queued. **GETQX** and **GETQY** each see only the latest one, so a result you don't collect before the next arrives, eight clocks later, is gone. An enabled interrupt can steal enough clocks to lose one, too. And keep hub access (**RDLONG**/**WRLONG**) out of both the fill and the drain: read your inputs into cog registers first, write the results back after the last **GETQY**. On P2 silicon, a **RDLONG** inside the fill loop or a **WRLONG** inside the drain loop lost results silently—no flag, no stall, nothing to warn you.
 
 2. **55 clocks after hand-off** - Results are ready exactly 55 clocks after the solver *receives* your command—but your cog first waits 0 to 7 clocks (on an 8-cog P2) for its hub slot, so time it from hand-off, not from the instruction issue.
 
@@ -2603,12 +2694,12 @@ That's serious mathematical muscle!
 
 ## Coming Up Next
 
-Chapter 8 brings us back to Earth with "Basic I/O" - the fundamental pin operations that make the real world connection. We'll save smart pins for another manual and focus on the essentials: making pins go high and low, reading buttons, and basic timing.
+Chapter 8 brings us back to Earth with "Basic I/O" - the fundamental pin operations that make the real world connection. We'll save smart pins for Chapter 14 and focus on the essentials: making pins go high and low, reading buttons, and basic timing.
 
-But first, take a moment to appreciate what you just learned. CORDIC is unique to the Propeller 2 - most microcontrollers would need extensive software libraries to do what you just did in three instructions!
+But first, take a moment to appreciate what you just learned. On a microcontroller with no CORDIC hardware, you'd be calling a software library to do what you just did in a handful of instructions!
 
 
-**Have Fun!** And remember - with CORDIC, you're not just calculating trigonometry, you're doing it at hardware speed. That's magical!
+**Have Fun!** And remember - with CORDIC, you're calculating trigonometry at hardware speed. That's magical!
 
 
 # Chapter 8: Basic I/O
@@ -2678,8 +2769,8 @@ Here's where P2 gets clever:
 And the really clever one:
 
 ```pasm2
-        drvnot  #56 wcz        ' Toggle pin AND read old state to C
-        ' C now contains what the pin WAS before toggling
+        drvnot  #56 wcz        ' Toggle pin AND put the old OUT bit in C
+        ' C now contains what we were driving BEFORE toggling
 ```
 
 ### Random and Pattern Outputs
@@ -2734,7 +2825,7 @@ wait_low
    if_c jmp     #wait_low
 ```
 
-But there's a better way - hardware-assisted waiting with Smart Events:
+But there's a better way - hardware-assisted waiting with events (Chapter 15 shows how):
 
 
 ```pasm2
@@ -2807,13 +2898,15 @@ Starting code:
         mov     pattern, #1     ' Start with one LED
         
 .loop   mov     pins, pattern   ' Your code here
-        ' Make pattern rotate through pins 56-63
+        ' Make pattern rotate through a row of your own LEDs
         ' Add delay between changes
         ' Wrap around at the end, then jmp #.loop
 ```
 
 Goal: Create a rotating light pattern on LEDs
+
 Hint: Use SHL and check for overflow
+
 Success Check: Single lit LED rotating through all positions
 :::
 
@@ -2837,7 +2930,9 @@ Starting code:
 ```
 
 Goal: Measure reaction time between LED and button press
+
 Hint: Use getct after button detection
+
 Success Check: Time measured in clock cycles
 :::
 
@@ -2972,7 +3067,7 @@ You might wonder - if basic I/O is this simple, why do we need smart pins?
 
 Well, while you CAN bit-bang serial at 115200 baud, or generate PWM, or measure frequencies using the techniques in this chapter, smart pins do all of this in hardware, freeing your cog for more important work.
 
-**For smart pin details**: See the dedicated "P2 Smart Pins Manual" which covers all 32 modes, from simple PWM to complex protocol generation. Smart pins deserve their own complete treatment!
+**For smart pin details**: See the *P2 I/O & Smart Pins User Guide*, which covers all 32 modes, from simple PWM to complex protocol generation. Smart pins deserve their own complete treatment!
 
 ## Coming Up Next
 
@@ -2999,7 +3094,7 @@ Watch this data transfer magic:
         ' 2KB moved in microseconds!
 ```
 
-Four instructions. Two kilobytes. (Why the LUT? Your cog RAM can't spare 512 longs - your program lives there - but the LUT is 512 longs of landing pad. **SETQ2** aims the block at the LUT, and the destination field is the LUT offset, so you write `0`, not `$200`. Any code or data you had in this cog's LUT gets overwritten, and 512 is the ceiling for a single block - move more with the FIFO/streamer.) And we're just getting started...
+Four instructions. Two kilobytes. (Why the LUT? Your cog RAM can't spare 512 longs - your program lives there - but the LUT is 512 longs of landing pad. **SETQ2** aims the block at the LUT, and the destination field is the LUT offset, so you write `0`, not `$200`. Any code or data you had in this cog's LUT gets overwritten, and 512 longs is all the LUT there is, so move more in several blocks. In a cog running Spin2, what gets overwritten is the Spin2 interpreter itself: it lives in LUT `$010` to `$1FF`. Give this trick a PASM2 cog of its own.) And we're just getting started...
 
 ## Block Transfers: The Power Move
 
@@ -3016,6 +3111,10 @@ The **SETQ** instruction is your gateway to block transfers:
 ```
 
 Here's the trick: **SETQ** tells the next hub instruction how many longs to transfer. The "-1" is because it's a count from 0 (yes, we'll trip over that off-by-one at least once — everyone does).
+
+```{=latex}
+\needspace{14\baselineskip}
+```
 
 ## The FIFO: Your Streaming Pipeline
 
@@ -3081,7 +3180,8 @@ The streamer is the FIFO's partner - a dedicated DMA engine that paces data out 
 
 ```pasm2
 ' Configure streamer for video output
-        setxfrq ##PIXEL_FREQ      ' Set the pixel (NCO) output rate
+        setxfrq ##PIXEL_NCO       ' pixel rate / clkfreq * $8000_0000
+        drvl    ##PIXEL_PINS      ' The pins must be outputs
         
 ' Point the FIFO at the pixel data in hub
         rdfast  #0, ##frame_buffer  ' FIFO starts reading from the hub
@@ -3090,6 +3190,8 @@ The streamer is the FIFO's partner - a dedicated DMA engine that paces data out 
         xinit   ##STREAM_CMD, #0  ' Start streamer
         ' Data flows hub -> FIFO -> streamer -> pins automatically!
 ```
+
+Two things people trip over here. The rate is not in Hz: it is the fraction of the system clock you want, times `$8000_0000`, so a tenth of the clock is `$0CCC_CCCD`. And the streamer supplies the pins' levels, but it doesn't switch them to outputs. That's still your job, hence the **DRVL**.
 
 ## FIFO and Cog Execution
 
@@ -3145,6 +3247,7 @@ That's 90% of streaming right there!
 
 ```pasm2
 ' Circular buffer reading
+' One block = 64 bytes; the buffer must start on a long boundary
         rdfast  ##BUF_BLOCKS, ##buffer  ' D[13:0]=block count; auto-wraps
         
 circular_loop
@@ -3191,9 +3294,15 @@ Starting code:
 ```
 
 Goal: Fill memory with $DEADBEEF using block transfer
+
 Hint: You'll need setq #255 (not #256). And a block WRLONG whose first operand is a *register* copies that many cog registers to the hub; to fill with one value, give WRLONG an immediate (`##$DEADBEEF`) as its first operand
+
 Success Check: Memory filled in one operation
 :::
+
+```{=latex}
+\needspace{22\baselineskip}
+```
 
 ::: your-turn
 **Your Turn:** Data filter pipeline
@@ -3216,7 +3325,9 @@ filter_loop
 ```
 
 Goal: Process streaming data through simple filter
+
 Hint: Keep previous value in a register
+
 Success Check: Output is filtered version of input
 :::
 
@@ -3240,7 +3351,7 @@ Let's talk speed:
 
 - **Block transfer**: Up to 1 long per clock (at 200MHz = 800MB/s!)
 - **FIFO streaming**: Up to 1 long per clock sustained
-- **Random hub access**: 9-16 clocks per access
+- **Random hub access**: reads 9-16 clocks, writes 3-10
 - **Streamer to pins**: Up to sysclock/1 rate
 
 Uff! That's seriously fast. Most microcontrollers need dedicated DMA controllers, peripheral coprocessors, and a stack of config registers to achieve what P2 does with two instructions. You're not paying for that DMA controller — it's already in the silicon.
@@ -3334,19 +3445,20 @@ Let's be honest about the differences:
 
 **Cog Execution** (traditional):
 
-- ✅ Fast: most simple instructions run in 2 clocks (hub accesses are 9–16, and a taken branch costs at least 4 — the pipeline has to refill)
+- ✅ Fast: most simple instructions run in 2 clocks (hub reads are 9–16, hub writes 3–10, and a taken branch costs at least 4 — the pipeline has to refill)
 - ✅ Deterministic: perfect for real-time
 - ❌ Limited: only 496 instructions
 - ✅ Self-contained: runs independently
 
 **Hub Execution** (the new way):
 
-- ✅ Fast sequential: 2 clocks per instruction (same as cog-exec, thanks to the 19-stage FIFO prefetch)
+- ✅ Fast sequential: 2 clocks per simple instruction (same as cog-exec, thanks to the 19-stage FIFO prefetch)
 - ❌ Slower on branches: minimum 13 clocks per branch (the FIFO refill cost; +1 if target isn't long-aligned)
+- ❌ Slower at hub data: reads 9–26 clocks, writes 3–20 (your data has to share the hub with your code)
 - ✅ Roomy: up to 512KB of code space!
 - ✅ Flexible: can call cog routines
 
-The beauty? You can mix both in the same program! Sequential code in hub runs at full speed — only branches show the hub-execution penalty.
+The beauty? You can mix both in the same program! Straight-line register code in hub runs at full speed. It's the branches, and the hub reads and writes, that pay the hub-execution penalty.
 
 ## How Hub Execution Works
 
@@ -3481,7 +3593,9 @@ subtract_function
 ```
 
 Goal: Create a multi-function calculator
+
 Hint: Each function can be as complex as needed
+
 Success Check: Multiple operations working
 :::
 
@@ -3511,15 +3625,19 @@ That's it. Let the processor worry about the details!
 
 ### Long Jumps and Calls
 
-Hub addresses need 20 bits, so jumping far requires special handling:
+Hub addresses need 20 bits, and the good news is that a plain `jmp` already has room for them. It reaches anywhere in hub:
 
 ```pasm2
 ' Jump to distant hub code
-        jmp     #\far_away  ' \ forces 20-bit absolute (non-relative) addr
+        jmp     #far_away     ' Nothing special needed!
         
         orgh    $40000        ' Far away in hub
 far_away
         ' Code here
+```
+
+```{=latex}
+\needspace{16\baselineskip}
 ```
 
 ### Hub Data Access from Hub Code
@@ -3611,6 +3729,10 @@ string_compare
 - String manipulation
 - Protocol handlers
 - Error handling and recovery
+
+```{=latex}
+\needspace{7\baselineskip}
+```
 
 **Avoid for:**
 
@@ -3725,6 +3847,10 @@ sensor_monitor
 
 Each cog does one thing perfectly. No interruptions. No conflicts. Just pure, focused execution.
 
+```{=latex}
+\needspace{16\baselineskip}
+```
+
 ## Real-World Example: Dedicated-Cog Servo Control
 
 With interrupts, servo pulses jitter. With dedicated cogs, they're rock-steady:
@@ -3766,6 +3892,10 @@ check_servos
 
 Try that with interrupts. I'll wait. You *can* get there — a dedicated timer peripheral and a very careful interrupt scheme will do it — but notice what you just spent to buy it, and what happens to that scheme the day you add a ninth job.
 
+```{=latex}
+\needspace{20\baselineskip}
+```
+
 ## "But P2 HAS Interrupts!"
 
 Yes, it does. And you probably shouldn't use them.
@@ -3774,9 +3904,9 @@ Well, let me be more nuanced. P2 has interrupts for those rare cases where you a
 
 ```pasm2
 ' Setting up an interrupt (not recommended!)
+        mov     ijmp1, #int1_handler      ' FIRST: where INT1 jumps to
         setse1  #%001<<6 + PANIC_BUTTON   ' SE1 triggers when pin goes high
-        setint1 #EVENT_SE1                ' Enable INT1 on SE1 event
-        mov     ijmp1, #int1_handler      ' Where INT1 jumps to
+        setint1 #EVENT_SE1                ' LAST: enable INT1 on SE1 event
         jmp     #main_code                ' Carry on; handler runs on INT1
 
 int1_handler
@@ -3852,6 +3982,10 @@ main_loop
 
 Events are like interrupts that wait politely for you to check them. No rudeness!
 
+```{=latex}
+\needspace{16\baselineskip}
+```
+
 ## Interrupt Horror Stories
 
 Let me share why we avoid interrupts:
@@ -3910,13 +4044,15 @@ wait_press
         ' Display reaction time
         
 ' cog 1: Button watcher
-        orgh    $400
+        org     0                       ' It runs in its own cog
 button_watcher
         ' Your code here
 ```
 
 Goal: Implement button watcher cog
+
 Hint: Continuously monitor and set flag
+
 Success Check: Perfect timing without interrupts
 :::
 
@@ -3968,7 +4104,7 @@ You now understand the Propeller way:
 
 - ✅ Why interrupts cause problems
 - ✅ How cogs eliminate interrupt need
-- ✅ event system as polite alternative
+- ✅ The event system as polite alternative
 - ✅ Real-world benefits of no interrupts
 - ✅ Rare cases where interrupts might be used
 - ✅ The philosophy of determinism
@@ -4018,6 +4154,10 @@ This is why, while one instruction executes, the next is already being fetched:
         ' Perfect overlap = maximum throughput
 ```
 
+```{=latex}
+\needspace{22\baselineskip}
+```
+
 ## Instruction Timing Basics
 
 Not all instructions are created equal:
@@ -4058,9 +4198,13 @@ Not all instructions are created equal:
         add     ptr, #4         ' 2 clocks = 4 total!
 ```
 
-That's about 50% faster: the traditional loop pays 2 + 2 + 4 clocks (the taken **DJNZ** costs 4), while the **REP** body is just 4 clocks.
+That takes half the time: the traditional loop pays 2 + 2 + 4 clocks (the taken **DJNZ** costs 4), while the **REP** body is just 4 clocks.
 
 **Hub-exec note:** **REP** works in hub-exec too, but each iteration executes a hidden jump to loop back — and that hidden jump pays the 13+ clock hub-branch cost per iteration. So a 2-instruction **REP** loop that takes 4 clocks in cog-exec balloons to ~17+ clocks per iteration in hub-exec. For time-critical inner loops, keep **REP** in cog or LUT memory. Hub-exec **REP** works correctly; it just isn't zero-overhead there.
+
+```{=latex}
+\needspace{18\baselineskip}
+```
 
 ## SKIP: Conditional Execution on Steroids
 
@@ -4104,7 +4248,7 @@ Hub timing is critical for performance:
 For ultimate speed, use the FIFO:
 
 ```pasm2
-' Traditional hub reading: ~13+ clocks per long (RDLONG alone is 9-16)
+' Traditional hub reading: 15+ clocks per long (RDLONG alone is 9-16)
 .loop   rdlong  value, ptra++
         add     sum, value
         djnz    count, #.loop
@@ -4154,24 +4298,27 @@ copy_basic
         add     source, #4
         add     dest, #4
         djnz    count, #copy_basic
-        ' ~18+ clocks per long
+        ' at least 20 clocks per long
 
 ' Version 2: Better pointers
 copy_better
         rdlong  temp, ptra++
         wrlong  temp, ptrb++
         djnz    count, #copy_better
-        ' ~14+ clocks per long
+        ' at least 16 clocks per long
         
 ' Version 3: Block transfer (ultimate)
+' count: 1 or more, and no bigger than buffer!
 copy_ultimate
         sub     count, #1       ' SETQ needs count-1 (0 = 1 long)
         setq    count           ' Setup block transfer
         rdlong  buffer, source  ' Read all at once
         setq    count           ' (count already decremented)
         wrlong  buffer, dest    ' Write all at once
-        ' ~1 clock per long for large blocks (hub maximum)!
+        ' ~2 clocks per long for large blocks: 1 in, 1 out!
 ```
+
+Version 3 has one condition the other two don't: the whole block has to fit in `buffer`, which lives in cog RAM. Ask for more and the read marches right on over whatever comes after it. Copy anything bigger in buffer-sized chunks.
 
 ::: medicine-cabinet
 Optimization overwhelming you? Start with these simple improvements:
@@ -4229,7 +4376,9 @@ checksum_slow
 ```
 
 Goal: Make it at least 4x faster
+
 Hint: Read longs instead of bytes, use FIFO
+
 Success Check: Same checksum, much faster
 :::
 
@@ -4249,6 +4398,10 @@ Some instruction pairs execute specially:
         mov     0-0, value      ' Stores to array[index]
 ```
 
+```{=latex}
+\needspace{12\baselineskip}
+```
+
 ### Pipeline-Aware Coding
 
 Good news: unlike many pipelined CPUs, the P2 has **no data-dependency stalls**. A register result is ready for the very next instruction, so these back-to-back ops each take just 2 clocks:
@@ -4258,7 +4411,7 @@ Good news: unlike many pipelined CPUs, the P2 has **no data-dependency stalls**.
         cmp     x, #10 wcz      ' x is ready — no stall
 ```
 
-The stalls worth planning around are the multi-cycle ones: hub accesses (9–16 clocks) and taken branches (pipeline flush). Interleave *those* with useful work, not ordinary ALU ops.
+The stalls worth planning around are the multi-cycle ones: hub accesses (reads 9–16 clocks, writes 3–10) and taken branches (pipeline flush). Interleave *those* with useful work, not ordinary ALU ops.
 
 ### Unrolling Loops
 
@@ -4292,6 +4445,10 @@ Before you rewrite everything in **REP** and **SKIP**, a few sanity checks:
 4. **Breaking functionality** - Fast but wrong is useless
 5. **Forgetting about power** - Faster isn't always better for battery life
 
+```{=latex}
+\needspace{20\baselineskip}
+```
+
 ## Profiling and Measurement
 
 Always measure your optimizations:
@@ -4313,7 +4470,7 @@ Always measure your optimizations:
 **Pitfall — CT wraps:** **GETCT** reads a 32-bit free-running counter that wraps every ~21.5 seconds at 200 MHz (2³² ÷ 200 MHz). For short measurements like the one above, the **SUB** trick masks the wrap correctly thanks to two's-complement arithmetic. But for a *scheduler* or *timer* running over minutes, hours, or days, you need one of two strategies:
 
 1. **Capture the full 64-bit count.** `GETCT D WC` returns the upper 32 bits of the 64-bit counter; here `WC` is not a flag result, it is a selector that asks for the upper half instead of the lower. The very next `GETCT D` (no `WC`) returns the lower 32 bits, and the pair together reads the full count. `GETCT D WC` also holds off interrupts until the next instruction, so nothing can slip between the two reads. Keep them back-to-back, upper half first—no re-read-and-retry loop is needed. [Rev C]{.silicon-note topic="64-bit GETCT in an idle cog group"} In a cog whose group of four (cogs 0–3 or 4–7) had no running cog at a counter wrap, the upper half comes back behind by one for each wrap it missed, until that group's next wrap. Keep one cog of each group you use running from start-up, and you never meet it.
-2. **Work with deltas, not absolute time.** Compare `(now - start)` rather than `now > deadline`. The subtraction wraps correctly even when the counter does.
+2. **Work with deltas, not absolute time.** Compare `(now - start)` rather than `now > deadline`. The subtraction wraps correctly even when the counter does, as long as each interval you measure is shorter than one full wrap. For anything longer, keep a running total of short intervals, or use the 64-bit count.
 
 The 21.5-second wrap is *fast* — long enough that you won't see it in a basic example, short enough that real applications hit it constantly.
 
@@ -4361,7 +4518,7 @@ You might be thinking, "Wait, I already have cog RAM and hub RAM - why do I need
 | Memory | Size per Cog | Access Time | Special Features |
 |--------|--------------|-------------|------------------|
 | Cog RAM | 512 longs | 2 clocks | Instructions live here |
-| Hub RAM | 512 KB shared | 9-16 clocks (hub slot wait) | Shared by all cogs |
+| Hub RAM | 512 KB shared | Reads 9-16 clocks, writes 3-10 | Shared by all cogs |
 | **LUT RAM** | 512 longs | **3 clocks** | **Private, deterministic; shareable with a neighbor cog (see below)** |
 
 The LUT fills a sweet spot: faster than hub memory, doesn't compete with your instruction space, and has a trick up its sleeve - neighboring cogs can share LUTs!
@@ -4418,12 +4575,16 @@ For loading entire tables, **SETQ2** + **RDLONG** transfers hub data into LUT me
 The destination operand is the LUT offset, not the absolute address — so you write `$000` (LUT base), not `$200` (which would overflow the 9-bit field). Remember the `-1` in **SETQ2** (same rule as **SETQ** for hub block transfers).
 :::
 
+One warning before you fill it up: all 512 longs are yours only in a cog that isn't running Spin2. In a cog that is, the Spin2 interpreter lives in LUT `$010` to `$1FF`, so inline PASM2 may load only the first 16 longs. Launch your PASM2 in a cog of its own and the whole LUT is yours.
+
 ## LUT Sharing Between Cogs
 
 Here's something clever: adjacent cog pairs can share LUT data! When you enable LUT sharing with **SETLUTS**, writes your neighbor makes to their LUT are automatically *copied* to your LUT too.
 
 ```pasm2
 ' --- cog 1 (consumer) - MUST enable sharing FIRST ---
+        wrlut   #0, #0          ' Clear the ready flag: the LUT keeps
+                                '  old values when a cog starts
         setluts #1              ' Enable LUT write copying FROM cog 0
         ' Now when cog 0 writes to its LUT, data is COPIED to our LUT
 
@@ -4438,7 +4599,7 @@ Here's something clever: adjacent cog pairs can share LUT data! When you enable 
         rdlut   message, #10    ' Read MY LUT[10] (copied from cog 0)
 ```
 
-The key instruction is:
+The key instructions are:
 
 - **SETLUTS**: Enable write copying - when neighbor writes with **WRLUT**, data is copied to YOUR LUT
 - **RDLUT**: Read your own LUT (which now contains copied data)
@@ -4541,7 +4702,7 @@ load_waveform
 ' Streamer handles the rest - no cog cycles needed!
 ```
 
-The streamer configuration for LUT reading is covered in detail in the Video and Audio manuals - but the key point is that your LUT becomes a 512-sample waveform buffer that plays automatically.
+The streamer configuration for LUT reading is covered in detail in the *P2 Streamer Programming Guide* - but the key point is that your LUT becomes a 512-sample waveform buffer that plays automatically.
 
 ## Common Gotchas
 
@@ -4571,10 +4732,15 @@ The streamer configuration for LUT reading is covered in detail in the Video and
 
 ```pasm2
 ' RIGHT - Wait for data to be copied
+        wrlut   #0, #0          ' Clear the flag: old values survive
         setluts #1              ' Enable sharing BEFORE neighbor writes
 .wait   rdlut   ready, #0       ' Check flag in MY LUT
         tjz     ready, #.wait   ' Wait until neighbor writes
         rdlut   data, #10       ' Now MY LUT has copied data
+```
+
+```{=latex}
+\needspace{26\baselineskip}
 ```
 
 ## Medicine Cabinet
@@ -4616,6 +4782,10 @@ Create a LUT-based ASCII to 7-segment display encoder. Load a 128-entry table wh
 ```
 :::
 
+```{=latex}
+\needspace{13\baselineskip}
+```
+
 ::: your-turn
 **Exercise 2: Hub-Free Cog Communication**
 
@@ -4637,12 +4807,12 @@ The LUT in your toolbox:
 - ✅ 512 longs of fast, private memory in every cog
 - ✅ Deterministic access via **RDLUT** (3 clocks) / **WRLUT** (2 clocks)
 - ✅ Bulk loading via **SETQ2** + **RDLONG**
-- ✅ cog-pair LUT sharing for passing data without touching the hub
-- ✅ streamer source for waveform generation
+- ✅ Cog-pair LUT sharing for passing data without touching the hub
+- ✅ Streamer source for waveform generation
 
 ## Coming Up Next
 
-Chapter 14 hands you the keys to 64 autonomous I/O processors — smart pins. We'll cover the universal configuration pattern and the modes you'll reach for most often, then point you at the dedicated Smart Pins Manual for the deep dive.
+Chapter 14 hands you the keys to 64 autonomous I/O processors — smart pins. We'll cover the universal configuration pattern and the modes you'll reach for most often, then point you at the *P2 I/O & Smart Pins User Guide* for the deep dive.
 
 
 **Have Fun!** And remember — a 3-clock private lookup table is a luxury most chips don't give you. Use it!
@@ -4708,12 +4878,13 @@ fresh `wypin` issued after the pin is enabled, so that's where it naturally
 lives. (The P2 Documentation's configuration procedure actually writes
 **WRPIN**/**WXPIN**/**WYPIN** while DIR is low and *then* raises DIR; for pure value modes
 that order is fine too. Once the pin is live, feeding it with **WYPIN** is just the
-normal operating pattern.)
+normal operating pattern. One mode insists on that order: continuous synchronous
+serial transmit wants its *first* word written while DIR is still low.)
 
 ::: sidetrack
 **Why DIRL First?**
 
-The **DIRL** at the start isn't optional politeness. The P2 Documentation says a smart pin should be configured while its DIR bit is low, which holds it in reset. A **WRPIN** with DIR high changes how the pin's state bits are used on the fly, and the result is unpredictable behavior.
+Don't leave out the **DIRL** at the start. The P2 Documentation says a smart pin should be configured while its DIR bit is low, which holds it in reset. A **WRPIN** with DIR high changes how the pin's state bits are used on the fly, and the result is unpredictable behavior.
 
 Think of it like power-cycling a misbehaving device. Always start fresh.
 :::
@@ -4772,12 +4943,12 @@ wait_ready
 Instead of polling with **TESTP**, you can use the event system:
 
 ```pasm2
-        setse1  #%001<<6 + PIN   ' Event when IN rises
+        setse1  #%110<<6 + PIN   ' Event while IN is high
         waitse1                   ' Sleep until ready - no polling!
         rdpin   result, #PIN      ' Read the result
 ```
 
-This is more efficient because your cog sleeps instead of spinning. One catch: it waits for the *rise* of IN, so if the pin was already ready before **SETSE1** ran, check with **TESTP** first. See Chapter 15 for the full event story.
+This is more efficient because your cog sleeps instead of spinning. Notice the `%110`: it asks "is IN high?", so it works even if the pin was ready before you got there. See Chapter 15 for the full event story.
 :::
 
 ## Common Smart Pin Modes
@@ -4801,6 +4972,10 @@ Here are the modes you'll use most often:
 .send   testp   #TX_PIN wc      ' IN rises once a word moves to the shifter
   if_nc jmp     #.send
         wypin   txbyte, #TX_PIN ' Send the next byte
+```
+
+```{=latex}
+\needspace{17\baselineskip}
 ```
 
 ```pasm2
@@ -4832,6 +5007,10 @@ Here are the modes you'll use most often:
         wypin   ##new_duty, #PWM_PIN    ' Just update Y parameter
 ```
 
+```{=latex}
+\needspace{22\baselineskip}
+```
+
 ### ADC Input
 
 ```pasm2
@@ -4841,9 +5020,21 @@ Here are the modes you'll use most often:
         wxpin   ##13, #ADC_PIN          ' 14-bit mode (period = 2^13 clocks)
         dirh    #ADC_PIN
 
-' Read ADC value
+' The first two samples after a start haven't settled: throw them away
+        call    #read_adc
+        call    #read_adc
+
+' From here on, each call gives you a good one
+sample_loop
+        call    #read_adc
+        ' ... use adc_value here ...
+        jmp     #sample_loop
+
 read_adc
+        testp   #ADC_PIN wc             ' IN rises when a sample is done
+  if_nc jmp     #read_adc
         rdpin   adc_value, #ADC_PIN     ' Get N-bit ADC count (LSB-aligned)
+        ret
 ```
 
 ### Quadrature Encoder
@@ -4879,7 +5070,7 @@ For most common modes, you'll use predefined constants like `P_ASYNC_TX`, `P_PWM
 ```antipattern
 ' WRONG - WRPIN with DIR high: unpredictable behavior!
         wrpin   ##P_PWM_SAWTOOTH | P_OE, #PIN
-        wxpin   ##1000, #PIN
+        wxpin   ##1000<<16 | 200, #PIN  ' 1000 steps of 200 clocks
         dirh    #PIN
 ```
 
@@ -4889,7 +5080,7 @@ For most common modes, you'll use predefined constants like `P_ASYNC_TX`, `P_PWM
 ' RIGHT - Start clean
         dirl    #PIN                    ' Reset first!
         wrpin   ##P_PWM_SAWTOOTH | P_OE, #PIN
-        wxpin   ##1000, #PIN
+        wxpin   ##1000<<16 | 200, #PIN  ' 1000 steps of 200 clocks
         dirh    #PIN
 ```
 
@@ -4912,6 +5103,10 @@ For most common modes, you'll use predefined constants like `P_ASYNC_TX`, `P_PWM
         dirh    #PIN                    ' Enable last!
 ```
 
+```{=latex}
+\needspace{40\baselineskip}
+```
+
 ## Medicine Cabinet
 
 ::: medicine-cabinet
@@ -4929,8 +5124,8 @@ For most common modes, you'll use predefined constants like `P_ASYNC_TX`, `P_PWM
 
 - **[OE]** **UART TX**: `P_ASYNC_TX` — Serial transmit
 - **UART RX**: `P_ASYNC_RX` — Serial receive
-- **[OE]** **PWM**: `P_PWM_SAWTOOTH` — Sawtooth wave output
-- **[OE]** **PWM**: `P_PWM_TRIANGLE` — Triangle wave output
+- **[OE]** **PWM**: `P_PWM_SAWTOOTH` — On/off output, sawtooth counter
+- **[OE]** **PWM**: `P_PWM_TRIANGLE` — On/off output, triangle counter
 - **ADC**: `P_ADC` — Analog input
 - **Quadrature**: `P_QUADRATURE` — Encoder
 - **[OE]** **NCO**: `P_NCO_FREQ` — Frequency output
@@ -4941,7 +5136,7 @@ For most common modes, you'll use predefined constants like `P_ASYNC_TX`, `P_PWM
 - **RDPIN** = Read data FROM smart pin (clears IN)
 - **TESTP** = Check if IN flag set
 
-**Golden Rule:** **DIRL** before **WRPIN** · **WXPIN** before **DIRH** · **WYPIN** (data) after **DIRH** · `P_OE` on every smart-pin output mode (not a plain cog DAC pin, below)
+**Golden Rule:** **DIRL** before **WRPIN** · **WXPIN** before **DIRH** · **WYPIN** (data) after **DIRH** (except the first word of continuous synchronous transmit) · `P_OE` on every smart-pin output mode (not a plain cog DAC pin, below)
 
 **The silent failure:** every smart-pin output mode (NCO, PWM, pulse, transition, serial TX, USB, and the smart-pin DAC modes) needs `P_OE`. Without it the smart pin runs perfectly and drives nothing, and it still assembles clean. If a mode is supposed to make a pin *do* something and the pin is dead, suspect `P_OE` first. Receive and measuring modes (RX, ADC, quadrature, the counters) don't take it.
 
@@ -4981,7 +5176,7 @@ Set up UART at 115200 baud:
 ```
 :::
 
-**Going Deeper:** This chapter covered the smart pin essentials - the configuration pattern and common modes. For complete coverage of all 32 modes, timing diagrams, and advanced techniques, see the dedicated "P2 Smart Pins Manual."
+**Going Deeper:** This chapter covered the smart pin essentials - the configuration pattern and common modes. For complete coverage of all 32 modes, timing diagrams, and advanced techniques, see the *P2 I/O & Smart Pins User Guide*.
 
 ## What We've Learned
 
@@ -4991,7 +5186,7 @@ Smart pin essentials:
 - ✅ The universal recipe: **DIRL** → **WRPIN** → **WXPIN** → **DIRH** → **WYPIN**
 - ✅ The IN flag signals "something happened" (mode-specific)
 - ✅ UART, PWM, ADC, quadrature — same configuration pattern
-- ✅ smart pins free the cog for other work
+- ✅ Smart pins free the cog for other work
 
 ## Coming Up Next
 
@@ -5016,14 +5211,14 @@ wait_rx testp   #RX_PIN wc      ' Check over and over
         rdpin   data, #RX_PIN
 
 ' NEW WAY: Sleep until data arrives (zero cog cycles!)
-        setse1  #%001<<6 + RX_PIN  ' Wake on IN rise
+        setse1  #%110<<6 + RX_PIN  ' Wake when IN is high
         waitse1                     ' Sleep until event
         rdpin   data, #RX_PIN
 ```
 
 The event system lets your cog sleep while waiting. When the event happens, it wakes up instantly. No cycles wasted, and you respond the moment something happens.
 
-One catch, and it is worth knowing now: "IN rise" is an *edge*, and **SETSE1** clears the event flag when it runs. If a byte arrived *before* the SETSE1 executed, IN had already risen, that edge is gone, and **WAITSE1** will sleep until the next one. When a byte might already be waiting, check IN with **TESTP** first, and only then arm the event.
+One catch, and it is worth knowing now. There is also `%001`, "IN *rises*", and that is an *edge*. If a byte arrived *before* the **SETSE1** executed, IN had already risen, that edge is gone, and **WAITSE1** sleeps forever: IN can't rise again until you read the byte. So there are two safe ways to do it. On a pin that is already running, ask for the *level* with `%110`, as we just did. That one is good for a single wait: IN is still high until you read the byte, so the event sets itself again, and a loop would need a fresh **SETSE1** before each wait. For a loop that handles byte after byte, arm the rising edge instead, once, *before* **DIRH** starts the pin, and then you can't miss the first one.
 
 ## Why Events Matter
 
@@ -5090,7 +5285,7 @@ While dedicated cogs are usually better than interrupts (see Chapter 11), someti
 | `EVENT_SE4` | %0111 | Selectable event 4 triggered |
 | `EVENT_PAT` | %1000 | SETPAT pattern detected |
 | `EVENT_FBW` | %1001 | Hub FIFO wrapped around |
-| `EVENT_XMT` | %1010 | Streamer needs data |
+| `EVENT_XMT` | %1010 | Streamer took an **XCONT** or **XZERO** command |
 | `EVENT_XFI` | %1011 | Streamer operation complete |
 | `EVENT_XRO` | %1100 | NCO frequency counter rolled |
 | `EVENT_XRL` | %1101 | Streamer read last LUT location ($1FF) |
@@ -5100,6 +5295,11 @@ While dedicated cogs are usually better than interrupts (see Chapter 11), someti
 **Using EVENT_* with SETINT:**
 
 ```pasm2
+' First, always: tell each interrupt where to go
+        mov     ijmp1, #rx_handler
+        mov     ijmp2, #timer_handler
+        mov     ijmp3, #attention_handler
+
 ' Enable INT1 when SE1 event occurs
         setse1  #%001<<6 + RX_PIN       ' SE1 = IN rise on RX_PIN
         setint1 #EVENT_SE1              ' INT1 fires when SE1 triggers
@@ -5121,7 +5321,7 @@ The most common use is waiting for a smart pin to have data:
 
 ```pasm2
 ' Wait for smart pin on pin 15 to be ready
-        setse1  #%001<<6 + 15   ' IN rise on pin 15
+        setse1  #%110<<6 + 15   ' IN high on pin 15
         waitse1                  ' Sleep until ready
         rdpin   data, #15        ' Get the data
 ```
@@ -5163,6 +5363,10 @@ The timer events are:
 - **WAITCT1/WAITCT2/WAITCT3**: Wait until CT has *passed* the target — not until it "equals" it. The hardware asks whether CT minus CT1 has gone positive, which means a target you set in the past fires the instant you wait on it, and a target more than half a counter-cycle away (2³¹ clocks) looks to the hardware like it already went by. Build your targets with **ADDCT1** from a fresh **GETCT** and keep them modest.
 - **POLLCT1/POLLCT2/POLLCT3**: Check (non-blocking) if target reached
 
+```{=latex}
+\needspace{16\baselineskip}
+```
+
 ## Waiting vs Polling
 
 Two ways to use events:
@@ -5196,7 +5400,7 @@ Two ways to use events:
 With four SE channels, you can monitor multiple sources:
 
 ```pasm2
-' Setup multiple events
+' Setup multiple events (before DIRH starts the smart pins!)
         setse1  #%001<<6 + RX_PIN     ' Serial data ready
         setse2  #%001<<6 + BUTTON_PIN ' Button pressed (rising edge)
         setse3  #%001<<6 + ADC_PIN    ' ADC sample ready
@@ -5223,7 +5427,7 @@ Time to put events to work. Three patterns you'll reach for again and again:
 ```pasm2
 ' Wait for serial data, but give up after 100ms
 wait_with_timeout
-        setse1  #%001<<6 + RX_PIN     ' Serial ready event
+        setse1  #%110<<6 + RX_PIN     ' Serial ready: IN is high
 
         getct   timeout
         add     timeout, ##20_000_000  ' 100ms at 200MHz
@@ -5293,11 +5497,11 @@ The **COGATN** instruction takes a 16-bit mask in D[15:0] where each bit corresp
 
 ## Common Gotchas
 
-**❌ WRONG: Forgetting to clear event flag**
+**❌ WRONG: Forgetting to clear an old button press**
 
 ```antipattern
-' WRONG - event firing during 'other stuff' makes wait return at once
-        setse1  #%001<<6 + PIN
+' WRONG - a press during 'other stuff' makes the wait return at once
+        setse1  #%001<<6 + BUTTON
         ' ... do other stuff ...
         waitse1                 ' May return immediately!
 ```
@@ -5306,18 +5510,20 @@ The **COGATN** instruction takes a 16-bit mask in D[15:0] where each bit corresp
 
 ```pasm2
 ' RIGHT - SETSE1 already clears SE1, so re-clear just BEFORE the wait
-        setse1  #%001<<6 + PIN
+        setse1  #%001<<6 + BUTTON
         ' ... do other stuff (an event may arrive during this) ...
         pollse1                 ' Discard any event caught during the work
         waitse1                 ' Now wait cleanly for the next one
 ```
+
+Do this only for a plain pin, like a button, when you want the *next* press and don't care about old ones. Never do it to a smart pin whose data you haven't read. There the "old" event is telling you about a byte that is still waiting, and IN won't rise again until you collect it. Throw that event away and **WAITSE1** waits forever.
 
 **❌ WRONG: Using WAIT when you need to handle multiple sources**
 
 ```antipattern
 ' WRONG - Can only wait for one event at a time
         waitse1                 ' Stuck here until SE1
-        ' SE2 might fire and be missed!
+        ' SE2 may fire, but nobody looks until SE1 does!
 ```
 
 **✓ RIGHT: Use POLL loop for multiple events**
@@ -5329,6 +5535,10 @@ The **COGATN** instruction takes a 16-bit mask in D[15:0] where each bit corresp
         pollse2 wc
   if_c  call    #handle_se2
         jmp     #.loop
+```
+
+```{=latex}
+\needspace{40\baselineskip}
 ```
 
 ## Medicine Cabinet
@@ -5396,7 +5606,7 @@ Rewrite a serial receive loop to use events instead of polling:
 
 ```pasm2
 ' Your code here:
-' Hint: setse1 #%001<<6 + RX_PIN
+' Hint: setse1 #%001<<6 + RX_PIN, before you DIRH the pin
 ```
 :::
 
@@ -5510,26 +5720,41 @@ One honest warning before you lean on this. Clearing the mailbox makes the consu
 For streaming data between cogs:
 
 ```pasm2
-' Writer cog
-writer_cog
-        rdlong  wr_ptr, ##WRITE_PTR
-        wrlong  data, wr_ptr
-        add     wr_ptr, #4
-        and     wr_ptr, ##BUFFER_MASK  ' Wrap around
-        wrlong  wr_ptr, ##WRITE_PTR
+' WRITE_IDX and READ_IDX hold slot numbers, 0 to BUFFER_LONGS-1.
+' Zero them both before either cog starts.
+
+' The writer cog calls this to send one long
+put_long
+        rdlong  wr_idx, ##WRITE_IDX
+        mov     next_idx, wr_idx
+        incmod  next_idx, ##BUFFER_LONGS-1  ' Next slot, wrapping to 0
+.full   rdlong  rd_idx, ##READ_IDX
+        cmp     next_idx, rd_idx wz
+   if_z jmp     #.full                 ' Buffer full: wait for reader
+
+        shl     wr_idx, #2             ' Slot number to byte offset
+        add     wr_idx, ##BUFFER_BASE  ' ...to hub address
+        wrlong  data, wr_idx           ' The data goes in FIRST
+        wrlong  next_idx, ##WRITE_IDX  ' ...and only then we tell
+        ret
+
+' The reader cog calls this to collect one long
+get_long
+        rdlong  rd_idx, ##READ_IDX
+.empty  rdlong  wr_idx, ##WRITE_IDX
+        cmp     rd_idx, wr_idx wz
+   if_z jmp     #.empty                ' Buffer empty: wait for writer
         
-' Reader cog  
-reader_cog
-        rdlong  rd_ptr, ##READ_PTR
-        rdlong  wr_ptr, ##WRITE_PTR
-        cmp     rd_ptr, wr_ptr wz
-   if_z jmp     #reader_cog            ' Buffer empty
-        
-        rdlong  data, rd_ptr
-        add     rd_ptr, #4
-        and     rd_ptr, ##BUFFER_MASK
-        wrlong  rd_ptr, ##READ_PTR
+        mov     address, rd_idx
+        shl     address, #2
+        add     address, ##BUFFER_BASE
+        rdlong  data, address
+        incmod  rd_idx, ##BUFFER_LONGS-1
+        wrlong  rd_idx, ##READ_IDX     ' This slot is free again
+        ret
 ```
+
+No lock needed! Each index has exactly one writer: the writer cog owns `WRITE_IDX`, the reader cog owns `READ_IDX`. One slot always stays empty, because that is how a full buffer is told apart from an empty one. (That holds for *one* writer and *one* reader. More of either, and you're back to a lock.)
 
 ### The Command Queue Pattern
 
@@ -5576,7 +5801,7 @@ Sometimes communication isn't enough — you need two or more cogs to *agree* on
 
 ### Using Locks
 
-When multiple cogs need atomic access to the same piece of data, P2 gives you 16 hardware locks. They're tiny and they're fast — but there is one step people skip, and it costs them an afternoon. A lock number is not yours just because you wrote it down. Somebody has to *claim* it first, with **LOCKNEW**, and tell the other cogs which number came back:
+When multiple cogs need atomic access to the same piece of data, P2 gives you 16 hardware locks. They're tiny and they're fast — but there is one step people forget, and it costs them an afternoon. A lock number is not yours just because you wrote it down. Somebody has to *claim* it first, with **LOCKNEW**, and tell the other cogs which number came back:
 
 ```pasm2
 ' ONE cog does this at startup, then publishes the number
@@ -5756,7 +5981,9 @@ Starting structure:
 ```
 
 Goal: Working traffic light with pedestrian crossing
+
 Hint: Use mailboxes for cog communication
+
 Success Check: Lights change correctly, pedestrian button works
 :::
 
@@ -5796,11 +6023,15 @@ The hardware gives you eight processors. Whether your *design* survives the jour
 4. **Predictable Timing**: Real-time tasks get dedicated cogs
 5. **Graceful Degradation**: System continues if one cog fails
 
+```{=latex}
+\needspace{12\baselineskip}
+```
+
 ## Common Multi-Cog Gotchas
 
 Before you pull your hair out wondering why the eight-cog dream turned into a debugging nightmare, skim these:
 
-1. **Two cogs touching the same pin** - This is the one that will get you, so it goes first. DIR and OUT bits from every cog are OR'd together before they reach the pin, and a smart pin OR's the cog buses the same way. Two cogs driving one pin don't take turns — their outputs combine. If more than one cog must configure or read the same smart pin, be sure they do it at *different times*, or you'll clobber each other's bus data. (One happy exception: any number of cogs can read a smart pin at once with **RQPIN**, which stays off that shared bus entirely.) And don't reach for a lock here — a lock protects shared *data*; it can't un-corrupt a half-finished transaction. Give each bus or device one owning cog, and let the others talk to *that cog*.
+1. **Two cogs touching the same pin** - This is the one that will get you, so it goes first. Each cog's OUT bit counts only where that same cog's DIR bit is set; the results from all eight cogs are then OR'd together before they reach the pin, and a smart pin OR's the cog buses the same way. Two cogs driving one pin don't take turns — their outputs combine. If more than one cog must configure or read the same smart pin, be sure they do it at *different times*, or you'll clobber each other's bus data. (One happy exception: any number of cogs can read a smart pin at once with **RQPIN**, which stays off that shared bus entirely.) And don't reach for a lock here — a lock protects shared *data*; it can't un-corrupt a half-finished transaction. Give each bus or device one owning cog, and let the others talk to *that cog*.
 2. **Race conditions** - Use locks for shared write access
 3. **Deadlocks** - Avoid circular dependencies
 4. **Starvation** - Ensure all cogs get resources
@@ -5825,7 +6056,7 @@ You've completed this manual, but your P2 journey has just begun:
 
 1. **Build something amazing** - Put your knowledge to work
 2. **Share with the community** - Your projects inspire others
-3. **Explore other manuals** - smart pins, Video, I/O await
+3. **Explore other manuals** - the *P2 I/O & Smart Pins User Guide* and the *P2 Streamer Programming Guide* await
 4. **Push boundaries** - P2 can do things we haven't imagined yet
 
 ## Chapter Summary
@@ -5907,7 +6138,7 @@ THE END
 
 This teaching manual focuses on concepts, patterns, and building your understanding. For complete technical specifications, refer to these companion documents:
 
-**Propeller 2 Assembly Language (PASM2) Manual**
+**P2 Assembly Language Reference Manual**
 : Complete PASM2 instruction details including syntax, timing, and flag effects for all 300+ instructions. Quick lookup reference for day-to-day development.
 
 **Parallax Propeller 2 Documentation** *(v35, Rev B/C silicon, 2021-05-18)*
@@ -5978,7 +6209,7 @@ On P2, every pin contains a programmable state machine. Any pin can become a UAR
 
 ARM MCUs with cache have unpredictable timing. A memory read might take 1 cycle (cache hit) or 50+ cycles (cache miss). Even instruction timing varies—ARM instructions take 1-3+ cycles depending on the operation. This makes cycle-accurate timing extremely difficult.
 
-P2 takes a different approach: most cog-register ALU and logic instructions execute in exactly **2 clock cycles**. For straight-line register code you can estimate the time by counting instructions and multiplying by 2. The multi-cycle instructions—hub reads/writes (9+ clocks, variable), taken branches (a pipeline flush), CORDIC result reads, and WAITx—cost more, so "instructions × 2" is a lower bound for real sequences, not an exact figure. Hub memory still uses round-robin access that gives every cog predictable, guaranteed access slots, so your timing loops behave identically every time—no cache luck required.
+P2 takes a different approach: most cog-register ALU and logic instructions execute in exactly **2 clock cycles**. For straight-line register code you can estimate the time by counting instructions and multiplying by 2. The multi-cycle instructions—hub reads (9–16 clocks) and writes (3–10), taken branches (a pipeline flush), CORDIC result reads, and WAITx—cost more, so "instructions × 2" is a lower bound for real sequences, not an exact figure. Hub memory gives every cog predictable, guaranteed access slots, so your timing loops behave identically every time—no cache luck required.
 
 ## Coming From ARM/STM32
 
@@ -6048,7 +6279,7 @@ Every platform makes trade-offs. P2 optimizes for **determinism, parallelism, an
 
 ## The Software Axis
 
-The table above compares silicon. For most people choosing a platform, the decision is not made there — it is made on language, libraries, and tools. This is where the P2 is weakest, and you should hear it plainly before you commit a project to it.
+The tables above mostly compare silicon. For most people choosing a platform, the decision is not made there — it is made on language, libraries, and tools. This is where the P2 is weakest, and you should hear it plainly before you commit a project to it.
 
 **You will learn two new languages.** Spin2 and PASM2 are specific to this chip. There is no Arduino core, no ESP-IDF, no CircuitPython image that makes your existing habits transfer. What you know from other platforms will help you think, but you will be typing unfamiliar code from day one.
 
@@ -6066,7 +6297,7 @@ The argument for the P2 is not that it is faster or cheaper, because it is often
 
 Put eight jobs on one processor and they are sharing it, so the eighth one changes the timing of the seven that were already there. Every handler you add reopens everybody else's timing budget, and the arrangement that worked last month has to be checked again. Give each job its own cog and that simply stops being true — adding the eighth cog does not disturb the first seven, because they were never sharing anything to disturb.
 
-That is not a claim that the P2 is quicker; you have the timing tables above and they say what they say. It is a claim about what stays true when the design changes. On anything that runs longer than a weekend, that turns out to be the property you wanted.
+That is not a claim that the P2 is quicker; you have the comparisons above and they say what they say. It is a claim about what stays true when the design changes. On anything that runs longer than a weekend, that turns out to be the property you wanted.
 
 If your project is "connect to WiFi and display data," an ESP32 does that with less effort, and you should use one. Where the P2 earns its place is the design with several jobs that each have to keep their own time, and a pin count that will not stop growing.
 
@@ -6096,9 +6327,8 @@ P2 isn't just a chip - it's a platform with expansion options:
 
 **Connectivity:**
 
-- USB Host Board: Two USB-A ports
-- USB Device Board: HID or CDC modes
-- Serial Host/Device: RS-232 interfaces
+- Serial Host Board: two USB-A sockets, for a keyboard and a mouse, say
+- Serial Device Board: two micro-USB sockets, to make the P2 a USB device
 - WizNet/ESP modules: Ethernet or WiFi
 
 **Development:**
@@ -6142,7 +6372,7 @@ If you have ever re-tuned a whole interrupt priority table because you added one
 ### C
 - C flag: Ch6
 - CALL/RET: Ch3
-- Clock timing: Ch2
+- Clock timing: Ch1, Ch2
 - CMP instruction: Ch6
 - Cog anatomy: Ch2
 - Cog communication: Ch2, Ch16
@@ -6154,10 +6384,10 @@ If you have ever re-tuned a whole interrupt priority table because you added one
 - DAC operations: Ch7, Ch13
 - Debugging: Ch1, Ch2, Ch4, Ch7, Ch8, Ch16
 - Division: Ch5
-- DRVH/DRVL: Ch1
+- DRVH/DRVL: Ch1, Ch8
 
 ### E
-- Egg beater: Ch2, Ch4
+- Egg beater: Ch2
 - Event system: Ch15
 
 ### F
@@ -6207,10 +6437,10 @@ If you have ever re-tuned a whole interrupt priority table because you added one
 - Platform comparison: Appendix A
 - POLLSE1-4: Ch15
 - PTRA/PTRB: Ch3, Ch4
-- PWM: Ch8, Ch14
+- PWM: Ch1, Ch14
 
 ### Q
-- Q register: Ch7
+- Q register: Ch3, Ch7
 - QDIV: Ch5
 - QROTATE: Ch7
 
@@ -6218,13 +6448,13 @@ If you have ever re-tuned a whole interrupt priority table because you added one
 - RDBYTE/RDWORD/RDLONG: Ch4
 - RDLUT/WRLUT: Ch13
 - RDPIN: Ch14, Ch15
-- REP instruction: Ch3
+- REP instruction: Ch3, Ch12
 - Rotation: Ch3, Ch7
 
 ### S
 - SETSE1-4: Ch15
 - Shift operations: Ch3
-- SKIP instruction: Ch3, Ch6
+- SKIP instruction: Ch3, Ch6, Ch12
 - Smart pins: Ch8, Ch14
 - Streamer: Ch9, Ch13
 

@@ -151,6 +151,7 @@ Stephen approves each document's content here. The release still waits for his p
   audit rewrote 67 released passages that no `.yaml` change had touched. On his ruling 64 were put back and three plain
   mistakes stayed fixed (row 43); the check was then made on the changed passages only, and found nothing to smooth.
   Page 16's "the P2 Eval board I'm writing against" stays as released (Stephen, 2026-12-29: not changed for now).
+  **Released 2026-12-30.**
 - Debug Window Manual v1.1.6: approved 2026-12-29 "after all the edits": `_xinfreq` out of every program, page 18
   reworded. **Released 2026-12-30.**
 - I/O & Smart Pins User Guide v1.0.13: approved 2026-12-29 ("smart pins good"). **Released 2026-12-30.**

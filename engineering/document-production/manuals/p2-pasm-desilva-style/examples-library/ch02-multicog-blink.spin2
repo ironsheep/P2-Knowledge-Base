@@ -1,16 +1,17 @@
 '' ===========================================================================
 ''
 ''   File.......  ch02-multicog-blink.spin2
-''   Purpose....  PTRA carrying a pin number, then reused as scratch to
-''                build the delay - one image, four different behaviours
+''   Purpose....  PTRA carrying a pin number, from which each cog works
+''                out its own delay - one image, a different rhythm for
+''                each LED
 ''   Manual.....  DeSilva PASM2 Tutorial Manual
-''   Version....  v3.0.10 (2026-11-06)
+''   Version....  v3.0.11 (2026-12-30)
 ''   Appears in.  Chapter 2: Architecture Safari -- Let's See Cogs in
 ''                Action
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jun 2026
-''   Updated....  Jul 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -19,24 +20,29 @@
 '' ===========================================================================
 
 ' Multi-cog LED Pattern Demo
-PUB main() | i
-    repeat i from 0 to 3
-        coginit(COGEXEC_NEW, @cog_code, 56 + i)  ' Start 4 cogs
+CON
+  _clkfreq = 200_000_000  ' 200 MHz system clock
+  FIRST_LED = 56          ' 38 on the 32MB P2 Edge
+  LED_COUNT = 2           ' two LEDs, so two cogs
+
+PUB main() | led
+    repeat led from FIRST_LED to FIRST_LED + LED_COUNT - 1
+        coginit(COGEXEC_NEW, @cog_code, led)  ' One cog for each LED
     repeat  ' Main cog just watches
 
 DAT
         org     0
 cog_code
         mov     pin_num, ptra          ' Pin number was passed in via PTRA
+        mov     delay, pin_num         ' Our own delay, from our own pin:
+        shl     delay, #20             '  pin number * 1_048_576 clocks
 
 .loop   drvnot  pin_num                ' Toggle our LED
-        shl     pin_num, #24           ' Pin number to bits 24-31
-        or      pin_num, ##10_000_000  ' Combine with delay
-        waitx   pin_num                ' Wait (varies per cog!)
-        shr     pin_num, #24           ' Restore pin number
+        waitx   delay                  ' Wait (varies per cog!)
         jmp     #.loop
 
 pin_num long    0
+delay   long    0
 
 {{
  ---------------------------------------------------------------------------

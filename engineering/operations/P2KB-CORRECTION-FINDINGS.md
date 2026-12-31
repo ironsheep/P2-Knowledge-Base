@@ -278,7 +278,7 @@ The application notes' `.yaml` companions were corrected in v1.27.0. These entri
 
 ### F-641 — a layout blemish seen reading released pages — `PARTIAL` (found 2026-11-06; the Debug Window half closed at v1.1.6, 2026-12-30)
 > **KB decision:** not KB: the document master, fixed at the document's next release
-**Where:** deSilva v3.0.10 p43: the code span `long @` splits across two lines.
+**Where:** deSilva v3.0.11 p44 (v3.0.10 p43): the code span `long @` splits across two lines.
 **Fix:** reword so the span does not fall at a line end, or write `long @label`.
 
 ### F-854 — two public pages say the Debug Window Manual's pictures are the output of the exact programs on its pages — `CONFIRMED` (found 2026-12-30, the v1.1.6 release)
@@ -372,7 +372,7 @@ v1.27.0 changed 832 YAML files, in every part of the KB, so it reaches the decla
 | Debug Window | drained: released against KB v1.27.2 as v1.1.6, 2026-12-30 | — |
 | Getting Started | drained: released against KB v1.27.2 as v1.0.5, 2026-12-30 | — |
 | I/O & Smart Pins | drained: released against KB v1.27.2 as v1.0.13, 2026-12-30 | — |
-| deSilva Tutorial | this row | reach file, ~13 sites |
+| deSilva Tutorial | drained: released against KB v1.27.2 as v3.0.11, 2026-12-30 | — |
 | Interpreters & Emulators (XBYTE) | this row | reach file, ~13 sites |
 | Single-Step Debugger | this row | — |
 | PNut-Term-TS User Guide | this row | — |
