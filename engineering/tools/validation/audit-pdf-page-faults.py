@@ -23,6 +23,7 @@ KINDS (each one FAILS)
     SHORT-PAGE     a page stops above half way and the next one is not a new chapter
     LISTING-TAIL   one or two lines of a listing are left alone on the next page
     CALLOUT-TAIL   one line of a callout is left alone on the next page
+    CALLOUT-HEAD   a callout shows one line at the foot of a page and the rest is overleaf
     BOX-ON-TEXT    a table or a listing starts against the line above it, with no space
 
 LOOK lines do not fail: a page of four lines or fewer, which may be a chapter's end.
@@ -46,7 +47,7 @@ except ImportError:
 NEXT, PREV = "continues on next page", "continued from previous page"
 FAILS = ("NO-CONTINUES", "STRAY-SPACE", "LEADIN-FOOT", "HEADING-FOOT", "HYPHEN-HEAD", "NO-TITLE", "PAST-EDGE",
          "RULE-ON-TEXT", "NAME-SPLIT", "SLASH-SPLIT", "SHORT-PAGE", "LISTING-TAIL", "CALLOUT-TAIL",
-         "BOX-ON-TEXT")
+         "CALLOUT-HEAD", "BOX-ON-TEXT")
 
 
 def lines_of(page):
@@ -138,6 +139,9 @@ def audit(doc):
             if ends and sum(r["y"] < max(ends) for r in body) == 1:
                 found.append(("CALLOUT-TAIL", n, body[0]["text"][:60]))
         bars = [q for q in frames if 10 < q.height < 26]  # a callout's title bar
+        if NEXT in texts[n - 1] and len(body) > 1 and "Mono" not in body[-1]["first"] and any(
+                q.y0 < body[-2]["y"] < q.y1 for q in bars):
+            found.append(("CALLOUT-HEAD", n, body[-1]["text"][:60]))
         for a, b in zip(body, body[1:]):
             if any(q.y0 < a["y"] < q.y1 for q in bars):
                 continue

@@ -317,6 +317,12 @@ def build_gates(slug: str, phase: str, pdfs: list[str] | None):
         # one noted for later, because this gate ran in preparation only (2026-12-30).
         G.append(("read-through", f"{V}/audit-read-through.py", ["--slug", slug], True,
                   "every page looked at, and no mistake or page fault still open"))
+        # Every other gate here was green for four documents released on 2026-12-31 from a
+        # condensed checklist. This one takes its steps from the skill file on every run.
+        G.append((("release-steps"), f"{V}/audit-release-steps.py" if pdfs else None,
+                  ["--slug", slug] + [x for p in pdfs for x in ("--pdf", p)] if pdfs else None,
+                  True, "every step of the release skill has a recorded result for this build"
+                  if pdfs else "no --pdf given"))
         for stem in ([s for _, s in wsdocs] or [None]):
             tex, log = handback(stem, ".tex"), handback(stem, ".compile.log")
             pdf = next((p for p in pdfs if Path(p).stem == stem),
