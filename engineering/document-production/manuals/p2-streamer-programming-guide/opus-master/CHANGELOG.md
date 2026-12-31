@@ -9,8 +9,11 @@
 - **What can overwrite the LUT** (§5.1): the Spin2 interpreter's own use of it, and writes from the paired cog
 - **When captured data is in hub RAM** (§8.0, §8.1, §9.2): a `WRFAST #0,#0` after `WAITXFI`
 - **Waits that never end** (§14.2): four cases to avoid, and a timeout with **SETQ**
-- **Capture speed and filter delay** (§8.0): one sample per clock in the 4- to 32-pin modes, and N + 1 clocks for a filter of N flipflops
+- **Capture speed** (§8.0): one sample per clock in the 4- to 32-pin modes
+- **Filter delay** (§8.0): N + 1 clocks for a filter of N flipflops
 - **The 16-bit count limit** (§4.6, §16.1): at most 8,191 bytes in one 1-pin SPI command
+- **What an ADC reading means** (§9.2): ground reads near 46 and 3.3 V near 215, so calibrate before converting to volts
+- **The Rev C tag** is explained with the other markers in the front matter
 
 ### Changed
 
@@ -21,17 +24,22 @@
 - **The ADC capture waits for its filter to fill** and sets its own sample rate (§9.2)
 - **The function generator is a complete PASM2 program** that builds its own table (§17.2)
 - **SPI data-to-clock spacing** (§16.1): find it for each SCK rate, by reading back known data or with a logic analyzer
-- **HDMI blanking** (§15.2) is shown by the program; the two notes on trimming it are gone
+- **HDMI blanking** (§15.2) is shown by the program itself
 - **NCO accuracy at low rates** (§3.5): up to 2.4 ppm at a 48 kHz sample rate
 - **Page layout**: tables and lists stay with the sentence that introduces them
 
 ### Fixed
 
-- **VGA program** (§15.1): blank lines are 800 pixels in all, horizontal sync is a full-swing, active-low pulse made by the colorspace converter, and pixel data stays off the digital pins
-- **VGA color level** (§15.1): red, green and blue use `P_DAC_75R_2V`, scaled by 90/128, for 0.70 V at full white; the earlier setting works out to about 1.25 V. Both figures are calculated
+- **VGA lines** (§15.1): blank lines are 800 pixels in all, and pixel data stays off the digital pins
+- **VGA horizontal sync** (§15.1) is a full-swing, active-low pulse made by the colorspace converter
+- **VGA color level** (§15.1): red, green and blue use `P_DAC_75R_2V`, scaled by 90/128, for a calculated 0.70 V at full white
 - **`X_ALT_ON`** (§12.4) orders the 1-, 2- or 4-bit values within each byte, and belongs only in modes with an `a` bit
 - **`X_WRITE_ON`** (§8.1, §13.2) turns on the streamer's hub writes; **WRFAST** is a separate step
 - **`EVENT_XMT`** (§14.1) means the streamer took an **XCONT** or **XZERO**
+- **SINC1 with an uneven cycle** (§10.5): one clock more or less changes only that cycle's own sample
+- **VGA wiring** (§15.1): the color pins connect directly to the VGA connector
+- **The four-channel DAC setup** (§11.3) is for four independent channels
+- **The DDS mode symbols** (§13.1) show their values in hex
 - **SINC2 results** (§10.5) are the difference between two successive readings
 - **DEBUG and measurements** (§14.5): a `DEBUG` inside the measurement holds the reading past the end of the burst
 - **RGB24** (§7.2, Figure 7.1): the low byte of the long is unused
