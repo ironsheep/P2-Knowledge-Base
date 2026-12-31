@@ -24,9 +24,9 @@
 \vspace{0.25cm}
 {\Large\itshape Run several jobs in one cog — the TASK methods that retire the hand-coded coroutine\par}
 \vspace{0.35cm}
-{\large August 2026\par}
+{\large \DocDate\par}
 \vspace{0.15cm}
-{\large\color{blue}Version 1.0.2\par}
+{\large\color{blue}Version \DocVersion\par}
 
 \vspace{0.25cm}
 % App-note cover box: repurposes the manuals' bottom-of-cover content table.
@@ -59,7 +59,7 @@ among by what you need:
 
 \vspace{0.05cm}
 \textbf{Applies to:} P2 (Propeller 2) silicon \textbullet{} Spin2 / PNut v47 or later
-\textbullet{} P2 Edge or P2 Eval board; every recipe runs and reports over DEBUG.
+\textbullet{} P2 Edge or P2 Eval board; R1 blinks onboard LEDs, R2 to R4 report over DEBUG.
 }
 \end{tcolorbox}
 \vspace{0.10cm}

@@ -3,7 +3,8 @@ manual_slug: P2AN005
 doc_class: reference                              # app note — YAML/KB-backed; verifies claims against KB YAML + pnut-ts
 element_type: application-note                    # ships doc + first-party YAML companion (four-artifact model)
 code_line_budget_K: 76                            # inherits platform K (creation-guide §6.3); Dimension #3b
-last_published_tag: p2an005-v1.0.2   # baseline for Dimension #15 (released 2026-08-08, 12pp)
+spin2_blocking_rules: 2.1, 2.4, 3.2, 3.4, 4.1, 4.2, 4.2.1, 4.5, 4.9, 5.0, 5.1, 5.2, 5.3, 5.4.1   # 0 sites when armed, 2026-12-27. 3.1 is left out: it wants {Spin2_v47} on line 1, where the generated header goes; the compiler accepts comments before the directive
+last_published_tag: p2an005-v1.0.3   # baseline for Dimension #15 (released 2026-12-31, 14pp)
 guide_paths:
   creation_guide: ../APP-NOTE-CREATION-GUIDE.md
   voice_guide: ../APP-NOTE-VOICE-GUIDE.md
@@ -13,10 +14,13 @@ authoritative_sources: see ../APP-NOTE-CREATION-GUIDE.md §5.1 # Spin2 Language 
 high_risk_quant:
   - "TASKCHK returns 0=free / 1=running / 2=halted (taskchk.yaml) — R3 tests ==2 for halted, R4 tallies 1 vs 2"
   - "TASKSPIN expression form returns the assigned task id, or -1 if all 32 slots are full (v55 text:39; compile-proved) — R3 captures prodId this way"
-  - "TASKHLT register @ $200: 32 halt bits in REVERSE order (bit 0 = task 31, bit 31 = task 0) — R4 prints it as a raw bitmap, never indexes task N = bit N"
+  - "TASKHLT register @ $1CC: 32 halt bits in REVERSE order (bit 0 = task 31, bit 31 = task 0) — R4 prints it as a raw bitmap, never indexes task N = bit N"
   - "NEWTASK and THISTASK both carry -1; context distinguishes (NEWTASK for TASKSPIN's slot arg, THISTASK for TASKHALT/TASKSTOP's target)"
-  - "Version gate {Spin2_v47} MUST be the first source line or the TASK keywords are unrecognized"
+  - "Version gate {Spin2_v47} MUST come before any code (comments may precede it) or the TASK keywords are unrecognized"
+  - "R2: 391 responsive turns per pass (100_000 / 256 = 390, plus one at the end of the pass); checksum $2A06_B550 = low 32 bits of 5_000_050_000"
 fragile_areas:
+  - "TASKSPIN runs the new task AT ONCE; a TASKHALT(id) after it is too late. A synchronized start needs TASKHALT(THISTASK) as the new task's first line (F-816)"
+  - "WAITMS, WAITUS, WAITCT and WAITATN do not yield: they stop every task in the cog"
   - "TASKWAIT does NOT exist (F-196, compile-proved 'Expected an instruction or variable') — never (re)introduce it into any recipe; the wait-with-yield idiom is a TASKCHK/TASKNEXT poll loop"
   - "TASKHLT bits are REVERSED — task 0 is bit 31; use TASKCHK(id) for a specific task's state, TASKHLT only for bulk bitmaps (R4 pitfall)"
   - "A task that halts itself (TASKHALT(THISTASK)) auto-yields; something else must TASKCONT it — R3's producer relies on this"

@@ -1,10 +1,32 @@
+'' ===========================================================================
+''
+''   File.......  halt-resume-flow.spin2
+''   Purpose....  A producer that halts itself while its ring is full and
+''                a consumer that wakes it, with a synchronized start
+''   Manual.....  Cooperative Multitasking with Spin2 TASK Methods
+''   Version....  v1.0.3 (2026-12-27)
+''   Appears in.  Recipe R3 - Halt / Resume Flow Control
+''   Authors....  Iron Sheep Productions, LLC
+''   E-mail.....  stephen@ironsheep.biz
+''   Started....  Jul 2026
+''   Updated....  Dec 2026
+''
+''   This file is an EXAMPLE from the manual above. Everything below
+''   this header is byte-identical to the listing printed there --
+''   what you read in the manual is what builds here.
+''
+'' ===========================================================================
+
 {Spin2_v47}
 CON
   _clkfreq = 200_000_000
 
-  STACK_LONGS = 64
-  BUF_LONGS   = 8  ' power of two -> & mask below is fast modulo
-  BUF_MASK    = BUF_LONGS - 1
+  STACK_LONGS  = 64
+  BUF_LONGS    = 8                 ' power of two: "& BUF_MASK" wraps it
+  BUF_MASK     = BUF_LONGS - 1
+  SHOW_EVERY   = 10_000            ' print one item in this many
+  EXTRA_YIELDS = 0                 ' set to 3 for a slow consumer
+  HALTED       = 2                 ' TASKCHK result: the task is halted
 
 DAT
   prodStack   LONG 0[STACK_LONGS]
@@ -12,39 +34,71 @@ DAT
 VAR
   LONG buffer[BUF_LONGS]
   LONG head, tail                  ' producer owns head, consumer owns tail
-  LONG prodId
+  LONG prodId                      ' the producer's task id
 
-PUB main() | item, seen
-  head := 0
-  tail := 0
+PUB main() | item, seen, state
+'' Consume a ring's items while a sibling task produces them.
+''
+
+' Local Variables:
+' @local item - value just taken from the ring
+' @local seen - items consumed so far
+' @local state - the producer's TASKCHK result
+
   seen := 0
 
-  ' --- synchronized start: launch producer HALTED, prep, then release ---
-  ' expression form -> task id
+  ' --- synchronized start: the producer's first line halts it ---
   prodId := taskspin(NEWTASK, producer(), @prodStack)
-  taskhalt(prodId)  ' hold it before it runs a step
-  ' (prepare shared state here; producer cannot touch it yet)
-  taskcont(prodId)                                       ' now both run
+  head := 0                        ' prepare the shared data here:
+  tail := 0                        ' the producer has not touched it yet
+  taskcont(prodId)                 ' release it: now both run
 
   repeat
-    if head <> tail  ' something to consume?
+    if head <> tail                ' something to consume?
       item := buffer[tail]
       tail := (tail + 1) & BUF_MASK
       seen++
-      if seen // 8 == 0
-        debug("consumed ", udec(item), ...
-              "   (producer state ", udec(taskchk(prodId)), ")")
-      if taskchk(prodId) == 2  ' 2 = halted: space now, wake it
+      state := taskchk(prodId)
+      if seen // SHOW_EVERY == 0
+        debug("consumed ", udec_(item), "  producer state ", udec_(state))
+      if state == HALTED           ' there is space now: wake it
         taskcont(prodId)
+      repeat EXTRA_YIELDS
+        tasknext()
     tasknext()
 
-PRI producer() | n
-  n := 0
+PRI producer() | value
+' Fill the ring with 0, 1, 2 and so on, halting while it is full.
+'
+
+' Local Variables:
+' @local value - next value to produce
+
+  taskhalt(THISTASK)               ' wait here until main releases me
+  value := 0
   repeat
-    if ((head + 1) & BUF_MASK) == tail                  ' ring full?
-      ' halt SELF (auto-yields); consumer resumes me
-      taskhalt(thistask)
+    if ((head + 1) & BUF_MASK) == tail    ' ring full?
+      taskhalt(THISTASK)           ' halt (this also yields)
     else
-      buffer[head] := n++
+      buffer[head] := value++
       head := (head + 1) & BUF_MASK
     tasknext()
+
+{{
+ ---------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ ---------------------------------------------------------------------------
+}}

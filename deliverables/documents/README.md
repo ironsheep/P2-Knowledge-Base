@@ -137,11 +137,11 @@ Read a resistive, capacitive, light, or rotary sensor directly on a single P2 pi
 *November 2026 - Community Review Edition* | [Changelog](DOCs/p2an004-changelog.md) | [Example Library (ZIP)](https://raw.githubusercontent.com/ironsheep/P2-Knowledge-Base/main/deliverables/documents/DOCs/P2AN004-src.zip)
 
 #### [Run Several Cooperative Jobs in One P2 Cog](https://raw.githubusercontent.com/ironsheep/P2-Knowledge-Base/main/deliverables/documents/DOCs/P2AN005.pdf)
-**Application Note P2AN005 · Cooperative Multitasking with Spin2 TASK Methods** · *Version 1.0.2*
+**Application Note P2AN005 · Cooperative Multitasking with Spin2 TASK Methods** · *Version 1.0.3*
 
 Run several cooperative jobs in one cog with Spin2's TASK methods. Each job runs until it voluntarily yields, so they take turns with no preemption and no locks. One shared idea comes first, then four runnable recipes to choose among by need: a two-task round-robin that blinks two LEDs at independent rates from a single cog, a cooperative yield that keeps a second job responsive inside a long computation, halt/resume flow control where a consumer pauses and wakes its producer, and a live task dashboard with a clean shutdown. Every worked program compiles clean under the P2 toolchain and runs on a bare board; live scheduling behavior is described from the language documentation and defers its bench confirmation to a hardware pass. The modern replacement for the hand-coded PASM coroutine.
 
-*August 2026 - Community Review Edition* | [Changelog](DOCs/p2an005-changelog.md) | [Example Library (ZIP)](https://raw.githubusercontent.com/ironsheep/P2-Knowledge-Base/main/deliverables/documents/DOCs/P2AN005-src.zip)
+*December 2026 - Community Review Edition* | [Changelog](DOCs/p2an005-changelog.md) | [Example Library (ZIP)](https://raw.githubusercontent.com/ironsheep/P2-Knowledge-Base/main/deliverables/documents/DOCs/P2AN005-src.zip)
 
 #### [Size Cog and Task Stacks, and Catch Overflow Before It Corrupts Memory](https://raw.githubusercontent.com/ironsheep/P2-Knowledge-Base/main/deliverables/documents/DOCs/P2AN006.pdf)
 **Application Note P2AN006 · Sizing Cog & Task Stacks** · *Version 1.0.2*

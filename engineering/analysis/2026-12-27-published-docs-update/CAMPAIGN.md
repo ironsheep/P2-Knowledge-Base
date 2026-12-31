@@ -120,7 +120,7 @@ One folder each, beside this file: `<slug>/` with `<slug>-side-by-side.pdf`, the
 
 Stephen approves each document's content here. The release still waits for his production build and release word.
 
-- P2AN005 v1.0.3: approved 2026-12-28, no corrections.
+- P2AN005 v1.0.3: approved 2026-12-28, no corrections. **Released 2026-12-31.**
 - P2AN004 v1.0.5: approved 2026-12-28, with one cut Stephen agreed to: the repeated `P_LOW_FLOAT` pitfall in
   Pitfalls & Notes.
 - P2AN006 v1.0.3: approved 2026-12-28, no corrections.

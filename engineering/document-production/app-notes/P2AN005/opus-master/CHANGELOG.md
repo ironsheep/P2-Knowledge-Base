@@ -1,5 +1,32 @@
 # P2AN005 Changelog: Cooperative Multitasking with Spin2 TASK Methods
 
+## v1.0.3 (2026-12-27)
+
+**The synchronized start holds its producer from the first line, and each DEBUG recipe tells you the values to expect.** No recipes added.
+
+### Added
+
+- **A new task runs at once** (How It Works): TASKSPIN switches to it before the caller carries on
+- **A wait is not a yield** (How It Works, Pitfalls): `WAITMS` and its relatives stop every task in the cog
+- **Onboard LED pins by board** (Recipe R1): P2 Edge, 32 MB P2 Edge, and P2 Eval
+- **Known answers** (Recipes R2 to R4): the checksum, the consumed values, and the task ids
+
+### Changed
+
+- **Recipe R2** prints about four heartbeats per pass, so you can see the responsive task at work
+- **Recipe R3** has a setting that slows the consumer until the producer halts
+- **The version directive** must come before any code; comments may precede it
+- **`TASKCHK` is the test for one task** (Recipe R4): a stopped task can leave its `TASKHLT` bit set
+- **Inline PASM** in a cog that runs tasks stays below register `$100`
+- **Each printed program carries its filename from `P2AN005-src.zip`**, and each file in that ZIP names the note and the version it belongs to
+- **The example programs** name their constants and document every method
+
+### Fixed
+
+- **Recipe R3**: the producer halts itself on its first line, because a `TASKHALT` after TASKSPIN comes too late
+- **DEBUG output** shows each value once, without repeating the variable's name
+- **Recipe R1** no longer blames a missing DEBUG build when no LED blinks; only R2 to R4 need one
+
 ## v1.0.2 (2026-08-08)
 
 A licensing change. No technical content changed.

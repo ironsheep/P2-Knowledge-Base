@@ -77,6 +77,7 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 - closed 2026-12-30 at the Assembly Reference v3.1.13 release (F-642) → `correction-sweeps/2026-12-30-p2-assembly-language-manual-v3.1.13-P2KB-CORRECTION-FINDINGS-archive.md`
 - closed 2026-12-30 at the deSilva v3.0.11 release (F-641) → `correction-sweeps/2026-12-30-p2-pasm-desilva-style-v3.0.11-P2KB-CORRECTION-FINDINGS-archive.md`
 - closed 2026-12-30 at the I/O & Smart Pins v1.0.13 release (F-424) → `correction-sweeps/2026-12-30-p2-io-and-smart-pins-user-guide-v1.0.13-P2KB-CORRECTION-FINDINGS-archive.md`
+- closed 2026-12-31 at the P2AN005 v1.0.3 release (F-816) → `correction-sweeps/2026-12-31-p2an005-v1.0.3-P2KB-CORRECTION-FINDINGS-archive.md`
 
 ---
 
@@ -261,12 +262,6 @@ The application notes' `.yaml` companions were corrected in v1.27.0. These entri
 **Evidence:** EF-017 and `silicon-doc-text.txt:4244` (the window closes only when a period completes, so the `if ticks` test is never reached); `spin2-v55-text-2026-11-27.txt:2454` (`PINSTART` raises DIR itself).
 **Fix:** a timeout on every wait for IN; configure both pins with DIR low, then one `PINLOW(SIG_PIN ADDPINS 1)`; print the fraction with two digits.
 
-### F-816 — P2AN005 says its producer is held "before it runs a single step"; `TASKSPIN` runs the new task first, so it has already put an item in the ring — `CONFIRMED` (found 2026-12-23)
-> **KB decision:** not KB: the app note and its program; the YAML half shipped in v1.27.0
-**Where:** `P2AN005.md:192-195, 223`; `halt-resume-flow.spin2:22-27`. Same recipe, `:229`: a slower consumer does not fill the ring, because each task takes one turn per pass. Fixed in `application-notes/p2an005-cooperative-multitasking-tasks.yaml`, `language/spin2/methods/taskspin.yaml` and `taskcont.yaml`.
-**Evidence:** `Spin2_interpreter.spin2` (v55) `:2939-2951`: saves the caller, makes the new task current, jumps to its method.
-**Fix:** `TASKHALT(THISTASK)` is the new task's first line; the caller prepares the data, then `TASKCONT(id)`. To see state 2, the consumer calls `TASKNEXT` several times per item (not `waitms`).
-
 ### F-817 — P2AN006 and P2AN007 each state one rule too widely: "128 longs can't overflow", and swap "works at any size" — `CONFIRMED` (found 2026-12-23)
 > **KB decision:** not KB: the two app notes; the YAML half shipped in v1.27.0
 **Where:** `P2AN006.md:83, 192, 316`; `P2AN007.md:57`. Fixed in `application-notes/p2an006-sizing-cog-task-stacks.yaml` and `p2an007-data-structures-new-facilities.yaml`.
@@ -291,7 +286,7 @@ Per-document adoption state is `engineering/document-production/PLATFORM-FEATURE
 
 ### F-280 — published documents name the compiler `pnut_ts`, a command that does not exist — `PARTIAL` (found 2026-08-17; every master corrected 2026-08-25, «#301»)
 > **KB decision:** not KB: publication only
-**Where:** the published PNut-Term-TS Guide and P2AN003 to P2AN007, until each is released again. Also three pages beside the PDFs, in `deliverables/documents/` (found 2026-12-30): `README.md:17`, `HOW-THESE-MANUALS-ARE-MADE.md:53`, `WHY-YOU-CAN-TRUST-THESE-MANUALS.md:59-68`, `:137`.
+**Where:** the published PNut-Term-TS Guide, P2AN003, P2AN004, P2AN006 and P2AN007, until each is released again. Also three pages beside the PDFs, in `deliverables/documents/` (found 2026-12-30): `README.md:17`, `HOW-THESE-MANUALS-ARE-MADE.md:53`, `WHY-YOU-CAN-TRUST-THESE-MANUALS.md:59-68`, `:137`.
 **Fix:** none in the masters. Close each when its released PDF reads `pnut-ts`. The three pages: write `pnut-ts`.
 
 ### F-316 — published PDFs carry no copyright or licence in their metadata — `PARTIAL` (found 2026-08-21; the mechanism proven 2026-08-22)
@@ -301,17 +296,17 @@ Per-document adoption state is `engineering/document-production/PLATFORM-FEATURE
 
 ### F-317 — seven app notes' `request.json` subtitles contradict their printed covers, and that string becomes the PDF Subject at adoption — `PARTIAL` (found 2026-08-22; 2 of 9 resolved, re-verified 2026-10-05, «#386»)
 > **KB decision:** not KB: PDF metadata
-**Where:** P2AN001 to P2AN007, `request.json` `metadata.subtitle`. P2AN001 and P2AN002 are corrected in the working tree (2026-12-27) and close at their releases, v1.0.7 and v1.0.6.
+**Where:** P2AN001 to P2AN004, P2AN006 and P2AN007, `request.json` `metadata.subtitle` (P2AN005 closed at v1.0.3). P2AN001 and P2AN002 are corrected in the working tree (2026-12-27) and close at their releases, v1.0.7 and v1.0.6.
 **Fix:** the cover wins («#283»). Correct it before staging the document. Decide per note whether the cover's descriptive line or the catalog tagline is the subtitle; do not sweep one reading across all seven.
 
 ### F-301 — the cross-reference filter's adopt-at-next-release rule was passed over about a dozen times — `PARTIAL` (found 2026-08-19; re-verified 2026-10-05, «#386»)
 > **KB decision:** not KB: document production
-**Where:** P2AN003, P2AN005 and P2AN006 lacked `p2kb-platform-crossref` in `request.json` on 2026-10-05.
+**Where:** P2AN003 and P2AN006 lacked `p2kb-platform-crossref` in `request.json` on 2026-10-05 (P2AN005 adopted at v1.0.3).
 **Fix:** add it between `figures` and `tables` (after `tables`, references inside tables stay dead), then read the returned PDF for wrong links.
 
 ### F-300 — published PDFs have empty Title and Author properties — `PARTIAL` (found 2026-08-19; 10 of 17 adopted, 2026-09-21, «#344»)
 > **KB decision:** not KB: PDF metadata
-**Where:** empty on 2026-09-21: P2AN003, P2AN005, P2AN006, P2AN007, XBYTE.
+**Where:** empty on 2026-09-21: P2AN003, P2AN006, P2AN007, XBYTE (P2AN005 adopted at v1.0.3).
 **Fix:** the identity strings live once, in `request.json`, through the `\Doc*` macros. Each document adopts at its next render; re-measure with `pdfinfo` on the released files. Reconcile F-317 first.
 
 ### F-299 — wide 6-column tables extend 5 to 6pt past the text edge — `CONFIRMED` (found 2026-08-19; polish, inside the 20pt margin tolerance)
@@ -373,7 +368,7 @@ v1.27.0 changed 832 YAML files, in every part of the KB, so it reaches the decla
 | Single-Step Debugger | this row | — |
 | PNut-Term-TS User Guide | this row | — |
 | P2AN001 · P2AN002 · P2AN003 · P2AN004 | this row | reach file; F-812 to F-815 |
-| P2AN005 | this row | F-816 |
+| P2AN005 | drained: released against KB v1.27.2 as v1.0.3, 2026-12-31 | — |
 | P2AN006 | this row | `P2AN006.md:83`, `:333` cite the KB's `cogspin` guidance for stack sizes it does not state; `:333` "not detected in hardware" is stronger than the KB; F-817 |
 | P2AN007 | this row | `P2AN007.md:281` points to lock-ordering advice the KB no longer gives; F-817 |
 | AI Privacy Guide | no impact: no P2 technical content | — |

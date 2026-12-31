@@ -1,0 +1,24 @@
+1	1	Version 1.0.3, December 2026; only R2 to R4 report over DEBUG
+2	2	The version directive comes before any code; comments may precede it
+4	2	Other TASK methods also hand over the cog, not only TASKNEXT
+5	3	Method table: columns fit their text
+6	3	New: a new task runs at once, before the caller carries on
+7	4	New: a wait in one task stops every task
+8	4	Inline PASM stays below $100 in a cog that runs tasks
+9	5	LED pins given for each board
+11	5	Programs: constants named, methods documented (all listings)
+10	6	A dark LED is no longer blamed on a missing DEBUG build
+12	6	R2 prints about four heartbeats per pass
+12	7	R2: known checksum, and what YIELD_EVERY = 100_000 does
+13	8	R3: the producer halts itself on its first line
+14	8	R3: EXTRA_YIELDS slows the consumer
+13	9	R3: why the hold must be inside the new task
+14	9	R3: known values; a waitms would not show state 2
+15	10	R4: constants named, TASKCHK results by name
+16	11	R4: a stopped task can leave its TASKHLT bit set
+15	12	R4: known answers
+17	12	The Knowledge Base pattern is a skeleton, not a full example
+7	12	New pitfall: a waitms in one task stops them all
+18	13	What each task keeps for itself
+19	13	File and method lists shortened
+19	14	Revision History in short form, with a row for 1.0.3

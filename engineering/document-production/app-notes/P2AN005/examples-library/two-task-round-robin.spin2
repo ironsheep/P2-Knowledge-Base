@@ -1,25 +1,80 @@
+'' ===========================================================================
+''
+''   File.......  two-task-round-robin.spin2
+''   Purpose....  Blink two LEDs at two independent rates from one cog,
+''                with one task started and the other run inline
+''   Manual.....  Cooperative Multitasking with Spin2 TASK Methods
+''   Version....  v1.0.3 (2026-12-27)
+''   Appears in.  Recipe R1 - Two-Task Round-Robin
+''   Authors....  Iron Sheep Productions, LLC
+''   E-mail.....  stephen@ironsheep.biz
+''   Started....  Jul 2026
+''   Updated....  Dec 2026
+''
+''   This file is an EXAMPLE from the manual above. Everything below
+''   this header is byte-identical to the listing printed there --
+''   what you read in the manual is what builds here.
+''
+'' ===========================================================================
+
 {Spin2_v47}
 CON
-  _clkfreq = 200_000_000
-
-  LED_A       = 56                 ' first blinker's LED (Edge LEDs 56-63)
+  _clkfreq    = 200_000_000
+  ' The onboard LEDs depend on the board:
+  '   P2 Edge (P2-EC)          56 and 57
+  '   P2 Edge 32MB (P2-EC32MB) 38 and 39
+  '   P2 Eval board            56 and 57 (58 to 63 have other jobs)
+  LED_A       = 56                 ' first blinker's LED
   LED_B       = 57                 ' second blinker's LED
+
+  PERIOD_A_MS = 100                ' time between LED_A's toggles
+  PERIOD_B_MS = 250                ' time between LED_B's toggles
+  MS_PER_SEC  = 1_000
   STACK_LONGS = 64                 ' per-task stack (deepest call chain)
 
 DAT
   blinkBStack   LONG 0[STACK_LONGS]
 
 PUB main()
-  ' Launch the second blinker as a cooperative sibling task, then
-  ' let THIS method become the first blinker. Both share the one cog,
-  ' taking turns at tasknext().
-  taskspin(NEWTASK, blink(LED_B, 250), @blinkBStack)
-  blink(LED_A, 100)  ' never returns -> becomes steady-state task
+'' Blink two LEDs at two rates from one cog.
+''
+
+  ' Launch the second blinker as a sibling task, then let THIS method
+  ' become the first. Both share the cog, taking turns at tasknext().
+  taskspin(NEWTASK, blink(LED_B, PERIOD_B_MS), @blinkBStack)
+  blink(LED_A, PERIOD_A_MS)        ' never returns: this task blinks LED_A
 
 PRI blink(pin, period_ms) | nextEdge
+' Toggle one LED forever, yielding on every pass.
+'
+' @param pin - LED pin to toggle
+' @param period_ms - time between toggles, in milliseconds
+
+' Local Variables:
+' @local nextEdge - system counter value at which the next toggle is due
+
   nextEdge := getct()
   repeat
     if getct() - nextEdge >= 0     ' time for this LED's next edge?
-      nextEdge += period_ms * (clkfreq / 1000)
-      pint(pin)  ' toggle the LED (complete the "transaction")
-    tasknext()  ' ...THEN yield, so the sibling blinker runs
+      nextEdge += period_ms * (clkfreq / MS_PER_SEC)
+      pint(pin)                    ' toggle: complete the "transaction"
+    tasknext()                     ' ...THEN yield to the sibling blinker
+
+{{
+ ---------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ ---------------------------------------------------------------------------
+}}

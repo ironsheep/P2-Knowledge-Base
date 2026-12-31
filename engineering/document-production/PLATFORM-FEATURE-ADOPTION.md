@@ -58,7 +58,7 @@ each feature's *mechanism* stays in its own document, linked below.
 | **P2AN007** | app-note | **✅** ²⁷ | **✅** ²⁷ | **✅** ²⁷ | **✅** ²⁷ | — |
 | **P2AN006** | app-note | **✅** ²⁹ | **✅** ²⁹ | **✅** ²⁹ | **✅** ²⁹ | — |
 | **P2AN003** | app-note | **✅** ³⁵ | **✅** ³⁵ | **✅** ³⁵ | **✅** ³⁵ | — |
-| P2AN005 | app-note | ⏳ ⁴ | ⏳ | ⏳ | ⏳ ⁵ | — |
+| **P2AN005** | app-note | **✅** ³⁷ | **✅** ³⁷ | **✅** ³⁷ | **✅** ³⁷ | — |
 | Layout Torture Test | instrument | — | — | — | — | — |
 | **AI Privacy Guide** | guide | **✅** ³⁶ | **✅** ³⁶ | **✅** ³⁶ | — | — |
 
@@ -400,7 +400,7 @@ have read 20 = 20 and said nothing; the multiset is what proves no content left.
 **P2AN002 · P2AN004 stay 🔧** — wired identically and staged, but neither has rendered. Each flips
 on its own returned PDF.
 
-**P2AN003 / P2AN005 / P2AN006 / P2AN007 keep ⏳ ⁵ deliberately** — they are not in this wave, and
+**P2AN003 / P2AN005 / P2AN006 / P2AN007 kept ⏳ ⁵ deliberately** (all adopted since) — they were not in this wave, and
 captioning them now would put their opus-master ahead of their published PDFs. They take it at
 their own next update, exactly as footnote 5 directs.
 
@@ -616,6 +616,8 @@ after the 05:19 build sent the WMLONG entry a page early (fixed in `content.sty`
 `p2kb-platform-silicon-notes` sits before tables in `request.json`.
 
 ³⁵ **P2AN003 — all four proven on the released v1.0.3 PDF, 2026-11-06** (22:02 build, 20pp, prior 19). **Metadata single-source + rights:** `audit-pdf-metadata.py --require-rights` CLEAN; Title, Subject, Author and Keywords read from the artifact; cover "November 2026", "Version 1.0.3". **Cross-ref filter:** wired, and correctly silent: the note holds no self-reference to link (0 hyperlinks in the `.tex`), as for P2AN001/002/004. **Captions + generated headers:** all five captions read on pp6, 8, 10, 11 and 14, with p6 rendered and inspected; corpus identity GREEN and ZIP currency 6/6.
+
+³⁷ **P2AN005 — all four proven on the released v1.0.3 PDF, 2026-12-31** (13:32 build, 14pp, prior 12). **Metadata single-source + rights:** Title, Subject, Author and Keywords read from the artifact and agree with `request.json`; cover "December 2026", "Version 1.0.3"; the one `--prior 1.0.2` hit is the Revision History row. **Cross-ref filter:** wired, and correctly silent: the note has no numbered sections to link (0 internal links in the PDF). **Captions + generated headers:** all four captions read on pp5, 7, 9 and 11, with p9 inspected; corpus identity GREEN and ZIP currency 5/5.
 
 ³⁶ **AI Privacy Guide — three proven on the released v2.0.0 PDF, 2026-12-30** (13:23 build, 12pp). **Metadata single-source + rights:** Title, Subject, Author and Keywords read from the artifact and agree with `request.json`; cover "December 2026", "Version 2.0.0". `audit-pdf-metadata.py --prior 1.0` reports three lines naming version 1.0, all intended: the Revision History row and the *If You Used Version 1.0* section. **Cross-ref filter:** wired, and correctly silent: the guide has no chapters or numbered sections to link (0 cross-reference links in the `.tex`). No example library, so no generated headers.
 

@@ -385,8 +385,6 @@ document's list if one is created. For the next documentation pass (documentatio
 
 - **P2AN002** (`P2AN002.md:342`, `:383`): "~3 ms at 250 MHz", "~700 µs" and "79 longs" are designer
   figures with no document or bench result (PL-1).
-- **P2AN005** (`P2AN005.md:60`): cites "Chip Gracey clarification" as its source; Spin2 v55 states the
-  fact (`spin2-v55-text-2026-11-27.txt:273`, `:2881` per the audit) — cite that (PL-2).
 - **I/O & Smart Pins** (`chapter-09-pwm-output.md:37-52`, `CHANGELOG.md:69`): "a complementary pair is
   always two Smart Pins … dead-band in software" — the Silicon Doc lists no complementary mode, nothing
   states the rest (PL-5; the served side is F-724).

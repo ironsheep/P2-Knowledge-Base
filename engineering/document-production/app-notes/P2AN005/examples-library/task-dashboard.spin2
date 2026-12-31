@@ -1,53 +1,116 @@
+'' ===========================================================================
+''
+''   File.......  task-dashboard.spin2
+''   Purpose....  Take a census of every task slot, then shut the workers
+''                down cleanly with a shared flag
+''   Manual.....  Cooperative Multitasking with Spin2 TASK Methods
+''   Version....  v1.0.3 (2026-12-27)
+''   Appears in.  Recipe R4 - Task Coordination & Status Dashboard
+''   Authors....  Iron Sheep Productions, LLC
+''   E-mail.....  stephen@ironsheep.biz
+''   Started....  Jul 2026
+''   Updated....  Dec 2026
+''
+''   This file is an EXAMPLE from the manual above. Everything below
+''   this header is byte-identical to the listing printed there --
+''   what you read in the manual is what builds here.
+''
+'' ===========================================================================
+
 {Spin2_v47}
 CON
   _clkfreq = 200_000_000
 
-  STACK_LONGS = 64
-  N_WORKERS   = 3
+  STACK_LONGS  = 64
+  WORKER_COUNT = 3
+  FIRST_WORKER = 1                 ' the main task has id 0
+  LAST_TASK    = 31                ' task ids run from 0 to 31
+  CENSUS_COUNT = 5                 ' how many times to take the census
+  TURNS        = 200               ' yields between two censuses
+
+  ' TASKCHK results (0 = free slot)
+  RUNNING      = 1
+  HALTED       = 2
 
 DAT
-  workerStacks  LONG 0[STACK_LONGS * N_WORKERS]
+  workerStacks  LONG 0[STACK_LONGS * WORKER_COUNT]
 
 VAR
-  LONG shutdown
+  LONG isStopping                  ' TRUE once the workers should stop
 
-PUB main() | i, running, halted, id
-  shutdown := 0
-  repeat i from 0 to N_WORKERS - 1
-    taskspin(NEWTASK, worker(), @workerStacks[i * STACK_LONGS])
+PUB main() | worker, id, run_count, halt_count
+'' Start the workers, take a census a few times, then shut them down.
+''
 
-  ' --- supervisor: census the slots a few times, then order shutdown ---
-  repeat 5
-    running := 0
-    halted  := 0
-    repeat id from 0 to 31
-      case taskchk(id)  ' 0=free, 1=running, 2=halted
-        1: running++
-        2: halted++
-    debug("census: running=", udec(running), ...
-          " halted=", udec(halted), " TASKHLT=", ubin_long(TASKHLT))
+' Local Variables:
+' @local worker - which worker is being started
+' @local id - task slot being looked at
+' @local run_count - running tasks found
+' @local halt_count - halted tasks found
+
+  isStopping := FALSE
+  repeat worker from 0 to WORKER_COUNT - 1
+    taskspin(NEWTASK, work(), @workerStacks[worker * STACK_LONGS])
+
+  ' --- supervisor: census the slots, then order shutdown ---
+  repeat CENSUS_COUNT
+    run_count  := 0
+    halt_count := 0
+    repeat id from 0 to LAST_TASK
+      case taskchk(id)
+        RUNNING: run_count++
+        HALTED:  halt_count++
+    debug("census: running=", udec_(run_count), " halted=", ...
+          udec_(halt_count), " TASKHLT=", ubin_long_(TASKHLT))
     yield_a_while()
 
-  shutdown := 1  ' workers see this and self-terminate
+  isStopping := TRUE               ' workers see this and stop themselves
   yield_a_while()
-  debug("after shutdown: workers still running = ", udec(worker_census()))
+  debug("workers after shutdown = ", udec_(worker_census()))
 
-PRI worker() | announced
-  announced := 0
-  repeat
-    if not announced
-      debug("worker up as task ", udec(taskid()))  ' self-identify once
-      announced := 1
-    if shutdown
-      taskstop(thistask)  ' free my slot; never returns
+PRI work()
+' Announce this worker's id, then yield until told to stop.
+'
+
+  debug("worker up as task ", udec_(taskid()))
+  repeat until isStopping
+    tasknext()
+  taskstop(THISTASK)               ' free my slot; never returns
+
+PRI worker_census() : run_count | id
+' Count the worker slots that are still running.
+'
+' @returns run_count - running tasks, not counting the main task
+
+' Local Variables:
+' @local id - task slot being looked at
+
+  repeat id from FIRST_WORKER to LAST_TASK
+    if taskchk(id) == RUNNING
+      run_count++
+
+PRI yield_a_while()
+' Give every other task many turns.
+'
+
+  repeat TURNS
     tasknext()
 
-PRI worker_census() : running | id
-  ' count only the worker slots (ids above the main task) still running
-  repeat id from 1 to 31
-    if taskchk(id) == 1
-      running++
+{{
+ ---------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
 
-PRI yield_a_while() | k
-  repeat k from 0 to 199
-    tasknext()
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ ---------------------------------------------------------------------------
+}}
