@@ -599,7 +599,9 @@ local function uppercase_mnemonics_in_line(line)
       -- subtraction ("x - long", "#-1") and a leading unary minus are untouched.
       local prev2 = word_start > 2 and code_part:sub(word_start - 2, word_start - 2) or ""
       local next2 = (i + 1) <= len and code_part:sub(i + 1, i + 1) or ""
-      local joined_left  = char_before == "-" and prev2:match("[%w_]") ~= nil
+      -- A word right after "--" is a command option (pnut-ts --debug). Options are
+      -- case-sensitive: the compiler rejects "--DEBUG".
+      local joined_left  = char_before == "-" and prev2:match("[%w_-]") ~= nil
       local joined_right = char_after  == "-" and next2:match("[%w_]") ~= nil
 
       local is_part_of_identifier = char_before:match("[%w_]") or char_after:match("[%w_]")

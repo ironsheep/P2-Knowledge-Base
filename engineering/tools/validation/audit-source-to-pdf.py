@@ -14,6 +14,9 @@ WHAT IT DOES
     Each run not found is listed with its source line. Every one is looked up on the
     page: it is either lost content, or text the build prints in another form.
 
+    Command options ("--debug") are looked for again with their capitals as written: a
+    program rejects "--DEBUG", and a build that changes capitals passes the check above.
+
 LIMITS
     Raw LaTeX, comments, link targets and attributes are not checked. Figures and
     page layout are not text: look at the pages. A run that is also printed elsewhere
@@ -82,6 +85,21 @@ def missing(source, pdf_texts):
     return total, lost
 
 
+def exact(text):
+    """The text with capitals and hyphens kept, and only spacing and line breaks removed."""
+    return "".join(unicodedata.normalize("NFKC", text).replace("\u2013", "--").split())
+
+
+def wrong_options(source, pdf_exact):
+    """Command options the PDF does not print exactly as the source writes them."""
+    wrong = []
+    for number, run in runs_of(source):
+        for option in re.findall(r"(?<![\w-])--[A-Za-z][\w-]*", run):
+            if not any(option in text for text in pdf_exact):
+                wrong.append((number, option))
+    return wrong
+
+
 def pdf_texts(path):
     """The body text in two reading orders, plus column by column for table cells."""
     import pymupdf
@@ -92,7 +110,8 @@ def pdf_texts(path):
             flow.append(page.get_text(clip=body))
             ordered.append(page.get_text(clip=body, sort=True))
             columns.append(column_text(page, body))
-    return [norm(" ".join(t)) for t in (flow, ordered, columns)]
+    joined = [" ".join(t) for t in (flow, ordered, columns)]
+    return [norm(t) for t in joined], [exact(t) for t in joined]
 
 
 def column_text(page, body):
@@ -118,6 +137,15 @@ def self_test():
         got = len(missing(source, page)[1])
         ok &= got == expect
         print(f"{'ok  ' if got == expect else 'FAIL'} {name}")
+    options = {
+        "an option printed as written": ("-d (or --debug) tells", 0),
+        "an option printed in capitals": ("-d (or --DEBUG) tells", 1),
+        "an option broken across lines": ("-d (or --de\nbug) tells", 0),
+    }
+    for name, (printed, expect) in options.items():
+        got = len(wrong_options("`-d` (or `--debug`) tells -- and a word--dash", [exact(printed)]))
+        ok &= got == expect
+        print(f"{'ok  ' if got == expect else 'FAIL'} {name}")
     return 0 if ok else 1
 
 
@@ -134,7 +162,7 @@ def main():
     try:
         with open(args.source, encoding="utf-8") as handle:
             source = handle.read()
-        texts = pdf_texts(args.pdf)
+        texts, exact_texts = pdf_texts(args.pdf)
     except Exception as error:
         print(f"ERROR: {error}")
         return 2
@@ -144,8 +172,12 @@ def main():
         return 2
     for number, run in lost:
         print(f"  line {number}: {run}")
-    print(f"{'LOOK UP' if lost else 'CLEAN'}  {total} runs checked, {len(lost)} not found in {args.pdf}")
-    return 1 if lost else 0
+    wrong = wrong_options(source, exact_texts)
+    for number, option in wrong:
+        print(f"  line {number}: option {option} is not printed as written")
+    print(f"{'LOOK UP' if lost or wrong else 'CLEAN'}  {total} runs checked, {len(lost)} not found, "
+          f"{len(wrong)} options misprinted in {args.pdf}")
+    return 1 if lost or wrong else 0
 
 
 if __name__ == "__main__":

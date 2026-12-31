@@ -32,7 +32,11 @@ CASE-DEBUG-1. Even non-stallable debug interrupts wait, so end the debug session
 |:-----|:-----|
 | CASE-TABLE-1 | the first debug interrupt and the call depth |
 
+CASE-OPTION-1. Compile with `-d` (equivalently `--debug`), or `pnut-ts --debug --long demo.spin2`.
+
 ## Still the instruction (uppercased)
+
+CASE-OPTION-NEG-1. The spans `debug()`, `x - long`, `-long` and `rdlong x, y` are code.
 
 CASE-NEG-1. Here the or instruction, the and instruction and the not instruction are named.
 

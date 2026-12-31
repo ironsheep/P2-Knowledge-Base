@@ -109,9 +109,11 @@ instruction", "debug()") still uppercases and the author's own capitals are left
 | `CASE-NEG-2` | **CALL** and **PUSH** instruction; "the long directive" and "the debug instruction" stay lowercase, as they did before ("the" in front is taken as English for these two) |
 | `CASE-NEG-3/4` | **DEBUG()**; **SKIP**, **SHL**, **MOV**, **DRVH** |
 | `CASE-UPPER-1` | unchanged |
+| `CASE-OPTION-1` | **lowercase**: a word right after `--` is a command option, and programs reject it in capitals |
+| `CASE-OPTION-NEG-1` | **DEBUG()**, x - **LONG**, -**LONG**, **RDLONG** x, y |
 
-Read each `CASE-` line in `output.tex`. First proven 2026-12-29, run `mnemonic-english-v1`: all as
-expected. Request: as for the skip fixture below.
+Read each `CASE-` line in `output.tex`. First proven 2026-12-29, run `mnemonic-english-v1`; with
+the option cases 2026-12-30, run `mnemonic-english-v2`: all as expected. Request: as for the skip fixture below.
 
 ---
 
