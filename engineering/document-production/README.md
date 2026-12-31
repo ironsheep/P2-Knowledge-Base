@@ -26,7 +26,7 @@ prose), with all per-publication detail in the roster.*
 | Getting Started | manual | 1.0.5 | 25 | ✅ |
 | I/O & Smart Pins | manual | 1.0.13 | 417 | ✅ |
 | Assembly Reference | manual | 3.1.13 | 567 | ✅ |
-| DeSilva Tutorial | manual | 3.0.11 | 175 | ✅ |
+| DeSilva Tutorial | manual | 3.0.11 | 174 | ✅ |
 | Debug Window | manual | 1.1.6 | 173 | ✅ |
 | Streamer Guide | manual | 1.1.4 | 92 | ✅ |
 | Architect's Guide | manual | 1.1.3 | 60 | ✅ |

@@ -1,6 +1,6 @@
 # DeSilva PASM2 Tutorial Manual - Changelog
 
-## v3.0.11 (2026-12-30)
+## v3.0.11 (2026-12-31)
 
 **Hub and CORDIC timing, smart-pin waits, and the multi-cog examples.**
 
@@ -22,6 +22,7 @@
 - **Both multi-cog programs** (Chapter 2) set their clock to 200 MHz
 - **The light chaser** (Chapter 8) runs on a row of LEDs that you wire up yourself
 - **Waiting on a smart pin** (Chapters 14, 15) asks whether IN is high, so a byte that came early is not missed
+- **Smart-pin and pin-edge events** (Chapter 15) come right after the event modes, ahead of the interrupt constants
 - **The ring buffer** (Chapter 16) waits when it is full, and needs no lock for one writer and one reader
 - **Page layout**: short listings stay in one piece, comments line up, and Goal, Hint and Success Check each start a line
 

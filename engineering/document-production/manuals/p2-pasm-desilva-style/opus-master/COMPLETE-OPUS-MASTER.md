@@ -2520,6 +2520,11 @@ Feeling overwhelmed by all this trigonometry? Here's your simplified prescriptio
         getqy   new_y
 ```
 
+```{=latex}
+% If this box splits over two pages, it splits here.
+\par\break
+```
+
 **Pattern 3: Get distance**
 
 ```pasm2
@@ -2959,6 +2964,11 @@ Feeling overwhelmed by all these pin operations? Here's the simplified prescript
         testp   #PIN wc ' Read it
    if_c jmp     #high   ' It's high
   if_nc jmp     #low    ' It's low
+```
+
+```{=latex}
+% If this box splits over two pages, it splits here.
+\par\break
 ```
 
 **Timed pattern:**
@@ -4347,7 +4357,7 @@ Optimization overwhelming you? Start with these simple improvements:
 data    long    $12345678
 ```
 
-3. **Use REP** for tight loops (note: `ptra++` works with the hub RD/WR instructions and with **RDLUT**/**WRLUT**—not with ordinary ALU ops—so we read first, then add)
+3. **Use REP** for tight loops (`ptra++` needs a hub or LUT access, so read first, then add)
 
 ```pasm2
         rep     @.end, count
@@ -4356,7 +4366,7 @@ data    long    $12345678
 .end
 ```
 
-Just these three changes trim the overhead instructions off a hub-bound loop—a modest but free speedup.
+These three trim the overhead off a hub-bound loop—a modest but free speedup.
 :::
 
 ## Your Turn: Optimization Challenges
@@ -5107,10 +5117,6 @@ For most common modes, you'll use predefined constants like `P_ASYNC_TX`, `P_PWM
         dirh    #PIN                    ' Enable last!
 ```
 
-```{=latex}
-\needspace{40\baselineskip}
-```
-
 ## Medicine Cabinet
 
 ::: medicine-cabinet
@@ -5273,6 +5279,33 @@ The **SETSE1** through **SETSE4** instructions take a 9-bit configuration value:
 | %110 | Pin is high (level) |
 | %111 | Pin is high (level) |
 
+### Smart Pin Events
+
+The most common use is waiting for a smart pin to have data:
+
+```pasm2
+' Wait for smart pin on pin 15 to be ready
+        setse1  #%110<<6 + 15    ' IN high on pin 15
+        waitse1                  ' Sleep until ready
+        rdpin   data, #15        ' Get the data
+```
+
+### Pin Edge Events
+
+You can also wait for raw pin edges (without smart pin):
+
+```pasm2
+' Wait for rising edge on pin 5
+        setse1  #%001<<6 + 5    ' Rising edge on pin 5
+        waitse1                 ' Sleep until edge
+        ' Edge detected!
+
+' Wait for falling edge on pin 10
+        setse2  #%010<<6 + 10   ' Falling edge on pin 10
+        waitse2
+        ' Edge detected!
+```
+
 ### EVENT_* Constants: When You Need Interrupts
 
 While dedicated cogs are usually better than interrupts (see Chapter 11), sometimes you need them. The **SETINT1/2/3** instructions select which event triggers an interrupt using these constants:
@@ -5319,38 +5352,7 @@ Table: The EVENT_* constants and the events they name.
         setint3 #EVENT_ATN              ' INT3 fires on COGATN
 ```
 
-**Pro tip**: These `EVENT_*` constants are only for **SETINT1/2/3**. The **WAITSE1..4**/**POLLSE1..4** instructions are dedicated per-channel opcodes that take no event-number operand—you configure their trigger with the SETSE mode bits (the table above this one) and then just wait or poll the matching channel.
-
-```{=latex}
-\needspace{9\baselineskip}
-```
-
-### Smart Pin Events
-
-The most common use is waiting for a smart pin to have data:
-
-```pasm2
-' Wait for smart pin on pin 15 to be ready
-        setse1  #%110<<6 + 15    ' IN high on pin 15
-        waitse1                  ' Sleep until ready
-        rdpin   data, #15        ' Get the data
-```
-
-### Pin Edge Events
-
-You can also wait for raw pin edges (without smart pin):
-
-```pasm2
-' Wait for rising edge on pin 5
-        setse1  #%001<<6 + 5    ' Rising edge on pin 5
-        waitse1                 ' Sleep until edge
-        ' Edge detected!
-
-' Wait for falling edge on pin 10
-        setse2  #%010<<6 + 10   ' Falling edge on pin 10
-        waitse2
-        ' Edge detected!
-```
+**Pro tip**: These `EVENT_*` constants are only for **SETINT1/2/3**. The **WAITSE1..4**/**POLLSE1..4** instructions are dedicated per-channel opcodes that take no event-number operand—you configure their trigger with the SETSE mode bits (the Event Modes table above) and then just wait or poll the matching channel.
 
 ## Timer Events
 
@@ -5545,10 +5547,6 @@ Do this only for a plain pin, like a button, when you want the *next* press and 
         pollse2 wc
   if_c  call    #handle_se2
         jmp     #.loop
-```
-
-```{=latex}
-\needspace{40\baselineskip}
 ```
 
 ## Medicine Cabinet

@@ -42,12 +42,19 @@ Every page of the built v3.0.11 was looked at, then every page that the layout f
 | Ch 15 | Table 15.1 had a number and no title; a lead-in parted from its listing |
 | Callouts | tables tight under the text |
 
-The passages changed for these were read again by both readers.
+The second build was then checked page by page, with the gate `audit-pdf-page-faults.py` and by eye, and test renders
+were made until none was left:
 
-## Open
+| Where | Fault |
+|---|---|
+| Ch 16, the robot listing | no "continues on next page" note on its middle page |
+| Listings of a few lines over a page | one or two lines alone on the next page |
+| Ch 7, Ch 8, Ch 15, Ch 16 | pages less than half full, because a Medicine Cabinet or a listing was moved whole |
+| Ch 15 | the heading "Medicine Cabinet" parted from its box; Event Modes alone on a page |
+| Ch 7, Ch 8 | the closing line of a Medicine Cabinet alone on the next page |
 
-- p. 158, the middle page of the robot listing (Ch 16): no "continues on next page" note at its foot. The shared style
-  files print it from the 2026-12-30 change on; look at the page in the next build, then set the count below to 0.
+For the Ch 15 page, "Smart Pin Events" and "Pin Edge Events" moved ahead of the interrupt constants. The passages changed
+for these were read again by both readers.
 
 ## Looked at and left
 
@@ -59,11 +66,11 @@ The passages changed for these were read again by both readers.
 
 second-reader: yes
 open: 0
-pages: 175
-pages-viewed: 175
-page-faults-open: 1
+pages: 174
+pages-viewed: 174
+page-faults-open: 0
 pointers: 82
-file: 7c3b6ec6db269552bf4794c95a0418161ba65a5faa6aca5bf46924d27f4b1fc1 6491 manuals/p2-pasm-desilva-style/opus-master/COMPLETE-OPUS-MASTER.md
+file: 7ee6cb5104c2aa2a5c5a8977c664115319fd13d0eb9abd5ac2f18c562e4c2fe1 6489 manuals/p2-pasm-desilva-style/opus-master/COMPLETE-OPUS-MASTER.md
 file: 1bf0c19571918be40a3cce71e046ef380b1db663bdb781d7de9b9b3d2a9c1b93 438 workspace/p2-pasm-desilva-style/templates/p2kb-desilva-diagrams.sty
-file: 29221e0d9869ecfb3c77d7aa79d1f75393c4043b5473f97781d666c50ba23139 117 workspace/p2-pasm-desilva-style/templates/p2kb-desilva-local.sty
+file: eac4c6810eaa0921e9f0647658e24361f4da353000b93d1d5f6444c750137331 139 workspace/p2-pasm-desilva-style/templates/p2kb-desilva-local.sty
 file: 36a03338a449de8e34de08cb85be0df61a53e37e4e21a30f3a20755eb612b0c6 73 workspace/p2-pasm-desilva-style/templates/p2kb-desilva.latex

@@ -21,6 +21,28 @@
 
 % tcolorbox + skins/breakable + needspace come from p2kb-platform-foundation.
 
+% ==================== ROOM RESERVED AHEAD OF A BLOCK ====================
+% A reserve moves a block to the next page when it does not fit. It never does so while
+% the page is less than about half full: that would leave a half-empty page, and the blocks
+% with reserves that large can all split. The large \needspace reserves in the text follow
+% the same rule. The small ones, which headings use, keep the package's own form.
+%
+% Inside a callout a reserve means nothing, because the box is set before it is placed on
+% the page. There a listing is tied to the line above it instead, so that a callout splits
+% before the line that introduces a listing and not after it.
+\newif\ifdsincallout
+\let\dsexactneedspace\Needspace
+\let\dssmallneedspace\needspace
+\renewcommand{\Needspace}[1]{%
+  \par
+  \ifdsincallout\else
+    \ifdim\pagetotal<0.54\textheight\else\dsexactneedspace{#1}\fi
+  \fi}
+\renewcommand{\needspace}[1]{%
+  \ifdim\dimexpr#1\relax>4\baselineskip\Needspace{#1}\else\dssmallneedspace{#1}\fi}
+\BeforeBeginEnvironment{IOSPBlock}{\ifdsincallout\par\nopagebreak\fi}
+\BeforeBeginEnvironment{AntipatternBlock}{\ifdsincallout\par\nopagebreak\fi}
+
 % ==================== HEADINGS WRAP ON WHOLE WORDS ====================
 % The platform's heading styles, with ragged right and no hyphens: a two-line
 % heading otherwise breaks inside a word. Chapters already do this.
@@ -51,7 +73,7 @@
   colbacktitle=desilva-medicine-border, colback=desilva-medicine-bg,
   colframe=desilva-medicine-border, boxrule=2pt, rounded corners,
   left=15pt, right=15pt, top=10pt, bottom=10pt, before skip=20pt, after skip=20pt,
-  before upper={\needspace{0.4\textheight}}, breakable, enhanced, contmarkers
+  before upper={\dsincallouttrue}, breakable, enhanced, contmarkers
 }
 
 % Your Turn — hands-on exercises.
@@ -60,7 +82,7 @@
   colbacktitle=desilva-yourturn-border, colback=desilva-yourturn-bg,
   colframe=desilva-yourturn-border, boxrule=2pt, rounded corners,
   left=15pt, right=15pt, top=10pt, bottom=10pt, before skip=20pt, after skip=20pt,
-  breakable, enhanced, contmarkers
+  before upper={\dsincallouttrue}, breakable, enhanced, contmarkers
 }
 
 % Sidetrack — interesting diversions and deeper explanations.
@@ -69,7 +91,7 @@
   colbacktitle=desilva-sidetrack-border, colback=desilva-sidetrack-bg,
   colframe=desilva-sidetrack-border, boxrule=2pt, rounded corners,
   left=15pt, right=15pt, top=10pt, bottom=10pt, before skip=20pt, after skip=20pt,
-  breakable, enhanced, contmarkers
+  before upper={\dsincallouttrue}, breakable, enhanced, contmarkers
 }
 
 % Interlude — stories and historical context. (Platform filter emits InterludeBlock.)
@@ -78,7 +100,7 @@
   colbacktitle=desilva-interlude-border, colback=desilva-interlude-bg,
   colframe=desilva-interlude-border, boxrule=2pt, rounded corners,
   left=15pt, right=15pt, top=10pt, bottom=10pt, before skip=20pt, after skip=20pt,
-  before upper={\needspace{0.4\textheight}}, breakable, enhanced, contmarkers
+  before upper={\dsincallouttrue}, breakable, enhanced, contmarkers
 }
 
 % Chapter End — summary and encouragement.

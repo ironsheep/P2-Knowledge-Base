@@ -1,6 +1,6 @@
 # P2 Assembly Programming (deSilva Tutorial): changes from v3.0.10 to v3.0.11
 
-Page numbers are the updated PDF's. `.yaml` paths are under `deliverables/ai/P2/`.
+Page numbers are those of the second v3.0.11 build (175 pages). The third build differs by a page or two after Chapter 6. `.yaml` paths are under `deliverables/ai/P2/`.
 
 | # | Pages | Section | What changed | Why |
 |---|---|---|---|---|
@@ -49,12 +49,8 @@ Page numbers are the updated PDF's. `.yaml` paths are under `deliverables/ai/P2/
 | 43 | 67, 78, 126 | Ch 6, 7, 13 | Three mistakes in the released text: rotating a point takes four instructions, not three; CORDIC hardware is not unique to the P2; the streamer setup is in the *P2 Streamer Programming Guide* | Your ruling, 2026-12-28 |
 | 44 | 23, 36, 43, 68, 70, 128, 136, 143, 150, 159, 164 | Page layout | Faults older editions had too: the `WRPIN` and instruction figures no longer overlap, tables stand clear of the label above, no gaps inside lists, Table 15.1 has a title, no line runs over or starts with a stray space | Seen on the pages |
 | 45 | throughout | Page layout | Found by looking at every page, all in older editions too: comments in about thirty listings line up, long headings break between words, the contents page no longer leaves one entry alone, list items stay whole at the foot of a page | Seen on the pages |
-
-Found and not changed:
-
-- Page 158, the middle of a listing that runs over three pages, has no "continues on next page" note at its foot. The
-  shared style files now print it; this book gets it at its next build.
-- Page 137 holds one short listing, because the full-page Medicine Cabinet box after it starts on its own page.
+| 46 | throughout | Page layout, third build | Medicine Cabinet and Your Turn boxes start where they fall and split between patterns, so no page is left half empty; every split listing says that it continues; no one or two lines stand alone on a page | Seen on the pages |
+| 47 | Ch 15 | Smart Pin Events, Pin Edge Events | The two sections come right after Event Modes, ahead of the interrupt constants. One phrase names the Event Modes table | A page held one short table |
 
 The three programs shipped with the tutorial compile with pnut-ts 1.55.13 and pass our coding standard. Ten rewritten
 listings were compiled as fragments. None of the new or changed code was run on hardware. A second reader checked the
