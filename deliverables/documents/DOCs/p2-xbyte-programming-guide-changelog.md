@@ -11,7 +11,7 @@
 - **Rules for an interrupt routine** beside the engine, and what a `REP` fence does not cover (§9.4)
 - **Calls and jumps in a skipped body** (§4.5): which calls suspend the pattern, and where a jump picks it up
 - **`RDFAST` block wrap** and how soon the first `RFBYTE` may follow (§5.1)
-- **How much LUT the engine needs** (§3.5): 256 longs at full size, 16 in the smallest mode; a cog running Spin2 has too little free, so the engine gets a PASM2 cog of its own
+- **How much LUT the engine needs** (§3.5): 256 longs at full size, 16 in the smallest mode, in a PASM2 cog of its own
 - **A column map** on the shared `LDA`/`LDX`/`LDY` body (§16.3)
 
 ### Changed
@@ -21,7 +21,8 @@
 - **Plainer wording** throughout: shorter lead-ins and fewer figures of speech, with the same facts; thirteen section headings now name their subject
 - **Ordinary words** such as "call", "push" and "debug" print in lower case in sentences; instruction names stay in capitals
 - **Instruction tables** (Chapter 20) give the encoding and the effect in one column
-- **Page layout**: tables, lists and short listings stay with the sentence that introduces them, and two long web addresses in Appendix C no longer run into the margin
+- **Page layout**: tables, lists and short listings stay with the sentence that introduces them
+- **Web addresses** in Appendix C break near the text edge
 
 ### Fixed
 
@@ -33,7 +34,7 @@
 - **Bit 10 of a dispatch entry** (§4.5) is spare only in a loop you write yourself
 - **The Z80 `ADD` example** (§8.5) takes its carry from bit 8
 - **The FIFO** (§12.1, §12.3) belongs to the bytecode stream; a handler that disturbs it re-points it before returning
-- **The F-bit example** (§11.4) no longer uses a reserved word as a register name
+- **The F-bit example** (§11.4) names its register `stride`, which is not a reserved word
 - **An interrupt taken before a handler's work** (§7.4) must return to that same guest instruction, at `PB` − 1
 - **The guest survey** (§8.2, Appendix C): the working 6502 is on rung 2, the 68000 on rung 1, and the 8086 on both
 - **Two-stage dispatch** (§16.4) is the 65816 core's method, not the 68000's
