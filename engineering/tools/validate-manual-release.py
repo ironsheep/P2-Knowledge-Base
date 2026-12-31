@@ -443,6 +443,12 @@ def build_gates(slug: str, phase: str, pdfs: list[str] | None):
                   ["--slug", doc.name, "--version", version] if version else None, True,
                   "MANUAL-DESCRIPTOR names the release being cut (diff-since-published baseline)"
                   if version else "no metadata.version in request.json"))
+        # BLOCKING: the search it replaces looked only for the version just replaced, so a
+        # page several releases behind never matched (app-notes/README.md, 2026-12-31).
+        G.append(("current-version", f"{V}/audit-current-version.py" if version else None,
+                  ["--slug", doc.name, "--version", version] if version else None, True,
+                  "every page that states this document's version states the one being released"
+                  if version else "no metadata.version in request.json"))
         # ADVISORY: every OTHER document's baseline, so a stale one is seen at the
         # next release of anything rather than at the next audit of that document.
         G.append(("descriptor-fleet", f"{V}/audit-descriptor-baseline.py", [], "advisory",

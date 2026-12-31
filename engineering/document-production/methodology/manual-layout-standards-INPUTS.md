@@ -569,7 +569,7 @@ For a P2/P1-style hardware manual, I would normally define 3–4 table templates
 
 ## Field-found defect — tall non-encoding tables silently clip (2026-07-08)
 
-A concrete rendering defect surfaced while producing *The P2 Architect's Guide* v1.0.0 — a real
+A concrete rendering defect surfaced while producing *The P2 Architect's Guide* — a real
 input for the table-layout analysis, and a platform bug to fix:
 
 - **`p2kb-platform-tables.lua` routes a tall, non-encoding, multi-column table to a non-breaking

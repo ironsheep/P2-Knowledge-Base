@@ -95,6 +95,7 @@ HEADS = {
         "audit-review-scaffolding.py", "verify-published-zip-currency.py",
         "verify-example-corpus-identity.py", "sync-manual-examples.py",
         "audit-gate-arming.py", "audit-commit-silos.py", "audit-release-steps.py",
+        "audit-current-version.py",
     },
     "yaml": {
         "audit-constant-fidelity.py", "audit-yaml-claim-sourcing.py",

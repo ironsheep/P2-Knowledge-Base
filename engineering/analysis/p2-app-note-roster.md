@@ -68,7 +68,7 @@ exists, so there's no app note, only enrichment).
 Each item: rank, the *belongs-here-because*, the example sources to mine, the
 owning-manual boundary, and status.
 
-### Exemplar (shipped) — **P2AN001: Single-Pin ADC Instrumentation** · v1.0.1 (released 2026-07-03)
+### Exemplar (shipped) — **P2AN001: Single-Pin ADC Instrumentation**
 The proof of the model: advanced ADC technique → app note; foundational ADC →
 IOSP Ch.16. Every item below follows its shape.
 
@@ -77,7 +77,7 @@ IOSP Ch.16. Every item below follows its shape.
 
 | # | App note | Belongs-here-because | Examples to mine | Status |
 |---|---|---|---|---|
-| A0 | **ADC Instrumentation** | *(done — P2AN001)* | 6 OBEX (SAR/ADS1118/hi-res/4-20mA) + 3 QB | ✅ v1.0.1 |
+| A0 | **ADC Instrumentation** | *(done — P2AN001)* | 6 OBEX (SAR/ADS1118/hi-res/4-20mA) + 3 QB | ✅ released |
 | A1 | **DAC & Analog Signal Generation** → **P2AN003** | the *output* sibling to ADC; advanced DAC (dithering, audio streaming, waveform synth) is worked technique, not reference | QB "ADC→DAC + Analog Frequency to DAC"; sound-engine | ✅ **released v1.0.0 2026-07-03** (5 recipes + reSound ceiling) |
 | A2 | **Frequency / Rotation / RC-Timing Measurement** → **P2AN004** | the timing-instrumentation region (freq, period, duty, rctime, count) — many modes, non-obvious, recurring (tachometer, freq counter, ToF) | QB TSL235R (freq); OBEX P2_rctime (pulse); quadrature | ✅ **v1.0.0 released 2026-07-03** (3 recipes; rendered circuit/timing diagrams) |
 

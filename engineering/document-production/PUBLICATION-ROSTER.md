@@ -526,23 +526,9 @@ lives in the Live-section detail above — not repeated here.)
 > — every `PLATFORM` line from 06-12 through 07-20 becomes fully absorbed and can be dropped in
 > one pass. Worth doing as the closing step of that release rather than piecemeal.
 
-**Pending platform change — 2026-07-07 (`mnemonic-bold.lua` "ones" fix):** every live
-manual consumes `p2kb-platform-mnemonic-bold.lua` — **without exception since 2026-08-16**,
-when the retired Smart Pins Tutorial and its `p2kb-sp-` filter fork left the live tree for
-the local archive. The prune rule is simpler for it: no live document uses a `p2kb-sp-`
-filter, so the fork family can be treated as gone rather than as a carve-out. By the
-detector's rule each manual sits
-below this `PLATFORM` line until its next render. The fix is **cosmetic** — it only
-changes how a bare "<adjective> ones" reads in prose (e.g. "the short ones") — so **no
-forced re-render is scheduled**; each manual **picks it up automatically on its next
-natural release**, and is marked current then. **P2AN005 / P2AN006 v1.0.0 carried it
-first; the 2026-07-07 correction wave (Streamer v1.0.5, Debug v1.0.2, deSilva v3.0.2,
-IOSP v1.0.4) has since absorbed it; the 2026-07-12 fleet correction wave then carried it across the
-rest of the live set (Assembly v3.1.3, IOSP v1.0.5, deSilva v3.0.3, Streamer v1.0.6,
-Architect v1.0.1, Getting Started v1.0.1, P2AN001-005).** Still pending only on the
-manuals that haven't rebuilt since (single-step, torture-test). The
-rows above stay ✅ for the substantive platform stack; this is the one pending cosmetic
-delta, tracked here so it isn't lost.
+**`p2kb-platform-mnemonic-bold.lua`:** every live manual uses it, without exception since
+2026-08-16, when the retired Smart Pins Tutorial and its `p2kb-sp-` filter fork left the live
+tree. Every published document has been rebuilt since its 2026-07-07 "ones" fix.
 
 **Maintenance discipline (must be honored or the ledger lies):** `prepare-manual`
 appends/updates a `PUBLISH` line when a generation is confirmed clean; any edit to a
