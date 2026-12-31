@@ -395,8 +395,8 @@ deliverables/documents/DOCs/
 
 ```bash
 git add .
-git commit -m "Release p2-assembly-language-manual v1.1.0"
-git tag -a p2-assembly-language-manual-v1.1.0 -m "P2 Assembly Language Manual v1.1.0"
+git commit -m "Release p2-assembly-language-manual vX.Y.Z"
+git tag -a p2-assembly-language-manual-vX.Y.Z -m "P2 Assembly Language Manual vX.Y.Z"
 ```
 
 ---
