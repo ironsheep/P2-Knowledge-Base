@@ -17,6 +17,8 @@
 - **Recipe R3** has a setting that slows the consumer until the producer halts
 - **The version directive** must come before any code; comments may precede it
 - **`TASKCHK` is the test for one task** (Recipe R4): a stopped task can leave its `TASKHLT` bit set
+- **When a task hands over the cog**: at any TASK method you call, or where the task ends, not only at TASKNEXT
+- **What each task keeps for itself**: its stack, its place in the code, and the object it was started in
 - **Inline PASM** in a cog that runs tasks stays below register `$100`
 - **Each printed program carries its filename from `P2AN005-src.zip`**, and each file in that ZIP names the note and the version it belongs to
 - **The example programs** name their constants and document every method
@@ -25,7 +27,7 @@
 
 - **Recipe R3**: the producer halts itself on its first line, because a `TASKHALT` after TASKSPIN comes too late
 - **DEBUG output** shows each value once, without repeating the variable's name
-- **Recipe R1** no longer blames a missing DEBUG build when no LED blinks; only R2 to R4 need one
+- **Recipe R1** runs without a DEBUG build, so its troubleshooting does not list one; R2 to R4 need it
 
 ## v1.0.2 (2026-08-08)
 
