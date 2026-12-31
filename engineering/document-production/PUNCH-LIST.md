@@ -376,7 +376,7 @@ the same kind of site. Not fixed by rewording — which line a span ends depends
 
 ---
 
-## Designer-sourced statements with no Parallax line, in seven documents without their own punch list — OPEN
+## Designer-sourced statements with no Parallax line, in documents without their own punch list — OPEN
 
 Found 2026-11-27 by `engineering/ingestion/central-analysis/DESIGNER-PROVENANCE-AUDIT.md` §7, which holds
 each item's evidence (Chip Gracey's forum posts and clarifications are hints, not sources; ruling
@@ -388,8 +388,6 @@ document's list if one is created. For the next documentation pass (documentatio
 - **I/O & Smart Pins** (`chapter-09-pwm-output.md:37-52`, `CHANGELOG.md:69`): "a complementary pair is
   always two Smart Pins … dead-band in software" — the Silicon Doc lists no complementary mode, nothing
   states the rest (PL-5; the served side is F-724).
-- **P2AN001** (`P2AN001.md:245`): the three-pin technique is the designer's forum technique; say that no
-  document or bench result states it (PL-11; the served side is F-725).
 - **P2AN004** (`P2AN004.md:333`): "a few ppm" is a forum-derived figure (PL-12).
 
 ---

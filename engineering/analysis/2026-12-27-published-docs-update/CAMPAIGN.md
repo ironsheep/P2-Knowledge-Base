@@ -131,7 +131,7 @@ Stephen approves each document's content here. The release still waits for his p
 - P2AN003 v1.0.4: approved 2026-12-28, with the DAC outputs moved from pins 48 and 49 to 24 and 25. Then,
   on his yes, the cover and abstract say "takes 16-bit samples" and "takes 16-bit values".
 - P2AN001 v1.0.7: approved 2026-12-28 "with all changes made": the accuracy wording, and "power-line" for "mains".
-  The companion `.yaml` keeps "mains" (his ruling: agents read it correctly).
+  The companion `.yaml` keeps "mains" (his ruling: agents read it correctly). **Released 2026-12-31**, 23 pages.
 - AI Privacy Guide v2.0.0: approved 2026-12-28, no corrections. **Released 2026-12-30**, the first of the 18.
 - Architect's Guide: approved 2026-12-28, out of order, with one addition he asked for: atomic access for bytes and
   words on page 21. From here he names the next document himself.

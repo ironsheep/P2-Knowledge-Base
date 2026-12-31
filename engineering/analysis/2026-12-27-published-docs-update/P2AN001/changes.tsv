@@ -1,0 +1,39 @@
+1	1	Version 1.0.7, December 2026
+20	1	Power-line averaging: reduces pickup, with no extra parts
+19	2	A meter for readings you can rely on
+19	3	Shared drift cancels; summing makes finer steps and less noise
+19	4	What "absolute" means: volts, not exact
+2	2	Readings are scaled by the VIO you measure; a meter joins the hardware list
+2	3	Why VIO must be measured, with a worked error
+3	3	Two samples are read out before the first source switch
+14	4	Error floor no longer blamed on matched resistors
+4	4	DAC scaled to $FF00, its largest valid value
+5	5	Constants named and explained (all three programs, pages 5-8 and 10-17)
+6	6	Reading just below GIO is held at 0
+3	7	The two WAITSE1 and RDPIN pairs before the first switch
+2	8	New bullet on FULLSCALE_UV; ratio, rotation and mailbox bullets match the new program
+20	9	"Power-line" replaces "mains"
+2	9	The 3.3 V rail reads as the value you entered
+7	10	One group shares a VIO, but each pin is measured against its own references
+8	10	Technique credited to the designer's forum post; no noise figure promised
+6	11	Reading just below GIO is held at 0
+3	12	Two samples read out before the first source switch
+5	13	Named constants
+19	14	Each stage averages twice as many samples; no half-bit claim
+9	14	Each filter stage keeps an average, not a growing sum
+4	15	DAC scaled to $FF00
+9	16	Filter rewritten to average as it goes
+9	17	Start-up times added; comparison with the base build corrected
+10	18	New pitfall: 10 mA diode limit and the smallest safe resistor
+11	18	Unsupported temperature-coefficient, GIO-capacitor and AC-coupling advice removed
+20	19	Power-line hum: sums to very nearly zero; constant LINE_HZ
+12	19	946 rotations at 50 Hz; "within about 0.1%" replaces "exactly"
+19	20	Calibrate at the temperature you measure at
+13	20	New entry: steady but wrong
+14	20	Error floor is the measured figure; the 15 mV forum figure is gone
+15	20	New pitfall: one pin's references are not another's
+7	21	What a power group does and does not share
+16	21	Bond-wire, 320 MHz and 10 MHz remarks removed
+19	22	Conclusion: average out hum; trust a reading
+17	22	Datasheet added to the references
+18	23	Revision history row for 1.0.7

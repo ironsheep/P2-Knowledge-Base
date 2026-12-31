@@ -1,5 +1,37 @@
 # P2AN001 Changelog: Single-Pin Instrumentation ADC
 
+## v1.0.7 (2026-12-27)
+
+**Readings are scaled by the supply voltage you measure.** No recipes added.
+
+### Changed
+
+- **`FULLSCALE_UV` is your pin group's VIO**: measure it with a meter and enter it; 3.3 V is only the nominal value
+- **Each pin is read against its own GIO and VIO**: on one P2 the references differed between pins by several percent
+- **Recipe 2 pins stay in one power group** so that one measured VIO fits all three
+- **Recipe 4 gives the protection-diode limit**: 10 mA, with the smallest safe series resistor worked out for a 60 V source
+- **The absolute error floor** is the measured figure, at most 9 mV on one P2
+- **"Absolute" is defined** as a result in volts, not an exact one: microvolts are the unit, not the accuracy
+- **Noise, drift and power-line hum** are described without promising a resolution or a complete cancellation
+- **Recipe 5 is called power-line averaging**, and its constant is `LINE_HZ`
+- **Recipe 2 credits the three-pin technique** to the P2 designer's forum post, and promises no noise figure
+- **Recipe 3 gives the fill time after start-up**: a little over 0.1 seconds for stage 12, a little over 2 seconds for stage 16
+- **Recipe 4's capacitor** goes from the pin to GND, and calibration is done at the temperature you measure at
+- **Troubleshooting covers a steady but wrong reading**: measure VIO again, or calibrate out the error floor
+- **The References list the P2 datasheet**
+- **The example programs** name their constants and document every method
+
+### Fixed
+
+- **Every stage of the filter cascade reads correctly**, down to stage 16 at full scale
+- **A pin at ground reads 0** in the `muldiv64` builds when noise puts it just below GIO
+- **The loopback DAC** is scaled to `$FF00`, its largest valid value, so half scale is 1.65 V
+- **Three settling samples are discarded after every source switch**, including the first after the cog has waited
+- **Recipe 5 at 50 Hz** sums 946 rotations
+- **Recipe 2's wiring** is in the hardware list: four pins tied together take three jumper wires
+- **Choosing a technique** asks about the signal's range and hum separately from sample rate
+- **A reading stuck at full scale** (troubleshooting) means the pin and VIO readings came out equal
+
 ## v1.0.6 (2026-11-05)
 
 **Names in capitals stay whole at a line end.**

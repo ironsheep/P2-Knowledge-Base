@@ -12,7 +12,7 @@ verbatim from the opus-master so the download and the document never drift.
 
 **Recipes 4 and 5 are base-build modifications**, not separate programs — Recipe 4
 (range extension) changes only the divider constants + one scaling line, and Recipe
-5 (mains averaging) changes only how `SUMS` is computed. The note shows the exact
+5 (power-line averaging) changes only how `SUMS` is computed. The note shows the exact
 deltas; apply them to `adc-single-pin-base.spin2`. The eight-channel capstone is a
 *reference* design (described, not rebuilt — see the note).
 

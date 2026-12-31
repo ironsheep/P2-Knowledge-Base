@@ -55,13 +55,13 @@ techniques you choose among by what your project needs:
 \item \textbf{Three pins} — constant impedance for lower noise in the same time
 \item \textbf{Filter cascade} — every rate-vs-resolution trade available at once
 \item \textbf{Range extension} — read voltages above 3.3\,V with one resistor
-\item \textbf{Mains averaging} — null 50/60\,Hz pickup for free
+\item \textbf{Power-line averaging} — reduce 50/60\,Hz pickup with no extra parts
 \item \textbf{The ceiling} — eight channels via a bytecode interpreter (reference)
 \end{itemize}
 
 \vspace{0.05cm}
 \textbf{Applies to:} P2 (Propeller 2) silicon \textbullet{} Spin2 / PNut, current release
-\textbullet{} P2 Edge or P2 Eval board, plus one jumper wire.
+\textbullet{} P2 Edge or P2 Eval board, plus one jumper wire (three for Recipe 2).
 }
 \end{tcolorbox}
 \vspace{0.10cm}

@@ -3,7 +3,8 @@ manual_slug: P2AN001
 doc_class: reference                              # app note — YAML/Silicon/IOSP-backed; verifies claims against KB YAML (§3 grounding)
 element_type: application-note                    # ships doc + first-party YAML companion (four-artifact model)
 code_line_budget_K: 76                            # inherits platform K (creation-guide §6.3); Dimension #3b
-last_published_tag: p2an001-v1.0.6   # baseline for Dimension #15 (released 2026-11-06, 20pp)
+spin2_blocking_rules: 2.1, 2.4, 3.1, 3.2, 3.4, 4.1, 4.2, 4.2.1, 4.5, 4.9, 5.0, 5.1, 5.2, 5.3, 5.4.1   # 0 sites when armed, 2026-12-27
+last_published_tag: p2an001-v1.0.7   # baseline for Dimension #15 (released 2026-12-31, 23pp)
 guide_paths:
   creation_guide: ../APP-NOTE-CREATION-GUIDE.md   # shared app-note class guide (governs all P2ANxxx)
   voice_guide: ../APP-NOTE-VOICE-GUIDE.md         # shared app-note voice
@@ -16,11 +17,12 @@ high_risk_tables:                                 # Dimension #7 — transpositi
 high_risk_quant:                                  # Dimension #5 hot spots
   - "SINC2 encoding X=%01_0111 (mode %01 filtering + 128-clock period %0111)"
   - "Sample-rate math: 200 MHz / 128 = 1,562,500 sps"
-  - "Ratiometric formula: uV = (pin - GIO)/(VIO - GIO) * 3_300_000"
+  - "Ratiometric formula: uV = (pin - GIO)/(VIO - GIO) * the group's measured VIO in microvolts (3_300_000 is nominal only)"
   - "Flush count: 3 settling (2 SINC2 + 1 front-end) + 8 summed"
-  - "~15 mV matched-resistor absolute-error floor (designer-stated; NOT re-measured)"
-  - "Recipe 5 SUMS math: _clkfreq / (MAINS_HZ * 3*11*128) -> ~789 @60Hz / ~947 @50Hz @200MHz"
-  - "Legal-clock guard: 200 MHz build; 300 MHz spec max (research code's 320 MHz is over-spec)"
+  - "Absolute error floor: at most 9 mV, one part (EF-024). The forum's 15 mV pin-to-pin figure is NOT served: no KB source"
+  - "Recipe 5 SUMS math: _clkfreq / (LINE_HZ * 3*11*128), integer divide -> 789 @60Hz / 946 @50Hz @200MHz"
+  - "Clock: 200 MHz build; datasheet PLL 3.33 min / 180 typ / 320 max MHz"
+  - "Recipe 3 fill time: stage N is right after 1.5 * 2^N samples of about 22 us each"
 fragile_areas:
   - "ENOB claims are QUALITATIVE by design (mechanism only) — hardware characterization pending. Any *measured* ENOB number is a FINDING (not yet run). Guard against inflation to measured figures."
   - "P_ADC_GIO/VIO/1X source-select constants — must name the real symbols, not fabricate"
@@ -41,7 +43,7 @@ guides above. This is the **first app-note release** and the **companion-schema 
   instructions), the **Parallax Propeller 2 Documentation v35 - Rev B/C** (ADC front end), and the **I/O & Smart Pins User Guide
   Ch.16** (the mechanism owner this note *applies* — the note must cite, not re-teach). The
   "Improved ADC Pin Techniques" forum thread (Chip Gracey, designer) is the technique source;
-  designer-stated figures (e.g. the 15 mV floor) are trust-stamped as designer-authoritative.
+  its figures are hints, never served: a fact comes from the KB.
 - **App-note agreement gate (Dimension — element_type=application-note):** the shipped doc and
   its `companion_yaml` must AGREE — the companion's composition recipe, key parameters, code
   reference, and gotchas match the doc; the companion is a digest+links, never a prose clone. A

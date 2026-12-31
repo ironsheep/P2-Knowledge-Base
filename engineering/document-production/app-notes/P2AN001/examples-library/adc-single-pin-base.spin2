@@ -5,12 +5,12 @@
 ''                rotating the ADC across GIO, VIO and the pin, and taking
 ''                the ratio
 ''   Manual.....  Single-Pin Instrumentation ADC
-''   Version....  v1.0.6 (2026-11-05)
+''   Version....  v1.0.7 (2026-12-27)
 ''   Appears in.  The Base Build - Single-Pin Instrumentation ADC
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jun 2026
-''   Updated....  Aug 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -24,63 +24,103 @@ CON
   ADC_PIN  = 32              ' pin under measurement (jumper from DAC_PIN)
   DAC_PIN  = 33              ' loopback test-signal source
 
-  FULLSCALE_UV = 3_300_000   ' VIO full scale, in microvolts
+  FULLSCALE_UV = 3_300_000   ' VIO of this pin's group, in microvolts:
+                             '   measure it with a meter and enter it here
   TEST_UV      = 1_650_000   ' loopback target: ~half scale (~1.65 V)
 
   SUMS = 64                  ' source rotations summed per reading
                              '   raise for resolution, lower for rate
 
+  SETTLE     = 3             ' samples discarded after a source switch
+  SUMMED     = 8             ' samples summed after those
+  SINC2_128  = %01_0111      ' ADC X value: SINC2 filter, 128 clocks
+  ADC_TOPBIT = 26            ' top bit of a 27-bit SINC2 result
+  IN_RISES   = %001_000000   ' SETSE1 event: IN rises (OR in the pin)
+  DAC_PERIOD = $100          ' DAC period: 256 clocks (minimum)
+  DAC_FULL   = $FF00         ' largest valid DAC value: full scale
+
+  ' Mailbox longs, cog to Spin2:
+  '  MBOX_GIO  - summed ground-reference samples
+  '  MBOX_VIO  - summed supply-reference samples
+  '  MBOX_SIG  - summed pin samples
+  '  MBOX_FLAG - nonzero while a reading waits for Spin2
+  '  MBOX_SIZE - number of longs in the mailbox
+  #0, MBOX_GIO, MBOX_VIO, MBOX_SIG, MBOX_FLAG, MBOX_SIZE
+
 VAR
-  long mbox[4]               ' cog<->Spin2: [0]Gio [1]Vio [2]Sig [3]flag
+  long mailbox[MBOX_SIZE]    ' three sums and a flag, from the ADC cog
 
 PUB main() | gioRef, vioRef, pinRef, uv
+'' Stream the voltage on ADC_PIN, in microvolts, to a DEBUG scope.
+''
+
+' Local Variables:
+' @local gioRef - summed ground-reference samples
+' @local vioRef - summed supply-reference samples
+' @local pinRef - summed pin samples
+' @local uv - the reading, in microvolts
+
   start_test_signal()        ' harness: drive a known voltage onto the pin
   open_scope()               ' harness: DEBUG SCOPE, scaled in microvolts
-  coginit(NEWCOG, @adc_engine, @mbox)        ' start the ADC cog
+  coginit(NEWCOG, @adc_engine, @mailbox)     ' start the ADC cog
 
   repeat
-    repeat until mbox[3]     ' wait for a fresh reading
-    gioRef := mbox[0]
-    vioRef := mbox[1]
-    pinRef := mbox[2]
-    mbox[3] := 0             ' acknowledge; release the cog
+    repeat until mailbox[MBOX_FLAG]          ' wait for a fresh reading
+    gioRef := mailbox[MBOX_GIO]
+    vioRef := mailbox[MBOX_VIO]
+    pinRef := mailbox[MBOX_SIG]
+    mailbox[MBOX_FLAG] := 0  ' acknowledge; release the cog
 
     ' Ratiometric: where does the pin sit between GIO and VIO?
     ' (mechanism: I/O & Smart Pins User Guide, Ch. 16)
-    uv := muldiv64(pinRef - gioRef, FULLSCALE_UV, vioRef - gioRef)
+    ' MULDIV64 is unsigned, so a pin just below GIO is held at 0.
+    uv := muldiv64((pinRef - gioRef) #> 0, FULLSCALE_UV, vioRef - gioRef)
 
     debug(`uV `(uv))         ' stream the reading to the scope
 
 PRI start_test_signal() | dac16
-  ' Drive DAC_PIN to a steady, known voltage so a jumper to ADC_PIN
-  ' gives the ADC something real to read with no external gear. This
-  ' is a functional (loopback) check: it proves the code, not accuracy.
-  dac16 := muldiv64(TEST_UV, $FFFF, FULLSCALE_UV)    ' uV -> 16-bit DAC
+' Drive DAC_PIN to a steady, known voltage so a jumper to ADC_PIN
+' gives the ADC something real to read with no external gear. This
+' is a functional (loopback) check: it proves the code, not accuracy.
+'
+
+' Local Variables:
+' @local dac16 - DAC value for TEST_UV, 0 to DAC_FULL
+
+  dac16 := muldiv64(TEST_UV, DAC_FULL, FULLSCALE_UV)
   WRPIN(DAC_PIN, P_DAC_DITHER_PWM | P_DAC_124R_3V | P_OE)
-  WXPIN(DAC_PIN, $100)       ' 256-clock DAC period (minimum)
+  WXPIN(DAC_PIN, DAC_PERIOD)
   PINH(DAC_PIN)              ' enable the smart pin first
   WYPIN(DAC_PIN, dac16)      ' then set the output level
 
 PRI open_scope()
+' Open a scope window whose trace runs from 0 to FULLSCALE_UV.
+'
+
   debug(`SCOPE uV size 600 400 samples 256 rate 1 dotsize 2 pos 100 100)
-  debug(`uV 'uV' 0 3_300_000 360 20 15 MAGENTA)
+  debug(`uV 'uV' 0 `(FULLSCALE_UV) 360 20 15 MAGENTA)
 
 DAT             org
 
 adc_engine
                 mov     pa, #ADC_PIN
-                or      pa, #%001_000000  ' SE1 = this pin's IN rising
+                or      pa, #IN_RISES     ' SE1 = this pin's IN rising
                 setse1  pa
 
                 fltl    #ADC_PIN          ' reset the smart pin
                 wrpin   SetSig, #ADC_PIN  ' ADC mode, pin selected
-                wxpin   #%01_0111, #ADC_PIN   ' SINC2 filter, 128 clocks
+                wxpin   #SINC2_128, #ADC_PIN
                 dirh    #ADC_PIN          ' enable the smart pin
 
 loop            mov     Gio, #0           ' clear the three accumulators
                 mov     Vio, #0
                 mov     Sig, #0
                 mov     cycles, ##SUMS
+
+                waitse1                   ' take the sample that finished
+                rdpin   DiffA, #ADC_PIN   ' while the cog was waiting,
+                waitse1                   ' then one more, so the switch
+                rdpin   DiffA, #ADC_PIN   ' comes just after a sample
 
 .rotate         wrpin   SetGio, #ADC_PIN  ' internal ground reference
                 call    #measure
@@ -93,28 +133,28 @@ loop            mov     Gio, #0           ' clear the three accumulators
                 add     Sig, MsrA
                 djnz    cycles, #.rotate
 
-.publish        rdlong  pa, ptra[3]  wz   ' wait until Spin2 took it
+.publish        rdlong  pa, ptra[MBOX_FLAG]  wz   ' wait: Spin2 took it?
         if_nz   jmp     #.publish
-                wrlong  Gio, ptra[0]
-                wrlong  Vio, ptra[1]
-                wrlong  Sig, ptra[2]
-                wrlong  #1, ptra[3]       ' fresh reading is ready
+                wrlong  Gio, ptra[MBOX_GIO]
+                wrlong  Vio, ptra[MBOX_VIO]
+                wrlong  Sig, ptra[MBOX_SIG]
+                wrlong  #1, ptra[MBOX_FLAG]       ' fresh reading is ready
                 jmp     #loop
 
 ' Sum eight clean SINC2 differentials from the selected source. The
 ' first 3 samples after a source switch are contaminated (2 for the
 ' SINC2 filter, 1 for the front end to settle); the 4th is clean.
 measure         mov     MsrA, #0
-                mov     pa, #3+8-1        ' 3 settling + 8 summed
-.s              waitse1                   ' wait for the next sample
-                cmp     iter, #3  wc      ' iter < 3 -> still settling
+                mov     pa, #SETTLE+SUMMED-1
+.sample         waitse1                   ' wait for the next sample
+                cmp     iter, #SETTLE  wc ' C=1 -> still settling
                 rdpin   pb, #ADC_PIN      ' read the SINC2 accumulator
                 sub     pb, DiffA         ' differential vs last read
                 add     DiffA, pb         ' update running accumulator
-                zerox   pb, #26           ' keep the 27-bit result
+                zerox   pb, #ADC_TOPBIT   ' keep the 27-bit result
         if_nc   add     MsrA, pb          ' sum only clean samples
                 incmod  iter, pa
-        _ret_   tjnz    iter, #.s
+        _ret_   tjnz    iter, #.sample
 
 SetGio          long    P_ADC_GIO | P_ADC ' internal ground reference
 SetVio          long    P_ADC_VIO | P_ADC ' internal supply reference
