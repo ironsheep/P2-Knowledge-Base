@@ -4,12 +4,12 @@
 ''   Purpose....  Read any resistive or capacitive sensor by timing an RC
 ''                decay in hardware with P_HIGH_TICKS
 ''   Manual.....  Frequency / Rotation / RC-Timing Measurement
-''   Version....  v1.0.4 (2026-11-06)
+''   Version....  v1.0.5 (2026-12-27)
 ''   Appears in.  Recipe R1 - RC-Decay Reader
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jul 2026
-''   Updated....  Jul 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -22,6 +22,8 @@ CON
 
   RC_PIN  = 8                  ' R-C sensor node (220 ohm series + cap)
   CHG_MS  = 5                  ' capacitor charge time, milliseconds
+  WAIT_MS = 1_000              ' longest wait for a reading, milliseconds
+  SHOW_MS = 200                ' pause between readings, milliseconds
 
   ' Time the high duration of the decaying node: %10001 P_HIGH_TICKS.
   ' P_SCHMITT_A gives a clean threshold crossing on the RC ramp.
@@ -30,25 +32,57 @@ CON
   ' through the sensor resistance while the smart pin times the high.
   RC_MODE = P_HIGH_TICKS | P_SCHMITT_A | P_OE | P_LOW_FLOAT
 
-PUB main() | clocks, us
+  RESULT_BITS = $7FFF_FFFF     ' RDPIN puts the pin's C flag in bit 31
+  US_PER_SEC  = 1_000_000
+
+PUB main() | clocks, micros
+'' Print the sensor's decay time over and over.
+''
+
+' Local Variables:
+' @local clocks - decay time in clocks, 0 if no reading came
+' @local micros - decay time in microseconds
+
   wrpin(RC_PIN, RC_MODE)             ' configure the timing smart pin once
   repeat
     clocks := read_rc()              ' one charge-float-time cycle
-    us     := clocks / (clkfreq / 1_000_000)
-    debug(udec(clocks), " clocks  (", udec(us), " us)")
-    waitms(200)
+    micros := clocks / (clkfreq / US_PER_SEC)
+    if clocks
+      debug(udec_(clocks), " clocks  (", udec_(micros), " us)")
+    else
+      debug("no reading: check the sensor wiring")
+    waitms(SHOW_MS)
 
 PRI read_rc() : clocks
+' Charge the capacitor, let it discharge, and time the discharge.
+'
+' @returns clocks - decay time in clocks, 0 if the node never fell
+
   ' 1) charge: drive the node high through the series resistor
-  pinh(RC_PIN)                       ' OUT=1 -> P_LOW_FLOAT drives high
+  pinh(RC_PIN)                       ' OUT=1 -> the pin drives high
   waitms(CHG_MS)
-  ' 2) release: reset the smart pin, then float and start timing
-  pinf(RC_PIN)                       ' DIR low resets the accumulator
-  pinl(RC_PIN)                       ' OUT=0 -> P_LOW_FLOAT floats; DIR
-  '                                    high re-enables, timing starts now
+  ' 2) release the node, then start timing
+  pinf(RC_PIN)                       ' OUT=0 -> P_LOW_FLOAT floats the pin
+  '                                    DIR low resets the smart pin
+  pinl(RC_PIN)                       ' DIR high: timing starts now
   ' 3) wait for the high->low crossing, read the latched high-tick count
-  repeat until pinread(RC_PIN)       ' IN raised when the node falls
-  clocks := rdpin(RC_PIN)
+  if wait_in(RC_PIN, WAIT_MS)        ' IN raised when the node falls
+    clocks := rdpin(RC_PIN) & RESULT_BITS
+
+PRI wait_in(pin, limit_ms) : is_ready | start_ms
+' Wait for a smart pin to raise IN, but no longer than limit_ms.
+'
+' @param pin - smart pin to watch
+' @param limit_ms - longest wait in milliseconds
+' @returns is_ready - TRUE if IN is high, FALSE if time ran out
+
+' Local Variables:
+' @local start_ms - time the wait began
+
+  start_ms := getms()
+  repeat
+    is_ready := pinread(pin) <> 0
+  until is_ready or (getms() - start_ms) >= limit_ms
 
 {{
  ---------------------------------------------------------------------------

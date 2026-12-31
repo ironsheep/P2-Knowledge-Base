@@ -122,7 +122,7 @@ Stephen approves each document's content here. The release still waits for his p
 
 - P2AN005 v1.0.3: approved 2026-12-28, no corrections. **Released 2026-12-31.**
 - P2AN004 v1.0.5: approved 2026-12-28, with one cut Stephen agreed to: the repeated `P_LOW_FLOAT` pitfall in
-  Pitfalls & Notes.
+  Pitfalls & Notes. **Released 2026-12-31**, 18 pages.
 - P2AN006 v1.0.3: approved 2026-12-28, no corrections.
 - P2AN002 v1.0.6: approved 2026-12-28, no corrections. Stephen checked the result spacing against EF-178 (reads 8 clocks
   apart, 4 queued). A timing run with 7 queued was offered; not answered yet. **Released 2026-12-31**, 17 pages.

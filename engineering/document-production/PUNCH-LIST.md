@@ -386,7 +386,6 @@ document's list if one is created. For the next documentation pass (documentatio
 - **I/O & Smart Pins** (`chapter-09-pwm-output.md:37-52`, `CHANGELOG.md:69`): "a complementary pair is
   always two Smart Pins … dead-band in software" — the Silicon Doc lists no complementary mode, nothing
   states the rest (PL-5; the served side is F-724).
-- **P2AN004** (`P2AN004.md:333`): "a few ppm" is a forum-derived figure (PL-12).
 
 ---
 

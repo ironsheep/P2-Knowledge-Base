@@ -5,12 +5,12 @@
 ''                counter, accurate at low frequencies because the window
 ''                ends on a whole period
 ''   Manual.....  Frequency / Rotation / RC-Timing Measurement
-''   Version....  v1.0.4 (2026-11-06)
+''   Version....  v1.0.5 (2026-12-27)
 ''   Appears in.  Recipe R2 - Light-to-Frequency Reader
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jul 2026
-''   Updated....  Jul 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -22,8 +22,10 @@ CON
   _clkfreq = 200_000_000
 
   SIG_PIN  = 16                ' TSL235R OUT -> this pin (the signal)
-  '          17               ' periods counter, routed from SIG_PIN
+  '          17                ' periods counter, routed from SIG_PIN
   GATE_MS  = 100               ' minimum gate window, milliseconds
+  WAIT_MS  = 2_000             ' longest wait for a window, milliseconds
+  SHOW_MS  = 300               ' pause between readings, milliseconds
 
   ' Reciprocal frequency counter, two consecutive smart pins, one window:
   '   SIG_PIN   : %10101 P_COUNTER_TICKS   -> elapsed clocks (A/B local)
@@ -40,27 +42,85 @@ CON
   CAL_UW   = 430
   CAL_HZ   = 250_000
 
-PUB main() | gate, freq, ee_x100, ee_int, ee_frac
-  gate := (clkfreq / 1000) * GATE_MS
-  pinstart(SIG_PIN+0, TIK_MODE, gate, %00)    ' elapsed-ticks pin
-  pinstart(SIG_PIN+1, PER_MODE, gate, %00)    ' periods pin
+  BOTH_PINS    = SIG_PIN ADDPINS 1    ' the ticks pin and the periods pin
+  RISE_TO_RISE = %00           ' Y: a period runs from rise to rise
+  RESULT_BITS  = $7FFF_FFFF    ' RDPIN puts the pin's C flag in bit 31
+  MS_PER_SEC   = 1_000
+  HUNDREDTHS   = 100           ' fixed-point scale: two decimal places
+  TWO_DIGITS   = 10            ' a smaller fraction needs a leading zero
+
+PUB main() | freq, ee_x100, ee_int, ee_frac
+'' Print the sensor's frequency and irradiance over and over.
+''
+
+' Local Variables:
+' @local freq - sensor output frequency in Hz, 0 if no signal
+' @local ee_x100 - irradiance in hundredths of a uW/cm^2
+' @local ee_int - whole part of the irradiance
+' @local ee_frac - hundredths part of the irradiance
+
+  set_up_counters()
   repeat
-    freq    := read_freq()
-    ' irradiance in hundredths of a uW/cm^2 (integer fixed point)
-    ee_x100 := muldiv64(freq, CAL_UW * 100, CAL_HZ)
-    ee_int  := ee_x100 / 100
-    ee_frac := ee_x100 // 100
-    debug("TSL235R  freq = ", udec_(freq), " Hz", 13)
-    debug("  Ee = ", udec_(ee_int), ".", udec_(ee_frac), " uW/cm2")
-    waitms(300)
+    freq := read_freq()
+    if freq
+      ee_x100 := muldiv64(freq, CAL_UW * HUNDREDTHS, CAL_HZ)
+      ee_int  := ee_x100 / HUNDREDTHS
+      ee_frac := ee_x100 // HUNDREDTHS
+      debug("TSL235R  freq = ", udec_(freq), " Hz")
+      if ee_frac < TWO_DIGITS
+        debug("  Ee = ", udec_(ee_int), ".0", udec_(ee_frac), " uW/cm2")
+      else
+        debug("  Ee = ", udec_(ee_int), ".", udec_(ee_frac), " uW/cm2")
+    else
+      debug("TSL235R  no signal above 1 Hz")
+    waitms(SHOW_MS)
+
+PRI set_up_counters() | gate
+' Configure both counters and leave them in reset, ready to start.
+'
+
+' Local Variables:
+' @local gate - minimum window length in clocks
+
+  gate := (clkfreq / MS_PER_SEC) * GATE_MS
+  pinf(BOTH_PINS)                     ' DIR low: hold both in reset
+  wrpin(SIG_PIN, TIK_MODE)            ' elapsed-ticks pin
+  wrpin(SIG_PIN+1, PER_MODE)          ' periods pin
+  wxpin(BOTH_PINS, gate)
+  wypin(BOTH_PINS, RISE_TO_RISE)
 
 PRI read_freq() : freq | periods, ticks
-  ' block until both pins have closed their period-aligned window
-  repeat until pinread(SIG_PIN+0) and pinread(SIG_PIN+1)
-  ticks   := rdpin(SIG_PIN+0)
-  periods := rdpin(SIG_PIN+1)
-  if ticks                            ' no signal -> guard divide-by-zero
-    freq := muldiv64(periods, clkfreq, ticks)
+' Time one fresh window on both counters and compute the frequency.
+'
+' @returns freq - frequency in Hz, 0 if no window closed in time
+
+' Local Variables:
+' @local periods - whole signal periods in the window
+' @local ticks - clocks those periods took
+
+  pinf(BOTH_PINS)                     ' DIR low: drop any old window
+  pinl(BOTH_PINS)                     ' both DIR bits rise together
+  if wait_in(SIG_PIN, WAIT_MS)
+    if wait_in(SIG_PIN+1, WAIT_MS)
+      ticks   := rdpin(SIG_PIN) & RESULT_BITS
+      periods := rdpin(SIG_PIN+1) & RESULT_BITS
+      if ticks                        ' guard the divide
+        freq := muldiv64(periods, clkfreq, ticks)
+
+PRI wait_in(pin, limit_ms) : is_ready | start_ms
+' Wait for a smart pin to raise IN, but no longer than limit_ms.
+'
+' @param pin - smart pin to watch
+' @param limit_ms - longest wait in milliseconds
+' @returns is_ready - TRUE if IN is high, FALSE if time ran out
+
+' Local Variables:
+' @local start_ms - time the wait began
+
+  start_ms := getms()
+  repeat
+    is_ready := pinread(pin) <> 0
+  until is_ready or (getms() - start_ms) >= limit_ms
 
 {{
  ---------------------------------------------------------------------------

@@ -1,0 +1,23 @@
+1	1	Version 1.0.5, December 2026
+2	3	Four counts per full A/B cycle, not per detent
+3	5	The pin's OUT bit drives the charge; P_OE keeps it connected
+4	5	Programs: constants named, methods documented (all listings)
+5	5	R1 stops waiting after one second and says so
+6	6	The pin floats at pinf; timing starts at pinl
+7	8	R2 stops waiting after two seconds and says so
+8	9	Both counters start together, afresh for each reading
+9	8	Two decimal places: 4.05 no longer prints as 4.5
+10	10	Power the sensor from 3.3 V
+11	10	Dark frequency; below 1 Hz reads as no signal
+12	10	FIGURE 3 redrawn: one full cycle = 4 edges
+13	13	The self-test turns the way it says: 5, then 3
+14	11	Pins 24 to 29, free on every Edge module
+15	11	The live knob starts at the preset
+16	12	Pull-up for the button
+17	14	FILT1: 480 ns at 200 MHz; how to set 2 ms
+18	14	Fault-finding rewritten around the clamp
+19	15	Registers a background routine can use
+20	15	No promise of a later hardware pass
+23	15	Repeated P_LOW_FLOAT pitfall removed; Recipe R1 covers it
+21	16	The datasheet's clock range; no "few ppm"
+22	17	References and short-form Revision History

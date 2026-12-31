@@ -5,12 +5,12 @@
 ''                preset, range clamp and a debounced button,
 ''                self-verifying with two jumper wires
 ''   Manual.....  Frequency / Rotation / RC-Timing Measurement
-''   Version....  v1.0.4 (2026-11-06)
+''   Version....  v1.0.5 (2026-12-27)
 ''   Appears in.  Recipe R3 - Quadrature-Knob Instrument
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jul 2026
-''   Updated....  Jul 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -21,98 +21,155 @@
 CON
   _clkfreq = 200_000_000
 
-  ENC_A  = 32                  ' encoder A input (smart pin)
-  ENC_B  = 33                  ' encoder B input (B = A+1, P_PLUS1_B)
-  BTN    = 34                  ' pushbutton input (active low; -1 if none)
+  ENC_A  = 24                  ' encoder A input (smart pin)
+  ENC_B  = 25                  ' encoder B input (B = A+1, P_PLUS1_B)
+  BTN    = 26                  ' button from this pin to ground (-1: none)
 
-  STIM_A = 40                  ' Tier-0 self-test: drive A (jumper 40->32)
-  STIM_B = 41                  '                   drive B (jumper 41->33)
+  STIM_A = 28                  ' self-test: drives A (jumper 28->24)
+  STIM_B = 29                  '            drives B (jumper 29->25)
 
-  DET4X  = TRUE                ' detented encoder: 4 raw counts per detent
+  DET4X  = TRUE                ' this encoder gives 4 counts per detent
   PRESET = 0                   ' initial detent value
   LOLIM  = 0                   ' clamp range, low
   HILIM  = 20                  ' clamp range, high
 
+  DET_SHIFT = 2                ' 4 counts per detent -> shift right by 2
+  FWD_TURN  = 5                ' self-test: detents forward
+  BACK_TURN = 2                ' self-test: detents back
+  EDGE_US   = 50               ' time between self-test edges
+  HOLD_MS   = 25               ' a press must last this long to count
+  SETTLE_MS = 1                ' time for a pin to reach its level
+  SHOW_MS   = 200              ' pause between readings
+
 VAR
-  long mod4x                   ' 0 or 2: the 4x-per-detent normalize shift
+  long detShift                ' 0 or DET_SHIFT: counts-to-detents shift
   long offset                  ' preset/zero bookkeeping
 
-PUB main() | pos
+PUB main() | position, pressed
+'' Run the two-jumper self-test, then print the knob and the button.
+''
+
+' Local Variables:
+' @local position - encoder position in detents
+' @local pressed - 1 while the button is held down
+
   enc_start(DET4X, PRESET)
-  ' --- Tier-0 self-test (jumper 40->32 and 41->33; no encoder) ---
+  ' --- self-test (jumper 28->24 and 29->25; no encoder) ---
   stim_setup()
-  stim_turn(5, TRUE)                   ' 5 detents forward
-  debug("Tier-0: 5 detents fwd  -> reads ", sdec_(enc_value()))
-  stim_turn(2, FALSE)                  ' 2 detents back
-  debug("Tier-0: 2 detents back -> reads ", sdec_(enc_value()))
-  ' --- live read loop (turn a real encoder knob) ---
+  stim_turn(FWD_TURN, TRUE)
+  debug("self-test: 5 detents fwd  -> reads ", sdec_(enc_value()))
+  stim_turn(BACK_TURN, FALSE)
+  debug("self-test: 2 detents back -> reads ", sdec_(enc_value()))
+  stim_release()
+  enc_set(PRESET)
+  ' --- live read loop (jumpers off, a real encoder on) ---
   repeat
-    pos := enc_value()
-    debug("position = ", sdec_(pos), "   button = ", udec_(enc_button(25)))
-    waitms(200)
+    position := enc_value()
+    pressed  := enc_button(HOLD_MS)
+    debug("position = ", sdec_(position), "   button = ", udec_(pressed))
+    waitms(SHOW_MS)
 
-PUB enc_start(d4x, pval)
-  ' One smart pin in %01011 P_QUADRATURE; B is the next pin up.
-  ' Continuous totalizer (X=0): Z always holds the signed 4x count.
+PUB enc_start(is_4x, start_value)
+'' Start the encoder pin and the button's pull-up.
+'' One smart pin in %01011 P_QUADRATURE; B is the next pin up.
+'' Continuous totalizer (X=0): Z always holds the signed count.
+''
+'' @param is_4x - TRUE if the encoder gives 4 counts per detent
+'' @param start_value - position to start from, in detents
+
   pinstart(ENC_A, P_QUADRATURE | P_PLUS1_B, 0, 0)
-  mod4x := (d4x) ? 2 : 0               ' 4 counts/detent -> sar 2
-  enc_set(pval)
+  detShift := (is_4x) ? DET_SHIFT : 0
+  enc_set(start_value)
+  if BTN >= 0
+    wrpin(BTN, P_HIGH_15K)             ' weak pull-up while the pin is high
+    pinh(BTN)
+    waitms(SETTLE_MS)
 
-PUB enc_set(pval) : result
-  ' Zero/preset without dropping the smart pin: pulse DIR, set offset.
+PUB enc_set(new_value) : detents
+'' Make the present position read as new_value.
+''
+'' @param new_value - position to report from now on, in detents
+'' @returns detents - the same value
+
   pinf(ENC_A)                          ' DIR low resets the count
   pinl(ENC_A)                          ' DIR high re-enables at zero
-  offset := pval
-  return pval
+  offset  := new_value
+  detents := new_value
 
-PUB enc_raw() : result
-  ' Un-offset detent count: raw signed 4x count normalized by mod4x.
-  return rdpin(ENC_A) sar mod4x
+PUB enc_raw() : detents
+'' Read the count since the last reset, without preset or clamp.
+''
+'' @returns detents - signed count in detents
 
-PUB enc_value() : result
-  ' Detent value with preset applied, clamped to LOLIM..HILIM.
-  result := enc_raw() + offset
-  if result < LOLIM
-    result := enc_set(LOLIM)
-  elseif result > HILIM
-    result := enc_set(HILIM)
+  detents := rdpin(ENC_A) sar detShift
 
-PUB enc_button(ms) : pressed
-  ' Debounced active-low button: 1 only if held low for ms milliseconds.
-  if BTN < 0
-    return 0
-  if pinread(BTN) == 0
-    pressed := 1
-    repeat (ms #> 0)
-      waitms(1)
-      pressed &= pinread(BTN) ^ 1
+PUB enc_value() : detents
+'' Read the position with the preset applied, clamped to LOLIM..HILIM.
+''
+'' @returns detents - position in detents
+
+  detents := enc_raw() + offset
+  if detents < LOLIM
+    detents := enc_set(LOLIM)
+  elseif detents > HILIM
+    detents := enc_set(HILIM)
+
+PUB enc_button(hold_time) : pressed
+'' Read the button, ignoring contact bounce.
+''
+'' @param hold_time - milliseconds the button must stay down
+'' @returns pressed - 1 if it stayed down that long, else 0
+
+  if BTN >= 0
+    pressed := pinread(BTN) ^ 1        ' the button pulls the pin low
+    if pressed
+      repeat (hold_time #> 0)
+        waitms(1)
+        pressed &= pinread(BTN) ^ 1
 
 PUB stim_setup()
-  ' Tier-0 stimulus pins idle low, then re-zero the encoder.
+'' Drive both self-test pins low, then zero the encoder.
+''
+
   pinl(STIM_A)
   pinl(STIM_B)
-  waitms(1)
+  waitms(SETTLE_MS)
   enc_set(PRESET)
 
-PUB stim_turn(detents, fwd)
-  ' Walk the A/B gray-code sequence: 4 transitions = 1 detent.
-  ' fwd uses one phase order; reverse swaps it (sign flips).
+PUB stim_turn(detents, is_forward)
+'' Walk A and B through whole cycles: 4 edges = 1 detent.
+''
+'' @param detents - how many detents to turn
+'' @param is_forward - TRUE: A rises first; FALSE: B rises first
+
   repeat detents
-    if fwd
-      stim_ab(0, 1)
-      stim_ab(1, 1)
+    if is_forward
       stim_ab(1, 0)
+      stim_ab(1, 1)
+      stim_ab(0, 1)
       stim_ab(0, 0)
     else
-      stim_ab(1, 0)
-      stim_ab(1, 1)
       stim_ab(0, 1)
+      stim_ab(1, 1)
+      stim_ab(1, 0)
       stim_ab(0, 0)
 
-PRI stim_ab(a, b)
-  pinw(STIM_A, a)
-  pinw(STIM_B, b)
-  waitus(50)                           ' let the decoder register the edge
+PUB stim_release()
+'' Stop driving the self-test pins.
+''
+
+  pinf(STIM_A)
+  pinf(STIM_B)
+
+PRI stim_ab(level_a, level_b)
+' Set both self-test pins, then let the decoder register the edge.
+'
+' @param level_a - level for the A signal, 0 or 1
+' @param level_b - level for the B signal, 0 or 1
+
+  pinw(STIM_A, level_a)
+  pinw(STIM_B, level_b)
+  waitus(EDGE_US)
 
 {{
  ---------------------------------------------------------------------------

@@ -81,6 +81,7 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 - closed 2026-12-31 at the P2AN001 v1.0.7 release (F-812) → `correction-sweeps/2026-12-31-p2an001-v1.0.7-P2KB-CORRECTION-FINDINGS-archive.md`
 - closed 2026-12-31 at the P2AN002 v1.0.6 release (F-813, F-833) → `correction-sweeps/2026-12-31-p2an002-v1.0.6-P2KB-CORRECTION-FINDINGS-archive.md`
 - closed 2026-12-31 at the P2AN003 v1.0.4 release (F-814) → `correction-sweeps/2026-12-31-p2an003-v1.0.4-P2KB-CORRECTION-FINDINGS-archive.md`
+- closed 2026-12-31 at the P2AN004 v1.0.5 release (F-815) → `correction-sweeps/2026-12-31-p2an004-v1.0.5-P2KB-CORRECTION-FINDINGS-archive.md`
 
 ---
 
@@ -235,12 +236,6 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 
 The application notes' `.yaml` companions were corrected in v1.27.0. These entries are the published documents and the example programs shipped with them. Paths are under `engineering/document-production/app-notes/<note>/`: `opus-master/` for the document, `examples-library/` for programs.
 
-### F-815 — P2AN004: both reading programs hang with no signal, the frequency program starts its two counters at different times, and its fraction prints x.05 as x.5 — `CONFIRMED` (found 2026-12-23, EF-017)
-> **KB decision:** not KB: the app note and its programs; the YAML half shipped in v1.27.0
-**Where:** `P2AN004.md:111, 158-159, 167, 172, 175`; `light-to-freq-reader.spin2:45-46, 54, 59, 62`; `rc-decay-reader.spin2:50`. Fixed in `application-notes/p2an004-frequency-rotation-rc-timing-measurement.yaml`.
-**Evidence:** EF-017 and `silicon-doc-text.txt:4244` (the window closes only when a period completes, so the `if ticks` test is never reached); `spin2-v55-text-2026-11-27.txt:2454` (`PINSTART` raises DIR itself).
-**Fix:** a timeout on every wait for IN; configure both pins with DIR low, then one `PINLOW(SIG_PIN ADDPINS 1)`; print the fraction with two digits.
-
 ### F-817 — P2AN006 and P2AN007 each state one rule too widely: "128 longs can't overflow", and swap "works at any size" — `CONFIRMED` (found 2026-12-23)
 > **KB decision:** not KB: the two app notes; the YAML half shipped in v1.27.0
 **Where:** `P2AN006.md:83, 192, 316`; `P2AN007.md:57`. Fixed in `application-notes/p2an006-sizing-cog-task-stacks.yaml` and `p2an007-data-structures-new-facilities.yaml`.
@@ -265,7 +260,7 @@ Per-document adoption state is `engineering/document-production/PLATFORM-FEATURE
 
 ### F-280 — published documents name the compiler `pnut_ts`, a command that does not exist — `PARTIAL` (found 2026-08-17; every master corrected 2026-08-25, «#301»)
 > **KB decision:** not KB: publication only
-**Where:** the published PNut-Term-TS Guide, P2AN004, P2AN006 and P2AN007, until each is released again. Also three pages beside the PDFs, in `deliverables/documents/` (found 2026-12-30): `README.md:17`, `HOW-THESE-MANUALS-ARE-MADE.md:53`, `WHY-YOU-CAN-TRUST-THESE-MANUALS.md:59-68`, `:137`.
+**Where:** the published PNut-Term-TS Guide, P2AN006 and P2AN007, until each is released again. Also three pages beside the PDFs, in `deliverables/documents/` (found 2026-12-30): `README.md:17`, `HOW-THESE-MANUALS-ARE-MADE.md:53`, `WHY-YOU-CAN-TRUST-THESE-MANUALS.md:59-68`, `:137`.
 **Fix:** none in the masters. Close each when its released PDF reads `pnut-ts`. The three pages: write `pnut-ts`.
 
 ### F-316 — published PDFs carry no copyright or licence in their metadata — `PARTIAL` (found 2026-08-21; the mechanism proven 2026-08-22)
@@ -275,7 +270,7 @@ Per-document adoption state is `engineering/document-production/PLATFORM-FEATURE
 
 ### F-317 — seven app notes' `request.json` subtitles contradict their printed covers, and that string becomes the PDF Subject at adoption — `PARTIAL` (found 2026-08-22; 2 of 9 resolved, re-verified 2026-10-05, «#386»)
 > **KB decision:** not KB: PDF metadata
-**Where:** P2AN004, P2AN006 and P2AN007, `request.json` `metadata.subtitle` (P2AN005 closed at v1.0.3, P2AN001 at v1.0.7, P2AN002 at v1.0.6, P2AN003 at v1.0.4).
+**Where:** P2AN006 and P2AN007, `request.json` `metadata.subtitle` (P2AN005 closed at v1.0.3, P2AN001 at v1.0.7, P2AN002 at v1.0.6, P2AN003 at v1.0.4, P2AN004 at v1.0.5).
 **Fix:** the cover wins («#283»). Correct it before staging the document. Decide per note whether the cover's descriptive line or the catalog tagline is the subtitle; do not sweep one reading across all seven.
 
 ### F-301 — the cross-reference filter's adopt-at-next-release rule was passed over about a dozen times — `PARTIAL` (found 2026-08-19; re-verified 2026-10-05, «#386»)
@@ -349,7 +344,7 @@ v1.27.0 changed 832 YAML files, in every part of the KB, so it reaches the decla
 | P2AN001 | drained: released against KB v1.27.2 as v1.0.7, 2026-12-31 | — |
 | P2AN002 | drained: released against KB v1.27.2 as v1.0.6, 2026-12-31 | — |
 | P2AN003 | drained: released against KB v1.27.2 as v1.0.4, 2026-12-31 | — |
-| P2AN004 | this row | reach file; F-815 |
+| P2AN004 | drained: released against KB v1.27.2 as v1.0.5, 2026-12-31 | — |
 | P2AN005 | drained: released against KB v1.27.2 as v1.0.3, 2026-12-31 | — |
 | P2AN006 | this row | `P2AN006.md:83`, `:333` cite the KB's `cogspin` guidance for stack sizes it does not state; `:333` "not detected in hardware" is stronger than the KB; F-817 |
 | P2AN007 | this row | `P2AN007.md:281` points to lock-ordering advice the KB no longer gives; F-817 |

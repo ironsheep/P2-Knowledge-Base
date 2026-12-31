@@ -3,7 +3,8 @@ manual_slug: P2AN004
 doc_class: reference                              # app note — YAML/Silicon-backed; verifies claims against KB YAML (§3 grounding)
 element_type: application-note                    # ships doc + first-party YAML companion (four-artifact model)
 code_line_budget_K: 76                            # inherits platform K (creation-guide §6.3); Dimension #3b
-last_published_tag: p2an004-v1.0.4   # baseline for Dimension #15 (released 2026-11-06, 16pp)
+spin2_blocking_rules: 2.1, 2.4, 3.1, 3.2, 3.4, 4.1, 4.2, 4.2.1, 4.5, 4.9, 5.0, 5.1, 5.2, 5.3, 5.4.1   # 0 sites when armed, 2026-12-27
+last_published_tag: p2an004-v1.0.5   # baseline for Dimension #15 (released 2026-12-31, 18pp)
 guide_paths:
   creation_guide: ../APP-NOTE-CREATION-GUIDE.md
   voice_guide: ../APP-NOTE-VOICE-GUIDE.md
@@ -12,15 +13,15 @@ companion_yaml: deliverables/ai/P2/application-notes/p2an004-frequency-rotation-
 authoritative_sources: see ../APP-NOTE-CREATION-GUIDE.md §5.1 # P2 Documentation v35 (Smart Pins: measurement modes %10001 P_HIGH_TICKS / %10101 P_COUNTER_TICKS / %10111 P_COUNTER_PERIODS / %01011 P_QUADRATURE + A/B input routing) + TSL235R datasheet (ams/TAOS, 3rd-party = cross-check tier) + Spin2 docs (pinstart/wrpin/wxpin/rdpin/pinread/pinh/pinl/pinf/pinw/muldiv64) + IOSP Ch.13-15 (companion manual) + OBEX (#2831 P2_rctime, #2829 Quadrature Encoder) + pnut-ts
 high_risk_quant:
   - "Reciprocal frequency counter (R2): frequency = periods x clkfreq / ticks via MULDIV64; %10101 (ticks) + %10111 (periods) run over the SAME X window; worked check 50 kHz/100 ms/200 MHz -> 5000 periods, 20e6 ticks -> 50_000 Hz"
-  - "TSL235R (datasheet, cross-check tier): fO = 250 kHz typ at Ee = 430 uW/cm^2, lambda_p = 635 nm, VDD = 5 V; 2.7-5.5 V operating; dark output 0.4-10 Hz; Ee = freq * 430 / 250_000"
-  - "Quadrature (R3): P_QUADRATURE %01011, continuous totalizer X=0 (Z holds live signed count), 4 counts/detent -> sar 2 to normalize; zero by pulsing DIR low (pinf/pinl)"
+  - "TSL235R (datasheet, cross-check tier): fO = 250 kHz typ at Ee = 430 uW/cm^2, lambda_p = 635 nm, VDD = 5 V; 2.7-5.5 V operating; dark output 0.4 Hz typ, 10 Hz max; Ee = freq * 430 / 250_000"
+  - "Quadrature (R3): P_QUADRATURE %01011, continuous totalizer X=0 (Z holds live signed count, all 32 bits: do not mask bit 31), 4 counts per full A/B cycle, A rising first counts up; counts per detent belong to the encoder (sar 2 for a 4-count one); zero by pulsing DIR low (pinf/pinl)"
   - "R1: P_HIGH_TICKS %10001 latches the high duration in clocks and raises IN on the high->low crossing only; us = clocks / (clkfreq / 1_000_000)"
   - "Single-pin reciprocal routing: signal pin uses default-local A/B in P_COUNTER_TICKS; the periods pin on SIG_PIN+1 routes BOTH inputs back one pin (P_MINUS1_A | P_MINUS1_B) so it watches the same signal"
 fragile_areas:
   - "P_B_A_INPUT does NOT exist (undefined in pnut-ts, F-176) — single-pin count/quadrature routing is the BARE mode constant (A/B default local) plus P_MINUS1_A|P_MINUS1_B (reciprocal) or P_PLUS1_B (quadrature); never re-introduce P_B_A_INPUT"
   - "A period is A-input rise to B-input rise (P2 Documentation v35): a neighbour cell watching the signal must route BOTH A and B (P_MINUS1_A|P_MINUS1_B) or its idle B never rises and the window hangs — R2 routes both, correctly (see corrections register F-192 re: the YAML idiom)"
   - "R1 depends on P_LOW_FLOAT: OUT=1 drives (charge), OUT=0 floats (discharge through sensor). P_OE keeps the driver enabled regardless of DIR, so the DIR pulse (pinf/pinl) resets/starts the smart pin WITHOUT disturbing the charge — do not 're-fix' the pinf/pinl order"
-  - "An open sensor / too-short charge HANGS the R1 poll loop (IN rises only on high->low); it does NOT read $8000_0000. Near-zero = missing P_LOW_FLOAT (low output drives to ground)"
+  - "An open sensor / too-short charge never raises IN (it rises only on high->low), so every wait on IN in R1 and R2 goes through wait_in() with a time limit; it does NOT read $8000_0000. Near-zero = missing P_LOW_FLOAT (low output drives to ground)"
   - "R2 irradiance scale is folded into the constant (muldiv64(freq, CAL_UW*100, CAL_HZ)) so the x100 lands in the 64-bit path — do NOT revert to freq*100 (32-bit pre-multiply, overflows above ~21 MHz for the generalized-sensor case)"
   - "TSL235R figures are a 3rd-party datasheet (cross-check tier), not Parallax-primary; the built-in irradiance conversion is a starting point pending calibration, stated as such"
 ---

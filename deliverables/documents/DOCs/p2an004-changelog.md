@@ -1,5 +1,38 @@
 # P2AN004 Changelog: Frequency / Rotation / RC-Timing Measurement
 
+## v1.0.5 (2026-12-27)
+
+**The sensor programs say when no signal comes, and the encoder self-test counts up when it turns forward.** No instruments added.
+
+### Added
+
+- **Encoder wiring** (Recipe R3): the pull-ups that A and B need, and a FILT1 setting of about 2 ms for contact bounce
+- **Sensor supply** (Recipe R2): power the TSL235R from 3.3 V, because a 5 V sensor's output is too high for a P2 pin
+
+### Changed
+
+- **Recipe R3** runs on pins 24 to 29, which are free on every P2 Edge module
+- **Encoder counts** (text and Figure 3) are given as four per full A/B cycle; counts per detent come from the encoder's data sheet
+- **Fault-finding for Recipe R3** allows for the range clamp: a reversed A/B pair reads 0, then 2
+- **Recipe R1** says the capacitor starts discharging at `pinf` and the timing starts at `pinl`, one method call later
+- **Recipe R2** gives the dark frequency as 0.4 Hz typical, 10 Hz maximum, and treats a signal below 1 Hz as no signal
+- **The system clock range** is the datasheet's: 3.33 MHz minimum, 180 MHz typical, 320 MHz maximum
+- **Going Further** says which cog registers a background interrupt routine can use
+- **The example programs** name their constants and document every method; R1 and R2 mask the C flag that `RDPIN` returns in bit 31
+
+### Fixed
+
+- **Recipes R1 and R2** stop waiting after a set time and print that there is no reading or no signal
+- **Recipe R1**: the pin's OUT bit drives the charge; `P_OE` keeps it connected while the smart pin does the timing
+- **Recipe R2** starts both counters together for every reading, so periods and ticks come from the same window
+- **Recipe R2** prints both decimal places of the irradiance, as in 4.05
+- **Recipe R3**: the self-test reads 5, then 3, with the jumpers as described
+- **Recipe R3** releases the self-test pins after the self-test and starts the live knob at the preset position
+- **Recipe R3** turns on a pull-up for the button, so an open button reads as not pressed
+- **FILT1's reset setting** (Recipe R3) rejects pulses shorter than about 480 ns at 200 MHz
+- **Going Further** says what each recipe needs changed for another sensor
+- **References to the User Guide** for reciprocal counting include §15.4, which works it through
+
 ## v1.0.4 (2026-11-06)
 
 **The light-to-frequency reader sets only what the counter needs.** No instruments added.
