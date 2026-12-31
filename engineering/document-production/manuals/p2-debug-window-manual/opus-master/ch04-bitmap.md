@@ -33,10 +33,13 @@ You feed the window afterward by that name:
 
 ```spin2
 PUB main()
-  ' create a 256x256 true-color canvas
-  debug(`BITMAP Img SIZE 256 256 RGB24)
+  ' create a 256x256 true-color canvas, redrawn at every pixel
+  debug(`BITMAP Img SIZE 256 256 RGB24 RATE 1)
   debug(`Img `($FF0000))                  ' write one red pixel
 ```
+
+`RATE 1` is there because this program sends a single pixel. Left at its default, the
+window redraws once per full scan line, and one pixel on its own would not appear.
 
 The configuration keywords you can add to the creation line:
 
@@ -46,7 +49,7 @@ The configuration keywords you can add to the creation line:
 | `POS` | `left top` | host-placed | Screen position of the window, in pixels |
 | `SIZE` | `width height` | `256 256` | Canvas size in pixels; each is **1–2048** |
 | `DOTSIZE` | `x [y]` | `1 1` | Pixel magnification — each logical pixel becomes an x×y block; each is **1–256** |
-| `SPARSE` | `color` | off | Sparse mode: draw each pixel as a **round dot** on a solid `color` background (needs `DOTSIZE` ≥ 4) |
+| `SPARSE` | `color` | off | Sparse mode: draw each pixel as a **round dot** on a solid `color` background (needs `DOTSIZE` ≥ 4). A numeric `color` is read through the color mode set so far, so put `SPARSE` before the color-mode keyword or give a named color |
 | *color mode* | (varies) | `RGB24` | One of the 19 color-mode keywords (see below) |
 | `LUTCOLORS` | up to 256 `rgb` | (none) | Define the palette for the LUT modes |
 | `TRACE` | `mode` | `0` | Scan/scroll pattern, **0–15** (see "Trace patterns") |
@@ -139,18 +142,17 @@ its colors in one `DEBUG` statement, because the window stops reading palette
 entries at the first non-numeric element:
 
 ```spin2
-PUB main() | x, y
+PUB main() | col, row
   ' LUT2: a 4-color palette, loaded in one LUTCOLORS statement
   debug(`BITMAP Tiles SIZE 16 16 LUT2)
   debug(`Tiles LUTCOLORS $000000 $FF0000 $00FF00 $0000FF)
-  repeat y from 0 to 15
-    repeat x from 0 to 15
-      debug(`Tiles `((x ^ y) & $03))  ' each pixel is a 2-bit palette index
+  repeat row from 0 to 15
+    repeat col from 0 to 15
+      debug(`Tiles `((col ^ row) & $03))  ' each pixel is a 2-bit index
 ```
 
-Because the pixels store palette *indices*, you can resend `LUTCOLORS` later to
-recolor the whole image without redrawing a single pixel — the canvas reinterprets
-its stored indices through the new palette.
+You can resend `LUTCOLORS` at any time. To show a picture in different colors, send
+the new palette and then send the pixels again.
 
 ## Sending pixel data
 
@@ -207,9 +209,10 @@ leading edge:
 trace turns BITMAP into a chart recorder: each batch of pixels becomes a new line at
 the top while older lines march down the canvas.
 
-Setting `TRACE` resets the position to the new pattern's start corner. The default
-`RATE` also follows from the pattern — horizontal patterns refresh every `width`
-pixels (one row), vertical patterns every `height` pixels (one column).
+Setting `TRACE` resets the position to the new pattern's start corner. It also sets
+`RATE` back to its default, which follows from the pattern: horizontal patterns
+refresh every `width` pixels (one row), vertical patterns every `height` pixels (one
+column). If you use a different `RATE`, send it again after `TRACE`.
 
 ### Packed pixel data
 
@@ -224,18 +227,20 @@ is *unpacked* and reads each long you feed it as one full pixel value.
 
 The formats name the container size and the bits per pixel, running from
 `LONGS_1BIT` (32 one-bit pixels per long) through `BYTES_4BIT` (2 four-bit pixels
-per byte). `LONGS_1BIT` gives the largest bandwidth saving — 32× — and pairs
-naturally with `LUT1`:
+per byte). `LONGS_1BIT` carries the most, 32 pixels in each value sent, and pairs
+naturally with `LUT1`. (The saving on the wire is smaller than 32×, because values
+travel as text; [Chapter 13](#ch-13) has the details.)
 
 ```spin2
-PUB main() | x, y, packed, bit
+PUB main() | col, row, packed, bit
   ' LONGS_1BIT: 32 one-bit pixels packed into each long
   debug(`BITMAP Mono SIZE 32 32 LUT1 LONGS_1BIT)
-  repeat y from 0 to 31
+  debug(`Mono LUTCOLORS $000000 $FFFFFF)    ' 0 = black, 1 = white
+  repeat row from 0 to 31
     packed := 0
-    repeat x from 0 to 31
-      bit := ((x ^ y) >> 2) & 1
-      packed |= bit << x
+    repeat col from 0 to 31
+      bit := ((col ^ row) >> 2) & 1
+      packed |= bit << col
     debug(`Mono `(packed))    ' one long -> 32 pixels of one row
 ```
 
@@ -245,17 +250,18 @@ a whole number of pixels; otherwise a value's pixels can straddle a line boundar
 ### Random-access writes with SET
 
 When you do not want to stream, `SET` positions the pixel cursor directly. It takes
-an X and a Y (each must lie within the canvas bounds — an out-of-range coordinate
-is ignored, not clamped) and cancels any scrolling on the active pattern. The next pixel value you send lands at that position:
+an X and a Y, and cancels any scrolling on the active pattern. Both must lie within
+the canvas: an out-of-range coordinate is not clamped to the edge, and the pixel you
+send after it does not appear. The next pixel value you send lands at that position:
 
 ```spin2
-PUB main() | x, y, v
+PUB main() | col, row, pixel
   debug(`BITMAP Dots SIZE 128 128 RGB24 UPDATE)
   repeat 200
-    x := getrnd() +// 128            ' GETRND gives the coordinates
-    y := getrnd() +// 128
-    v := getrnd() & $FFFFFF          ' and the color
-    debug(`Dots SET `(x, y) `(v))    ' place one pixel at (x, y)
+    col := getrnd() +// 128          ' GETRND gives the coordinates
+    row := getrnd() +// 128
+    pixel := getrnd() & $FFFFFF      ' and the color
+    debug(`Dots SET `(col, row) `(pixel))    ' place one pixel
   debug(`Dots UPDATE)                ' show the result once
 ```
 
@@ -271,11 +277,11 @@ Several change configuration mid-stream; the rest manage the display.
 |---------|-----------|--------|
 | *color mode* | (varies) | Switch the active color mode for following pixels |
 | `LUTCOLORS` | up to 256 `rgb` | Reload the palette (LUT modes) |
-| `TRACE` | `mode` | Switch scan/scroll pattern; resets position to its start corner |
+| `TRACE` | `mode` | Switch scan/scroll pattern; resets position to its start corner and `RATE` to one scan line |
 | `RATE` | `count` | Set pixels written between display refreshes |
 | `SET` | `x y` | Position the pixel cursor; cancels scrolling |
 | `SCROLL` | `x y` | Shift the canvas by `x`, `y` pixels; fill the vacated strips |
-| `CLEAR` | — | Fill the canvas with the background color; reset position |
+| `CLEAR` | — | Fill the canvas with the background color; reset position, and `RATE` to one scan line |
 | `UPDATE` | — | Refresh the display now (required in manual-update mode) |
 | `SAVE` | `'name'` | Save the canvas to `name.bmp` on the host; the filename is **required** |
 | `CLOSE` | — | Close this window and free its resources |
@@ -288,7 +294,8 @@ or reposition a waveform.
 
 `CLEAR` fills the canvas with the background color and returns the pixel position to
 the active pattern's start corner. Unless the window is in manual-update mode, it
-refreshes the display immediately.
+refreshes the display immediately. It also sets `RATE` back to one scan line, so if
+you changed `RATE`, send it again after each `CLEAR`.
 
 `UPDATE` and manual-update mode work together. By default the canvas repaints
 automatically as pixels arrive (every `RATE` pixels). Add `UPDATE` to the creation
@@ -308,13 +315,15 @@ horizontal patterns, `height` for vertical.
 > the refresh counter — which fires on an *equality* test against an ever-increasing
 > count — can never match it. The window stops updating. It is not an error and it
 > is not reported; pixels keep arriving and the picture simply stops moving.
-> (Hardware-verified.) A runtime `` `RATE 0 `` freezes it the same way. A later
-> `` `TRACE `` or `` `CLEAR `` (each re-derives the rate) or an explicit `` `UPDATE ``
-> brings it back.
+> (Hardware-verified.) A runtime `` `RATE 0 `` freezes it the same way. To
+> see the picture again, send `` `UPDATE `` once per frame. Do not count on a later
+> `` `TRACE ``, `` `CLEAR `` or positive `RATE` to restart the automatic refresh: none of
+> them resets the refresh count. For one refresh per frame at runtime, give the pixel
+> count itself, `width x height`.
 
 `SAVE 'name'` writes the canvas to `name.bmp` on the host. The filename is
 **required** — a bare `` `SAVE `` writes nothing at all, and says nothing. See
-[Chapter 1](#ch-1) for the full set of `SAVE` traps; the one that bites hardest
+[Chapter 1](#ch-1) for all four ways `SAVE` can fail; the one that matters most
 here is that in manual-update mode `SAVE` captures the frame currently *shown*, so
 send `` `UPDATE `` before you `SAVE` or you will file the previous frame.
 
@@ -339,7 +348,7 @@ CON
   COLS = 32                                ' a 32x24 thermopile array
   ROWS = 24                                '   (MLX90640-class)
 
-PUB main() | x, y, ang, cx, cy
+PUB main() | col, row, ang, cx, cy
 
   ' 32x24 grid: each cell a 12px round dot on the GRAY background;
   ' temperature -> tint
@@ -351,19 +360,19 @@ PUB main() | x, y, ang, cx, cy
     cx := 16 + qsin(10, ang, 256)
     cy := 12 + qsin(7, ang*2, 256)
     debug(`Heat CLEAR)
-    repeat y from 0 to ROWS-1
-      repeat x from 0 to COLS-1
-        debug(`Heat `(cell(x, y, cx, cy)))
+    repeat row from 0 to ROWS-1
+      repeat col from 0 to COLS-1
+        debug(`Heat `(cell(col, row, cx, cy)))
     debug(`Heat UPDATE)
     ang += 3
-    waitms(250)                            ' ~4 fps, like a real thermopile
+    waitms(250)                            ' a few frames a second
 
-PRI cell(x, y, cx, cy) : temp | dx, dy, d2
+PRI cell(col, row, cx, cy) : temp | dx, dy, distsq
   ' synthetic temperature: a warm peak at (cx,cy) over a cool ambient
-  dx := x - cx
-  dy := y - cy
-  d2 := dx*dx + dy*dy
-  temp := (220 - d2*3) #> 0                 ' peak falls off with distance
+  dx := col - cx
+  dy := row - cy
+  distsq := dx*dx + dy*dy
+  temp := (220 - distsq*3) #> 0             ' peak falls off with distance
   temp := (temp + 30) <# 255                ' add ambient, clamp to a byte
 ```
 
@@ -371,12 +380,12 @@ Each frame: `CLEAR` resets the canvas, the nested loops stream all 768 cell valu
 in raster order under the default trace, and `UPDATE` paints the finished frame at
 once. Moving the spot's center (`cx`, `cy`) each pass makes the hot region drift.
 
-The size of this image is the lesson. A 32×24 array is 768 values; even sent as a
-full byte each and refreshed a few times a second, that is only a couple of
-kilobytes per second — comfortably inside the debug link's budget
+The size of this image is the lesson. A 32×24 array is 768 values. Each travels as
+text in a short message of its own, so a frame is on the order of 10 KB, and a few
+frames a second stay comfortably inside the debug link's budget
 ([Chapter 1](#ch-1)). A small, slow sensor grid is exactly the kind of "image" the
 link carries well. A live *camera* frame is the opposite case: 320×240 in `RGB24`
-is about 230 KB, more than a second of link, so video would crawl in at well under
+is about 230 KB before any text overhead, more than a second of link, so video would crawl in at well under
 one frame per second. When your image is a sensor field of tens or hundreds of
 cells at a few Hz, BITMAP is the right window; when it is full-motion video, it is
 not.
@@ -404,8 +413,8 @@ and the heatmap shows live infrared.
 ## Considerations
 
 - **Match the color mode to the data.** `RGB24` is simplest when each pixel's color
-  is computed on its own. The LUT modes are smaller per pixel and let you recolor an
-  image by reloading the palette. The HSV and LUMA modes map a single magnitude to a
+  is computed on its own. The LUT modes are smaller per pixel and draw from a palette
+  you choose. The HSV and LUMA modes map a single magnitude to a
   color, which suits sensor fields and heat maps.
 - **Packing buys bandwidth.** A full `RGB24` frame is three bytes per pixel; the DEBUG
   link cannot stream large true-color frames quickly. For higher frame rates, drop to

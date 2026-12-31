@@ -4,7 +4,7 @@
 ''   Purpose....  A whole 1-bit frame pushed as packed longs through a LUT
 ''                palette
 ''   Manual.....  P2 Debug Window Manual
-''   Version....  v1.1.5 (2026-11-05)
+''   Version....  v1.1.6 (2026-12-30)
 ''   Appears in.  Chapter 13: Packed Data - Compact High-Rate Transfers --
 ''                How to send packed data
 ''   Authors....  Iron Sheep Productions, LLC
@@ -18,18 +18,19 @@
 ''
 '' ===========================================================================
 
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
-PUB main() | row, x, packed, bit
+PUB main() | row, col, packed, bit
   ' 1-bit pixels -> LUT1 (2-color)
   debug(`BITMAP Frame SIZE 32 16 DOTSIZE 8 LUT1 LONGS_1BIT)
   debug(`Frame LUTCOLORS $000000 $00FFFF)   ' index 0 = background, 1 = cyan
   repeat
     repeat row from 0 to 15
       packed := 0
-      repeat x from 0 to 31
-        bit := (((x + row) & 3) == 0) & 1  ' a diagonal stripe pattern
-        packed := packed | (bit << x)
+      repeat col from 0 to 31
+        bit := (((col + row) & 3) == 0) & 1  ' a diagonal stripe pattern
+        packed := packed | (bit << col)
       debug(`Frame `(packed))  ' one long = 32 pixels of one row
     waitms(200)
 

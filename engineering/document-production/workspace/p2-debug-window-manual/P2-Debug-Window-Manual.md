@@ -66,6 +66,7 @@
 \item Bidirectional Control
 \item Packed Data
 \item Multiple Windows \& PASM
+\item Control \& Status Panels
 \end{itemize}
 \vspace{0.15cm}
 \textbf{Appendices}
@@ -136,7 +137,7 @@ to a live window on your screen. Part I covers both.
 
 [Chapter 1](#ch-1) lays out the shared model that every later chapter builds on — what the
 windows are, how a `DEBUG()` statement in your code becomes a picture on the host
-PC, and the vocabulary (declaration, name, feed, packet) used throughout the
+PC, and the vocabulary (name, feed, element, keyword) used throughout the
 manual. [Chapter 2](#ch-2) walks the loop end to end: compile with debugging enabled, run
 the program from the host application, and watch the window open.
 
@@ -234,7 +235,8 @@ window from many places in your program, and you can feed two windows the same d
 by naming both. A complete minimal program:
 
 ```{.spin2 caption="ch01-getting-started-term.spin2"}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
 PUB main()
   debug(`TERM Status SIZE 40 20)   ' create a window named "Status"
@@ -280,29 +282,31 @@ A number in the feed stream is interpreted one of two ways, and you control whic
 
   These punctuation forms are shorthands for the long-named formatters:
   `` `(x) `` is `SDEC_`, `` `.(x) `` is `FDEC_`, and `` `?(x) `` is `BOOL_`. Use
-  whichever reads better — they compile to the same thing.
+  whichever reads better — they compile to the same thing. The one difference is that
+  the name `BOOL_` needs `{Spin2_v45}` or later at the top of the file; `` `?(x) ``
+  does not.
 
   The value-only `DEBUG()` formatters you use for serial output — `` `udec_(x) ``,
-  `` `uhex_(x) ``, `` `sdec_(x) ``, and so on — also put a value in the stream, but
-  as a **numeric data element**: the form the graphing windows (SCOPE, LOGIC, FFT)
-  consume as a data point. Send one to a **TERM** and it renders as a single
-  **character glyph** (value 42 prints `*`, not `42`), not as digits. So in a TERM,
-  display a value's text with `` `(value) `` substitution — not `` `udec_ ``.
-- A **bare number** — one not wrapped in a formatter or substitution — is *raw
-  input* the window interprets in its own way: in a TERM window it is a **command
-  code** (cursor, color, and control); in the graphing windows it is a **data
-  value** (a sample to plot). Either way it is not shown as the literal digits.
+  `` `uhex_(x) ``, `` `sdec_(x) ``, and so on — work in the stream too, and follow the
+  same rule as `` `(x) ``. **The single quotes decide, not the formatter.** Inside
+  single-quoted text a substituted value appears as its digits.
+- A number **outside** single quotes is *raw input* the window interprets in its own
+  way: in a TERM window it is a **command code** (cursor, color, and control) or, from
+  32 up, the **character** with that code; in the graphing windows it is a **data
+  value** (a sample to plot). Either way it is not shown as the literal digits. This
+  holds for a bare number and for a substituted value alike: `` debug(`Status `(x)) ``
+  with `x` holding 42 prints `*`, and so does `` `udec_(x) `` in the same place.
 
 This is why a terminal treats a bare `13` as a newline rather than printing the
 digits "13": `13` is the newline command code. To show the number thirteen as text,
 put it inside single-quoted text — `` debug(`Status '`(13)') `` — or write the
 literal string `'13'`. Carry this rule into every chapter:
 
-> **To display a number, format it. Send it bare and the window takes it as raw
-> input** — a command code in TERM, a plotted data value in the graphing windows.
-> In a TERM, a `` `(temp) `` substitution inside single-quoted text shows the value
-> of `temp`; a bare `13` is a command code,
-> not the text "13".
+> **To display a number, put it inside the single quotes. Outside them the window
+> takes it as raw input** — a command code or a character in TERM, a plotted data
+> value in the graphing windows. In a TERM, a `` `(temp) `` substitution inside
+> single-quoted text shows the value of `temp`; a bare `13` is a command code, not
+> the text "13".
 
 Each window assigns its own meaning to its command codes and to its raw data
 values — what a number does in a TERM window (cursor and color control) is not what
@@ -341,7 +345,7 @@ after the window name, the same way you send data:
   accept `SAVE 'filename'`, and optionally `SAVE WINDOW 'filename'` to capture the
   whole window rather than just the display area. The file is a `.bmp`; the
   extension is appended automatically, so give the name *without* it (`'scope'`,
-  not `'scope.bmp'`). **`SAVE` has four traps — read the box below before you use it.**
+  not `'scope.bmp'`). **`SAVE` can fail silently in four ways: read them below before you use it.**
 - **`CLOSE`** — close one window and free it. Most programs never need this — a
   window also stops when the program stops feeding it — but `` `CLOSE `` lets you
   dismiss a single window explicitly while the rest of the program keeps running.
@@ -352,8 +356,8 @@ after the window name, the same way you send data:
 - **`UPDATE`** — control buffered repainting. A window placed in update mode (by
   adding `UPDATE` to its creation line) does not redraw as data arrives; it
   repaints only when you feed it the `UPDATE` command. This prevents flicker when
-  you redraw a whole display at once. Not every window supports buffered mode — its
-  chapter says whether it does.
+  you redraw a whole display at once. Three windows support buffered mode: TERM,
+  BITMAP, and PLOT.
 - **`PC_KEY`** and **`PC_MOUSE`** — read the host keyboard and mouse back into your
   program, so a window can be interactive. These work across window types and share
   one mechanism, so they are covered together in [Chapter 12](#ch-12).
@@ -362,17 +366,18 @@ Each window also has commands of its own — `TRIGGER` and `HOLDOFF` on SCOPE an
 LOGIC, the drawing commands on PLOT, and so on. Those belong to the window and are
 documented in its chapter.
 
-### The four `SAVE` traps
+### Four ways `SAVE` fails silently
 
 `SAVE` writes a file and tells you nothing about how it went. All four of these
 failures are silent, and all four have been confirmed on hardware:
 
 1. **No filename, no file.** The filename is *required*. A bare `` `Win SAVE ``
    writes nothing at all — no file, no error, no warning. It simply does not happen.
-2. **A keyword after `SAVE` is eaten.** The filename must be the **last** thing in the
-   message. Anything you put after `SAVE` other than a filename is consumed and
-   discarded — `` `Win SAVE CLEAR `` writes no file **and** does not clear the window.
-   You lose both commands.
+2. **A keyword in the filename's place is eaten.** The filename must follow `SAVE`
+   **directly** (or follow `WINDOW`, or the four region numbers). Another keyword put
+   there is consumed and discarded — `` `Win SAVE CLEAR `` writes no file **and** does
+   not clear the window. You lose both commands. A command placed *after* the filename
+   is safe, as in `` `Win SAVE 'shot' CLOSE ``.
 3. **In buffered mode you save the *previous* frame.** `SAVE` captures the front
    buffer — what is on screen — not the drawing you have accumulated off-screen.
    Under `UPDATE` mode, send `` `UPDATE `` *before* `SAVE`, or you will file the frame
@@ -382,8 +387,8 @@ failures are silent, and all four have been confirmed on hardware:
    window occupies — so anything overlapping it gets captured too. Keep the window
    unobscured, or prefer the plain form.
 
-Trap 1 and trap 3 are the ones that waste an afternoon: in both cases the program
-runs, the file appears (or doesn't) without complaint, and the picture you get is a
+Failures 3 and 4 are the hardest to notice: in both cases the program
+runs, the file appears without complaint, and the picture you get is a
 plausible one — just not the picture you asked for.
 
 > **Prefer the plain `SAVE 'name'` form.** It renders from the window's **own buffer**,
@@ -401,7 +406,9 @@ it is the global counterpart, and it is not a window command but a `DEBUG()`
 statement of its own:
 
 ```spin2
-{Spin2_v52}                ' must be the FIRST line of the file
+{Spin2_v52}                  ' must come before any code
+CON
+  DEBUG_LOG_SIZE = 1_000_000 ' bytes; at the default, 0, no log is written
 
 PUB main()
   ' ... your program ...
@@ -412,10 +419,13 @@ Executing it closes any open DEBUG windows *and* the `DEBUG.LOG` file, and **you
 program keeps running**. It exists chiefly so that a run can signal "the output is
 complete": the log file is closed and flushed, which is what lets a script — or an AI
 coding assistant — know the results are ready to read rather than still being written.
+PNut writes that log only when `DEBUG_LOG_SIZE` is set to a non-zero size in a `CON`
+block, as above. Its default is 0, which writes no log for the script to find.
 
 `DEBUG_END_SESSION` was added in Spin2 v52, and it is **version-gated**: without
-`{Spin2_v52}` (or later) as the literal first line of your source file, the compiler
-does not know the symbol and the build fails with an expression error.
+`{Spin2_v52}` (or later) at the top of your source file, where only comments may come
+ahead of it, the compiler does not know the symbol and the build fails with an
+expression error.
 
 ## How these differ from the single-step debugger
 
@@ -434,13 +444,17 @@ mentions it only to draw the line: when you want to *halt and step* code, you re
 for the single-step debugger; when you want to *watch data flow* while code runs,
 you reach for these display windows.
 
-## Tooling, in one line
+## The program that shows the windows
 
 These windows are hosted by **`pnut-term-ts`**, the host application this manual
 uses throughout to open and draw them. The same DEBUG display windows are also
 hosted by **PNut**, so the examples work there as well. You produce a program that
 drives them by compiling with **`pnut-ts`** using the `-d` (debug) option.
-[Chapter 2](#ch-2) walks through installing and running both.
+[Chapter 2](#ch-2) walks through running both.
+
+The pictures of windows in this manual were taken with light backgrounds, so that they
+print well. Their colors, labels, and settings can differ from the listing nearby; most
+windows draw on black unless your program sets other colors.
 
 ## A note on high data rates
 
@@ -473,21 +487,20 @@ reach for one of three strategies for living within the budget:
   at the P2's speed, not the link's; the link only carries the readout once.
   Detailed in [Chapter 7](#ch-7).
 
-You do not need any of these to get started — but knowing the budget exists, and
-that these three strategies live within it, is what keeps the later chapters
-honest about which uses a given window can really serve.
+You do not need any of these to get started. The later chapters use this budget
+and these three strategies when they say which uses a given window can serve.
 
 **One discipline follows from the link being serial: sending output is not free.**
-Each `DEBUG()` call shifts its bytes out one at a time, and the cog waits while it
+Each `DEBUG()` statement shifts its bytes out one at a time, and the cog waits while it
 does — even at 2 Mbaud that is thousands of clocks per message. Keep `DEBUG()` out
-of time-critical regions: a debug call inside a tight timing loop distorts the very
+of time-critical regions: a `DEBUG()` inside a tight timing loop distorts the very
 timing you are trying to observe. When you must watch a fast path, capture into a
 buffer at full speed and dump it once afterward (the capture-and-dump strategy
 above) rather than printing from inside the loop.
 
 ## Where to go next
 
-Read **[Chapter 2](#ch-2)** for setup — installing the tools and getting your first window
+Read **[Chapter 2](#ch-2)** for setup — compiling with debugging and getting your first window
 on screen. Then go to the chapter for the window you need: **TERM** ([Ch 3](#ch-3)) is the
 right first stop, since most debugging starts as text and the chapter exercises
 every part of the model you just learned. From there, choose by the shape of your
@@ -535,6 +548,28 @@ the binary instead of discarding them. Without it, the `DEBUG()` calls in your
 source produce no output and no windows open. This is the single most common
 reason a window fails to appear: the program was compiled without `-d`.
 
+Without `-d` the whole statement is ignored, **its expressions included**. An
+increment or a method call written inside `DEBUG()` happens in the debug build and
+does not happen in the release build. Do the work on a line of its own, and give
+`DEBUG()` only the result to show.
+
+### The clock your program needs
+
+DEBUG has a clock requirement of its own: at least **10 MHz, from a crystal or an
+external clock input**. The compiler sees to that: with no clock set, a DEBUG build runs
+at 20 MHz from the crystal. Only `_rcfast` and `_rcslow` will not compile with DEBUG. The
+examples in this manual set the clock because they run at a higher speed:
+
+```spin2
+CON
+  _clkfreq = 200_000_000
+```
+
+`_clkfreq` is the speed you want. On its own, it assumes a 20 MHz clock source, which is
+what the P2 Edge modules and the P2 Eval Board carry. A board with a different source
+needs one more line: `_xtlfreq` for a crystal of another frequency, or `_xinfreq` for an
+external clock signal of another frequency.
+
 ## Running it
 
 Run the compiled program from `pnut-term-ts`. It programs the P2 over USB and then
@@ -548,12 +583,17 @@ not configure any of this; it is the default, and `pnut-term-ts` is already
 listening on it. You only need to know the link exists, because its speed is the
 ceiling on how fast a window can update.
 
+```{=latex}
+\needspace{20\baselineskip}
+```
+
 ## Your first window
 
 Here is a complete program that opens a text window and prints a value:
 
 ```{.spin2 caption="ch02-term-print-value.spin2"}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
 PUB main() | reading
   debug(`TERM Status SIZE 30 5)  ' create a 30x5 text window named "Status"
@@ -570,8 +610,8 @@ Two `DEBUG()` statements, two distinct jobs:
 - The second **feeds** that window, addressing it by the name you gave it. The
   single-quoted text prints as-is; the `` `(reading) `` substitution inside it
   prints the decimal text of `reading` — the characters `42`; the bare `13` is a
-  newline. (In a TERM, display a value with `` `(value) `` substitution, not
-  `` `udec_ `` — the trailing-underscore formatters render as a glyph here.)
+  newline. (The quotes matter: outside them, `` `(reading) `` would be taken as a
+  character code and print `*`.)
 
 This create-by-name, feed-by-name model is how every window in this manual works.
 You declare a window once with a type and a name, then drive it by that name for
@@ -601,7 +641,7 @@ The complete rule has five parts. A name is legal when **all** of them hold:
    digit makes the token parse as a *number*, which aborts the statement — a
    different failure from the one above, and just as quiet.
 2. **It is not one of the 103 reserved display words** — the nine window types, the
-   eleven color names, the nineteen color modes, the twelve packed-data modes, and
+   eleven color names (`GRAY` and `GREY` both count), the nineteen color modes, the twelve packed-data modes, and
    the fifty-two directives. [Appendix A](#appendix-a) lists the directives;
    remember that the colors, color modes and packed modes are reserved too, and
    that *another* window's directive is as fatal as your own window's.
@@ -617,14 +657,11 @@ In practice: pick a short, ordinary word that is not a display term — `Scan`,
 `Panel`, `Waves`, `Status`, `Probe` — and none of this comes up. Names are also
 reusable: `CLOSE` a window and its name is free again.
 
-> Display values as text, issue commands with bare numbers.
+> Inside single quotes a value is text; outside them it is a command or a character.
 > In a TERM, a `` `(x) `` substitution inside single-quoted text shows the digits of
-> `x`; a bare `13` is the newline command,
-> not the text "13". Value-only output formatters such as `UDEC_`, `SDEC_`,
-> `UHEX_`, `SHEX_`, and `UBIN_` — every DEBUG output command has a trailing-underscore
-> value-only form — feed a numeric data element (consumed by the
-> graphing windows), so to display a value's text in a TERM use `` `(value) ``
-> substitution instead.
+> `x`; a bare `13` is the newline command, not the text "13". The value-only output
+> formatters such as `UDEC_`, `SDEC_`, `UHEX_`, `SHEX_`, and `UBIN_` follow the same
+> rule. Every DEBUG output command except `C_Z` has this trailing-underscore form.
 
 Compile it with `pnut-ts -d`, run it from `pnut-term-ts`, and a small text window
 titled `Status` opens showing `Reading: 42`.
@@ -638,7 +675,8 @@ this manual, examples produce their own data using:
 
 - **counters** — a variable you increment in a loop,
 - **the CORDIC solver** — `QSIN` / `ROTXY` for smooth waveforms and rotations,
-- **the random-number generator** — `GETRND` (or the `??` operator) for noise,
+- **the random-number generator** — `GETRND` for noise, or the `??` operator on a
+  variable you have first set to a non-zero value (from zero, `??` returns 0 every time),
 - **`GETCT`** — the system counter, for timing and elapsed-time measurements.
 
 A counter feeding a text window, a CORDIC sine wave feeding a SCOPE, RNG noise
@@ -647,7 +685,8 @@ window with no wiring at all. This program drives a text window from two softwar
 sources, a CORDIC sine and the RNG:
 
 ```{.spin2 caption="ch02-term-signals.spin2"}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
 PUB main() | angle, wave, noise
   debug(`TERM Signals SIZE 40 5)
@@ -655,13 +694,14 @@ PUB main() | angle, wave, noise
   repeat
     wave  := qsin(1000, angle, $1000)              ' CORDIC: a sine value
     noise := getrnd() & $FF                        ' RNG: a noise value
-    debug(`Signals 1 'wave=`(wave)  noise=`(noise)')
+    debug(`Signals 1 'wave=`(wave)  noise=`(noise)      ')
     angle += $0040
     waitms(50)
 ```
 
 The `1` after the window name homes the cursor each pass, so the line updates in
-place. Where a real-hardware version of an example is worth showing, this manual
+place. The spaces before the closing quote erase what a longer earlier value left
+behind. Where a real-hardware version of an example is worth showing, this manual
 adds it as a short optional note *after* the software-only version — but you can
 work through the entire manual on a bare board.
 
@@ -674,19 +714,23 @@ symbols in a `CON` block and the compiler picks them up:
 |--------|---------|--------------|
 | `DEBUG_PIN_TX` | `62` | The P2 pin that transmits DEBUG data. Must be 62 for display windows to open. |
 | `DEBUG_PIN_RX` | `63` | The P2 pin that receives host input (keyboard, mouse). |
-| `DEBUG_BAUD` | `2_000_000` | The DEBUG serial baud rate. |
+| `DEBUG_BAUD` | `DOWNLOAD_BAUD` (2_000_000) | The DEBUG serial baud rate. |
 | `DEBUG_COGS` | `%11111111` | Which cogs have debugging enabled; bits 7..0 enable cogs 7..0. |
 | `DEBUG_DELAY` | `0` | Milliseconds to wait before the program starts transmitting DEBUG output. |
 | `DEBUG_WINDOWS_OFF` | `0` | Set non-zero to suppress all DEBUG windows after programming. |
+
+```{=latex}
+\needspace{20\baselineskip}
+```
 
 For display windows to open at all, `DEBUG_PIN_TX` must be 62 — that is the pin
 `pnut-term-ts` listens on. The defaults already satisfy this; the symbols exist for
 the cases where you must move the link or limit which cogs participate.
 
 ```{.spin2 caption="ch02-term-pin-config.spin2"}
-CON _clkfreq = 200_000_000
-
 CON
+  _clkfreq = 200_000_000
+
   DEBUG_PIN_TX = 62
   DEBUG_PIN_RX = 63
   DEBUG_BAUD   = 2_000_000
@@ -754,7 +798,7 @@ controlling when the display updates.
 \begin{figure}[H]
 \centering
 \screenshotfig[width=0.75\linewidth]{inbox/assets/fig-03-term-dashboard.png}
-\caption{The TERM window as a positioned status dashboard.}
+\caption{The TERM window as a positioned status dashboard, created with \texttt{BACKCOLOR WHITE}.}
 \end{figure}
 ```
 
@@ -819,11 +863,10 @@ Two things are happening here, and the difference matters:
   holds 25, the window shows the characters `25`. `` `(value) `` is how you display
   a number's text in a TERM (it is shorthand for signed decimal).
 
-> **Don't reach for `` `udec_() `` here.** The trailing-underscore formatters
-> (`` `udec_ ``, `` `sdec_ ``, `` `uhex_ ``) feed a *numeric data element* — the form
-> the graphical windows (SCOPE, LOGIC, FFT) consume as a data point. Send one to a
-> TERM and the number is rendered as a single **character glyph** (value 42 prints
-> `*`, not `42`). In a TERM, display a value with `` `(value) `` substitution.
+> **The quotes decide how the value appears, not the formatter.** Inside the single
+> quotes, `` `(temp) ``, `` `udec_(temp) `` and `` `$(temp) `` all print digits:
+> signed decimal, unsigned decimal, and hex with its `$`. Move any of them outside the
+> quotes and the number becomes a **character code** (value 42 prints `*`, not `42`).
 
 There is a second, lower-level way numbers reach the window — as **command codes** —
 and that is the next section. The rule to carry with you: *to display a value, put
@@ -832,7 +875,7 @@ number.*
 
 ## Command codes
 
-A bare number in the feed stream is not printed — it is a command. The window
+A bare number below 32 in the feed stream is not printed — it is a command. The window
 recognizes these codes:
 
 | Code | Command | Effect |
@@ -855,7 +898,8 @@ debug(`Status 3 2 2 5 'Heading') ' set row 2, set column 5, then print
 ```
 
 Read `3 2 2 5` as two commands: `3 2` (set row to 2) and `2 5` (set column to 5).
-To position with a variable instead of a literal, send the value with `` `() ``:
+To position with a variable instead of a literal, send the value with `` `() ``
+outside the quotes:
 
 ```spin2
 debug(`Status 3 `(line) 2 `(indent) 'Positioned')
@@ -863,8 +907,8 @@ debug(`Status 3 `(line) 2 `(indent) 'Positioned')
 
 Here `` `(line) `` supplies the *value* of `line` as the argument to the `3` (set
 row) command. It is the same `` `(value) `` substitution you use to display a
-number — the window interprets it as a command argument because a command code
-(`3`) precedes it. Position first, then print: the `'Positioned'` text lands at the
+number, but outside the quotes, so the window takes it as a number; and because a
+command code (`3`) precedes it, that number is the command's argument. Position first, then print: the `'Positioned'` text lands at the
 cursor you just set.
 
 ## Color
@@ -918,13 +962,19 @@ debug(`Log YELLOW BLACK 'warning' 13)         ' yellow on black
 debug(`Log GREEN 12 'all systems nominal' 13) ' green at brightness 12
 ```
 
-Each keyword takes the optional `0`–`15` brightness described in
-[Appendix C](#appendix-c). A runtime `BACKCOLOR` sets just the text background. The
-color stays in force until you change it or select a pair with a `4`–`7` code.
+Each keyword except `BLACK` and `WHITE` takes the optional `0`–`15` brightness
+described in [Appendix C](#appendix-c). A runtime `BACKCOLOR` sets just the text
+background. The color stays in force until you change it or select a pair with a
+`4`–`7` code.
 
-> This is a **v52 addition**. Build with a `pnut-ts` of v52 or later and put
-> `{Spin2_v52}` (or later) on the source file's first line; an older compiler does not
-> recognize the directive.
+> **Put control codes before the color.** A number straight after a color is read as
+> its brightness or as the background color, not as a control code, so `RED 13` gives
+> you a red and no newline. Write `13 RED 'alarm'` instead. Text between the two
+> also keeps them apart, as in the lines above.
+
+> This is a **v52 addition** to the TERM window. The compiler passes the color names
+> through as text, so your source file needs no version directive, but the host that
+> draws the window must be a v52 one or later.
 
 ## Cursor, tabs, and scrolling
 
@@ -953,7 +1003,8 @@ PUB log_loop() | n
 > To replace text, reposition with `2`/`3` and overprint, or clear with `0`.
 
 There are no ANSI escape sequences and no text attributes (bold, underline,
-blink). Positioning and color are done entirely with the command codes above. Line
+blink). Positioning is done with the command codes above, and color with those codes or
+the color keywords. Line
 feed (`10`) and carriage return (`13`) both mean "newline," and a CR+LF pair counts
 as one newline. This holds when the newline is sent as a bare command number;
 inside a quoted string only CR (`13`) breaks the line, while `Chr(9)` and `Chr(10)`
@@ -990,20 +1041,21 @@ Three more runtime keyword commands round out the set:
 
 - `` `CLEAR `` — clears the screen and homes the cursor (identical to code `0`).
 - `` `SAVE 'name' `` — saves the window image to `name.bmp` on the host. The filename
-  is **required** and must come last — a bare `` `SAVE `` writes nothing at all, and
-  says nothing about it ([Chapter 1](#ch-1)).
+  is **required** and must follow `SAVE`, `SAVE WINDOW`, or the four region numbers directly — a bare `` `SAVE `` writes nothing
+  at all, and says nothing about it ([Chapter 1](#ch-1)).
 - `` `CLOSE `` — closes this window and frees its resources.
 
 ## A positioned dashboard
 
-The scrolling log and the buffered Panel both rewrite the whole display each pass.
+The buffered Panel rewrites the whole display each pass.
 When a panel's *layout* is fixed — the labels never move, only the values change —
 draw the labels once, then overprint just the value fields in place with the `3`
 (set row) and `2` (set column) codes. Nothing scrolls, and there is no full clear.
 
 <!-- {K-waiver: 81 cols, window-create line; its config keywords are Configure-phase only and cannot be split} -->
 ```{.spin2 caption="ch03-term-dashboard.spin2"}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
 PUB main() | ang, signal, count
   ' pairs: 0 = labels (black/white), 1 = header (white/blue),
@@ -1011,8 +1063,8 @@ PUB main() | ang, signal, count
   debug(`TERM Panel SIZE 40 8 COLOR BLACK WHITE WHITE BLUE WHITE GREEN WHITE RED)
 
   ' Draw the static layout once: a title and three fixed labels.
-  debug(`Panel 0 5 'SIGNAL MONITOR')     ' clear, header pair, at (0,0)
-  debug(`Panel 3 2 2 0 'Sample:')        ' row 2, col 0
+  debug(`Panel 0 5 ' SIGNAL MONITOR ')   ' clear, header pair, at (0,0)
+  debug(`Panel 4 3 2 2 0 'Sample:')      ' label pair, row 2, col 0
   debug(`Panel 3 3 2 0 'Value :')        ' row 3, col 0
   debug(`Panel 3 4 2 0 'State :')        ' row 4, col 0
 
@@ -1028,10 +1080,10 @@ PUB main() | ang, signal, count
     debug(`Panel 3 3 2 8 '`(signal)    ')
     if abs signal > 800
       ' pair 3 (white on red = alert), then back to pair 0
-      debug(`Panel 3 4 2 8 7 'HIGH ' 4)
+      debug(`Panel 3 4 2 8 7 ' HIGH ' 4)
     else
       ' pair 2 (white on green = ok), then back to pair 0
-      debug(`Panel 3 4 2 8 6 'ok   ' 4)
+      debug(`Panel 3 4 2 8 6 '  ok  ' 4)
 
     ang   += 4
     count += 1
@@ -1040,6 +1092,9 @@ PUB main() | ang, signal, count
 
 The labels are written once; the loop touches only the three value cells, so the
 fields never scroll or interfere — the panel reads like a fixed instrument face.
+Each pair colors only the cells it prints in, and the rest of the canvas stays black.
+Add `BACKCOLOR WHITE` to the creation line for the all-white panel in the figure that
+opens this chapter.
 
 > Pad every in-place field to a constant width (the trailing spaces above).
 > Overprinting replaces only the characters you send, so without padding, printing
@@ -1071,19 +1126,18 @@ or register read, and the same panel reports live values.
   it off — real-time drawing is simpler and the per-character cost is negligible.
 - **Tabs are fixed at every 8 columns.** For arbitrary alignment, position
   explicitly with the `2` (set column) command instead.
-- **Use single quotes, and substitute values with `` `(value) ``.** The two most
-  common mistakes both fail silently: double-quoted text is dropped (use `'...'`),
-  and a value displayed with `` `udec_(x) `` arrives as a character glyph, not its
-  digits (use `` `(x) ``). And remember a bare `13` is a newline command, not the
-  text "13".
+- **Use single quotes, and keep the value inside them.** The two most common mistakes
+  both fail silently: double-quoted text is dropped (use `'...'`), and a value
+  substituted outside the quotes arrives as a character glyph, not its digits (use
+  `` '`(x)' ``). And remember a bare `13` is a newline command, not the text "13".
 
 ## Try it
 
-Start with the dashboard example above. Then: switch it to color — print the label
-in pair 0 and the value in pair 2, and set a custom `COLOR` combo so pair 3 is red,
-switching the value to pair 3 when it crosses a threshold. You will have a live, color-coded status panel in a dozen lines, and
-you will have used creation config, command codes, color pairs, and buffered
-updates together.
+Start with the dashboard example above. Then: add a row for a second reading, with its
+label in pair 0 and its value in pair 2, and switch the value to pair 3 when it crosses
+a threshold. Next, add `UPDATE` to the creation line and send one `` `UPDATE `` at the
+end of each pass, so every field changes at once. You will have used creation config,
+command codes, color pairs, and buffered updates together.
 
 
 # Chapter 4: The BITMAP Window — Pixel Raster {#ch-4}
@@ -1121,10 +1175,13 @@ You feed the window afterward by that name:
 
 ```spin2
 PUB main()
-  ' create a 256x256 true-color canvas
-  debug(`BITMAP Img SIZE 256 256 RGB24)
+  ' create a 256x256 true-color canvas, redrawn at every pixel
+  debug(`BITMAP Img SIZE 256 256 RGB24 RATE 1)
   debug(`Img `($FF0000))                  ' write one red pixel
 ```
+
+`RATE 1` is there because this program sends a single pixel. Left at its default, the
+window redraws once per full scan line, and one pixel on its own would not appear.
 
 The configuration keywords you can add to the creation line:
 
@@ -1134,7 +1191,7 @@ The configuration keywords you can add to the creation line:
 | `POS` | `left top` | host-placed | Screen position of the window, in pixels |
 | `SIZE` | `width height` | `256 256` | Canvas size in pixels; each is **1–2048** |
 | `DOTSIZE` | `x [y]` | `1 1` | Pixel magnification — each logical pixel becomes an x×y block; each is **1–256** |
-| `SPARSE` | `color` | off | Sparse mode: draw each pixel as a **round dot** on a solid `color` background (needs `DOTSIZE` ≥ 4) |
+| `SPARSE` | `color` | off | Sparse mode: draw each pixel as a **round dot** on a solid `color` background (needs `DOTSIZE` ≥ 4). A numeric `color` is read through the color mode set so far, so put `SPARSE` before the color-mode keyword or give a named color |
 | *color mode* | (varies) | `RGB24` | One of the 19 color-mode keywords (see below) |
 | `LUTCOLORS` | up to 256 `rgb` | (none) | Define the palette for the LUT modes |
 | `TRACE` | `mode` | `0` | Scan/scroll pattern, **0–15** (see "Trace patterns") |
@@ -1227,18 +1284,17 @@ its colors in one `DEBUG` statement, because the window stops reading palette
 entries at the first non-numeric element:
 
 ```spin2
-PUB main() | x, y
+PUB main() | col, row
   ' LUT2: a 4-color palette, loaded in one LUTCOLORS statement
   debug(`BITMAP Tiles SIZE 16 16 LUT2)
   debug(`Tiles LUTCOLORS $000000 $FF0000 $00FF00 $0000FF)
-  repeat y from 0 to 15
-    repeat x from 0 to 15
-      debug(`Tiles `((x ^ y) & $03))  ' each pixel is a 2-bit palette index
+  repeat row from 0 to 15
+    repeat col from 0 to 15
+      debug(`Tiles `((col ^ row) & $03))  ' each pixel is a 2-bit index
 ```
 
-Because the pixels store palette *indices*, you can resend `LUTCOLORS` later to
-recolor the whole image without redrawing a single pixel — the canvas reinterprets
-its stored indices through the new palette.
+You can resend `LUTCOLORS` at any time. To show a picture in different colors, send
+the new palette and then send the pixels again.
 
 ## Sending pixel data
 
@@ -1295,9 +1351,10 @@ leading edge:
 trace turns BITMAP into a chart recorder: each batch of pixels becomes a new line at
 the top while older lines march down the canvas.
 
-Setting `TRACE` resets the position to the new pattern's start corner. The default
-`RATE` also follows from the pattern — horizontal patterns refresh every `width`
-pixels (one row), vertical patterns every `height` pixels (one column).
+Setting `TRACE` resets the position to the new pattern's start corner. It also sets
+`RATE` back to its default, which follows from the pattern: horizontal patterns
+refresh every `width` pixels (one row), vertical patterns every `height` pixels (one
+column). If you use a different `RATE`, send it again after `TRACE`.
 
 ### Packed pixel data
 
@@ -1312,18 +1369,20 @@ is *unpacked* and reads each long you feed it as one full pixel value.
 
 The formats name the container size and the bits per pixel, running from
 `LONGS_1BIT` (32 one-bit pixels per long) through `BYTES_4BIT` (2 four-bit pixels
-per byte). `LONGS_1BIT` gives the largest bandwidth saving — 32× — and pairs
-naturally with `LUT1`:
+per byte). `LONGS_1BIT` carries the most, 32 pixels in each value sent, and pairs
+naturally with `LUT1`. (The saving on the wire is smaller than 32×, because values
+travel as text; [Chapter 13](#ch-13) has the details.)
 
 ```spin2
-PUB main() | x, y, packed, bit
+PUB main() | col, row, packed, bit
   ' LONGS_1BIT: 32 one-bit pixels packed into each long
   debug(`BITMAP Mono SIZE 32 32 LUT1 LONGS_1BIT)
-  repeat y from 0 to 31
+  debug(`Mono LUTCOLORS $000000 $FFFFFF)    ' 0 = black, 1 = white
+  repeat row from 0 to 31
     packed := 0
-    repeat x from 0 to 31
-      bit := ((x ^ y) >> 2) & 1
-      packed |= bit << x
+    repeat col from 0 to 31
+      bit := ((col ^ row) >> 2) & 1
+      packed |= bit << col
     debug(`Mono `(packed))    ' one long -> 32 pixels of one row
 ```
 
@@ -1333,17 +1392,18 @@ a whole number of pixels; otherwise a value's pixels can straddle a line boundar
 ### Random-access writes with SET
 
 When you do not want to stream, `SET` positions the pixel cursor directly. It takes
-an X and a Y (each must lie within the canvas bounds — an out-of-range coordinate
-is ignored, not clamped) and cancels any scrolling on the active pattern. The next pixel value you send lands at that position:
+an X and a Y, and cancels any scrolling on the active pattern. Both must lie within
+the canvas: an out-of-range coordinate is not clamped to the edge, and the pixel you
+send after it does not appear. The next pixel value you send lands at that position:
 
 ```spin2
-PUB main() | x, y, v
+PUB main() | col, row, pixel
   debug(`BITMAP Dots SIZE 128 128 RGB24 UPDATE)
   repeat 200
-    x := getrnd() +// 128            ' GETRND gives the coordinates
-    y := getrnd() +// 128
-    v := getrnd() & $FFFFFF          ' and the color
-    debug(`Dots SET `(x, y) `(v))    ' place one pixel at (x, y)
+    col := getrnd() +// 128          ' GETRND gives the coordinates
+    row := getrnd() +// 128
+    pixel := getrnd() & $FFFFFF      ' and the color
+    debug(`Dots SET `(col, row) `(pixel))    ' place one pixel
   debug(`Dots UPDATE)                ' show the result once
 ```
 
@@ -1359,11 +1419,11 @@ Several change configuration mid-stream; the rest manage the display.
 |---------|-----------|--------|
 | *color mode* | (varies) | Switch the active color mode for following pixels |
 | `LUTCOLORS` | up to 256 `rgb` | Reload the palette (LUT modes) |
-| `TRACE` | `mode` | Switch scan/scroll pattern; resets position to its start corner |
+| `TRACE` | `mode` | Switch scan/scroll pattern; resets position to its start corner and `RATE` to one scan line |
 | `RATE` | `count` | Set pixels written between display refreshes |
 | `SET` | `x y` | Position the pixel cursor; cancels scrolling |
 | `SCROLL` | `x y` | Shift the canvas by `x`, `y` pixels; fill the vacated strips |
-| `CLEAR` | — | Fill the canvas with the background color; reset position |
+| `CLEAR` | — | Fill the canvas with the background color; reset position, and `RATE` to one scan line |
 | `UPDATE` | — | Refresh the display now (required in manual-update mode) |
 | `SAVE` | `'name'` | Save the canvas to `name.bmp` on the host; the filename is **required** |
 | `CLOSE` | — | Close this window and free its resources |
@@ -1376,7 +1436,8 @@ or reposition a waveform.
 
 `CLEAR` fills the canvas with the background color and returns the pixel position to
 the active pattern's start corner. Unless the window is in manual-update mode, it
-refreshes the display immediately.
+refreshes the display immediately. It also sets `RATE` back to one scan line, so if
+you changed `RATE`, send it again after each `CLEAR`.
 
 `UPDATE` and manual-update mode work together. By default the canvas repaints
 automatically as pixels arrive (every `RATE` pixels). Add `UPDATE` to the creation
@@ -1396,13 +1457,15 @@ horizontal patterns, `height` for vertical.
 > the refresh counter — which fires on an *equality* test against an ever-increasing
 > count — can never match it. The window stops updating. It is not an error and it
 > is not reported; pixels keep arriving and the picture simply stops moving.
-> (Hardware-verified.) A runtime `` `RATE 0 `` freezes it the same way. A later
-> `` `TRACE `` or `` `CLEAR `` (each re-derives the rate) or an explicit `` `UPDATE ``
-> brings it back.
+> (Hardware-verified.) A runtime `` `RATE 0 `` freezes it the same way. To
+> see the picture again, send `` `UPDATE `` once per frame. Do not count on a later
+> `` `TRACE ``, `` `CLEAR `` or positive `RATE` to restart the automatic refresh: none of
+> them resets the refresh count. For one refresh per frame at runtime, give the pixel
+> count itself, `width x height`.
 
 `SAVE 'name'` writes the canvas to `name.bmp` on the host. The filename is
 **required** — a bare `` `SAVE `` writes nothing at all, and says nothing. See
-[Chapter 1](#ch-1) for the full set of `SAVE` traps; the one that bites hardest
+[Chapter 1](#ch-1) for all four ways `SAVE` can fail; the one that matters most
 here is that in manual-update mode `SAVE` captures the frame currently *shown*, so
 send `` `UPDATE `` before you `SAVE` or you will file the previous frame.
 
@@ -1427,7 +1490,7 @@ CON
   COLS = 32                                ' a 32x24 thermopile array
   ROWS = 24                                '   (MLX90640-class)
 
-PUB main() | x, y, ang, cx, cy
+PUB main() | col, row, ang, cx, cy
 
   ' 32x24 grid: each cell a 12px round dot on the GRAY background;
   ' temperature -> tint
@@ -1439,19 +1502,19 @@ PUB main() | x, y, ang, cx, cy
     cx := 16 + qsin(10, ang, 256)
     cy := 12 + qsin(7, ang*2, 256)
     debug(`Heat CLEAR)
-    repeat y from 0 to ROWS-1
-      repeat x from 0 to COLS-1
-        debug(`Heat `(cell(x, y, cx, cy)))
+    repeat row from 0 to ROWS-1
+      repeat col from 0 to COLS-1
+        debug(`Heat `(cell(col, row, cx, cy)))
     debug(`Heat UPDATE)
     ang += 3
-    waitms(250)                            ' ~4 fps, like a real thermopile
+    waitms(250)                            ' a few frames a second
 
-PRI cell(x, y, cx, cy) : temp | dx, dy, d2
+PRI cell(col, row, cx, cy) : temp | dx, dy, distsq
   ' synthetic temperature: a warm peak at (cx,cy) over a cool ambient
-  dx := x - cx
-  dy := y - cy
-  d2 := dx*dx + dy*dy
-  temp := (220 - d2*3) #> 0                 ' peak falls off with distance
+  dx := col - cx
+  dy := row - cy
+  distsq := dx*dx + dy*dy
+  temp := (220 - distsq*3) #> 0             ' peak falls off with distance
   temp := (temp + 30) <# 255                ' add ambient, clamp to a byte
 ```
 
@@ -1459,12 +1522,12 @@ Each frame: `CLEAR` resets the canvas, the nested loops stream all 768 cell valu
 in raster order under the default trace, and `UPDATE` paints the finished frame at
 once. Moving the spot's center (`cx`, `cy`) each pass makes the hot region drift.
 
-The size of this image is the lesson. A 32×24 array is 768 values; even sent as a
-full byte each and refreshed a few times a second, that is only a couple of
-kilobytes per second — comfortably inside the debug link's budget
+The size of this image is the lesson. A 32×24 array is 768 values. Each travels as
+text in a short message of its own, so a frame is on the order of 10 KB, and a few
+frames a second stay comfortably inside the debug link's budget
 ([Chapter 1](#ch-1)). A small, slow sensor grid is exactly the kind of "image" the
 link carries well. A live *camera* frame is the opposite case: 320×240 in `RGB24`
-is about 230 KB, more than a second of link, so video would crawl in at well under
+is about 230 KB before any text overhead, more than a second of link, so video would crawl in at well under
 one frame per second. When your image is a sensor field of tens or hundreds of
 cells at a few Hz, BITMAP is the right window; when it is full-motion video, it is
 not.
@@ -1492,8 +1555,8 @@ and the heatmap shows live infrared.
 ## Considerations
 
 - **Match the color mode to the data.** `RGB24` is simplest when each pixel's color
-  is computed on its own. The LUT modes are smaller per pixel and let you recolor an
-  image by reloading the palette. The HSV and LUMA modes map a single magnitude to a
+  is computed on its own. The LUT modes are smaller per pixel and draw from a palette
+  you choose. The HSV and LUMA modes map a single magnitude to a
   color, which suits sensor fields and heat maps.
 - **Packing buys bandwidth.** A full `RGB24` frame is three bytes per pixel; the DEBUG
   link cannot stream large true-color frames quickly. For higher frame rates, drop to
@@ -1697,10 +1760,13 @@ PUB main() | theta
   debug(`PLOT Rose SIZE 512 512 BACKCOLOR $000000)
   debug(`Rose ORIGIN 256 256 POLAR $1_0000)
   debug(`Rose COLOR $00FFFF)
-  debug(`Rose SET 0 0)
-  repeat theta from 0 to $1_0000
-    debug(`Rose LINE 200 `(theta) 1 255)   ' spokes of a wheel, radius 200
+  repeat theta from 0 to $F800 step $800   ' 32 spokes, radius 200
+    debug(`Rose SET 0 0 LINE 200 `(theta) 1 255)
 ```
+
+The `SET 0 0` belongs inside the loop. `LINE` leaves the cursor at its endpoint, so
+without it every line after the first would run from one rim point to the next, and you
+would get one spoke and something close to a circle.
 
 Send `CARTESIAN` to leave polar mode.
 
@@ -1895,7 +1961,9 @@ in opposite words, which is exactly how a table like this gets written down back
 Concretely: horizontal `2` puts the text to the **right** of the anchor, so the anchor
 is the text's *left* edge; vertical `2` puts the text **above** the anchor, so the
 anchor is its *bottom* edge. If a label lands on the wrong side of its point, you have
-almost certainly read the row in the other vocabulary rather than found a bug.
+most likely read the row in the other vocabulary. The other possibility is the host:
+viewers differ on which side they put `%10` and `%11` text. Where a layout must look the
+same in PNut and `pnut-term-ts`, use the centered alignment (`%00`) in both fields.
 
 The weight field selects a *nominal* font weight, but the DEBUG display font does
 not render it as a weight progression: `$00` looks identical to the `$01` default,
@@ -1918,8 +1986,8 @@ COLOR rgb
 The argument is a `$RRGGBB` value — for example `COLOR $FF0000` is red,
 `COLOR $00FF00` is green, `COLOR $0000FF` is blue. Named colors (`RED`, `GREEN`,
 `BLUE`, `WHITE`, `BLACK`, `CYAN`, `MAGENTA`, `YELLOW`, `ORANGE`, `GRAY`) are also
-accepted in the command stream, each with an optional `0`–`15` brightness — but a
-keyword resolves to a *computed* color, not to the palette value of the same name
+accepted in the command stream, all but `BLACK` and `WHITE` with an optional
+`0`–`15` brightness — but a keyword resolves to a *computed* color, not to the palette value of the same name
 ([Appendix C](#appendix-c)). Until you set `COLOR`, the default drawing color is
 cyan (`$00FFFF`).
 
@@ -1934,7 +2002,7 @@ with. It is most often set on the creation line.
 own:
 
 ```debug-update
-OPACITY byte
+OPACITY level
 ```
 
 The value is a byte `0`–`255`, where `255` is fully opaque and lower values blend
@@ -1944,8 +2012,8 @@ this default for that one primitive.
 
 > **`OPACITY 256` makes everything vanish.** The value is stored in a byte and it
 > is **not** clamped — it wraps. Reach past the top of the range for "as opaque as
-> possible" and `256` wraps to **`0`, fully transparent**: every primitive you draw
-> next is invisible, with no error and no clue. The most opaque value is **`255`**.
+> possible" and `256` wraps to **`0`, fully transparent**: every dot, line, shape
+> and sprite you draw next is invisible, with no error and no clue. The most opaque value is **`255`**.
 > (Hardware-verified.)
 
 ```spin2
@@ -1967,11 +2035,10 @@ Beyond live primitives, the PLOT window holds **eight bitmap layers** and a
 rather than redrawing primitives every frame: you composite a layer or stamp a
 sprite with a single command, which avoids re-issuing the geometry that built it.
 
-> **`LAYER`/`CROP` need `{Spin2_v50}`.** The hidden-bitmap `LAYER` and `CROP`
-> commands are V50 additions; `SPRITEDEF` and `SPRITE` were added earlier (V35n).
-> Because this section uses `LAYER` and `CROP`, build it with a Spin2 v50+
-> `pnut-ts` and put `{Spin2_v50}` (or later) on the source file's first line;
-> without that, those two commands are not recognized.
+> **`LAYER` and `CROP` need a host of v50 or later.** The hidden-bitmap `LAYER` and
+> `CROP` commands are v50 additions; `SPRITEDEF` and `SPRITE` were added earlier
+> (v35n). The compiler passes all four through as text, so your source file needs no
+> version directive. It is the program drawing the window that has to know them.
 
 ### LAYER — load a bitmap into a layer
 
@@ -2010,12 +2077,16 @@ CROP layer left top width height {x y}
   canvas. The destination defaults to (`left`, `top`) and can be overridden with
   the optional trailing (`x`, `y`).
 
+`CROP` does not use the coordinate system you set for drawing. Its coordinates always
+count from the upper-left corner, `x` to the right and `y` **down**, for the layer and
+the canvas alike, whatever `ORIGIN`, `CARTESIAN`, or `POLAR` is in force.
+
 The copy is a pixel-for-pixel block transfer with no scaling, and in the default
 pixel format it is an **opaque** block copy, so each `CROP` overwrites its
 destination rectangle completely. That is why there is no separate "clear": you *erase by restoring* —
-copy clean background back over a region (the second form) or repaint the whole scene
+copy clean background back over a region (the third form) or repaint the whole scene
 (the first form). [Chapter 15](#ch-15) builds the sprite-sheet panel technique on
-these three idioms.
+these forms.
 
 ### SPRITEDEF and SPRITE — defining and stamping sprites
 
@@ -2042,6 +2113,10 @@ SPRITEDEF id xsize ysize pixels... colors...
 ```debug-update
 SPRITE id {orientation {scale {opacity}}}
 ```
+
+The shapes earlier in this chapter are centered on the cursor. A sprite is not: its
+**upper-left corner** lands on the cursor, and it extends right and down from there,
+even while y increases upward for everything else.
 
 - `id` — which sprite to draw, **`0`–`255`**.
 - `orientation` — **`0`–`7`**, selecting one of the eight ways a square can be
@@ -2087,7 +2162,7 @@ PUB main()
 ```{=latex}
 \begin{figure}[H]
 \centering
-\screenshotfig[width=0.50\linewidth]{inbox/assets/fig-05-plot-sprite.png}
+\screenshotfig[width=0.40\linewidth]{inbox/assets/fig-05-plot-sprite.png}
 \caption{A sprite stamped at several scales in the PLOT window.}
 \end{figure}
 ```
@@ -2098,22 +2173,23 @@ new position — you re-send one command, not the primitives. In buffered mode t
 is flicker-free:
 
 ```{.spin2 caption="ch05-plot-field.spin2"}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
-PUB main() | x
+PUB main() | xpos
   debug(`PLOT Field SIZE 256 256 BACKCOLOR $000000 UPDATE)
   ' Define a 3x3 "blip" sprite once: index 1 = lit, index 0 = transparent.
   ' Palette: entry 0 = transparent ($00......),
   ' entry 1 = opaque cyan ($FF00FFFF).
   debug(`Field SPRITEDEF 0 3 3  0 1 0  1 1 1  0 1 0  $00000000 $FF00FFFF)
 
-  x := 0
+  xpos := 0
   repeat
     debug(`Field CLEAR)  ' clear the buffered canvas
-    ' stamp the sprite at (x,128), 8x
-    debug(`Field SET `(x) 128 SPRITE 0 0 8 255)
+    ' stamp the sprite, upper-left corner at (xpos,128), 8x
+    debug(`Field SET `(xpos) 128 SPRITE 0 0 8 255)
     debug(`Field UPDATE)                          ' present the frame
-    x := (x + 4) +// 256                          ' move right, wrap
+    xpos := (xpos + 4) +// 256                    ' move right, wrap
     waitms(20)
 ```
 
@@ -2154,7 +2230,7 @@ Three more commands round out display control:
   frame. In buffered mode this clears the off-screen canvas; the cleared state
   becomes visible at the next `UPDATE`.
 - `` `SAVE 'name' `` — save the canvas image to a BMP file on the host. The
-  filename is **required** and must come last: `SAVE 'name'` writes `name.bmp`
+  filename is **required** and must follow `SAVE`, `SAVE WINDOW`, or the four region numbers directly: `SAVE 'name'` writes `name.bmp`
   (the `.bmp` extension is added for you — do not include it).
 - `` `CLOSE `` — close this window and free its resources.
 
@@ -2163,8 +2239,8 @@ Three more commands round out display control:
 > `SAVE` without an intervening `` `UPDATE ``, the file holds the **previous**
 > frame — the new drawing is still off-screen. Send `` `UPDATE `` first, then
 > `SAVE`. (Hardware-verified — and easy to miss, because the file is written, it
-> is valid, and it looks plausible.) See [Chapter 1](#ch-1) for the rest of the
-> `SAVE` traps.
+> is valid, and it looks plausible.) See [Chapter 1](#ch-1) for the other
+> ways `SAVE` can fail.
 
 > `UPDATE` plays two roles. On the creation line it is the **flag** that turns
 > buffered mode on. At runtime, `` `UPDATE `` is the **command** that presents the
@@ -2183,9 +2259,10 @@ increases upward in the default coordinate system. The two worked instruments th
 follow put these same primitives to work on real tasks.
 
 ```{.spin2 caption="ch05-plot-wave-scatter.spin2"}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
-PUB main() | x, y, angle, i, sx, sy
+PUB main() | col, height, angle, sx, sy
 
   ' Create a 512x512 plotting canvas on a black background
   debug(`PLOT Wave SIZE 512 512 BACKCOLOR $000000)
@@ -2203,14 +2280,14 @@ PUB main() | x, y, angle, i, sx, sy
   ' across 512 columns.
   debug(`Wave COLOR $00FF00)
   debug(`Wave SET 0 0)
-  repeat x from 0 to 511
-    angle := x * ($FFFF_FFFF +/ 511)             ' +/ is UNSIGNED divide
-    y := sine(angle, 200)                        ' amplitude 200 px
-    debug(`Wave LINE `(x) `(y) 1 255)
+  repeat col from 0 to 511
+    angle := col * ($FFFF_FFFF +/ 511)           ' +/ is UNSIGNED divide
+    height := sine(angle, 200)                   ' amplitude 200 px
+    debug(`Wave LINE `(col) `(height) 1 255)
 
   ' Random red scatter using the hardware RNG
   debug(`Wave COLOR $FF0000)
-  repeat i from 0 to 99
+  repeat 100
     sx := rnd() +// 512                           ' 0..511
     sy := (rnd() +// 400) - 200                   ' -200..+199
     debug(`Wave SET `(sx) `(sy))
@@ -2229,9 +2306,9 @@ PRI sine(angle, length) : result
               getqy     result  ' result = length * sin(angle)
   end
 
-PRI rnd() : r
+PRI rnd() : result
   org
-              getrnd    r  ' 32-bit hardware random value
+              getrnd    result  ' 32-bit hardware random value
   end
 ```
 
@@ -2249,7 +2326,8 @@ PASM so the example builds and runs on a bare P2 board.
 > axis this program draws two statements earlier**. It compiles, it runs, and it
 > looks plausible. Any time you treat a 32-bit value as a full unsigned range —
 > which is exactly what a full-circle angle is — use the unsigned operators: `+/`
-> and `+//`. (`1 << 23` computes the same step here with no divide at all.)
+> and `+//`. (`1 << 23`, which is 2³²/512, gives nearly the same step
+> with no divide at all.)
 
 ## A worked instrument: an analog gauge
 
@@ -2269,9 +2347,10 @@ marks and a ring — is drawn the same way, so a complete analog gauge needs onl
 scale, redrawing in buffered mode so it never flickers:
 
 ```{.spin2 caption="ch05-plot-gauge.spin2"}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
-PUB main() | ang, value, needle, i, tick
+PUB main() | ang, value, needle, mark, tick
   ' Buffered gauge: redraw the whole dial + needle each frame, flicker-free.
   debug(`PLOT Gauge SIZE 400 400 BACKCOLOR $000000 UPDATE)
   debug(`Gauge ORIGIN 200 200)            ' (0,0) at the dial center
@@ -2286,8 +2365,8 @@ PUB main() | ang, value, needle, i, tick
 
     ' Scale: eleven radial ticks across the 240-degree sweep.
     debug(`Gauge COLOR $404040)
-    repeat i from 0 to 10
-      tick := (i * 24) - 120
+    repeat mark from 0 to 10
+      tick := (mark * 24) - 120
       debug(`Gauge SET 90 `(tick) LINE 100 `(tick) 2 255)
 
     ' Dial ring and center hub.
@@ -2318,19 +2397,19 @@ value your program computes and the needle follows.
 \begin{figure}[H]
 \centering
 \screenshotfig[width=0.75\linewidth]{inbox/assets/fig-05-plot-pid.png}
-\caption{A PID control loop on the PLOT window: setpoint, the process variable's overshoot-and-settle, and the controller output.}
+\caption{A PI control loop on the PLOT window: the setpoint (blue), the process variable closing on it (green), and the controller output (gray).}
 \end{figure}
 ```
 
 A strip chart — several values traced against time — is how you watch a control
 loop behave while you tune it. This program runs a complete loop in software: a
 **PI controller** driving a simulated **first-order process**, with nothing wired
-up. The setpoint steps up and then back down; the process variable chases it,
-overshoots, and settles; the controller output is the effort that drives it there.
-Plotting all three together is exactly what you do on the bench to choose P, I, and
-D gains.
+up. The setpoint steps up and then back down; the process variable chases it, quickly
+at first and then creeping in as the integral term builds; the controller output is the
+effort that drives it there. Plotting all three together is exactly what you do on the
+bench to choose the P and I gains.
 
-The loop is an honest little simulation. Each step computes the error, accumulates
+The loop is a small simulation. Each step computes the error, accumulates
 it for the integral term, forms the controller output (clamped, like a real
 actuator), and advances a first-order process model toward that output. The three
 histories are then drawn as three polylines across the canvas:
@@ -2343,22 +2422,22 @@ CON
 VAR
   long spH[STEPS], pvH[STEPS], ctlH[STEPS]
 
-PUB main() | t, sp, pv, ctl, err, integ
+PUB main() | idx, sp, pv, ctl, err, integ
   debug(`PLOT Loop SIZE 512 320 BACKCOLOR $E8E8E8)
   debug(`Loop ORIGIN 0 10)              ' baseline at bottom; y up (default)
 
   repeat                               ' re-run the experiment continuously
     pv := 0
     integ := 0
-    repeat t from 0 to STEPS-1
-      sp := (t < 128) ? 70 : 30        ' setpoint steps up then down
+    repeat idx from 0 to STEPS-1
+      sp := (idx < 128) ? 70 : 30      ' setpoint steps up then down
       err := sp - pv
       integ += err
       ctl := (err*2 + integ/32) #> 0 <# 100   ' PI control, clamp 0..100
       pv += (ctl - pv) / 10            ' first-order process lag
-      spH[t] := sp
-      pvH[t] := pv
-      ctlH[t] := ctl
+      spH[idx] := sp
+      pvH[idx] := pv
+      ctlH[idx] := ctl
 
     debug(`Loop CLEAR)
     debug(`Loop COLOR $606060)
@@ -2369,17 +2448,17 @@ PUB main() | t, sp, pv, ctl, err, integ
     trace(@pvH)                        ' process variable (green)
     waitms(500)
 
-PRI trace(p) | t
-  debug(`Loop SET 0 `(long[p][0] * 3))    ' value 0..100 -> 0..300 px
-  repeat t from 1 to STEPS-1
-    debug(`Loop LINE `(t*2) `(long[p][t] * 3) 2 255)
+PRI trace(pHist) | idx
+  debug(`Loop SET 0 `(long[pHist][0] * 3))    ' value 0..100 -> 0..300 px
+  repeat idx from 1 to STEPS-1
+    debug(`Loop LINE `(idx*2) `(long[pHist][idx] * 3) 2 255)
 ```
 
 `trace` draws one history array as a connected polyline: it `SET`s the cursor to
 the first point, then issues a `LINE` to each following point, scaling the 0–100
 value range to the canvas height. Each pass re-runs the whole experiment and
 redraws all three traces together. Raise the proportional gain (the `*2`) or change
-the integral divisor (`/32`) and the overshoot and settling time shift exactly as a
+the integral divisor (`/32`) and the speed of that approach shifts exactly as a
 real loop's would — the chart *is* the tuning feedback.
 
 ### Where you'd use this
@@ -2430,7 +2509,7 @@ actual control output, and the same strip chart shows a live loop.
 
 Start from the worked example. Then: switch the window to buffered mode by adding
 `UPDATE` to the creation line, wrap the whole drawing in a `repeat`, animate the
-phase by adding a growing offset to `angle`, and end each frame with `CLEAR` …
+phase by adding a growing offset to `angle`, and make each frame `CLEAR` …
 draw … `` `UPDATE ``. You will have a scrolling sine wave with a fresh scatter each
 frame, built entirely from CORDIC and the RNG, using the coordinate system,
 primitives, color, and the buffered update model together.
@@ -2463,8 +2542,12 @@ declaring its channels in that one statement, then feed it sample values by name
 \begin{figure}[H]
 \centering
 \screenshotfig[width=0.95\linewidth]{inbox/assets/fig-06-logic.png}
-\caption{The LOGIC window showing eight channels of a binary ripple counter.}
+\caption{The LOGIC window showing a software SPI bus on three channels.}
 \end{figure}
+```
+
+```{=latex}
+\needspace{26\baselineskip}
 ```
 
 ## Creating a LOGIC window and declaring channels
@@ -2477,7 +2560,8 @@ count, the `RANGE` keyword, and a color. There are no `CHANNELS`, `LABELS`, or
 `COLORS` keywords; the labels, counts, and colors *are* the channel declaration.
 
 ```{.spin2 caption="ch06-logic-declare.spin2"}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
 PUB main() | sample
   ' create + declare 4 channels -- the 1 before each color
@@ -2494,12 +2578,12 @@ That line creates a window named `Bus` with four single-bit channels: `CLK`
 (green), `DATA` (yellow), and `CS` and `WR` (default cycling colors). Channel 0 is
 the first declared label, channel 1 the second, and so on.
 
-> **The `1` in front of each color is load-bearing.** The first number after a label
+> **The `1` in front of each color is required.** The first number after a label
 > is read as the channel **count**, not as a color — so `'CLK' $00FF00` does not
 > declare a green `CLK`, it declares **65,280 channels named `CLK`**, capped at the
 > window's limit of 32. The labels that follow are then silently dropped, and you
 > get 32 identical channels instead of the four you asked for. Whenever you give a
-> channel an explicit color, give it an explicit count first.
+> channel a numeric color, give it an explicit count first.
 
 The configuration keywords you can add to the creation line:
 
@@ -2512,7 +2596,7 @@ The configuration keywords you can add to the creation line:
 | `RATE` | `divisor` | `1` | 1–2048 | Redraw once per `divisor` samples |
 | `LINESIZE` | `half-pixels` | `3` | 1–32 | Waveform line thickness, in **half-pixels** |
 | `DOTSIZE` | `diameter` | `0` | 0–32 | Sample-dot diameter in pixels (`0` = no dots) |
-| `TEXTSIZE` | `points` | editor size | 6–200 | Channel-label font size |
+| `TEXTSIZE` | `points` | `10` | 6–200 | Channel-label font size |
 | `COLOR` | `back grid` | black / gray | `$RRGGBB` | Background and grid colors |
 | `HIDEXY` | — | shown | — | Hides the mouse-coordinate readout |
 | `LONGS_1BIT` … `BYTES_4BIT` | — | unpacked | 12 modes | Sets the data-packing mode (see "Packed sample data") |
@@ -2523,10 +2607,13 @@ The configuration keywords you can add to the creation line:
 > is an 8-pixel dot. The two are a half-step apart, and the only way to know is to
 > be told.
 
-`SAMPLES` and `SPACING` together set the window width: width in pixels is
-`SAMPLES x SPACING`. The default `SAMPLES 32 SPACING 8` gives a 256-pixel-wide
-trace. Increasing `SAMPLES` shows more history; increasing `SPACING` stretches each
-sample wider.
+`SAMPLES` and `SPACING` together set the width of the plot area: `SAMPLES x SPACING`
+pixels. The default `SAMPLES 32 SPACING 8` gives a 256-pixel-wide trace. Increasing
+`SAMPLES` shows more history; increasing `SPACING` stretches each sample wider.
+
+The window itself is larger than its plot area. It adds a left margin for the labels,
+(longest label + 2) character widths, and a margin of one character height at the
+top, right, and bottom. Allow for those when you place windows side by side with `POS`.
 
 > The window holds **up to 32 channels** and a single shared **2048-sample**
 > circular buffer. The buffer is shared across all channels — every sample you send
@@ -2549,9 +2636,10 @@ combinations shown below:
   waveform instead of a single high/low line.
 - **`color`** — an `$RRGGBB` waveform color. Omit it and channels cycle through eight
   built-in colors (lime, red, cyan, yellow, magenta, blue, orange, olive).
-  **A color must be preceded by an explicit count** — the parser reads the first
+  **A numeric color must be preceded by an explicit count** — the parser reads the first
   number after a label as the count, so a bare `'CLK' $00FF00` is a channel *count*
-  of `$00FF00`, not a green channel. Write `'CLK' 1 $00FF00`.
+  of `$00FF00`, not a green channel. Write `'CLK' 1 $00FF00`. A named color is not a
+  number, so `'CLK' GREEN` needs no count.
 
 **One single-bit channel:**
 
@@ -2563,7 +2651,7 @@ debug(`LOGIC L 'CLK')              ' one channel, bit 0, default lime
 that many consecutive single-bit channels, labeled `D 0`, `1`, `2`, …:
 
 ```spin2
-debug(`LOGIC L 'D' 8)  ' 8 single-bit channels: D 0 .. D 7, bits 0..7
+debug(`LOGIC L 'D' 8)  ' 8 single-bit channels, bits 0..7
 ```
 
 **A multi-bit range channel** — `RANGE` after a count makes a single channel that
@@ -2615,8 +2703,8 @@ debug(`Bus `(s0) `(s1) `(s2) `(s3))   ' four samples in one DEBUG call
 
 ### Packed sample data
 
-Sending one 32-bit long per sample is the simplest form, but it spends four serial
-bytes on every sample. When a sample needs only a few bits, a **packing mode** lets
+Sending one value per sample is the simplest form, but every value travels as text,
+and every message carries its own overhead. When a sample needs only a few bits, a **packing mode** lets
 you carry many samples in one transmitted value. You set the mode as a keyword on the
 creation line; the window then unpacks each value you send into multiple samples.
 
@@ -2639,12 +2727,12 @@ With `LONGS_4BIT`, for example, each long you send is unpacked into eight sample
 four bits each — sample 0 in bits 0–3, sample 1 in bits 4–7, and so on:
 
 ```spin2
-PUB main() | packed, j
+PUB main() | packed, idx
   debug(`LOGIC Packed SAMPLES 256 LONGS_4BIT 'CLK' 'MOSI' 'MISO' 'CS')
   repeat
     packed := 0
-    repeat j from 0 to 7                 ' build 8 four-bit samples
-      packed |= (getrnd() & $F) << (j << 2)
+    repeat idx from 0 to 7               ' build 8 four-bit samples
+      packed |= (getrnd() & $F) << (idx << 2)
     debug(`Packed `(packed))             ' one value -> eight samples
 ```
 
@@ -2658,16 +2746,21 @@ and no run-length or compression modes.
 
 By default the window is **free-running**: every sample (after rate limiting)
 redraws the trace. To stabilize the display on a repeating event, set a trigger. The
-trigger watches a chosen set of channels for a specific bit pattern and aligns the
-display to the moment that pattern is matched.
+trigger watches chosen bits of each sample for a specific pattern and aligns the
+display to the moment that pattern is matched. With a trigger set, the window draws
+nothing until a full window of samples has arrived **and** the trigger has fired. A
+blank window usually means the pattern has not occurred yet.
 
 ```debug-update
 TRIGGER mask match {offset}
 ```
 
-- **`mask`** — which channels participate, one bit per channel. `$1` watches channel
-  0; `$3` watches channels 0 and 1; `0` disables the trigger (free-running).
-- **`match`** — the bit values expected on the masked channels.
+- **`mask`** — which bits of the sample participate. `$1` watches bit 0; `$3` watches
+  bits 0 and 1; `0` disables the trigger (free-running). While every channel is a
+  single bit, bit number and channel number are the same. A `RANGE` channel takes
+  several bits, so for the channels above it count bits, not channels: in the mixed
+  declaration earlier, `BUSY` is the third channel but bit 9, so its mask is `$200`.
+- **`match`** — the values expected on the masked bits.
 - **`offset`** — where the trigger event sits in the display, `0` to `SAMPLES-1`.
   `0` puts it at the **right** edge — it tests the newest sample, so you see the
   lead-up *to* the event (pre-trigger history). `SAMPLES-1` puts it at the **left**
@@ -2681,9 +2774,9 @@ sample that does *not* match (which arms it), then fires on the next sample that
 every sample.
 
 ```spin2
-' fire when channel 0 (CLK) goes high, event at sample 32
+' fire when bit 0 (CLK) goes high, event 32 samples from the right
 debug(`Bus TRIGGER $1 $1 32)
-' fire when ch0=1 and ch1=0, event 16 samples from left
+' fire when bit 0 = 1 and bit 1 = 0, event 16 samples from the right
 debug(`Bus TRIGGER $3 $1 16)
 debug(`Bus TRIGGER 0 0)            ' disable trigger (free-running)
 ```
@@ -2701,8 +2794,10 @@ so a busy or noisy signal does not re-trigger immediately:
 HOLDOFF count
 ```
 
-`count` ranges from 2 to 2048. After each trigger the window ignores trigger matches
-for `count` samples, then re-arms.
+`count` ranges from 2 to 2048, and starts out equal to `SAMPLES`. After each trigger
+the window ignores trigger matches for `count` samples, then re-arms. If your event
+repeats more often than once per `SAMPLES` samples, set a smaller `HOLDOFF`, or the
+window will skip some of them.
 
 ```spin2
 ' after a trigger, skip 128 samples before re-arming
@@ -2720,8 +2815,8 @@ Three runtime commands manage the display:
   **The `.bmp` extension is added for you — do not write it yourself**, or you will
   get `file.bmp.bmp`. Add `WINDOW` before the filename
   (`` `SAVE WINDOW 'file' ``) to capture the entire window instead of just the
-  display area. The filename is required, and it must be the last thing in the
-  message ([Chapter 1](#ch-1) has the full set of `SAVE` traps).
+  display area. The filename is required, and nothing but `WINDOW` or the four region numbers may come between
+  it and `SAVE` ([Chapter 1](#ch-1) lists all four ways `SAVE` can fail).
 - `` `CLOSE `` — closes this window and frees its resources.
 
 ```spin2
@@ -2745,10 +2840,12 @@ only the three waveforms; it does not know they are SPI.
 CON
   _clkfreq = 100_000_000
 
-PUB main() | tx_byte, i, cs, clk, mosi
+PUB main() | tx_byte, bitnum, cs, clk, mosi
   debug(`LOGIC SPIbus 'CS' 1 $00FFFF 'CLK' 1 $00FF00 'MOSI' 1 $FFFF00)
   ' align display to CS going low (frame start)
-  debug(`SPIbus TRIGGER $1 $0 32)
+  debug(`SPIbus TRIGGER $1 $0 24)
+  ' a frame is 20 samples: re-arm in time to catch the next one
+  debug(`SPIbus HOLDOFF 10)
 
   tx_byte := $A5
   repeat
@@ -2765,8 +2862,8 @@ PUB main() | tx_byte, i, cs, clk, mosi
 
     ' clock out 8 bits, MSB first
     ' (mode 0: data set on low, sampled on rising edge)
-    repeat i from 7 to 0
-      mosi := (tx_byte >> i) & 1
+    repeat bitnum from 7 to 0
+      mosi := (tx_byte >> bitnum) & 1
       clk := 0
       emit(cs, clk, mosi)                    ' present data with clock low
       clk := 1
@@ -2779,23 +2876,27 @@ PUB main() | tx_byte, i, cs, clk, mosi
 
     tx_byte := (tx_byte + 1) & $FF           ' next byte
 
-PRI emit(cs, clk, mosi) | s
+PRI emit(cs, clk, mosi) | sample
   ' pack 3 lines into bits 0,1,2 of one sample
-  s := cs | (clk << 1) | (mosi << 2)
-  debug(`SPIbus `(s))
+  sample := cs | (clk << 1) | (mosi << 2)
+  debug(`SPIbus `(sample))
 ```
 
 Run it and the window shows `CS` framing each byte, eight clock pulses per frame, and
 `MOSI` carrying the bit pattern of `$A5`, `$A6`, `$A7`, … Because the trigger is set
 on `CS` low, every frame redraws in the same horizontal position and the display
-holds steady. To watch a multi-bit value instead, declare a `RANGE` channel and send
+holds steady. The `HOLDOFF` line is part of that: one frame is 20 samples, and the
+starting holdoff of 32 would pass over every second frame.
+
+To watch a multi-bit value instead of single lines, declare a `RANGE` channel and send
 the byte value directly:
 
 ```spin2
 debug(`LOGIC Counter SAMPLES 256 'BYTE' 8 RANGE $00FF00)
 repeat
   ' 8-bit ramp drawn as an analog-style trace
-  debug(`Counter `(value++ & $FF))
+  debug(`Counter `(value & $FF))
+  value++
 ```
 
 ## Acquisition: software-paced sampling and transition capture
@@ -2805,8 +2906,8 @@ because digital debugging rarely needs a continuous full-rate stream. Two
 logic-specific habits keep it that way.
 
 **Software-paced — one sample per event.** You do not have to sample a bus on
-every `sysclk` tick. The SPI example above sends one sample each time a line
-*changes* — idle, CS low, each clock edge — not one per clock cycle. Driving the
+every `sysclk` tick. The SPI example above sends one sample for each *step* of the
+transfer — idle, CS low, each clock edge — not one per tick. Driving the
 window from your protocol's own events, rather than a free-running sample clock,
 is what keeps a bring-up trace small enough to stream live: a few hundred samples
 frame an entire transaction.
@@ -2814,14 +2915,13 @@ frame an entire transaction.
 **Transition + timestamp capture.** When you do need to record a fast bus, store
 *transitions*, not samples. Each time a watched line changes, capture the new
 line state together with a timestamp (from `GETCT` or a free-running counter) and
-keep only those pairs. An idle bus then costs nothing while idle and a single
-entry per edge when it moves — far less than one sample per clock. The pairs pack
-tightly ([Chapter 13](#ch-13)), and you reconstruct the timing from the
-timestamps on the host. This is how a logic analyzer records minutes of a sparse
+keep only those pairs. A bus then costs nothing while idle and a single
+entry per edge when it moves — far less than one sample per clock. You reconstruct
+the timing from the timestamps on the host. This is how a logic analyzer records minutes of a sparse
 bus without a giant buffer.
 
 The mechanics underneath a fast capture — a circular buffer filled in a tight PASM
-loop, an arm/trigger/freeze cycle, dumping one frozen frame over the slow link —
+loop, an arm-trigger-freeze cycle, dumping one frozen frame over the slow link —
 are shared with SCOPE; the acquisition section of [Chapter 7](#ch-7) develops them
 once. LOGIC's trigger (above) arms and fires on a bit pattern the same way.
 
@@ -2844,7 +2944,7 @@ capture strategies above exist to handle.
 
 **Extension (real hardware):** replace the simulated lines with real pin reads —
 sample the actual port bits into each sample value — and the same channels,
-trigger, and decode-in-code approach shows a live bus.
+trigger, and decode-in-code approach show a live bus.
 
 ## Considerations
 
@@ -2869,8 +2969,8 @@ trigger, and decode-in-code approach shows a live bus.
   trace repaints, lowering host load, while every sample still enters the buffer.
   **What it divides depends on whether a trigger is armed:** free-running, `RATE`
   counts *samples*; with a `TRIGGER` set, the rate counter only advances on samples
-  that actually fire the trigger, so `RATE` counts *triggers*. `TRIGGER ... RATE 10`
-  means "redraw every tenth trigger," not "every tenth sample."
+  that actually fire the trigger, so `RATE` counts *triggers*. A window created with
+  `RATE 10` and given a trigger redraws every tenth trigger, not every tenth sample.
 - **LOGIC vs. SCOPE.** Use LOGIC for discrete digital lines and bit patterns; use
   SCOPE ([Chapter 7](#ch-7)) for a continuously varying analog value over time. A `RANGE`
   channel bridges the two when you want a small multi-bit value shown as a stepped
@@ -2885,7 +2985,8 @@ Start with the SPI example above. Then: add a fourth channel `MISO` and have the
 simulated peripheral drive a reply byte back on it (compute the bits in code — the
 window still only shows the lines). Next, switch `CS`/`CLK`/`MOSI`/`MISO` to a
 packed feed using `LONGS_4BIT`, building each long from eight four-bit samples, and
-confirm the same waveforms appear with a quarter of the serial traffic. Finally,
+confirm the same waveforms appear with much less serial traffic. Finally,
+go back to one value per sample, because four lines and a byte need twelve bits, and
 add an 8-bit `RANGE` channel that shows the byte value your code has assembled, so
 you can watch the decoded byte rise and fall beside the raw lines — proof that the
 decoding is yours and the display is just the waveforms.
@@ -2902,7 +3003,7 @@ a signal, the moment an event crosses a threshold.
 One SCOPE window holds up to **eight channels**, each with its own label, color,
 vertical range, and position. Behind the display is a circular buffer of **2048
 sample sets** per window — a set being one sample from every active channel. You
-declare the window once, naming its channels in the same statement, and then feed
+create the window with one statement, name its channels in the next, and then feed
 it bare numeric values for the rest of the run.
 
 > SCOPE plots one value against time. For one value against *another* value — phase
@@ -2921,10 +3022,11 @@ it bare numeric values for the rest of the run.
 
 ## Creating the window and declaring its channels
 
-You create and configure a SCOPE window in a single `DEBUG` statement. The first
-token after the backtick is the window type (`SCOPE`); the second is a name you
-choose and address the window by afterward. Configuration keywords and channel
-declarations follow on the same line:
+A SCOPE window takes two steps. The first `DEBUG` statement creates and configures
+it: the first token after the backtick is the window type (`SCOPE`), the second is a
+name you choose and address the window by afterward, and configuration keywords
+follow on the same line. The second statement, addressed to that name, declares the
+channels:
 
 ```spin2
 PUB main() | ang
@@ -2967,7 +3069,7 @@ so traces remain visible.
 ### Channels are declared as elements, not keywords
 
 You do not declare channels with a `CHANNELS` or `LABELS` keyword. Each channel is
-introduced by a **quoted label** in the creation stream, optionally followed by
+introduced by a **quoted label** sent to the window's name, optionally followed by
 numeric arguments that configure that one channel:
 
 ```debug-config
@@ -3060,7 +3162,11 @@ the spacing of your `DEBUG` calls in the loop is what determines the time scale.
 By default a SCOPE window free-runs: it redraws continuously as samples arrive. A
 **trigger** instead holds the display until the signal does something specific —
 crosses a level in a particular direction — so a repeating waveform appears
-stationary and a one-shot event is captured at a known position.
+stationary and a rare event is shown at a known position.
+
+With a trigger enabled, the window draws nothing until `SAMPLES` samples have
+arrived **and** the trigger has fired. If the window stays blank, the signal has not
+crossed both levels.
 
 You configure the trigger at runtime with the `TRIGGER` command:
 
@@ -3176,7 +3282,7 @@ PUB main() | ang, sine, tri, dir, noise
     tri   += dir                           ' ramp up/down for a triangle
     if tri >= 1000 or tri <= -1000
       dir := -dir
-    noise := (GETRND() // 2001) - 1000     ' random in -1000..1000
+    noise := (GETRND() +// 2001) - 1000    ' random in -1000..1000
 
     ' one set: three values, in channel order
     debug(`Waves `(sine) `(tri) `(noise))
@@ -3187,7 +3293,7 @@ PUB main() | ang, sine, tri, dir, noise
 
 ## Acquisition: catching a fast event over a slow link
 
-[Chapter 1](#ch-1) named the debt plainly: every sample you send crosses the
+[Chapter 1](#ch-1) explained the limit: every sample you send crosses the
 2 Mbaud debug link, so a *continuous* full-rate stream of a fast signal will not
 fit. The SCOPE window is still the right tool for fast signals — you just stop
 streaming them live and use the two techniques every bench oscilloscope uses
@@ -3207,11 +3313,10 @@ readout. You see one frame per trigger and are blind between events; that is the
 price of full detail, and it is exactly the oscilloscope's *arm → acquire →
 trigger → freeze → read out* model.
 
-The SCOPE window models this directly: a `TRIGGER` holds the display on the event
-and freezes the frame. Recasting the free-running display as a **one-shot
-capture** is one line of setup. Here the window waits for the signal to rise past
-500 (armed below at −500, fired at or above 500 — `fire` >= `arm`, so rising) and
-freezes a 512-sample frame with the trigger point centered:
+The SCOPE window models most of this directly: a `TRIGGER` draws the frame around
+the event and holds it until the next trigger. Here the window waits for the signal
+to rise past 500 (armed below at −500, fired at or above 500 — `fire` >= `arm`, so
+rising) and shows a 512-sample frame with the trigger point centered:
 
 ```{.spin2 caption="ch07-scope-triggered.spin2"}
 CON
@@ -3233,52 +3338,58 @@ PUB main() | ang, sig
     waitms(2)
 ```
 
+The window has no single-shot mode. After its holdoff the trigger re-arms, and the
+next event replaces the frame. For a true one-shot, have your program stop feeding the
+window once the event and its aftermath have been sent; the last frame then stays up.
+
 The trigger and the buffer belong to the acquisition, not to the link. In a real
 high-rate capture you would move that arm-and-test loop into PASM so it runs at
 full speed, and only the frozen frame would ever cross the wire.
 
 #### Worked example: catch a rare glitch
 
-This is the capture-and-dump pattern end to end, fully synthetic. A clean,
+This is the trigger's part of that pattern, fully synthetic: the program streams every
+sample, and the window holds the frame that matters. A clean,
 low-amplitude signal — it stands in for any quiet line you are watching —
 occasionally throws a single out-of-range spike. A `TRIGGER` set well above the
 clean signal's range arms on the quiet signal and fires the moment a spike
-crosses it, freezing a 512-sample frame with the glitch centered, its lead-up to
+crosses it, holding a 512-sample frame with that glitch centered, its lead-up to
 the left and its aftermath to the right:
 
 ```{.spin2 caption="ch07-scope-glitch.spin2"}
 CON
   _clkfreq = 200_000_000
 
-PUB main() | ang, n, sig
+PUB main() | ang, count, sig
   debug(`SCOPE Glitch SIZE 512 256 SAMPLES 512)
   debug(`Glitch 'Signal' -1000 1000)
   ' arm on the quiet signal, fire on the spike (fire >= arm -> rising)
   debug(`Glitch TRIGGER 0 200 800 256)   ' centered: see before and after
   debug(`Glitch HOLDOFF 512)
 
-  ang := 0
-  n   := 0
+  ang   := 0
+  count := 0
   repeat
     sig := qsin(300, ang, 256)           ' clean signal, well inside range
-    if n // 233 == 0                     ' a rare, occasional fault
+    if count // 233 == 0                 ' a rare, occasional fault
       sig := 950                         ' one out-of-range sample
     debug(`Glitch `(sig))
-    ang += 5
-    n   += 1
+    ang   += 5
+    count += 1
     waitms(1)
 ```
 
-The display free-runs on the quiet signal until a spike crosses 800; then it
-locks, showing the glitch at the center of the frame with the clean signal before
-and after it. `HOLDOFF` keeps it from re-arming until you have had a full frame to
-read the captured event.
+The window stays blank while the signal is quiet. When a spike crosses 800 it draws
+one frame, with that glitch at the center and the signal before and after it, and
+holds the frame until the next trigger. The spikes here come 233 samples apart and the
+frame is 512 samples wide, so the two neighboring spikes show near its edges. `HOLDOFF`
+keeps the trigger from re-arming until a full frame has passed.
 
 ```{=latex}
 \begin{figure}[H]
 \centering
 \screenshotfig[width=0.80\linewidth]{inbox/assets/fig-07-scope-glitch.png}
-\caption{A rare out-of-range glitch frozen by a SCOPE trigger, shown with its lead-up and aftermath.}
+\caption{An out-of-range glitch centered by a SCOPE trigger, with its lead-up and aftermath. The spikes before and after it fall inside the same frame.}
 \end{figure}
 ```
 
@@ -3287,8 +3398,8 @@ read the captured event.
 When you want a *continuous* view of a slowly-evolving signal rather than a frozen
 event, **decimate** ([Chapter 1](#ch-1)): send only one sample in every N. The
 window updates forever; you have traded resolution for a live trend. The naive
-form — take every Nth sample — carries a trap any instrument engineer will warn
-you about: a narrow spike that lands between the kept samples simply disappears,
+form — take every Nth sample — has two
+faults: a narrow spike that lands between the kept samples simply disappears,
 and a periodic signal can alias into a slower phantom.
 
 ```spin2
@@ -3297,7 +3408,7 @@ if n // 8 == 0
   debug(`Trend `(sig))
 ```
 
-The honest fix is **min/max (peak) decimation**: over each group of N samples keep
+The fix is **min/max (peak) decimation**: over each group of N samples keep
 both the smallest and the largest, and send both. A one-cycle spike now survives,
 because it lands as the group's min or max even though you never sent that exact
 sample:
@@ -3323,12 +3434,12 @@ settling of a control loop — and for **power and control electronics**, where 
 shape of a signal in time is the measurement.
 
 **On an embedded project**, you reach for it to watch an ADC capture, a PWM edge
-or duty cycle, supply ripple or inrush at power-on (a triggered one-shot),
+or duty cycle, supply ripple or inrush at power-on (a triggered capture),
 contact bounce on a switch, or an intermittent fault line — the glitch-capture
 pattern above.
 
 **Bandwidth fit:** low-rate live signals stream comfortably; a fast transient is
-caught as a triggered one-shot; a *continuous* high-rate analog stream does not
+caught as a triggered frame; a *continuous* high-rate analog stream does not
 fit, and is the case the acquisition strategies above exist to handle.
 
 **Extension (real hardware):** replace the synthetic `qsin`/spike source with a
@@ -3364,7 +3475,7 @@ channel, trigger, and capture code shows the live signal.
 Start from the three-channel example. First switch the `Sine` channel from its fixed
 `-1000 1000` range to `AUTO` and watch the trace rescale on its own as you change the
 amplitude argument to `qsin`. Then add a trigger on the sine channel
-(``debug(`Waves TRIGGER 0 -500 500 256)``) and observe the waveform stand still instead
+(``debug(`Waves TRIGGER 0 -500 500 128)``) and observe the waveform stand still instead
 of scrolling. Finally, vary the trigger `offset` between `0`, `SAMPLES/2`, and
 `SAMPLES-1` to move the trigger point from the right edge to the center to the left
 edge, and see the post-trigger region grow.
@@ -3425,7 +3536,7 @@ The configuration keywords you can add to the creation line:
 | `SAMPLES` | `count` | `256` | Persistence depth: how many recent points are kept and faded. `0` means infinite persistence — points accumulate and never fade |
 | `RATE` | `divisor` | `1` | Plot one display update per this many samples received |
 | `DOTSIZE` | `half-pixels` | `6` | Sample-dot diameter in **half-pixels**, `2`–`20` (the default `6` draws a 3-pixel dot) |
-| `TEXTSIZE` | `points` | editor size | Legend text size, `6`–`200` |
+| `TEXTSIZE` | `points` | `10` | Legend text size, `6`–`200` |
 | `COLOR` | `back {grid}` | black, gray | Background color and, optionally, grid color |
 | `POLAR` | `{twopi {offset}}` | — | Interpret pairs as `(radius, angle)` instead of `(x, y)` — see below |
 | `LOGSCALE` | — | linear | Logarithmic radial scale, to magnify points near the center |
@@ -3581,17 +3692,18 @@ whose signature is `QSIN(length, step, stepsInCircle)` — it returns
 you treat `step` as degrees.
 
 ```{.spin2 caption="ch08-scope-xy-lissajous.spin2"}
-CON _clkfreq = 100_000_000
+CON
+  _clkfreq = 100_000_000
 
-PUB main() | ph, x, y
+PUB main() | ph, xval, yval
   ' SIZE 256 -> 512x512 plot; RANGE 1000 -> axes span -1000..+1000;
   ' SAMPLES 0 -> persistent (the whole figure accumulates)
   debug(`SCOPE_XY Lissajous SIZE 256 RANGE 1000 SAMPLES 0 'XY')
   ph := 0
   repeat
-    x := QSIN(1000, ph, 360)        ' amplitude 1000, fills the range
-    y := QSIN(1000, ph * 3, 360)    ' three times the X frequency
-    debug(`Lissajous `(x, y))       ' one (x, y) point per pass
+    xval := QSIN(1000, ph, 360)       ' amplitude 1000, fills the range
+    yval := QSIN(1000, ph * 3, 360)   ' three times the X frequency
+    debug(`Lissajous `(xval, yval))   ' one (x, y) point per pass
     ph += 1
     waitms(5)
 ```
@@ -3607,8 +3719,8 @@ To turn this into a moving point with a trail instead of a static figure, change
 a comet sweeping around a circle:
 
 ```spin2
-    x := QCOS(800, ph, 360)         ' QCOS gives the X leg
-    y := QSIN(800, ph, 360)         ' QSIN gives the Y leg -> a circle
+    xval := QCOS(800, ph, 360)      ' QCOS gives the X leg
+    yval := QSIN(800, ph, 360)      ' QSIN gives the Y leg -> a circle
 ```
 
 ### Where you'd use this
@@ -3644,10 +3756,10 @@ sines, and the figure shows the live relationship.
 - **Use `RATE` to throttle fast data.** With `RATE n` the window repaints once per
   `n` samples received. This reduces host load when you are feeding points faster
   than you need to see them; the samples between repaints are still buffered.
-- **Send pairs, not formatted text.** `` `(x, y) `` sends the *values* as a
-  coordinate pair. A backtick formatter like `` `udec_(x) `` would send the decimal
-  digits as a label string, not plot a point — the same value/format distinction as
-  every other window.
+- **Send pairs outside quotes.** `` `(x, y) `` sends the *values* as a coordinate
+  pair. Inside single quotes the same thing would be a text string, not a point. Use
+  `` `() `` rather than `` `udec_() ``, which is unsigned: a coordinate of `-5` would
+  arrive as `4294967291`.
 - **Match amplitude to `RANGE` with QSIN's `length`.** Because `QSIN`/`QCOS` scale
   by their `length` argument, setting `length` equal to `RANGE` makes a unit-circle
   signal fill the plot. Scale `length` down to shrink the figure.
@@ -3658,7 +3770,7 @@ sines, and the figure shows the live relationship.
 
 ## Try it
 
-Start from the Lissajous example. Then change the frequency ratio — make `y` use
+Start from the Lissajous example. Then change the frequency ratio — make `yval` use
 `ph * 2` instead of `ph * 3`, and watch the figure change shape; a `2:1` ratio
 draws a different knot than `3:1`. Next, add a small offset to the Y phase
 (`QSIN(1000, ph * 3 + 30, 360)`) and watch the figure rotate and open — that offset
@@ -3697,7 +3809,7 @@ size, feeding samples across one or more channels, the two amplitude controls
 \begin{figure}[H]
 \centering
 \screenshotfig[width=0.80\linewidth]{inbox/assets/fig-09-fft.png}
-\caption{The FFT window showing two tones as spectral peaks.}
+\caption{The FFT window showing three tones as spectral peaks above a noise floor.}
 \end{figure}
 ```
 
@@ -3729,15 +3841,15 @@ choose. Before it will display anything you must declare at least one channel �
 covered in the next section — and then feed it samples by that name:
 
 ```spin2
-PUB main() | phase, s
+PUB main() | phase, sample
   debug(`FFT Spectrum SIZE 512 256 SAMPLES 1024 LOGSCALE) ' create window
   debug(`Spectrum 'Signal' 0 1000 256 0 1 $00FF00) ' declare one channel
   phase := 0
   repeat
     repeat 1024
-      s := qsin(1000, phase, $1_0000)                     ' a sample
+      sample := qsin(1000, phase, $1_0000)                 ' a sample
       phase += 3072                                        ' steady tone
-      debug(`Spectrum `(s))                                ' feed it by name
+      debug(`Spectrum `(sample))                           ' feed it by name
 ```
 
 The configuration keywords you can add to the creation line:
@@ -3751,7 +3863,7 @@ The configuration keywords you can add to the creation line:
 | `RATE` | `count` | one per buffer | Redraw every `count` samples (**1–2048**) |
 | `DOTSIZE` | `diameter` | `0` | Dot diameter in pixels (**0–32**) |
 | `LINESIZE` | `half-pixels` | `3` | Line width in **half-pixels** (**−32–32**; negative draws filled bars, wider for larger negative values) |
-| `TEXTSIZE` | `points` | editor text size | Label font size; defaults to the editor's text size (**6–200**) |
+| `TEXTSIZE` | `points` | `10` | Label font size (**6–200**) |
 | `COLOR` | `back grid` | black/grey | Background color, then grid/frame color (`$RRGGBB`) |
 | `LOGSCALE` | — | off | Logarithmic amplitude scaling |
 | `HIDEXY` | — | off | Hides the coordinate readout |
@@ -3798,7 +3910,7 @@ label:
 |----------|---------|-------|------------|
 | label | Channel name (string) | — | required — the label is what declares the channel |
 | `MAG` gain | Magnitude **gain**: multiplies by 2 to the power `MAG` (a higher `MAG` makes the trace *taller*) | **0–11** | `0` — magnitude drawn at ×1 |
-| high | Full-scale value for the Y axis | `1 ... $7FFF_FFFF` | `$7FFF_FFFF` — the full positive 32-bit scale |
+| high | Full-scale value for the Y axis | `1 ... $7FFF_FFFF` | `$7FFF_FFFF` — the full positive 32-bit scale, on which ordinary samples draw as a flat line unless `LOGSCALE` is on |
 | tall | Channel height in pixels | pixels | the full plot-area height — `SIZE`'s height, `256` unless you set it |
 | base | Baseline offset from the bottom, in pixels | pixels | `0` — baseline at the bottom of the plot area |
 | grid | Flags, 4 bits: bit 0 = baseline line, bit 1 = top line, bit 2 = minimum-value label, bit 3 = maximum-value label | 4-bit mask | `0` — no grid lines, no legend text |
@@ -3812,11 +3924,16 @@ an argument to reach a later one: to set `color` you must supply `MAG`, `high`, 
 declared as `'Signal' 0 $7FFF_FFFF` gets its default `tall`, `base`, `grid` and color,
 and one declared as `'Signal'` alone gets every default.
 
+> **Set `high` to your signal, or the trace looks dead.** Without `LOGSCALE`, set `high`
+> to about the peak amplitude of your samples. At the default full scale, ordinary
+> samples are too small to lift the trace off its baseline.
+
 The two upper `grid` bits add printed **legend text**, not lines: bit 3 labels the
 channel's maximum, and bit 2 its minimum — which for FFT always reads `+0`, because
 the window never sets a low value.
 
-A single green channel, full height, with a baseline grid line:
+A single green channel, full height, with a baseline grid line, for a window created
+with `LOGSCALE`:
 
 ```spin2
 debug(`Spectrum 'Signal' 0 $7FFF_FFFF 256 0 1 $00FF00)
@@ -3830,15 +3947,19 @@ To stack two channels in one window — say a left and right pair, one in the lo
 half and one in the upper half — declare both, then interleave their samples:
 
 ```spin2
-PUB main() | a, b
+PUB main() | phase1, phase2, left, right
   debug(`FFT Dual SIZE 512 256 SAMPLES 512)
-  debug(`Dual 'Left'  0 $7FFF_FFFF 128   0 1 $00FF00)
-  debug(`Dual 'Right' 0 $7FFF_FFFF 128 128 1 $FF7F00)
+  ' no LOGSCALE, so each full scale matches its signal's amplitude
+  debug(`Dual 'Left'  0 20000 128   0 1 $00FF00)
+  debug(`Dual 'Right' 0 10000 128 128 1 $FF7F00)
+  phase1 := 0
+  phase2 := 0
   repeat
-    repeat 512
-      a := qsin(20000, getct(), $1_0000)
-      b := qsin(10000, getct(), $1_0000)
-      debug(`Dual `(a) `(b))               ' one sample per channel
+    left  := qsin(20000, phase1, 0)        ' twopi 0 = 2^32 per turn
+    right := qsin(10000, phase2, 0)
+    debug(`Dual `(left) `(right))          ' one sample per channel
+    phase1 += $0A00_0000                   ' 20 cycles per 512: bin 20
+    phase2 += $1E00_0000                   ' 60 cycles per 512: bin 60
 ```
 
 `Left` sits in the bottom 128 pixels (base 0), `Right` in the top 128 (base 128).
@@ -3929,12 +4050,12 @@ naturally narrow; for full-range FFT input it is rarely needed.
 ## A complete example: a multi-tone spectrum, no hardware
 
 This program needs nothing but a P2 board and the host. It synthesizes a signal
-in software — three sine tones summed (think of them as a fundamental and two
-harmonics of a vibrating machine), plus a little noise — and feeds it to the FFT
+in software — three sine tones summed (a fundamental with its second and third
+harmonics, as a vibrating machine might produce), plus a little noise — and feeds it to the FFT
 window so you can see the three tones as three spikes and the noise as a low floor
 beneath them.
 
-The tones come from the CORDIC `qsin` operator. Each tone has its own phase
+The tones come from the CORDIC `qsin` method. Each tone has its own phase
 accumulator; adding a fixed increment to a phase each sample sets that tone's
 frequency, and the size of the increment relative to a full `$1_0000_0000` turn
 fixes which bin the spike lands in.
@@ -3942,10 +4063,9 @@ fixes which bin the spike lands in.
 ```{.spin2 caption="ch09-fft-spectrum.spin2"}
 CON
   _clkfreq = 180_000_000
+  POINTS   = 1024                      ' FFT size (power of 2, 4..2048)
 
-  N        = 1024                      ' FFT size (power of 2, 4..2048)
-
-PUB main() | p1, p2, p3, s
+PUB main() | phase1, phase2, phase3, sample
 
   ' Create a 512x256 FFT window, 1024-point transform, log amplitude.
   debug(`FFT Spectrum SIZE 512 256 SAMPLES 1024 LOGSCALE)
@@ -3954,20 +4074,20 @@ PUB main() | p1, p2, p3, s
   ' baseline grid line, drawn green.
   debug(`Spectrum 'Signal' 0 $7FFF_FFFF 256 0 1 $00FF00)
 
-  p1 := 0                              ' phase accumulators
-  p2 := 0
-  p3 := 0
+  phase1 := 0                          ' phase accumulators
+  phase2 := 0
+  phase3 := 0
   repeat
-    repeat N                           ' one full FFT buffer per pass
-      s :=  qsin(20000, p1, 0)         ' tone 1 (twopi 0 = full 2^32 turn)
-      s += qsin(12000, p2, 0)          ' tone 2
-      s += qsin( 6000, p3, 0)          ' tone 3
-      s += (getrnd() & $FFF) - $800    ' +/- noise
-      debug(`Spectrum `(s))            ' feed one sample
+    repeat POINTS                      ' one full FFT buffer per pass
+      sample := qsin(20000, phase1, 0)   ' tone 1 (twopi 0 = 2^32 turn)
+      sample += qsin(12000, phase2, 0)   ' tone 2
+      sample += qsin( 6000, phase3, 0)   ' tone 3
+      sample += (getrnd() & $FFF) - $800 ' +/- noise
+      debug(`Spectrum `(sample))       ' feed one sample
 
-      p1 += $0080_0000                 ' lowest tone
-      p2 += $0140_0000                 ' middle tone
-      p3 += $0300_0000                 ' highest tone
+      phase1 += $0800_0000             ' fundamental: bin 32
+      phase2 += $1000_0000             ' 2nd harmonic: bin 64
+      phase3 += $1800_0000             ' 3rd harmonic: bin 96
     waitms(20)
 ```
 
@@ -3980,8 +4100,9 @@ time produces a spectrum with three clear peaks at the three increment-determine
 bins.
 
 The bin each tone lands in is set by its phase increment: a larger increment
-advances the phase faster, which is a higher frequency, which is a higher bin.
-Change an increment and watch the corresponding spike slide along the axis.
+advances the phase faster, which is a higher frequency, which is a higher bin. With
+1024 points, one bin is `$1_0000_0000 / 1024`, or `$40_0000`, so `$0800_0000` lands in
+bin 32. Change an increment and watch the corresponding spike slide along the axis.
 
 > **Extension (real hardware).** To analyze a real signal instead of a synthetic
 > one, read an ADC-configured smart pin in the sample loop and feed its value in
@@ -3991,24 +4112,21 @@ Change an increment and watch the corresponding spike slide along the axis.
 ### Where you'd use this
 
 In computer science and computer engineering, the FFT window is the tool for
-**audio and DSP analysis** — measuring harmonics, total harmonic distortion, and
-noise floors — and for **condition monitoring**, identifying the frequencies a
+**audio and DSP analysis** — seeing harmonics and noise floors — and for **condition monitoring**, identifying the frequencies a
 machine or circuit is producing.
 
 **On an embedded project**, you reach for it to find a motor or bearing's vibration
-signature, to measure power-line harmonics and THD, to hunt an EMI noise source by
+signature, to see power-line harmonics, to hunt an EMI noise source by
 its frequency, or to identify a mechanical or electrical resonance. The three
 synthetic tones above stand in for exactly that kind of content — real components
-such as a fundamental and two harmonics.
+such as a fundamental and two harmonics. The window draws the spectrum and takes no
+measurements from it: a figure such as total harmonic distortion is yours to compute in
+your own code.
 
 **Bandwidth fit:** vibration and harmonic work lives at low sample rates, where a
 buffered block transforms cleanly — an ideal fit. Live full-rate audio is tempered:
 feed it in buffered or decimated blocks rather than as a continuous stream (see
 [Chapter 7](#ch-7)).
-
-**Extension (real hardware):** read an ADC-configured smart pin in the sample loop
-and feed its value in place of the `qsin` sum — the window, channel, and redraw
-stay the same.
 
 ## Considerations
 
@@ -4049,12 +4167,12 @@ Start with the multi-tone example above. Then:
 
 1. Change one phase increment and watch its spike move; double an increment and
    confirm the spike lands roughly twice as far along the axis.
-2. Add `SAMPLES 1024 0 200` to zoom into the low end where your tones sit, and
-   see them spread across the full width.
+2. Change `SAMPLES 1024` to `SAMPLES 1024 0 127` to zoom into the low end where your
+   tones sit, and see them spread across the plot.
 3. Declare a second channel with a different color and baseline, feed it a single
    pure tone, and compare the clean spike against the noisy three-tone trace.
-4. Toggle `LOGSCALE` off and on to see the noise floor rise into view under log
-   scaling, then raise `MAG` on the channel to lift weak content further.
+4. Set the channel's full scale to `20000` and remove `LOGSCALE`, then put `LOGSCALE`
+   back, to see the noise floor rise into view under log scaling. Then raise `MAG` on the channel to lift weak content further.
 
 You will have used creation config, the `SAMPLES` size and bin range, a channel
 declaration with color and grid flags, and both amplitude controls together — a
@@ -4090,8 +4208,8 @@ runtime commands.
 ```{=latex}
 \begin{figure}[H]
 \centering
-\screenshotfig[width=0.65\linewidth]{inbox/assets/fig-10-spectro.png}
-\caption{The SPECTRO window as a motor run-up: rising vibration frequency draws a diagonal streak down the waterfall.}
+\screenshotfig[width=0.42\linewidth]{inbox/assets/fig-10-spectro.png}
+\caption{The SPECTRO window as a motor run-up, at the default trace with time running left to right: rising vibration frequency draws a diagonal streak.}
 \end{figure}
 ```
 
@@ -4114,7 +4232,7 @@ The configuration keywords for the creation line:
 | `POS` | `left top` | host-placed | Screen position of the window, in pixels |
 | `SAMPLES` | `count {first last}` | `512` | FFT size (a power of two, **4–2048**), and an optional displayed bin range |
 | `DEPTH` | `pixels` | `256` | Time-history depth (the scrolling dimension), **1–2048** |
-| `RANGE` | `value` | `$7FFFFFFF` | Magnitude ceiling — the bin magnitude that maps to full color, **1–$7FFFFFFF** |
+| `RANGE` | `value` | `$7FFFFFFF` | Magnitude ceiling — the bin magnitude that maps to full color, **1–$7FFFFFFF**. Set it to suit your signal (see "Color mapping") |
 | `RATE` | `samples` | `SAMPLES`/8 | Samples taken in between display updates, **1–2048** |
 | `TRACE` | `mode` | `15` | Scroll direction and scroll-enable (see "Scroll direction") |
 | `MAG` | `shift` | `0` | Magnitude pre-scale; multiplies FFT output by 2^shift^, **0–11** |
@@ -4122,6 +4240,7 @@ The configuration keywords for the creation line:
 | *color mode* | — | `LUMA8X` | One color-mode keyword (see "Color mapping") |
 | `LOGSCALE` | — | linear | Logarithmic magnitude scaling instead of linear |
 | `HIDEXY` | — | off | Hides the coordinate readout |
+| Packing keyword | — | unpacked | Sets the data-packing format (see [Chapter 13](#ch-13)) |
 
 `SAMPLES` is the first decision. It sets the FFT size, and the FFT produces
 `SAMPLES`/2 frequency bins spanning DC up to the Nyquist frequency (half your
@@ -4148,8 +4267,8 @@ before scrolling off. Which axis is horizontal and which is vertical depends on
 ## Feeding samples
 
 After the window exists, send signed sample values by its name. Each value is one
-time-domain sample. Send the *value* with `` `() `` — not a display formatter, which
-would print visible digits rather than deliver a number:
+time-domain sample. Send it with `` `() ``, outside any quotes, so that it arrives as a
+signed number:
 
 ```spin2
 debug(`Wfall `(sample))
@@ -4161,13 +4280,13 @@ most recent `SAMPLES` samples whenever the rate counter says it is time, and plo
 the result as one line. You keep feeding samples; the window decides when to
 transform and draw.
 
-You can send several samples in one `DEBUG` call by listing them, and you can pack
+You can send several samples in one `DEBUG` statement by listing them, and you can pack
 multiple samples per long for higher throughput. SPECTRO uses the same 12-mode
-packing scheme as the other sampling windows: a packing keyword on the feed selects
-how many samples each long carries; an optional `SIGNED` keyword sign-extends them.
+packing scheme as the other sampling windows: a packing keyword on the creation line
+selects how many samples each long carries; an optional `SIGNED` keyword sign-extends them.
 
 ```spin2
-debug(`SPECTRO Pk SAMPLES 512 RANGE $4000 LONGS_8BIT SIGNED LUMA8X)
+debug(`SPECTRO Pk SAMPLES 512 RANGE 100 LONGS_8BIT SIGNED LUMA8X)
 ' four signed bytes -> four samples ($C0 = -64)
 debug(`Pk `($7F | $40 << 8 | $C0 << 16 | $10 << 24))
 ```
@@ -4176,8 +4295,7 @@ The packing keywords come in three families: `LONGS_1BIT` through `LONGS_16BIT`,
 `WORDS_1BIT` through `WORDS_8BIT`, and `BYTES_1BIT` through `BYTES_4BIT` — twelve
 modes in all. Every mode delivers unsigned (zero-extended) values by
 default; append the optional `SIGNED` keyword to sign-extend them. `LONGS_8BIT`
-carries four 8-bit samples per long, a 4× bandwidth gain over sending one sample
-per long.
+carries four 8-bit samples per long, so one value sent does the work of four.
 
 ## Scroll direction — TRACE
 
@@ -4201,12 +4319,12 @@ debug(`SPECTRO Wfall SAMPLES 512 DEPTH 256 TRACE 8 RANGE $40000 LUMA8X)
 ```
 
 For a vertical waterfall scrolling sideways — frequency up the side, time advancing
-horizontally — use a direction in the 4–7 group with bit 3 set, for example
-`TRACE 12`:
+horizontally — use `TRACE 13` or `TRACE 15`. The other two in that group, `TRACE 12`
+and `TRACE 14`, run the axis the other way, with the low frequencies at the top:
 
 <!-- {K-waiver: 80 cols, window-create line; its config keywords are Configure-phase only and cannot be split} -->
 ```spin2
-debug(`SPECTRO Vert SAMPLES 256 DEPTH 400 TRACE 12 RANGE $20000 HSV16X LOGSCALE)
+debug(`SPECTRO Vert SAMPLES 256 DEPTH 400 TRACE 13 RANGE $20000 HSV16X LOGSCALE)
 ```
 
 > **Set scrolling on (`TRACE` 8–15) for a waterfall.** Values 0–7 wrap in place,
@@ -4239,7 +4357,8 @@ SPECTRO turns each bin's magnitude into a color. First the magnitude is scaled:
 sensitivity. A single value — `RANGE $40000` — is the ceiling; magnitudes at or
 above it saturate, magnitudes below scale proportionally to 0–255. There is no
 floor, no second value. Lower `RANGE` to make weak signals brighter; raise it when
-strong signals wash out.
+strong signals wash out. At the default, ordinary samples give a nearly black picture
+unless `LOGSCALE` is on, so start at about your samples' peak amplitude.
 
 ```spin2
 debug(`SPECTRO Sens SAMPLES 512 RANGE $8000 MAG 4 LOGSCALE LUMA8X)
@@ -4282,10 +4401,9 @@ drives the value, so an HSV16 waterfall shows both how strong each frequency is 
 its phase relationship. Choose a luminance mode when magnitude is all you need;
 choose an HSV16 mode when phase matters.
 
-> The theory-of-operations lists additional color-encoding constants (HSV8, RGBI8,
-> RGB8/16/24, and LUT modes) shared across the display infrastructure, but SPECTRO's
-> own configuration parser accepts only the LUMA8 and HSV16 families above. Those are
-> the modes to use here.
+> The other color modes you met in [Chapter 4](#ch-4) (HSV8, RGBI8, the RGB modes, and
+> the LUT modes) are not accepted here. SPECTRO takes only the LUMA8 and HSV16 families
+> above.
 
 ## Runtime commands — CLEAR, SAVE, and CLOSE
 
@@ -4296,7 +4414,8 @@ Three keyword commands work at runtime, sent by the window's name:
   its starting edge.
 - `` `SAVE 'name' `` — saves the **display area** to `name.bmp` on the host; write
   `` `SAVE WINDOW 'name' `` to capture the whole window instead. The filename is
-  required, and nothing may follow it ([Chapter 1](#ch-1)).
+  required, and must come straight after `SAVE`, `SAVE WINDOW`, or the four region
+  numbers ([Chapter 1](#ch-1)).
 - `` `CLOSE `` — closes this window and frees its resources.
 
 ```spin2
@@ -4322,7 +4441,7 @@ a picture.
 CON
   _clkfreq = 200_000_000
 
-PUB main() | i, phase, ainc, sample
+PUB main() | phase, ainc, sample
   ' One scrolling spectrogram, 512-point FFT, 256 lines of history.
   debug(`SPECTRO Run SAMPLES 512 DEPTH 256 RANGE 500 RATE 512 TRACE 8 LUMA8X)
 
@@ -4331,7 +4450,7 @@ PUB main() | i, phase, ainc, sample
 
   repeat
     ' Feed one 512-sample FFT window at the current speed, then accelerate.
-    repeat i from 1 to 512
+    repeat 512
       sample := sine(2000, phase)
       phase += ainc            ' advance the synthesized vibration tone
       debug(`Run `(sample))
@@ -4340,12 +4459,12 @@ PUB main() | i, phase, ainc, sample
       debug(`Run CLEAR)      ' reached top speed: clear and run up again
       ainc := 8_000_000
 
-PRI sine(amp, angle) : y
+PRI sine(amp, angle) : result
   ' amp * sin(angle), via the CORDIC.
   ' angle $0000_0000..$FFFF_FFFF spans one full circle.
   org
     qrotate amp, angle         ' X = amp, Y = 0 (no SETQ)
-    getqy   y                  ' Y result = amp * sin(angle)
+    getqy   result             ' Y result = amp * sin(angle)
   end
 ```
 
@@ -4373,7 +4492,7 @@ trending a motor or bearing's vibration spectrum so you can see a fault band gro
 watching resonance crossings during run-up and coast-down (as here), or following a
 narrowband or voice signal over time.
 
-**Bandwidth fit:** vibration and acoustic monitoring live at sub-10 kHz and play
+**Bandwidth fit:** vibration and acoustic monitoring live below 10 kHz and play
 out over seconds to minutes — low sample rate, long duration — which is exactly
 what the link and the waterfall want. A full-rate RF or music spectrum does not fit
 and is out.
@@ -4407,19 +4526,20 @@ and the waterfall shows live machine vibration.
 
 Start from the run-up example. Then:
 
-1. **Switch axes.** Change `TRACE 8` to `TRACE 12` and watch the waterfall scroll
+1. **Switch axes.** Change `TRACE 8` to `TRACE 13` and watch the waterfall scroll
    sideways with frequency up the side.
 2. **Add a second source.** Sum a second `sine()` at a fixed frequency into each
-   sample so a steady horizontal line — a second machine running at constant speed —
+   sample so a steady straight line — a second machine running at constant speed —
    sits alongside the moving diagonal; toggle it on and off per block to see it
-   appear and vanish:
+   appear and vanish. Add `phase2` and `block` to the local variables, set both to `0`
+   before the loop, count `block++` once per 512-sample block, and compute the sample
+   this way:
 
    ```spin2
-   sample := sine(1500, p1)
-   p1 += 200_000
-   if t & 1
-     sample += sine(1500, p2)   ' second tone toggles per block
-     p2 += 600_000
+   sample := sine(2000, phase)
+   if block & 1
+     sample += sine(2000, phase2)   ' second tone toggles per block
+   phase2 += 160_000_000            ' a fixed tone, near bin 19
    ```
 
 3. **Reveal weak detail.** Lower `RANGE`, then add `LOGSCALE`, and compare how much
@@ -4564,24 +4684,25 @@ waitms(500)
 debug(`Piano $80 60 0)    ' middle C off
 ```
 
-When a note number comes from a variable, send its value with `` `() `` so it
-goes out as a data byte rather than visible digits:
+When a note number comes from a variable, send its value with `` `() ``, outside any
+quotes, so it goes out as a data byte:
 
 ```spin2
 debug(`Piano $90 `(note) `(vel))   ' note-on with variable note and velocity
 ```
 
-This is the same distinction as in the other windows: `` `(note) `` sends the
-*value* of `note` as a byte the parser consumes, whereas a formatter such as
-`` `udec_(note) `` would render the digits as **text**.
+This is the same distinction as in the other windows. Outside quotes, `` `(note) ``
+sends the *value* of `note` as a byte the parser consumes. Inside single quotes it
+would be **text**.
 
 > **A string does not get ignored — it ends the feed.** When the MIDI window meets a
 > string element, it **stops processing that message**: every byte after the string is
-> discarded, not just the string itself. So a stray `` `udec_() `` in the middle of a
-> feed silently swallows the rest of your MIDI bytes.
+> discarded, not just the string itself. So a quoted string in the middle of a feed
+> silently swallows the rest of your MIDI bytes.
 >
-> Note that `` `uhex_byte_() `` is **not** a string in this sense — it is a
-> value-carrying formatter, and it is the normal way to feed MIDI bytes from PASM.
+> A value formatter outside quotes is **not** a string in this sense.
+> `` `uhex_byte_() ``, for example, carries a value, and it is the normal way to feed
+> MIDI bytes from PASM.
 
 ## Clearing and saving
 
@@ -4609,13 +4730,16 @@ C-major chord using running status, then clears the keyboard.
 CON
   _clkfreq = 200_000_000
 
-PUB main() | i, note
+DAT
+scale word 60, 62, 64, 65, 67, 69, 71  ' C D E F G A B (MIDI note numbers)
+
+PUB main() | idx, note
   debug(`MIDI Piano SIZE 6 RANGE 48 84 CHANNEL 0)
 
   ' --- C major scale, one note at a time, on channel 0 ---
   ' note-on  = $90, note, velocity ;  note-off = $80, note, velocity
-  repeat i from 0 to 6
-    note := word[@scale][i]
+  repeat idx from 0 to 6
+    note := word[@scale][idx]
     debug(`Piano $90 `(note) 96)       ' note-on, velocity 96 -> key fills
     waitms(300)
     debug(`Piano $80 `(note) 0)        ' note-off -> key clears
@@ -4631,9 +4755,6 @@ PUB main() | i, note
   debug(`Piano CLEAR)                 ' reset every key
 
   repeat                             ' keep the window open
-
-DAT
-scale word 60, 62, 64, 65, 67, 69, 71  ' C D E F G A B (MIDI note numbers)
 ```
 
 Watch the keyboard: each scale note lights one key for 300 ms, then the three
@@ -4664,9 +4785,8 @@ PUB main() | vel
 
 ### Where you'd use this
 
-The honest answer is narrow: the MIDI window is for **music technology and MIDI
-protocol work**. Its job is to show Note-On / Note-Off activity on a keyboard, and
-that is the whole of it.
+The MIDI window is for **music technology and MIDI
+protocol work**. Its job is to show Note-On / Note-Off activity on a keyboard.
 
 **On an embedded project**, that means debugging a synth or sequencer engine you
 are writing, verifying the note output of a MIDI controller, or visualizing a
@@ -4700,8 +4820,8 @@ and digital event timing in LOGIC ([Chapter 6](#ch-6)).
 - **One channel at a time.** The window shows exactly the channel set by
   `CHANNEL`; notes on other channels are ignored. To watch several channels at
   once, open one MIDI window per channel, each with its own `CHANNEL` value.
-- **Choose the range to the job.** A narrow `RANGE` makes each key larger and the
-  window narrower for the notes you care about; the full `RANGE 21 108` (88 keys)
+- **Choose the range to the job.** A narrow `RANGE` draws only the notes you care
+  about, so the window is narrower and there is room for a larger `SIZE`; the full `RANGE 21 108` (88 keys)
   or `RANGE 0 127` is wide. Combine `RANGE` with `SIZE` to fit your display.
 - **Note numbers, not note names.** Keys are labelled with MIDI note numbers
   (0–127). Middle C is 60; concert-pitch A is 69. There is no note-name labelling
@@ -4733,7 +4853,7 @@ four things you reach for once the individual windows are familiar.
 [Chapter 12](#ch-12) reverses the flow — `PC_KEY` and `PC_MOUSE` read the host's keyboard
 and mouse back through the same debug link, turning any window into a control
 surface. [Chapter 13](#ch-13) makes that link carry more: packed-data modes fold many small
-samples into a single `DEBUG()` call so a high-rate capture keeps up. [Chapter 14](#ch-14)
+samples into a single `DEBUG()` statement so a high-rate capture keeps up. [Chapter 14](#ch-14)
 runs several windows at once and reaches into PASM2, driving the same windows from
 assembly in their own cog. [Chapter 15](#ch-15) combines the pieces into **control and
 status panels** — instrument readouts you watch and on-screen surfaces you operate —
@@ -4775,7 +4895,7 @@ PUB main() | key, mouse[7]
   repeat
 ```
 
-Two rules govern both, and the second one is the trap.
+Two rules govern both. The second is easy to miss.
 
 **1. `PC_KEY` and `PC_MOUSE` must be the last command in their `DEBUG()`
 statement.** You can send output earlier in the same statement, but the input
@@ -4849,11 +4969,12 @@ read "Ctrl is held" independently of a key.
 ### Example: arrow keys adjust a value
 
 This program opens a TERM window and lets the arrow keys nudge a number up and
-down. Up/Down change it by one; Left/Right by ten. The value is redrawn only when a
+down. Up and Down change it by one; Left and Right by ten. The value is redrawn only when a
 key is actually pressed:
 
 ```{.spin2 caption="ch12-keyboard-adjust.spin2"}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
 PUB main() | key, value
   debug(`TERM Adjust SIZE 32 6 TITLE 'Arrow Keys Adjust')
@@ -4871,8 +4992,8 @@ PUB main() | key, value
       show(value)
     waitms(20)
 
-PRI show(v)
-  debug(`Adjust 0 'Value: `(v)' 13 'Up/Down +/-1, Left/Right +/-10')
+PRI show(amount)
+  debug(`Adjust 0 'Value: `(amount)' 13 'Up/Down +/-1, Left/Right +/-10')
 ```
 
 Click the window to give it focus, then press the arrow keys. Each `case` arm acts
@@ -4904,17 +5025,27 @@ The seven longs, in order, are:
 
 ### The value you receive is not the number on the screen
 
-Most windows print a coordinate readout next to the mouse pointer. **That readout is
-drawn by the host, and for five of the nine windows it is not what your P2 receives.**
-The window computes a friendly, chapter-native number for the display — a sample
-index, a signal value, an inverted Y, a polar angle — and sends your program the
-**raw pixel position inside the window's client area** instead.
+Every window but MIDI prints a coordinate readout next to the mouse pointer. **That
+readout is drawn by the host, and only in TERM and PLOT is it what your P2 receives.**
+Elsewhere the window computes a friendly, chapter-native number for the display — a
+sample index, a signal value, an inverted Y, a polar angle — and sends your program a
+**pixel position** instead.
 
 | Window | What `mouse[0]` / `mouse[1]` actually carry |
 |--------|---------------------------------------------|
 | TERM | character **column and row** |
-| PLOT, BITMAP, SPECTRO | canvas pixels — divided by `DOTSIZE`, and flipped if `CARTESIAN` flipped them |
+| PLOT | canvas pixels, divided by `DOTSIZE` and following the axis directions set with `CARTESIAN`; `ORIGIN` is not subtracted |
+| BITMAP, SPECTRO | pixels, divided by `DOTSIZE`, with `ypos` counted **up from the bottom** — the reverse of the readout |
 | **LOGIC, SCOPE, SCOPE_XY, FFT, MIDI** | **raw client pixels** — *not* the sample index, value, or angle shown on screen |
+
+Two of these need a small conversion before you draw at the pointer. The formulas are
+for `DOTSIZE 1`:
+
+- **PLOT**, with the default axes (x to the right, y upward): `ypos` is one higher than the
+  pixel's y. Draw at `mouse[0]` and `mouse[1] - 1`, and if you moved `ORIGIN`, subtract
+  its x and y as well.
+- **BITMAP**: `SET` counts y down from the top. Use `height - mouse[1]`, where `height`
+  is the canvas height you gave to `SIZE`.
 
 For the five windows in the last row, the transform you see on screen is
 **display-only**. If you read `mouse[0]` from a SCOPE expecting the sample index under
@@ -4951,7 +5082,8 @@ This program continuously displays the mouse state in a TERM window, clearing an
 redrawing each pass:
 
 ```{.spin2 caption="ch12-mouse-pointer.spin2"}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
 PUB main() | mouse[7]
   debug(`TERM Pointer SIZE 40 8 TITLE 'Mouse State')
@@ -5005,12 +5137,12 @@ gain, step a motor from an arrow key — turning the panel into live control.
   Design around single-key input.
 - **Buttons and "outside" are sentinel values, not flags.** Buttons are `0` / `-1`;
   position goes negative and `pixel` becomes `-1` when the pointer leaves the
-  window. Test these as whole-long states.
+  window. Test the whole long.
 - **Must be the last command in the `DEBUG()` statement.** Put any output earlier;
   end the statement with the input command.
 - **Focus matters.** The host user must click the window to give it focus before
-  keypresses and wheel deltas register. The window name in the command selects
-  *which* window's input you read.
+  keypresses and wheel deltas register. The window name selects *which*
+  window you read.
 
 ## Try it
 
@@ -5018,8 +5150,8 @@ Start from the mouse example and turn the window into a click target: when
 `mouse[3]` goes from `0` to `-1` (a press edge — track the previous value in a
 variable so you fire once per click, not every poll), increment a counter and show
 it. Then combine both commands in one loop: poll `PC_KEY` to reset the counter on
-Esc (code 27) and `PC_MOUSE` to count clicks. You will have a single window that
-reads both input devices, using nothing but the debug link and a bare P2 board.
+Esc (code 27) and `PC_MOUSE` to count clicks. You will have one window that
+reads both input devices over nothing but the debug link.
 
 
 # Chapter 13: Packed Data — Compact High-Rate Transfers {#ch-13}
@@ -5032,9 +5164,9 @@ explicitly only if you have changed `DOWNLOAD_BAUD` or your clock requires it, a
 do not drop the DEBUG link to a slow rate such as 115200 — debugging needs the
 bandwidth. (If you drive the windows from the Spin Tools IDE, confirm it runs at
 2 Mbaud.) When your data is *small* — single bits from a logic capture, 8-bit
-samples from a scope trace — sending one value per element wastes the link: a
-1-bit sample carried as a full long spends 32 bits of wire to convey one bit of
-information.
+samples from a scope trace — sending one value per element wastes the link. Values
+travel as text, so even a 1-bit sample costs a digit and a separator, plus its share
+of the message around it.
 
 Packed-data modes fix that. You pack many small values into a byte, word, or long
 on the P2 side, send the container as a single element, and the host **unpacks** it
@@ -5061,6 +5193,12 @@ number of elements crossing the link for that data.
 
 The savings scale with how much smaller your data is than its container. The denser
 the packing, the fewer elements you send for the same number of samples.
+
+Count elements and bytes separately. Because elements travel as text, a full long is
+more characters than a single bit: ten in hex, as in `$FFFF_FFFF`. Thirty-two
+samples in ten characters is still far better than 32 digits and 32 separators, but
+the bytes on the wire do not shrink by the full 32×. The compression figures in this
+chapter count elements.
 
 ## The packed-data modes
 
@@ -5115,7 +5253,7 @@ A mode keyword may be followed by either or both of two optional keywords:
 ```spin2
 ' two signed 16-bit values per long
 debug(`SCOPE Sig SIZE 256 128 LONGS_16BIT SIGNED)
-debug(`Sig 'val')
+debug(`Sig 'val' -32768 32767)
 ```
 
 ## How to send packed data
@@ -5131,19 +5269,20 @@ in turn, so one long becomes 32 successive samples of `D0`. The data is generate
 software with the random-number generator, so it runs on a bare board with no wiring:
 
 ```{.spin2 caption="ch13-packed-logic-stream.spin2"}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
 VAR long buff[8]              ' 8 longs x 32 samples = 256 = one full window
 
-PUB main() | i, j, packed
+PUB main() | bitnum, idx, packed
   debug(`LOGIC Stream SAMPLES 256 'D0' LONGS_1BIT)
   repeat
-    repeat j from 0 to 7                ' build one window of packed samples
+    repeat idx from 0 to 7              ' build one window of packed samples
       packed := 0
-      repeat i from 0 to 31
+      repeat bitnum from 0 to 31
         ' pack 32 one-bit samples into a long, FIRST sample into the LOW bit
-        packed := packed | ((getrnd() & 1) << i)
-      buff[j] := packed
+        packed := packed | ((getrnd() & 1) << bitnum)
+      buff[idx] := packed
     ' feed the whole window in one message; the host unpacks each long
     ' into 32 samples LSB-first (packed data is streamed as an array,
     ' not one long per DEBUG call)
@@ -5155,10 +5294,9 @@ The packing loop builds the long bit by bit. You can build it any way you like �
 from a streamer capture in hub RAM, from CORDIC results, from a shift register —
 as long as the bits you want unpacked first land in the low end of the element.
 
-Stream the packed longs as an **array** — one full window's worth per message,
-using `` `uhex_long_array_(@buff, count) `` — rather than one long per `DEBUG`
-call. Packed data is delivered as a batch the host unpacks in one pass; a full
-window per frame is the pattern the Spin2 documentation uses for packed capture.
+Use `` `uhex_long_array_(@buff, count) `` to stream the packed longs as an **array**,
+one full window's worth per message, rather than one long per `DEBUG` statement.
+Packed data is delivered as a batch the host unpacks in one pass; a full window per frame is the pattern the Spin2 documentation uses for packed capture.
 
 Packing is not tied to one channel — it is a **fixed bit budget** you choose how to
 spend. Every `LONGS_` mode delivers the same 32 bits per element: `LONGS_1BIT` as
@@ -5170,19 +5308,20 @@ channels and packing with `LONGS_2BIT` sends a *pair* of one-bit logic channels
 budget split two ways instead of one:
 
 ```{.spin2 caption="ch13-packed-logic-multi.spin2"}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
 VAR long buff[16]       ' 16 longs x 16 sample-pairs = 256 = one full window
 
-PUB main() | i, j, packed
+PUB main() | pair, idx, packed
   debug(`LOGIC Pair SAMPLES 256 'D0' 'D1' LONGS_2BIT)
   repeat
-    repeat j from 0 to 15          ' build one window of packed sample-pairs
+    repeat idx from 0 to 15        ' build one window of packed sample-pairs
       packed := 0
-      repeat i from 0 to 15
+      repeat pair from 0 to 15
         ' pack 16 2-bit samples into a long, FIRST sample into the LOW pair
-        packed := packed | ((getrnd() & %11) << (i*2))
-      buff[j] := packed
+        packed := packed | ((getrnd() & %11) << (pair*2))
+      buff[idx] := packed
     ' feed the whole window in one message; the host unpacks each long
     ' into 16 two-bit samples (one bit per channel), streamed as an
     ' array -- not one long per DEBUG call
@@ -5191,26 +5330,27 @@ PUB main() | i, j, packed
 ```
 
 Same packing mechanism, same array feed — only the channel count and the mode's
-bit width changed. That is the whole point: high-density capture serves a single
+bit width changed. High-density capture serves a single
 channel and many channels equally.
 
 A scope works the same way. Here four 8-bit samples ride in each long under
 `LONGS_8BIT`, packed low byte first:
 
 ```{.spin2 caption="ch13-packed-scope.spin2"}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
 VAR long buff[128]      ' 128 longs x 4 values = 512 = 256 sample-sets (A,B)
 
-PUB main() | i, ch
+PUB main() | idx, ch
   debug(`SCOPE Sig SIZE 256 128 LONGS_8BIT)   ' create with config only
   ' channel-defs (each needs a range) as a separate feed
   debug(`Sig 'A' 0 255 'B' 0 255)
   ch := 0
   repeat
-    repeat i from 0 to 127
+    repeat idx from 0 to 127
       ' four 8-bit values per long, low byte first
-      buff[i] := (ch++ & $FF) | ((ch++ & $FF) << 8) ...
+      buff[idx] := (ch++ & $FF) | ((ch++ & $FF) << 8) ...
                 | ((ch++ & $FF) << 16) | ((ch++ & $FF) << 24)
     ' feed the whole window in one message; the host unpacks each long into
     ' four 8-bit values (packed data is streamed as an array, not one long
@@ -5225,18 +5365,19 @@ two-color image using `LUT1` with `LONGS_1BIT`, sending one long per 32-pixel
 row segment:
 
 ```{.spin2 caption="ch13-packed-bitmap-frame.spin2"}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
-PUB main() | row, x, packed, bit
+PUB main() | row, col, packed, bit
   ' 1-bit pixels -> LUT1 (2-color)
   debug(`BITMAP Frame SIZE 32 16 DOTSIZE 8 LUT1 LONGS_1BIT)
   debug(`Frame LUTCOLORS $000000 $00FFFF)   ' index 0 = background, 1 = cyan
   repeat
     repeat row from 0 to 15
       packed := 0
-      repeat x from 0 to 31
-        bit := (((x + row) & 3) == 0) & 1  ' a diagonal stripe pattern
-        packed := packed | (bit << x)
+      repeat col from 0 to 31
+        bit := (((col + row) & 3) == 0) & 1  ' a diagonal stripe pattern
+        packed := packed | (bit << col)
       debug(`Frame `(packed))  ' one long = 32 pixels of one row
     waitms(200)
 ```
@@ -5269,9 +5410,9 @@ a fast sample stream would saturate the 2 Mbaud link ([Chapter 1](#ch-1)).
 
 The concrete case is a **high-rate burst** you have captured in a tight PASM loop —
 a triggered scope frame, a logic-analyzer capture, a block destined for the FFT —
-and now have to move over the slow link. Sending one long per sample wastes three
-or more bytes on values only a few bits wide; packing them (up to 32 samples per
-long) is what lets the dump fit. This is the readout half of the **capture-and-dump**
+and now have to move over the slow link. Sending one element per sample spends at
+least a digit and a separator on values only a few bits wide; packing them (up to 32
+samples per long) is what lets the dump fit. This is the readout half of the **capture-and-dump**
 strategy ([Chapter 7](#ch-7)): capture fast, pack tight, dump once.
 
 **Bandwidth fit:** packing multiplies how much *fits*, not how fast the link runs —
@@ -5307,13 +5448,15 @@ chapter is the shared reference for what those keywords mean.
 
 ## Try it
 
-You have now seen the same two-bit element spent two ways — as one channel at maximum
+You have now seen the same 32-bit element spent two ways — as one channel at maximum
 time-resolution (`LONGS_1BIT`), and as two 1-bit channels (`LONGS_2BIT`). Spend it a
-third way: keep `LONGS_2BIT`, but declare a **single** channel with a `0 3` range, so
-each two-bit sample is one *value* (0..3) instead of two channel bits — now the same
-mode draws a stepped 0..3 waveform on one channel. Then declare the window with
-`SIGNED` and watch the same bit patterns reinterpret as −2..1. Finally, switch the
-container from `LONGS_` to `WORDS_` and `BYTES_` for the same bit width and observe how
+third way: keep `LONGS_2BIT`, but declare a **single** channel as a two-bit range,
+`'D' 2 RANGE`, so each two-bit sample is one *value* (0..3) instead of two channel bits
+— now the same mode draws a stepped 0..3 waveform on one channel. Then feed the same
+longs to a SCOPE window created with `LONGS_2BIT SIGNED`, give its channel the range
+`-2 1`, and watch the same bit patterns reinterpret as −2..1. Finally, switch the
+container from `LONGS_` to `WORDS_` and `BYTES_` for the same bit width, changing the
+buffer and its formatter to match (`uhex_word_array_`, `uhex_byte_array_`), and observe how
 the values-per-element count — and therefore the number of elements you send per
 screen — changes with the container size.
 
@@ -5407,7 +5550,7 @@ This opens a scrolling oscilloscope trace alongside a text panel that reprints t
 sample count and the current value on every pass. Each `DEBUG` statement names its
 target; nothing about the SCOPE feed affects the TERM feed or vice versa.
 
-## Coordinating windows is just your code
+## Coordinating windows from your own code
 
 There is **no cross-window *interaction***. Nothing you send to one window changes
 what another shows, and there is no wildcard "all windows" target, no
@@ -5424,8 +5567,7 @@ moment, you send to both in the same iteration — as the example above does. Th
 Sending one piece of data to several windows *does* have a built-in shortcut: list
 more than one instance name after the backtick, and the same elements go to all of
 them in a single statement. This works when the windows interpret the data the same
-way — typically windows of the same type, or a shared directive such as `CLEAR` or
-`SAVE`:
+way — typically windows of the same type, or a shared directive such as `CLEAR`:
 
 ```spin2
 debug(`ScopeA ScopeB `(sample))    ' same sample to both SCOPEs
@@ -5501,6 +5643,10 @@ value         long      0
 The cog creates the `Wave` window with its first `debug`, then feeds it one value
 per loop. The window opens and animates identically to a Spin2-driven one.
 
+```{=latex}
+\needspace{20\baselineskip}
+```
+
 Feeding a TERM from PASM works the same way. This cog reprints a register's value as
 hex on a text panel:
 
@@ -5517,12 +5663,12 @@ DAT
 counter
               debug(`TERM Mon SIZE 30 8)
 .loop
-              add       n, #1
-              debug(`Mon 0 'count = `$(n)' 13)
+              add       count, #1
+              debug(`Mon 0 'count = `$(count)' 13)
               waitx     ##50_000_000
               jmp       #.loop
 
-n             long      0
+count         long      0
 ```
 
 The same `DEBUG` also works in an **inline** `ORG`/`END` block inside a Spin2
@@ -5532,13 +5678,13 @@ method, where the assembly shares the method's local variables:
 CON
   _clkfreq = 200_000_000
 
-PUB main() | x
+PUB main() | count
   debug(`TERM Inline SIZE 30 6)
-  x := 0
+  count := 0
   repeat
     org
-                add       x, #1
-                debug(`Inline 0 'x = `(x)' 13)
+                add       count, #1
+                debug(`Inline 0 'count = `(count)' 13)
     end
     waitms(500)
 ```
@@ -5564,20 +5710,22 @@ PUB main() | x
   `waitms`/`waitx` generous enough that the combined traffic fits — tune it against
   your own serial baud rate and message sizes.
 
-- **Slow a busy cog with `DLY`.** Adding `` `DLY `` (in Spin2) or `DLY(#ms)` (in
-  PASM, where the millisecond count is an immediate) as the *last* item in a `DEBUG`
-  statement delays that cog and releases the lock, letting other cogs get their
-  messages onto the link. Use it when one cog would otherwise monopolize the output.
+- **Slow a busy cog with `DLY`.** Adding `DLY(ms)` in Spin2, or `DLY(#ms)` in PASM where
+  the millisecond count is an immediate, as the *last* item in a `DEBUG` statement
+  delays that cog and releases the lock, letting other cogs get their
+  messages onto the link. At the end of a display message it needs its own backtick,
+  `` `DLY(ms) ``, as `PC_KEY` does. Use it when one cog would otherwise monopolize the
+  output.
 
 - **For high-rate data, pack it rather than sending faster.** When a single window
   needs more samples than the link comfortably carries one-at-a-time, the packed-data
   formats ([Chapter 13](#ch-13)) move many samples per `DEBUG` packet, which is the right tool
   before you reach for a faster loop.
 
-- **There is no chip-side screenshot or export.** No `DEBUG` command captures the
-  screen or exports a window from the chip. To save a single window's image, send
-  that window's `` `SAVE `` command, which writes a `.bmp` on the host; capturing the
-  whole screen is an action you take on the PC, outside the DEBUG system.
+- **Images are saved on the host, not on the chip.** To save a single window's image,
+  send that window's `` `SAVE `` command, which writes a `.bmp` on the host. To capture
+  several windows in one picture, give `SAVE` a rectangle of the host's screen,
+  `` `SAVE left top width height 'name' ``. The four numbers are screen coordinates.
 
 - **Use `` `SAVE `` to capture a window for documentation or a bug report.** Send
   `` `SAVE 'name' `` at the moment the display shows what you want to keep — for
@@ -5640,8 +5788,8 @@ You will be driving two windows from two cogs over the one shared link — and t
 
 # Chapter 15: Building Control and Status Panels — From Text Dashboards to Sprite-Blitted Instruments {#ch-15}
 
-The window chapters each documented one window in isolation. This chapter puts three
-of them together for a single, practical job: building **status panels** — instrument
+The window chapters each documented one window in isolation. This chapter puts two
+of them together with host input for a single, practical job: building **status panels** — instrument
 displays you watch — and **control panels** — on-screen surfaces you operate with the
 mouse and keyboard.
 
@@ -5682,7 +5830,8 @@ it sits. [Chapter 3](#ch-3) develops this fully under "A positioned dashboard"; 
 technique in brief:
 
 ```{.spin2 caption="ch15-dashboard.spin2"}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
 PUB main() | angle, rpm, temp, volts
   debug(`TERM Status SIZE 32 6 TITLE 'System Status')
@@ -5745,9 +5894,9 @@ a little arithmetic; all the pixels were drawn in an image editor. This is the
 sprite-sheet (blitting) model — the technique behind the richest DEBUG instrument
 panels.
 
-> **Requires `{Spin2_v50}`.** The `LAYER` and `CROP` commands are V50
-> additions. The source file's first line must be `{Spin2_v50}` (or later), compiled
-> with a Spin2 v50+ `pnut-ts`. Without it, these commands are not recognized.
+> **Requires a host of v50 or later.** The `LAYER` and `CROP` commands are v50
+> additions, and it is the program drawing the window that must know them. The compiler
+> passes them through as text, so your source file needs no version directive.
 
 **The BMP format matters.** `LAYER` loads a Windows BMP file — the path must name an
 existing `.bmp`. Author it as a **24-bit, uncompressed (BI_RGB), no-alpha** image:
@@ -5774,9 +5923,9 @@ completely. Three consequences follow, and they are the rules of the technique:
 are the idioms of this technique:
 
 ```debug-update
-CROP layer                           ' whole layer: paint/reset the scene
-CROP layer left top width height     ' same spot: erase by restore
-CROP layer left top width height x y ' to (x,y): blit a sprite
+CROP layer                           ' form a, whole layer: paint/reset
+CROP layer left top width height     ' form b, same spot: erase by restore
+CROP layer left top width height x y ' form c, to (x,y): blit a sprite
 ```
 
 There are two ways to pack visual state into the artwork. Most panels use both:
@@ -5800,8 +5949,8 @@ reading by blitting one glyph per column (the font-strip pattern), erasing the b
 first by restoring background:
 
 ```{.spin2 caption="ch15-panel-plot.spin2"}
-{Spin2_v50}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
 PUB main() | angle, reading
   ' Two BMP layers, loaded once and reused every frame.
@@ -5821,13 +5970,13 @@ PUB main() | angle, reading
 
 ' Blit a fixed-width 3-digit reading using the font strip (form c), after
 ' erasing the readout box by restoring its background (form b).
-PRI show3(value) | d, col, x, div
+PRI show3(value) | digit, col, slotx, div
   debug(`Panel CROP 1 45 24 110 48)         ' erase box: restore bg patch
   div := 100
   repeat col from 0 to 2
-    d := (value / div) // 10                 ' this column's digit, 0..9
-    x := 50 + col * 36                        ' on-screen slot
-    debug(`Panel CROP 2 `(d * 30, 0, 30, 48, x, 28))
+    digit := (value / div) // 10              ' this column's digit, 0..9
+    slotx := 50 + col * 36                    ' on-screen slot
+    debug(`Panel CROP 2 `(digit * 30, 0, 30, 48, slotx, 28))
     div /= 10
 ```
 
@@ -5854,8 +6003,8 @@ client pixels**, not the values shown on screen ([Chapter 12](#ch-12)).
 Two patterns make a panel interactive:
 
 - **Hit-testing** maps an input position to a control. For a rectangular zone, a
-  bounding-box test (`x` within `x1..x2` and `y` within `y1..y2`) answers "was this
-  control clicked." A row of controls is a `case` on the coordinate.
+  bounding-box test (x between the left and right edges, y between the bottom and top
+  edges) answers "was this control clicked." A row of controls is a `case` on the coordinate.
 - **The dirty flag** keeps the panel cheap. Poll input every pass, but recompose and
   `UPDATE` only when something actually changed. A panel that redraws only on a real
   event uses almost no link bandwidth while idle.
@@ -5864,10 +6013,10 @@ This panel draws two buttons and a value bar, and adjusts the value from either 
 arrow keys or a mouse click on a button. It recomposes only on a change:
 
 ```{.spin2 caption="ch15-control-panel.spin2"}
-{Spin2_v50}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
-PUB main() | m[7], key, value, dirty, lastL
+PUB main() | mouse[7], px, py, key, value, dirty, lastL
   debug(`PLOT Ctrl SIZE 300 140 POS 200 200 BACKCOLOR $202020 HIDEXY UPDATE)
   value := 50
   dirty := true                              ' force the first draw
@@ -5877,7 +6026,9 @@ PUB main() | m[7], key, value, dirty, lastL
     ' Poll both inputs; each is the LAST command in its statement.
     key := 0
     debug(`Ctrl `PC_KEY(@key))
-    debug(`Ctrl `PC_MOUSE(@m))
+    debug(`Ctrl `PC_MOUSE(@mouse))
+    px := mouse[0]
+    py := mouse[1] - 1                       ' ypos reads one high in PLOT
 
     case key                                 ' keyboard: arrows nudge
       1: value -= 5                           ' Left  arrow
@@ -5885,14 +6036,14 @@ PUB main() | m[7], key, value, dirty, lastL
       2: value += 5                           ' Right arrow
          dirty := true
 
-    if m[3] and not lastL                     ' left-button press edge
-      if in_box(m[0], m[1], 25, 45, 75, 95)
+    if mouse[3] and not lastL                 ' left-button press edge
+      if in_box(px, py, 25, 45, 75, 95)
         value -= 5
         dirty := true
-      if in_box(m[0], m[1], 225, 45, 275, 95)
+      if in_box(px, py, 225, 45, 275, 95)
         value += 5
         dirty := true
-    lastL := m[3]
+    lastL := mouse[3]
 
     value := 0 #> value <# 100                ' clamp to range
 
@@ -5902,15 +6053,15 @@ PUB main() | m[7], key, value, dirty, lastL
       dirty := false
     waitms(20)
 
-' Bounding-box hit test: true when (x,y) is inside the rectangle.
-PRI in_box(x, y, x1, y1, x2, y2) : hit
-  hit := (x >= x1) and (x <= x2) and (y >= y1) and (y <= y2)
+' Bounding-box hit test: true when (px,py) is inside the rectangle.
+PRI in_box(px, py, left, bottom, right, top) : hit
+  hit := (px >= left) and (px <= right) and (py >= bottom) and (py <= top)
 
-PRI draw(v) | len
+PRI draw(level) | len
   debug(`Ctrl CLEAR)
   debug(`Ctrl COLOR $C04040 SET 50 70 BOX 50 50 0 255)   ' minus button
   debug(`Ctrl COLOR $40C040 SET 250 70 BOX 50 50 0 255)  ' plus button
-  len := 1 + v * 150 / 100                    ' value 0..100 -> bar length
+  len := 1 + level * 150 / 100                ' value 0..100 -> bar length
   debug(`Ctrl COLOR $4080FF)
   debug(`Ctrl SET `(75 + len / 2, 70) BOX `(len, 24, 0, 255))
 ```
@@ -5922,11 +6073,11 @@ panel sits idle — polling but not redrawing — until an input changes the val
 
 ### When the panel is artwork, the hit test needs a Y flip
 
-The panel above needs no coordinate conversion, and it is worth being precise
-about *why*: the buttons are **drawn** by `SET`/`BOX` in the PLOT window's own
-coordinate space, and `PC_MOUSE` reports the pointer in that **same** space. Draw
-and hit test agree because both are expressed in PLOT coordinates — origin
-bottom-left, y increasing upward.
+The panel above needs no flip, and it is worth being precise about *why*: the
+buttons are **drawn** by `SET`/`BOX` in the PLOT window's own coordinate space, and
+`PC_MOUSE` reports the pointer the same way round — origin bottom-left, y increasing
+upward. The one adjustment is the `- 1` on `mouse[1]`: with y increasing upward, `ypos`
+reads one higher than the y you would draw at ([Chapter 12](#ch-12)).
 
 Compose the panel from bitmap layers instead (Technique 3) and that agreement
 breaks. A BMP is authored the way image editors work — **origin top-left, y
@@ -5939,15 +6090,15 @@ mirrored about the panel's middle. Flip once, at the boundary, before the grid m
 PRI hitSlot(px, py) : slot | col, row
 ' Mouse arrives bottom-left (y up); artwork is authored top-left (y down).
 ' Flip y here so the grid math matches the BMP.
-  py := (PANEL_H - 1) - py
+  py := PANEL_H - py
   col := (px - GRID_X) / PITCH_X
   row := (py - GRID_Y) / PITCH_Y
   ...
 ```
 
-The `PANEL_H - 1` (not `PANEL_H`) is deliberate: for a panel of height *h* the
-valid rows are `0`..`h-1`, so the top row must map to `0` and the bottom row to
-`h-1`. Doing the flip in one place, immediately after the poll, keeps every
+Here `py` is `ypos` exactly as `PC_MOUSE` delivered it, in a window left at
+`DOTSIZE 1`. For a panel of height *h* it runs from `1` at the bottom row to *h* at the top, so `PANEL_H - py` maps the top row to
+`0` and the bottom row to `h-1`, which are the artwork's own row numbers. Doing the flip in one place, immediately after the poll, keeps every
 downstream coordinate in artwork space where your layout constants already live.
 
 The symptom to recognize: clicks register — the press edge fires, the log shows
@@ -5989,9 +6140,9 @@ actual operator interface.
 - **Gate redraws behind a dirty flag** for interactive panels. Poll input continuously,
   but recompose only on a real change so an idle panel costs almost nothing.
 - **High-rate panels need packed feeds.** When a panel is driven by a fast sample
-  stream, the debug link is the bottleneck; pack many samples per `DEBUG()` call
+  stream, the debug link is the bottleneck; pack many samples per `DEBUG()` statement
   ([Chapter 13](#ch-13)).
-- **Run several panels at once.** Each `DEBUG(\`PLOT ...)` or `DEBUG(\`TERM ...)` with a
+- **Run several panels at once.** Each `` DEBUG(`PLOT ...) `` or `` DEBUG(`TERM ...) `` with a
   distinct name is an independent window; a cog can drive a wall of panels, and PASM2
   can drive them too ([Chapter 14](#ch-14)).
 
@@ -6012,7 +6163,7 @@ but the debug link and a bare P2 board.
 The appendices are for when you already know what you want and need the exact
 spelling. [Appendix A](#appendix-a) is the command reference: every window's creation and runtime
 commands, gathered per window with their ranges and defaults, and the commands
-shared by all windows listed once. [Appendix B](#appendix-b) is the packed-data format
+shared by all windows described once. [Appendix B](#appendix-b) is the packed-data format
 reference — the packing modes of [Chapter 13](#ch-13) set side by side with their containers
 and compression. [Appendix C](#appendix-c) collects the conventions the windows share: the
 `$RRGGBB` color form and named constants, TERM's color pairs, and the coordinate
@@ -6026,13 +6177,13 @@ chapters in Parts I through III do the teaching.
 
 A per-window summary of creation/configuration directives and runtime commands.
 Ranges and defaults are as documented in each window's chapter. Commands shared by
-every window are listed once at the end.
+every window are described once at the end.
 
 > **Every directive listed here is also a name your window cannot have.** The
 > display parser recognizes its own words before names, so a window named `Trace`
 > or `Box` is never declared — silently, with no compile error. The reserved set is
 > wider than this appendix: it also covers the nine window types, the eleven color
-> names, the nineteen color modes and the twelve packed-data modes — 103 words in
+> names (`GRAY` and `GREY` both count), the nineteen color modes and the twelve packed-data modes — 103 words in
 > all. Matching ignores case. See [Chapter 2](#ch-2) for the complete naming rule.
 
 ## TERM — text terminal (Chapter 3)
@@ -6070,6 +6221,8 @@ every window are listed once at the end.
 
 | Directive | Notes |
 |-----------|-------|
+| color name, such as `RED {brightness}` | text color; a second color sets its background |
+| `BACKCOLOR rgb` | text background |
 | `CLEAR` | |
 | `UPDATE` | buffered repaint |
 | `SAVE` | |
@@ -6087,10 +6240,12 @@ every window are listed once at the end.
 | `POS` | |
 | `SIZE w h` | 1–2048 |
 | color mode | see [Appendix C](#appendix-c) |
+| `LUTCOLORS` | load palette |
 | `DOTSIZE` | 1–256 |
 | `SPARSE` | |
 | `TRACE` | 0–15 |
 | `RATE` | |
+| packing keyword | see [Appendix B](#appendix-b) |
 | `UPDATE` | |
 | `HIDEXY` | |
 
@@ -6100,6 +6255,7 @@ every window are listed once at the end.
 
 | Directive | Notes |
 |-----------|-------|
+| color mode | see [Appendix C](#appendix-c) |
 | `LUTCOLORS` | load palette |
 | `TRACE` | |
 | `RATE` | |
@@ -6130,7 +6286,7 @@ every window are listed once at the end.
 | `UPDATE` | |
 | `HIDEXY` | |
 
-**Position / state (Update directives):**
+**Position / state (feed):**
 
 | Directive | Notes |
 |-----------|-------|
@@ -6143,6 +6299,8 @@ every window are listed once at the end.
 | `CARTESIAN {flipy {flipx}}` | |
 | `POLAR {twopi {offset}}` | |
 | `TEXTSIZE` | |
+| `TEXTSTYLE style` | style byte, see [Chapter 5](#ch-5) |
+| `TEXTANGLE angle` | |
 
 **Primitives (cursor-relative):**
 
@@ -6194,7 +6352,7 @@ every window are listed once at the end.
 | `HIDEXY` | |
 | packing keyword | see [Appendix B](#appendix-b) |
 
-**Channels (as creation elements):** `'label' {bit-count} {RANGE} {color}`. Up to 32 channels; one shared 2048-sample buffer.
+**Channels (as creation elements):** `'label' {count} {RANGE} {color}`. Up to 32 channels; one shared 2048-sample buffer.
 
 **Runtime commands:**
 
@@ -6230,7 +6388,7 @@ A channel label on the create line **prevents the window from being created at a
 | `HIDEXY` | |
 | packing | see [Appendix B](#appendix-b) |
 
-**Channels (as creation elements):** `'label' {AUTO | lo hi} {tall} {base} {grid} {color}`. Up to 8 channels.
+**Channels (second message):** `'label' {AUTO | lo hi} {tall} {base} {grid} {color}`. Up to 8 channels.
 
 **Feed:** one numeric value per channel per time step.
 
@@ -6264,6 +6422,7 @@ A channel label on the create line **prevents the window from being created at a
 | `POLAR {twopi {offset}}` | |
 | `LOGSCALE` | |
 | `HIDEXY` | |
+| packing keyword | see [Appendix B](#appendix-b) |
 
 **Channels:** `'name' {color}` (up to 8).
 
@@ -6298,6 +6457,7 @@ A channel label placed on the create line is rejected by the parser.
 | `COLOR back grid` | |
 | `LOGSCALE` | logarithmic amplitude |
 | `HIDEXY` | |
+| packing keyword | see [Appendix B](#appendix-b) |
 
 **Channels:** `'label' MAG-shift(0-11) high tall base grid color`. A Hanning window is always applied; it is not selectable.
 
@@ -6319,7 +6479,7 @@ A channel label placed on the create line is rejected by the parser.
 |-----------|-------|
 | `TITLE` | |
 | `POS` | |
-| `SAMPLES` | FFT size, power of 2, 4–2048 |
+| `SAMPLES N {first last}` | N = FFT size, power of 2, 4–2048; optional bin range |
 | `DEPTH` | 1–2048 |
 | `RANGE ceiling` | single value |
 | `RATE` | 1–2048; default SAMPLES/8 |
@@ -6352,9 +6512,9 @@ A channel label placed on the create line is rejected by the parser.
 | `SIZE` | key-size multiplier 1–50, default 4 |
 | `RANGE first last` | notes 0–127, default 21–108 |
 | `CHANNEL` | 0–15, default 0 |
-| `COLOR white-active black-active` | two RGB24; defaults cyan/magenta |
+| `COLOR white-active black-active` | two colors, named or `$RRGGBB`; defaults cyan/magenta |
 
-**Feed:** raw MIDI bytes as numeric values — Note-On `$9n note velocity`, Note-Off `$8n note velocity` (running status supported). Only `$8n`/`$9n` are recognized.
+**Feed:** raw MIDI bytes as numeric values: `$9n note velocity` for Note-On, `$8n note velocity` for Note-Off (running status supported). Only `$8n`/`$9n` are recognized.
 
 **Runtime commands:**
 
@@ -6367,27 +6527,28 @@ A channel label placed on the create line is rejected by the parser.
 ## Commands common to every window
 
 - `` DEBUG(`Name `PC_KEY(@keyvar)) `` — host writes the latest key code (0 if none) into the long at `@keyvar`. **Note the second backtick**: `PC_KEY` is a Spin2 debug command, not display text, so it must be ticked back into command mode. See [Chapter 12](#ch-12) for the key-code table.
-- `` DEBUG(`Name `PC_MOUSE(@mousevar)) `` — host fills a 7-long array: xpos, ypos, wheel, left, middle, right (each button 0 or −1), pixel-under-cursor. Same backtick rule as `PC_KEY`. See [Chapter 12](#ch-12).
+- `` DEBUG(`Name `PC_MOUSE(@mousevar)) `` — host fills a 7-long array: xpos, ypos, wheel, left, middle, right (each button 0 or −1), pixel-under-cursor. Same backtick rule. See [Chapter 12](#ch-12).
 - `` DEBUG(`Name CLEAR) `` — clear the window.
-- `` DEBUG(`Name SAVE {WINDOW} 'file') `` — save to `file.bmp` on the host (no
-  extension in the name). **The filename is required and must be last**: a bare
-  `SAVE` writes nothing, and a keyword placed after `SAVE` is consumed and discarded.
+- `` DEBUG(`Name SAVE {WINDOW | left top width height} 'file') `` — save to `file.bmp` on the host (no
+  extension in the name). **The filename is required and must come straight after
+  `SAVE`, `WINDOW` or the four numbers**: a bare `SAVE` writes nothing, and any other keyword in the
+  filename's place is consumed and discarded.
+  The four numbers save a rectangle of the host's screen instead of the window.
   In buffered mode `SAVE` captures the *front* buffer — send `` `UPDATE `` first. See
   [Chapter 1](#ch-1).
 - `` DEBUG(`Name CLOSE) `` — close and free this one window; reclaims one of the 32
   display slots. Runs *after* the rest of its message, and accepts several window
-  names. A different action from ending the whole debug session; works on all nine
-  window types.
+  names. Works on all nine window types.
 - `` DEBUG(DEBUG_END_SESSION) `` — `{Spin2_v52}`. Ends the whole session: closes every
-  window and the `DEBUG.LOG` file. The P2 program keeps running. Note this is a
-  `DEBUG()` statement in its own right, not a `` `Name `` window command.
+  window and the `DEBUG.LOG` file. The P2 program keeps running. It is a
+  statement of its own, not a window command.
 
 
 # Appendix B: Packed-Data Format Reference {#appendix-b}
 
-Packed-data modes let one `DEBUG` call carry many small samples, multiplying the
-throughput of the debug link. You name a packing mode in a window's feed, then send
-packed longs/words/bytes; the window unpacks them. See [Chapter 13](#ch-13) for usage.
+Packed-data modes let one `DEBUG` statement carry many small samples, so more of them fit
+through the debug link. You name a packing mode on a window's creation line, then send
+packed longs, words, or bytes; the window unpacks them. See [Chapter 13](#ch-13) for usage.
 
 ## The twelve formats
 
@@ -6422,7 +6583,7 @@ Syntax: `<packing-mode> {ALT} {SIGNED}`.
 ## Choosing a format
 
 Match the field width to your data's range: a single digital line packs at
-`LONGS_1BIT` (32×); an 8-bit sample at `LONGS_8BIT` (4×) or `BYTES_*`. Windows that
+`LONGS_1BIT` (32×); an 8-bit sample at `LONGS_8BIT` (4×) or `WORDS_8BIT` (2×). Windows that
 accept packed data include BITMAP, LOGIC, SCOPE, SCOPE_XY, FFT, and SPECTRO.
 
 
@@ -6435,7 +6596,7 @@ Colors are 24-bit RGB written `$RRGGBB` (for example `$FF7F00` is orange).
 ### Named color keywords
 
 Anywhere a debug display takes a color you may write a **keyword** instead of a
-number. There are ten, and eight of them accept an optional trailing **brightness**
+number. There are ten (`GREY` is another spelling of `GRAY`), and eight of them accept an optional trailing **brightness**
 nibble, `0`–`15`, defaulting to `8`:
 
 ```debug-update
@@ -6505,10 +6666,11 @@ or `HSV16` / `HSV16W` / `HSV16X`.
 | TERM | Character grid, 0-based: column 0…cols−1, row 0…rows−1 (top-left = 0,0) |
 | BITMAP | Pixels from the top-left; the trace cursor advances per the `TRACE` pattern, or you place it with `SET x y` |
 | PLOT | Cartesian by default (origin movable with `ORIGIN`), or `POLAR` (rho, theta); `SET` positions the drawing cursor |
+| LOGIC | Time advances left-to-right one step per sample; channels stack upward, channel 0 at the bottom |
 | SCOPE | Time advances left-to-right one step per sample set; vertical is the channel's value range (`AUTO` or `lo hi`) |
 | SCOPE_XY | Centered; `SIZE` is the radius and `RANGE` the symmetric ± extent; `POLAR` accepts (rho, theta) |
 | FFT | Horizontal = frequency bin (bin k ≈ k × sample_rate / N); vertical = magnitude |
-| SPECTRO | At the default `TRACE $F`: horizontal = **time** (the display scrolls), vertical = **frequency**; color = magnitude. Only traces `0`–`3` swap the axes, putting frequency on the horizontal ([Chapter 10](#ch-10)) |
+| SPECTRO | At the default `TRACE $F`: horizontal = **time** (the display scrolls), vertical = **frequency**; color = magnitude. Traces `0`–`3` and `8`–`11` swap the axes, putting frequency on the horizontal ([Chapter 10](#ch-10)) |
 | MIDI | A piano keyboard spanning the note `RANGE`; key fill height = note velocity |
 
 Frequency-in-hertz labeling for FFT and SPECTRO is your own calculation from the
@@ -6530,10 +6692,10 @@ in this manual. Each entry links to the chapter(s) where the topic is explained.
 
 **B**
 
-- `BACKCOLOR`: [Ch5](#ch-5)
+- `BACKCOLOR`: [Ch3](#ch-3), [Ch5](#ch-5)
 - `BITMAP` window: [Ch4](#ch-4)
 - `BOX`: [Ch5](#ch-5)
-- buffered mode: [Ch1](#ch-1), [Ch3](#ch-3), [Ch5](#ch-5)
+- buffered mode: [Ch1](#ch-1), [Ch3](#ch-3), [Ch4](#ch-4), [Ch5](#ch-5)
 
 **C**
 
@@ -6542,12 +6704,12 @@ in this manual. Each entry links to the chapter(s) where the topic is explained.
 - channels: [Ch6](#ch-6), [Ch7](#ch-7)
 - `CIRCLE`: [Ch5](#ch-5)
 - `CLEAR`: [Ch1](#ch-1), [Ch3](#ch-3), [Ch4](#ch-4), [Ch5](#ch-5), [Ch6](#ch-6), [Ch7](#ch-7), [Ch8](#ch-8), [Ch9](#ch-9), [Ch10](#ch-10), [Ch11](#ch-11)
-- `COLOR`: [Ch3](#ch-3), [Ch5](#ch-5), [Ch11](#ch-11)
+- `COLOR`: [Ch3](#ch-3), [Ch5](#ch-5), [Ch6](#ch-6), [Ch7](#ch-7), [Ch8](#ch-8), [Ch9](#ch-9), [Ch11](#ch-11)
 - color mode: [Ch4](#ch-4), [Ch10](#ch-10)
 - color pairs: [Ch3](#ch-3)
 - command codes: [Ch1](#ch-1), [Ch3](#ch-3)
 - compiling with debug: [Ch2](#ch-2)
-- `CORDIC`: [Ch4](#ch-4), [Ch5](#ch-5)
+- `CORDIC`: [Ch5](#ch-5), [Ch7](#ch-7), [Ch8](#ch-8), [Ch9](#ch-9), [Ch10](#ch-10)
 - `CROP`: [Ch5](#ch-5)
 - cursor positioning: [Ch3](#ch-3)
 
@@ -6557,7 +6719,7 @@ in this manual. Each entry links to the chapter(s) where the topic is explained.
 - `DEBUG_PIN_TX`: [Ch2](#ch-2)
 - `DEPTH`: [Ch10](#ch-10)
 - `DOT`: [Ch5](#ch-5)
-- `DOTSIZE`: [Ch4](#ch-4), [Ch5](#ch-5)
+- `DOTSIZE`: [Ch4](#ch-4), [Ch5](#ch-5), [Ch6](#ch-6), [Ch7](#ch-7), [Ch8](#ch-8), [Ch9](#ch-9), [Ch10](#ch-10)
 
 **F**
 
@@ -6578,9 +6740,9 @@ in this manual. Each entry links to the chapter(s) where the topic is explained.
 - `LAYER`: [Ch5](#ch-5)
 - layers: [Ch5](#ch-5)
 - `LINE`: [Ch5](#ch-5)
-- `LINESIZE`: [Ch5](#ch-5)
+- `LINESIZE`: [Ch5](#ch-5), [Ch6](#ch-6), [Ch7](#ch-7), [Ch9](#ch-9)
 - Lissajous figures: [Ch8](#ch-8)
-- log scale: [Ch9](#ch-9), [Ch10](#ch-10)
+- log scale: [Ch8](#ch-8), [Ch9](#ch-9), [Ch10](#ch-10)
 - `LOGIC` window: [Ch6](#ch-6)
 - `LOGSCALE`: [Ch8](#ch-8), [Ch9](#ch-9), [Ch10](#ch-10)
 - `LUTCOLORS`: [Ch4](#ch-4)
@@ -6617,13 +6779,13 @@ in this manual. Each entry links to the chapter(s) where the topic is explained.
 - piano keyboard: [Ch11](#ch-11)
 - `PLOT` window: [Ch5](#ch-5)
 - `POLAR`: [Ch5](#ch-5), [Ch8](#ch-8)
-- `POS`: [Ch1](#ch-1)
+- `POS`: [Ch1](#ch-1), [Ch14](#ch-14)
 - `PRECISE`: [Ch5](#ch-5)
 
 **R**
 
 - `RANGE`: [Ch6](#ch-6), [Ch8](#ch-8), [Ch10](#ch-10), [Ch11](#ch-11)
-- `RATE`: [Ch4](#ch-4), [Ch7](#ch-7), [Ch8](#ch-8), [Ch9](#ch-9), [Ch10](#ch-10)
+- `RATE`: [Ch4](#ch-4), [Ch6](#ch-6), [Ch7](#ch-7), [Ch8](#ch-8), [Ch9](#ch-9), [Ch10](#ch-10)
 - running status: [Ch11](#ch-11)
 
 **S**
@@ -6634,8 +6796,8 @@ in this manual. Each entry links to the chapter(s) where the topic is explained.
 - `SCOPE_XY` window: [Ch8](#ch-8)
 - `SCROLL`: [Ch4](#ch-4)
 - scrolling: [Ch3](#ch-3)
-- `SET`: [Ch5](#ch-5)
-- `SIZE`: [Ch1](#ch-1), [Ch3](#ch-3), [Ch5](#ch-5), [Ch8](#ch-8), [Ch11](#ch-11)
+- `SET`: [Ch4](#ch-4), [Ch5](#ch-5)
+- `SIZE`: [Ch1](#ch-1), [Ch3](#ch-3), [Ch4](#ch-4), [Ch5](#ch-5), [Ch7](#ch-7), [Ch8](#ch-8), [Ch9](#ch-9), [Ch11](#ch-11)
 - `SPACING`: [Ch6](#ch-6)
 - `SPARSE`: [Ch4](#ch-4)
 - `SPECTRO` window: [Ch10](#ch-10)
@@ -6648,7 +6810,7 @@ in this manual. Each entry links to the chapter(s) where the topic is explained.
 
 - `TERM` window: [Ch3](#ch-3)
 - `TEXT`: [Ch5](#ch-5)
-- `TEXTSIZE`: [Ch5](#ch-5)
+- `TEXTSIZE`: [Ch3](#ch-3), [Ch5](#ch-5), [Ch6](#ch-6), [Ch7](#ch-7), [Ch8](#ch-8), [Ch9](#ch-9)
 - `TITLE`: [Ch1](#ch-1)
 - `TRACE`: [Ch4](#ch-4), [Ch10](#ch-10)
 - `TRIGGER`: [Ch6](#ch-6), [Ch7](#ch-7)
@@ -6656,7 +6818,7 @@ in this manual. Each entry links to the chapter(s) where the topic is explained.
 
 **U**
 
-- `UPDATE`: [Ch1](#ch-1), [Ch4](#ch-4), [Ch5](#ch-5)
+- `UPDATE`: [Ch1](#ch-1), [Ch3](#ch-3), [Ch4](#ch-4), [Ch5](#ch-5)
 
 **W**
 

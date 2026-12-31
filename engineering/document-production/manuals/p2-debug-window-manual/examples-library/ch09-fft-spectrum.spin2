@@ -4,7 +4,7 @@
 ''   Purpose....  A time-domain buffer shown as frequency, with a log
 ''                scale so small peaks survive
 ''   Manual.....  P2 Debug Window Manual
-''   Version....  v1.1.5 (2026-11-05)
+''   Version....  v1.1.6 (2026-12-30)
 ''   Appears in.  Chapter 9: The FFT Window - Frequency Spectrum -- A
 ''                complete example: a multi-tone spectrum, no hardware
 ''   Authors....  Iron Sheep Productions, LLC
@@ -20,10 +20,9 @@
 
 CON
   _clkfreq = 180_000_000
+  POINTS   = 1024                      ' FFT size (power of 2, 4..2048)
 
-  N        = 1024                      ' FFT size (power of 2, 4..2048)
-
-PUB main() | p1, p2, p3, s
+PUB main() | phase1, phase2, phase3, sample
 
   ' Create a 512x256 FFT window, 1024-point transform, log amplitude.
   debug(`FFT Spectrum SIZE 512 256 SAMPLES 1024 LOGSCALE)
@@ -32,20 +31,20 @@ PUB main() | p1, p2, p3, s
   ' baseline grid line, drawn green.
   debug(`Spectrum 'Signal' 0 $7FFF_FFFF 256 0 1 $00FF00)
 
-  p1 := 0                              ' phase accumulators
-  p2 := 0
-  p3 := 0
+  phase1 := 0                          ' phase accumulators
+  phase2 := 0
+  phase3 := 0
   repeat
-    repeat N                           ' one full FFT buffer per pass
-      s :=  qsin(20000, p1, 0)         ' tone 1 (twopi 0 = full 2^32 turn)
-      s += qsin(12000, p2, 0)          ' tone 2
-      s += qsin( 6000, p3, 0)          ' tone 3
-      s += (getrnd() & $FFF) - $800    ' +/- noise
-      debug(`Spectrum `(s))            ' feed one sample
+    repeat POINTS                      ' one full FFT buffer per pass
+      sample := qsin(20000, phase1, 0)   ' tone 1 (twopi 0 = 2^32 turn)
+      sample += qsin(12000, phase2, 0)   ' tone 2
+      sample += qsin( 6000, phase3, 0)   ' tone 3
+      sample += (getrnd() & $FFF) - $800 ' +/- noise
+      debug(`Spectrum `(sample))       ' feed one sample
 
-      p1 += $0080_0000                 ' lowest tone
-      p2 += $0140_0000                 ' middle tone
-      p3 += $0300_0000                 ' highest tone
+      phase1 += $0800_0000             ' fundamental: bin 32
+      phase2 += $1000_0000             ' 2nd harmonic: bin 64
+      phase3 += $1800_0000             ' 3rd harmonic: bin 96
     waitms(20)
 
 {{

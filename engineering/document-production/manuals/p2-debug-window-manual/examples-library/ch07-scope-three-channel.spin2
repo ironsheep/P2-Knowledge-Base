@@ -1,10 +1,10 @@
 '' ===========================================================================
 ''
 ''   File.......  ch07-scope-three-channel.spin2
-''   Purpose....  Three traces at once, with line size chosen so they stay
-''                distinguishable
+''   Purpose....  Three traces at once, stacked by giving each its own
+''                height and base
 ''   Manual.....  P2 Debug Window Manual
-''   Version....  v1.1.5 (2026-11-05)
+''   Version....  v1.1.6 (2026-12-30)
 ''   Appears in.  Chapter 7: The SCOPE Window - Time-Domain Oscilloscope
 ''                -- A complete worked example
 ''   Authors....  Iron Sheep Productions, LLC
@@ -39,7 +39,7 @@ PUB main() | ang, sine, tri, dir, noise
     tri   += dir                           ' ramp up/down for a triangle
     if tri >= 1000 or tri <= -1000
       dir := -dir
-    noise := (GETRND() // 2001) - 1000     ' random in -1000..1000
+    noise := (GETRND() +// 2001) - 1000    ' random in -1000..1000
 
     ' one set: three values, in channel order
     debug(`Waves `(sine) `(tri) `(noise))

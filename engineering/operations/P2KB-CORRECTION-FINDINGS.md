@@ -32,7 +32,7 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 
 **Served text carries no citation.** The fact goes in the served field, the citation in the file's `source:` field, which the delivery filter strips (`engineering/ingestion/AUTHORITATIVE-SOURCES.md` §1.7.1; `.claude/doctrine-overlay.md`, *Provenance is for us*). Where a scope limit matters to code, the served line gives the form that is right beyond it, never the limit as prose. A missing figure, rating, count or rule is not served at all (Stephen, 2026-12-23).
 
-**Next finding ID: `F-854`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter.
+**Next finding ID: `F-855`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter.
 
 **Archives** (local and git-ignored; this file's git history holds the same text) — search them before re-filing; a finding that reappears is usually a regression:
 - F-001…F-124 → `correction-sweeps/2026-06-13-P2KB-CORRECTION-FINDINGS-archive.md`
@@ -275,10 +275,16 @@ The application notes' `.yaml` companions were corrected in v1.27.0. These entri
 
 ## Manuals — for each manual's next release
 
-### F-641 — two layout blemishes seen reading released pages — `CONFIRMED` (found 2026-11-06)
-> **KB decision:** not KB: document masters, fixed at each document's next release
-**Where:** Debug Window v1.1.5 p109 (`ch10-spectro.md:222`): a line ends 19.3pt past the right margin, inside the gate's 20pt tolerance. deSilva v3.0.10 p43: the code span `long @` splits across two lines.
-**Fix:** reword so the list breaks earlier; reword so the span does not fall at a line end, or write `long @label`.
+### F-641 — a layout blemish seen reading released pages — `PARTIAL` (found 2026-11-06; the Debug Window half closed at v1.1.6, 2026-12-30)
+> **KB decision:** not KB: the document master, fixed at the document's next release
+**Where:** deSilva v3.0.10 p43: the code span `long @` splits across two lines.
+**Fix:** reword so the span does not fall at a line end, or write `long @label`.
+
+### F-854 — two public pages say the Debug Window Manual's pictures are the output of the exact programs on its pages — `CONFIRMED` (found 2026-12-30, the v1.1.6 release)
+> **KB decision:** not KB: public pages beside the PDFs
+**Where:** `deliverables/documents/HOW-THESE-MANUALS-ARE-MADE.md:59-64`, `WHY-YOU-CAN-TRUST-THESE-MANUALS.md:73-81` (which also says "PID strip-chart"; it is a PI loop).
+**Evidence:** the figures of Chapters 5 (sprite), 6, 8, 9 and 10 were captured from other programs than the listings beside them (v1.1.6 packet, `CHANGES.md`, "Found and not changed"). No v1.1.6 program was run on hardware for that edition; 5 of the 34 compile to a different binary than in v1.1.5.
+**Fix:** say that the pictures are real captures from programs running on a P2, and drop "the exact program printed on the page". Or recapture the figures from the printed programs.
 
 ### F-424 — I/O & Smart Pins §2.5 gives `~1.65V` as an ADC comparator threshold without the supply caveat the manual carries elsewhere — `CONFIRMED` (found 2026-09-11)
 > **KB decision:** not KB: the I/O & Smart Pins master
@@ -314,7 +320,7 @@ Per-document adoption state is `engineering/document-production/PLATFORM-FEATURE
 
 ### F-300 — published PDFs have empty Title and Author properties — `PARTIAL` (found 2026-08-19; 10 of 17 adopted, 2026-09-21, «#344»)
 > **KB decision:** not KB: PDF metadata
-**Where:** empty on 2026-09-21: P2AN003, P2AN005, P2AN006, P2AN007, Debug Window, XBYTE.
+**Where:** empty on 2026-09-21: P2AN003, P2AN005, P2AN006, P2AN007, XBYTE.
 **Fix:** the identity strings live once, in `request.json`, through the `\Doc*` macros. Each document adopts at its next render; re-measure with `pdfinfo` on the released files. Reconcile F-317 first.
 
 ### F-299 — wide 6-column tables extend 5 to 6pt past the text edge — `CONFIRMED` (found 2026-08-19; polish, inside the 20pt margin tolerance)
@@ -367,7 +373,8 @@ v1.27.0 changed 832 YAML files, in every part of the KB, so it reaches the decla
 | Document | Flag held in | Already located |
 |---|---|---|
 | Assembly Reference | drained: released against KB v1.27.2 as v3.1.13, 2026-12-30 | — |
-| Streamer Guide · Debug Window | each one's `workspace/<slug>/PUNCH-LIST.md` | reach file |
+| Streamer Guide | its `workspace/<slug>/PUNCH-LIST.md` | reach file |
+| Debug Window | drained: released against KB v1.27.2 as v1.1.6, 2026-12-30 | — |
 | Getting Started | drained: released against KB v1.27.2 as v1.0.5, 2026-12-30 | — |
 | I/O & Smart Pins | this row | reach file, ~32 sites; F-424 |
 | deSilva Tutorial | this row | reach file, ~13 sites |

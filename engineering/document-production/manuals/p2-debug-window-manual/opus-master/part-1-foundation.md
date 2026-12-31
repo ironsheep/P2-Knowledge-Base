@@ -8,7 +8,7 @@ to a live window on your screen. Part I covers both.
 
 [Chapter 1](#ch-1) lays out the shared model that every later chapter builds on — what the
 windows are, how a `DEBUG()` statement in your code becomes a picture on the host
-PC, and the vocabulary (declaration, name, feed, packet) used throughout the
+PC, and the vocabulary (name, feed, element, keyword) used throughout the
 manual. [Chapter 2](#ch-2) walks the loop end to end: compile with debugging enabled, run
 the program from the host application, and watch the window open.
 

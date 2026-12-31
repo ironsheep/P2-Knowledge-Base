@@ -1,10 +1,10 @@
 '' ===========================================================================
 ''
 ''   File.......  ch07-scope-glitch.spin2
-''   Purpose....  A short glitch caught because the sample window was
-''                sized for it
+''   Purpose....  A one-sample glitch caught by a trigger level the clean
+''                signal never reaches
 ''   Manual.....  P2 Debug Window Manual
-''   Version....  v1.1.5 (2026-11-05)
+''   Version....  v1.1.6 (2026-12-30)
 ''   Appears in.  Chapter 7: The SCOPE Window - Time-Domain Oscilloscope
 ''                -- Acquisition: catching a fast event over a slow link
 ''   Authors....  Iron Sheep Productions, LLC
@@ -21,22 +21,22 @@
 CON
   _clkfreq = 200_000_000
 
-PUB main() | ang, n, sig
+PUB main() | ang, count, sig
   debug(`SCOPE Glitch SIZE 512 256 SAMPLES 512)
   debug(`Glitch 'Signal' -1000 1000)
   ' arm on the quiet signal, fire on the spike (fire >= arm -> rising)
   debug(`Glitch TRIGGER 0 200 800 256)   ' centered: see before and after
   debug(`Glitch HOLDOFF 512)
 
-  ang := 0
-  n   := 0
+  ang   := 0
+  count := 0
   repeat
     sig := qsin(300, ang, 256)           ' clean signal, well inside range
-    if n // 233 == 0                     ' a rare, occasional fault
+    if count // 233 == 0                 ' a rare, occasional fault
       sig := 950                         ' one out-of-range sample
     debug(`Glitch `(sig))
-    ang += 5
-    n   += 1
+    ang   += 5
+    count += 1
     waitms(1)
 
 {{

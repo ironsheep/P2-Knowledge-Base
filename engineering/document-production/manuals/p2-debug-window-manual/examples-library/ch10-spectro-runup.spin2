@@ -4,7 +4,7 @@
 ''   Purpose....  A motor run-up as a spectrogram - frequency against
 ''                time, with the change as the subject
 ''   Manual.....  P2 Debug Window Manual
-''   Version....  v1.1.5 (2026-11-05)
+''   Version....  v1.1.6 (2026-12-30)
 ''   Appears in.  Chapter 10: The SPECTRO Window - Spectrogram Waterfall
 ''                -- A complete software-only example: a motor run-up
 ''   Authors....  Iron Sheep Productions, LLC
@@ -21,7 +21,7 @@
 CON
   _clkfreq = 200_000_000
 
-PUB main() | i, phase, ainc, sample
+PUB main() | phase, ainc, sample
   ' One scrolling spectrogram, 512-point FFT, 256 lines of history.
   debug(`SPECTRO Run SAMPLES 512 DEPTH 256 RANGE 500 RATE 512 TRACE 8 LUMA8X)
 
@@ -30,7 +30,7 @@ PUB main() | i, phase, ainc, sample
 
   repeat
     ' Feed one 512-sample FFT window at the current speed, then accelerate.
-    repeat i from 1 to 512
+    repeat 512
       sample := sine(2000, phase)
       phase += ainc            ' advance the synthesized vibration tone
       debug(`Run `(sample))
@@ -39,12 +39,12 @@ PUB main() | i, phase, ainc, sample
       debug(`Run CLEAR)      ' reached top speed: clear and run up again
       ainc := 8_000_000
 
-PRI sine(amp, angle) : y
+PRI sine(amp, angle) : result
   ' amp * sin(angle), via the CORDIC.
   ' angle $0000_0000..$FFFF_FFFF spans one full circle.
   org
     qrotate amp, angle         ' X = amp, Y = 0 (no SETQ)
-    getqy   y                  ' Y result = amp * sin(angle)
+    getqy   result             ' Y result = amp * sin(angle)
   end
 
 {{

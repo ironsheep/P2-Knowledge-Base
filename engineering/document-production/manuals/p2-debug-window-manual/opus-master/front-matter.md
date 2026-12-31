@@ -66,6 +66,7 @@
 \item Bidirectional Control
 \item Packed Data
 \item Multiple Windows \& PASM
+\item Control \& Status Panels
 \end{itemize}
 \vspace{0.15cm}
 \textbf{Appendices}

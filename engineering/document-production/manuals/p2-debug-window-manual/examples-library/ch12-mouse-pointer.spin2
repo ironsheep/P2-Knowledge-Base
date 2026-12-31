@@ -1,10 +1,10 @@
 '' ===========================================================================
 ''
 ''   File.......  ch12-mouse-pointer.spin2
-''   Purpose....  Mouse position and buttons reported live, with the
-''                window as the pointing device
+''   Purpose....  Mouse position, buttons and pixel color read back from
+''                the window and reported live
 ''   Manual.....  P2 Debug Window Manual
-''   Version....  v1.1.5 (2026-11-05)
+''   Version....  v1.1.6 (2026-12-30)
 ''   Appears in.  Chapter 12: Bidirectional Control - Keyboard and Mouse
 ''                -- PC_MOUSE - reading the mouse
 ''   Authors....  Iron Sheep Productions, LLC
@@ -18,7 +18,8 @@
 ''
 '' ===========================================================================
 
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
 PUB main() | mouse[7]
   debug(`TERM Pointer SIZE 40 8 TITLE 'Mouse State')

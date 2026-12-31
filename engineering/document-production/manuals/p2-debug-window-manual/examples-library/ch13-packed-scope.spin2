@@ -4,7 +4,7 @@
 ''   Purpose....  Packed 8-bit samples into a SCOPE window, config and
 ''                data sent separately
 ''   Manual.....  P2 Debug Window Manual
-''   Version....  v1.1.5 (2026-11-05)
+''   Version....  v1.1.6 (2026-12-30)
 ''   Appears in.  Chapter 13: Packed Data - Compact High-Rate Transfers --
 ''                How to send packed data
 ''   Authors....  Iron Sheep Productions, LLC
@@ -18,19 +18,20 @@
 ''
 '' ===========================================================================
 
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
 VAR long buff[128]      ' 128 longs x 4 values = 512 = 256 sample-sets (A,B)
 
-PUB main() | i, ch
+PUB main() | idx, ch
   debug(`SCOPE Sig SIZE 256 128 LONGS_8BIT)   ' create with config only
   ' channel-defs (each needs a range) as a separate feed
   debug(`Sig 'A' 0 255 'B' 0 255)
   ch := 0
   repeat
-    repeat i from 0 to 127
+    repeat idx from 0 to 127
       ' four 8-bit values per long, low byte first
-      buff[i] := (ch++ & $FF) | ((ch++ & $FF) << 8) ...
+      buff[idx] := (ch++ & $FF) | ((ch++ & $FF) << 8) ...
                 | ((ch++ & $FF) << 16) | ((ch++ & $FF) << 24)
     ' feed the whole window in one message; the host unpacks each long into
     ' four 8-bit values (packed data is streamed as an array, not one long

@@ -134,6 +134,10 @@ Considerations:
 | *(clarifying the row above — added 2026-08-17, «#243»)* | ✅ "the text **simply** never appears" · "the picture **simply** stops moving" | The ban is on *simply* used **imperatively at the reader**, minimizing what they must do. *Simply* meaning **merely / nothing more than**, describing what the **hardware** does, is correct and stays. The first measured pass found nine of these and zero real violations; a word-list sweep would have stripped nine accurate sentences. Judge the sentence, not the word. |
 | Never omit options | document one command of several ❌ | Incomplete |
 | Never assume context | "As you know…" ❌ | Each chapter must stand alone |
+| Never announce a point | "The honest answer is narrow: the MIDI window is for…" · "Two rules govern both, and the second one is the trap." ❌ | **Announced point** (R3). Start with the point: "The MIDI window is for…" ✅ |
+| Never deny what nobody claimed | "This is not a cosmetic setting; it…" ❌ | **Empty denial** (R3). Say what it does. A contrast that corrects a real mistake stays: "The single quotes decide, not the formatter" ✅ |
+| Never dress up a plain fact | "the `1` is load-bearing" · "the one that bites hardest" ❌ | **Costume metaphor** (R3). "The `1` is required" ✅ |
+| Never write a heading that only hints | "The four `SAVE` traps" · "Tooling, in one line" ❌ | **Heading that hints** (R3). "Four ways `SAVE` fails silently" ✅ |
 
 ### 3.3 Voice comparison
 
@@ -159,7 +163,7 @@ standard.
 |------|----------|---------------------|
 | **R1** Calibrated confidence | **ADOPT** | **Never state a claim above its evidence** — and note that this *corrects* the older blanket "never hedge" rule inherited from the IOSP guide, which is why §3.2 and §3.3 above are scoped rather than absolute. A qualifier reflecting the true state of the evidence is **accuracy**, and it is **required** wherever the bare claim would overstate. See §3.4.1. |
 | **R2** The payoff-sentence test | **ADOPT — highest priority in this manual** | This is the guide whose shipped v2 draft was written in a promotional register; the payoff sentence is precisely where "20× faster" and "rivals \$10,000 equipment" came from. Strip the flourish off any closing sentence and read what remains as a bare claim: satisfy it from a source, or cut it. |
-| **R3** Anti-pattern family | **ADOPT — adapted** | §3.2 already bans marketing, superlatives, celebration and chattiness — a stricter starting point than IOSP's, because of this manual's history. **Newly added here:** *reader-as-foil* (no "the obvious way to debug this is wrong"), *self-admiration* (no praising a window as elegant), and *staged reveal* (no withholding a window's real limitation until after the demo). *Tutorial filler* is already covered by the chattiness ban. |
+| **R3** Anti-pattern family | **ADOPT — adapted** | §3.2 already bans marketing, superlatives, celebration and chattiness — a stricter starting point than IOSP's, because of this manual's history. **Newly added here:** *reader-as-foil* (no "the obvious way to debug this is wrong"), *self-admiration* (no praising a window as elegant), and *staged reveal* (no withholding a window's real limitation until after the demo). *Tutorial filler* is already covered by the chattiness ban. **Added 2026-12-28:** *announced point*, *empty denial* and *costume metaphor*, with this manual's own examples in §3.2. |
 | **R4** Cadence budget | **ADOPT — and measure early** | **Higher risk here than in any sibling reference guide.** Second person plus an onboarding job is the combination that produces closing beats, so this manual ranks **first** for cadence measurement rather than last. |
 
 #### 3.4.1 R1 in the DEBUG domain — the distinction, shown

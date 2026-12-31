@@ -27,7 +27,7 @@ prose), with all per-publication detail in the roster.*
 | I/O & Smart Pins | manual | 1.0.12 | 397 | ✅ |
 | Assembly Reference | manual | 3.1.13 | 567 | ✅ |
 | DeSilva Tutorial | manual | 3.0.10 | 171 | ✅ |
-| Debug Window | manual | 1.1.5 | 169 | ✅ |
+| Debug Window | manual | 1.1.6 | 173 | ✅ |
 | Streamer Guide | manual | 1.1.4 | 92 | ✅ |
 | Architect's Guide | manual | 1.1.3 | 60 | ✅ |
 | Interpreters & Emulators (XBYTE) | manual | 1.1.2 | 116 | ✅ |

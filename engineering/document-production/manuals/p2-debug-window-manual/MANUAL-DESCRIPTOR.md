@@ -2,7 +2,8 @@
 manual_slug: p2-debug-window-manual
 doc_class: behavior                               # subsystem-operation manual — grounds against source-extraction (Theory-of-Operations), NOT language YAML
 code_line_budget_K: 76                            # creation-guide "Code Line Budget"; platform-inherited (LM-Mono reference K)
-last_published_tag: p2-debug-window-manual-v1.1.5   # baseline for Dimension #15 (released 2026-11-06, 169pp)
+spin2_blocking_rules: 2.1, 2.4, 3.1, 3.2, 3.4, 4.1, 4.2, 4.2.1, 4.5, 4.9, 5.0, 5.1, 5.2, 5.3, 5.4.1   # 0 sites when armed, 2026-12-27
+last_published_tag: p2-debug-window-manual-v1.1.6   # baseline for Dimension #15 (released 2026-12-30, 173pp)
 guide_paths:
   creation_guide: ./creation-guide.md
   voice_guide: ./voice-guide.md

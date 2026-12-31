@@ -1,10 +1,10 @@
 '' ===========================================================================
 ''
 ''   File.......  ch02-term-pin-config.spin2
-''   Purpose....  A TERM window standing in for a serial console while pin
-''                configuration is worked out
+''   Purpose....  The optional DEBUG pin and baud symbols, set in CON to
+''                their default values
 ''   Manual.....  P2 Debug Window Manual
-''   Version....  v1.1.5 (2026-11-05)
+''   Version....  v1.1.6 (2026-12-30)
 ''   Appears in.  Chapter 2: Getting Started -- Optional DEBUG
 ''                configuration symbols
 ''   Authors....  Iron Sheep Productions, LLC
@@ -18,9 +18,9 @@
 ''
 '' ===========================================================================
 
-CON _clkfreq = 200_000_000
-
 CON
+  _clkfreq = 200_000_000
+
   DEBUG_PIN_TX = 62
   DEBUG_PIN_RX = 63
   DEBUG_BAUD   = 2_000_000

@@ -1,0 +1,131 @@
+1	1	Version 1.1.6, December 2026
+4	12	Text inside single quotes, a number outside
+5	12	BOOL_ needs a version line
+6	13	What may follow SAVE
+7	14	The log needs DEBUG_LOG_SIZE
+43	16	"DEBUG statement"
+8	17	Expressions vanish without -d
+2	18	What clock a DEBUG build selects, and when _clkfreq alone is enough
+4	19	Text inside single quotes, a number outside
+9	20	?? needs a non-zero start
+10	21	DEBUG_BAUD default
+44	22	Listing in one piece
+12	24	Caption: BACKCOLOR WHITE
+4	26	The quotes decide, not the formatter
+4	27	Positioning with a variable
+11	29	Control codes go before a color
+6	30	What may follow SAVE
+12	31	Labels print in their own color pair
+4	32	Keep the value inside the quotes
+13	34	RATE 1 for a single pixel
+14	34	SPARSE color is read through the color mode
+15	36	Resend the pixels after a new palette
+13	37	TRACE resets RATE
+15	38	The one-bit example loads its palette
+16	38	SET out of range
+17	38	Values travel as text
+13	39	TRACE and CLEAR reset RATE
+13	40	How to see a frozen picture again
+17	41	What a frame costs on the link
+17	42	LUT modes and palettes, reworded
+18	46	Each spoke starts at the center
+18	47	Why SET is inside the loop
+19	51	Hosts differ on text alignment
+20	52	OPACITY 256
+21	52	LAYER and CROP need a recent host
+22	53	CROP counts from the upper left
+22	54	A sprite hangs from its upper-left corner
+44	55	Listing in one piece
+6	56	What may follow SAVE
+3	57	Full names
+3	58	Full names
+3	59	Full names
+3	60	Full names
+23	61	A PI loop that does not overshoot
+23	62	Full names; the text matches the chart
+24	65	Caption names the SPI bus
+44	66	Listing in one piece
+25	67	Window size and text size
+25	68	Only a numeric color needs a count
+17	70	Values travel as text; full names
+26	71	The mask counts bits; blank until triggered
+26	72	Holdoff
+27	73	Triggers on CS falling
+27	74	Why the holdoff is 10
+26	75	RATE counts triggers
+17	76	Less serial traffic, not one eighth
+28	77	Channels go in a second message
+28	78	Channels go in a second message
+28	79	Channels are sent to the window's name
+29	81	Blank until the first trigger
+29	84	No single-shot mode
+30	85	What the glitch frame shows
+30	86	Caption: the neighboring spikes
+30	87	A triggered capture
+29	88	The exercise's trigger command
+31	91	Default text size
+3	94	Full names
+3	95	Full names
+31	96	Pairs go outside quotes
+33	97	Caption: three tones
+3	98	Full names
+31	99	Default text size
+32	101	Set full scale to your signal
+32	102	Two channels, tones in bins 20 and 60
+33	104	Tones in bins 32, 64 and 96
+33	105	The window measures no distortion
+45	105	Second copy of the Extension note removed
+33	106	Exercises match the new bins
+35	107	Caption matches the figure; smaller figure
+34	109	RANGE and packing rows
+34	110	Packing goes on the creation line
+35	111	Which trace puts frequency where
+34	112	RANGE at its default
+43	114	"below 10 kHz"
+35	115	Exercises use TRACE 13 and name their variables
+36	119	A quoted string ends the feed
+3	120	Full names
+36	122	RANGE and SIZE, reworded
+43	123	"DEBUG statement"
+37	127	What the mouse reports, and the conversions
+44	129	Shortened to save a page
+17	130	What a packed value costs on the wire
+38	132	SCOPE range for 16-bit data
+3	133	Full names
+3	134	Full names
+17	135	Digits and separators
+38	136	One channel with RANGE; formatter per container
+39	139	SAVE is no longer the example of a shared command
+44	141	Listing in one piece
+39	142	DLY and SAVE
+21	146	LAYER and CROP need a recent host
+3	147	Full names
+3	148	Full names
+40	149	The mouse's y needs 1 subtracted
+40	150	The flip lands on the right row
+42	151	Garbled code repaired
+41	155	Palette and packing rows
+41	156	Text style and angle rows
+28	159	Channels go in a second message
+41	160	Packing row
+41	161	Packing row
+41	163	MIDI colors
+6	164	SAVE forms
+17	165	"DEBUG statement"; more samples fit
+17	166	WORDS_8BIT
+35	169	Which SPECTRO traces swap the axes
+46	14	Plainer wording
+46	16	Plainer wording
+46	40	Plainer wording
+46	61	Plainer wording
+46	66	Plainer wording
+46	83	Plainer wording
+46	86	Plainer wording
+46	121	Plainer wording
+46	124	Plainer wording
+46	134	Plainer wording
+46	13	Clearer heading: Four ways SAVE fails silently
+46	15	Clearer heading: The program that shows the windows
+46	56	Points to the new SAVE heading
+46	72	Points to the new SAVE heading
+46	139	Clearer heading: Coordinating windows from your own code

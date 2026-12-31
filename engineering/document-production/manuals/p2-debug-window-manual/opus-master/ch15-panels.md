@@ -1,7 +1,7 @@
 # Chapter 15: Building Control and Status Panels — From Text Dashboards to Sprite-Blitted Instruments {#ch-15}
 
-The window chapters each documented one window in isolation. This chapter puts three
-of them together for a single, practical job: building **status panels** — instrument
+The window chapters each documented one window in isolation. This chapter puts two
+of them together with host input for a single, practical job: building **status panels** — instrument
 displays you watch — and **control panels** — on-screen surfaces you operate with the
 mouse and keyboard.
 
@@ -42,7 +42,8 @@ it sits. [Chapter 3](#ch-3) develops this fully under "A positioned dashboard"; 
 technique in brief:
 
 ```{.spin2 caption="ch15-dashboard.spin2"}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
 PUB main() | angle, rpm, temp, volts
   debug(`TERM Status SIZE 32 6 TITLE 'System Status')
@@ -105,9 +106,9 @@ a little arithmetic; all the pixels were drawn in an image editor. This is the
 sprite-sheet (blitting) model — the technique behind the richest DEBUG instrument
 panels.
 
-> **Requires `{Spin2_v50}`.** The `LAYER` and `CROP` commands are V50
-> additions. The source file's first line must be `{Spin2_v50}` (or later), compiled
-> with a Spin2 v50+ `pnut-ts`. Without it, these commands are not recognized.
+> **Requires a host of v50 or later.** The `LAYER` and `CROP` commands are v50
+> additions, and it is the program drawing the window that must know them. The compiler
+> passes them through as text, so your source file needs no version directive.
 
 **The BMP format matters.** `LAYER` loads a Windows BMP file — the path must name an
 existing `.bmp`. Author it as a **24-bit, uncompressed (BI_RGB), no-alpha** image:
@@ -134,9 +135,9 @@ completely. Three consequences follow, and they are the rules of the technique:
 are the idioms of this technique:
 
 ```debug-update
-CROP layer                           ' whole layer: paint/reset the scene
-CROP layer left top width height     ' same spot: erase by restore
-CROP layer left top width height x y ' to (x,y): blit a sprite
+CROP layer                           ' form a, whole layer: paint/reset
+CROP layer left top width height     ' form b, same spot: erase by restore
+CROP layer left top width height x y ' form c, to (x,y): blit a sprite
 ```
 
 There are two ways to pack visual state into the artwork. Most panels use both:
@@ -160,8 +161,8 @@ reading by blitting one glyph per column (the font-strip pattern), erasing the b
 first by restoring background:
 
 ```{.spin2 caption="ch15-panel-plot.spin2"}
-{Spin2_v50}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
 PUB main() | angle, reading
   ' Two BMP layers, loaded once and reused every frame.
@@ -181,13 +182,13 @@ PUB main() | angle, reading
 
 ' Blit a fixed-width 3-digit reading using the font strip (form c), after
 ' erasing the readout box by restoring its background (form b).
-PRI show3(value) | d, col, x, div
+PRI show3(value) | digit, col, slotx, div
   debug(`Panel CROP 1 45 24 110 48)         ' erase box: restore bg patch
   div := 100
   repeat col from 0 to 2
-    d := (value / div) // 10                 ' this column's digit, 0..9
-    x := 50 + col * 36                        ' on-screen slot
-    debug(`Panel CROP 2 `(d * 30, 0, 30, 48, x, 28))
+    digit := (value / div) // 10              ' this column's digit, 0..9
+    slotx := 50 + col * 36                    ' on-screen slot
+    debug(`Panel CROP 2 `(digit * 30, 0, 30, 48, slotx, 28))
     div /= 10
 ```
 
@@ -214,8 +215,8 @@ client pixels**, not the values shown on screen ([Chapter 12](#ch-12)).
 Two patterns make a panel interactive:
 
 - **Hit-testing** maps an input position to a control. For a rectangular zone, a
-  bounding-box test (`x` within `x1..x2` and `y` within `y1..y2`) answers "was this
-  control clicked." A row of controls is a `case` on the coordinate.
+  bounding-box test (x between the left and right edges, y between the bottom and top
+  edges) answers "was this control clicked." A row of controls is a `case` on the coordinate.
 - **The dirty flag** keeps the panel cheap. Poll input every pass, but recompose and
   `UPDATE` only when something actually changed. A panel that redraws only on a real
   event uses almost no link bandwidth while idle.
@@ -224,10 +225,10 @@ This panel draws two buttons and a value bar, and adjusts the value from either 
 arrow keys or a mouse click on a button. It recomposes only on a change:
 
 ```{.spin2 caption="ch15-control-panel.spin2"}
-{Spin2_v50}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
-PUB main() | m[7], key, value, dirty, lastL
+PUB main() | mouse[7], px, py, key, value, dirty, lastL
   debug(`PLOT Ctrl SIZE 300 140 POS 200 200 BACKCOLOR $202020 HIDEXY UPDATE)
   value := 50
   dirty := true                              ' force the first draw
@@ -237,7 +238,9 @@ PUB main() | m[7], key, value, dirty, lastL
     ' Poll both inputs; each is the LAST command in its statement.
     key := 0
     debug(`Ctrl `PC_KEY(@key))
-    debug(`Ctrl `PC_MOUSE(@m))
+    debug(`Ctrl `PC_MOUSE(@mouse))
+    px := mouse[0]
+    py := mouse[1] - 1                       ' ypos reads one high in PLOT
 
     case key                                 ' keyboard: arrows nudge
       1: value -= 5                           ' Left  arrow
@@ -245,14 +248,14 @@ PUB main() | m[7], key, value, dirty, lastL
       2: value += 5                           ' Right arrow
          dirty := true
 
-    if m[3] and not lastL                     ' left-button press edge
-      if in_box(m[0], m[1], 25, 45, 75, 95)
+    if mouse[3] and not lastL                 ' left-button press edge
+      if in_box(px, py, 25, 45, 75, 95)
         value -= 5
         dirty := true
-      if in_box(m[0], m[1], 225, 45, 275, 95)
+      if in_box(px, py, 225, 45, 275, 95)
         value += 5
         dirty := true
-    lastL := m[3]
+    lastL := mouse[3]
 
     value := 0 #> value <# 100                ' clamp to range
 
@@ -262,15 +265,15 @@ PUB main() | m[7], key, value, dirty, lastL
       dirty := false
     waitms(20)
 
-' Bounding-box hit test: true when (x,y) is inside the rectangle.
-PRI in_box(x, y, x1, y1, x2, y2) : hit
-  hit := (x >= x1) and (x <= x2) and (y >= y1) and (y <= y2)
+' Bounding-box hit test: true when (px,py) is inside the rectangle.
+PRI in_box(px, py, left, bottom, right, top) : hit
+  hit := (px >= left) and (px <= right) and (py >= bottom) and (py <= top)
 
-PRI draw(v) | len
+PRI draw(level) | len
   debug(`Ctrl CLEAR)
   debug(`Ctrl COLOR $C04040 SET 50 70 BOX 50 50 0 255)   ' minus button
   debug(`Ctrl COLOR $40C040 SET 250 70 BOX 50 50 0 255)  ' plus button
-  len := 1 + v * 150 / 100                    ' value 0..100 -> bar length
+  len := 1 + level * 150 / 100                ' value 0..100 -> bar length
   debug(`Ctrl COLOR $4080FF)
   debug(`Ctrl SET `(75 + len / 2, 70) BOX `(len, 24, 0, 255))
 ```
@@ -282,11 +285,11 @@ panel sits idle — polling but not redrawing — until an input changes the val
 
 ### When the panel is artwork, the hit test needs a Y flip
 
-The panel above needs no coordinate conversion, and it is worth being precise
-about *why*: the buttons are **drawn** by `SET`/`BOX` in the PLOT window's own
-coordinate space, and `PC_MOUSE` reports the pointer in that **same** space. Draw
-and hit test agree because both are expressed in PLOT coordinates — origin
-bottom-left, y increasing upward.
+The panel above needs no flip, and it is worth being precise about *why*: the
+buttons are **drawn** by `SET`/`BOX` in the PLOT window's own coordinate space, and
+`PC_MOUSE` reports the pointer the same way round — origin bottom-left, y increasing
+upward. The one adjustment is the `- 1` on `mouse[1]`: with y increasing upward, `ypos`
+reads one higher than the y you would draw at ([Chapter 12](#ch-12)).
 
 Compose the panel from bitmap layers instead (Technique 3) and that agreement
 breaks. A BMP is authored the way image editors work — **origin top-left, y
@@ -299,15 +302,15 @@ mirrored about the panel's middle. Flip once, at the boundary, before the grid m
 PRI hitSlot(px, py) : slot | col, row
 ' Mouse arrives bottom-left (y up); artwork is authored top-left (y down).
 ' Flip y here so the grid math matches the BMP.
-  py := (PANEL_H - 1) - py
+  py := PANEL_H - py
   col := (px - GRID_X) / PITCH_X
   row := (py - GRID_Y) / PITCH_Y
   ...
 ```
 
-The `PANEL_H - 1` (not `PANEL_H`) is deliberate: for a panel of height *h* the
-valid rows are `0`..`h-1`, so the top row must map to `0` and the bottom row to
-`h-1`. Doing the flip in one place, immediately after the poll, keeps every
+Here `py` is `ypos` exactly as `PC_MOUSE` delivered it, in a window left at
+`DOTSIZE 1`. For a panel of height *h* it runs from `1` at the bottom row to *h* at the top, so `PANEL_H - py` maps the top row to
+`0` and the bottom row to `h-1`, which are the artwork's own row numbers. Doing the flip in one place, immediately after the poll, keeps every
 downstream coordinate in artwork space where your layout constants already live.
 
 The symptom to recognize: clicks register — the press edge fires, the log shows
@@ -349,9 +352,9 @@ actual operator interface.
 - **Gate redraws behind a dirty flag** for interactive panels. Poll input continuously,
   but recompose only on a real change so an idle panel costs almost nothing.
 - **High-rate panels need packed feeds.** When a panel is driven by a fast sample
-  stream, the debug link is the bottleneck; pack many samples per `DEBUG()` call
+  stream, the debug link is the bottleneck; pack many samples per `DEBUG()` statement
   ([Chapter 13](#ch-13)).
-- **Run several panels at once.** Each `DEBUG(\`PLOT ...)` or `DEBUG(\`TERM ...)` with a
+- **Run several panels at once.** Each `` DEBUG(`PLOT ...) `` or `` DEBUG(`TERM ...) `` with a
   distinct name is an independent window; a cog can drive a wall of panels, and PASM2
   can drive them too ([Chapter 14](#ch-14)).
 

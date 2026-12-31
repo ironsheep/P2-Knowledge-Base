@@ -1,10 +1,10 @@
 '' ===========================================================================
 ''
 ''   File.......  ch14-scope-trace.spin2
-''   Purpose....  A scan traced into a positioned SCOPE window while other
-''                windows stay put
+''   Purpose....  A signal traced in a SCOPE window while a TERM window
+''                beside it reports the running peak
 ''   Manual.....  P2 Debug Window Manual
-''   Version....  v1.1.5 (2026-11-05)
+''   Version....  v1.1.6 (2026-12-30)
 ''   Appears in.  Chapter 14: Multiple Windows and PASM Debugging -- Try
 ''                it
 ''   Authors....  Iron Sheep Productions, LLC

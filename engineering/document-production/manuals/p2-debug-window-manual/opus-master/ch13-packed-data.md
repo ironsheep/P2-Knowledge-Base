@@ -8,9 +8,9 @@ explicitly only if you have changed `DOWNLOAD_BAUD` or your clock requires it, a
 do not drop the DEBUG link to a slow rate such as 115200 — debugging needs the
 bandwidth. (If you drive the windows from the Spin Tools IDE, confirm it runs at
 2 Mbaud.) When your data is *small* — single bits from a logic capture, 8-bit
-samples from a scope trace — sending one value per element wastes the link: a
-1-bit sample carried as a full long spends 32 bits of wire to convey one bit of
-information.
+samples from a scope trace — sending one value per element wastes the link. Values
+travel as text, so even a 1-bit sample costs a digit and a separator, plus its share
+of the message around it.
 
 Packed-data modes fix that. You pack many small values into a byte, word, or long
 on the P2 side, send the container as a single element, and the host **unpacks** it
@@ -37,6 +37,12 @@ number of elements crossing the link for that data.
 
 The savings scale with how much smaller your data is than its container. The denser
 the packing, the fewer elements you send for the same number of samples.
+
+Count elements and bytes separately. Because elements travel as text, a full long is
+more characters than a single bit: ten in hex, as in `$FFFF_FFFF`. Thirty-two
+samples in ten characters is still far better than 32 digits and 32 separators, but
+the bytes on the wire do not shrink by the full 32×. The compression figures in this
+chapter count elements.
 
 ## The packed-data modes
 
@@ -91,7 +97,7 @@ A mode keyword may be followed by either or both of two optional keywords:
 ```spin2
 ' two signed 16-bit values per long
 debug(`SCOPE Sig SIZE 256 128 LONGS_16BIT SIGNED)
-debug(`Sig 'val')
+debug(`Sig 'val' -32768 32767)
 ```
 
 ## How to send packed data
@@ -107,19 +113,20 @@ in turn, so one long becomes 32 successive samples of `D0`. The data is generate
 software with the random-number generator, so it runs on a bare board with no wiring:
 
 ```{.spin2 caption="ch13-packed-logic-stream.spin2"}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
 VAR long buff[8]              ' 8 longs x 32 samples = 256 = one full window
 
-PUB main() | i, j, packed
+PUB main() | bitnum, idx, packed
   debug(`LOGIC Stream SAMPLES 256 'D0' LONGS_1BIT)
   repeat
-    repeat j from 0 to 7                ' build one window of packed samples
+    repeat idx from 0 to 7              ' build one window of packed samples
       packed := 0
-      repeat i from 0 to 31
+      repeat bitnum from 0 to 31
         ' pack 32 one-bit samples into a long, FIRST sample into the LOW bit
-        packed := packed | ((getrnd() & 1) << i)
-      buff[j] := packed
+        packed := packed | ((getrnd() & 1) << bitnum)
+      buff[idx] := packed
     ' feed the whole window in one message; the host unpacks each long
     ' into 32 samples LSB-first (packed data is streamed as an array,
     ' not one long per DEBUG call)
@@ -131,10 +138,9 @@ The packing loop builds the long bit by bit. You can build it any way you like �
 from a streamer capture in hub RAM, from CORDIC results, from a shift register —
 as long as the bits you want unpacked first land in the low end of the element.
 
-Stream the packed longs as an **array** — one full window's worth per message,
-using `` `uhex_long_array_(@buff, count) `` — rather than one long per `DEBUG`
-call. Packed data is delivered as a batch the host unpacks in one pass; a full
-window per frame is the pattern the Spin2 documentation uses for packed capture.
+Use `` `uhex_long_array_(@buff, count) `` to stream the packed longs as an **array**,
+one full window's worth per message, rather than one long per `DEBUG` statement.
+Packed data is delivered as a batch the host unpacks in one pass; a full window per frame is the pattern the Spin2 documentation uses for packed capture.
 
 Packing is not tied to one channel — it is a **fixed bit budget** you choose how to
 spend. Every `LONGS_` mode delivers the same 32 bits per element: `LONGS_1BIT` as
@@ -146,19 +152,20 @@ channels and packing with `LONGS_2BIT` sends a *pair* of one-bit logic channels
 budget split two ways instead of one:
 
 ```{.spin2 caption="ch13-packed-logic-multi.spin2"}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
 VAR long buff[16]       ' 16 longs x 16 sample-pairs = 256 = one full window
 
-PUB main() | i, j, packed
+PUB main() | pair, idx, packed
   debug(`LOGIC Pair SAMPLES 256 'D0' 'D1' LONGS_2BIT)
   repeat
-    repeat j from 0 to 15          ' build one window of packed sample-pairs
+    repeat idx from 0 to 15        ' build one window of packed sample-pairs
       packed := 0
-      repeat i from 0 to 15
+      repeat pair from 0 to 15
         ' pack 16 2-bit samples into a long, FIRST sample into the LOW pair
-        packed := packed | ((getrnd() & %11) << (i*2))
-      buff[j] := packed
+        packed := packed | ((getrnd() & %11) << (pair*2))
+      buff[idx] := packed
     ' feed the whole window in one message; the host unpacks each long
     ' into 16 two-bit samples (one bit per channel), streamed as an
     ' array -- not one long per DEBUG call
@@ -167,26 +174,27 @@ PUB main() | i, j, packed
 ```
 
 Same packing mechanism, same array feed — only the channel count and the mode's
-bit width changed. That is the whole point: high-density capture serves a single
+bit width changed. High-density capture serves a single
 channel and many channels equally.
 
 A scope works the same way. Here four 8-bit samples ride in each long under
 `LONGS_8BIT`, packed low byte first:
 
 ```{.spin2 caption="ch13-packed-scope.spin2"}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
 VAR long buff[128]      ' 128 longs x 4 values = 512 = 256 sample-sets (A,B)
 
-PUB main() | i, ch
+PUB main() | idx, ch
   debug(`SCOPE Sig SIZE 256 128 LONGS_8BIT)   ' create with config only
   ' channel-defs (each needs a range) as a separate feed
   debug(`Sig 'A' 0 255 'B' 0 255)
   ch := 0
   repeat
-    repeat i from 0 to 127
+    repeat idx from 0 to 127
       ' four 8-bit values per long, low byte first
-      buff[i] := (ch++ & $FF) | ((ch++ & $FF) << 8) ...
+      buff[idx] := (ch++ & $FF) | ((ch++ & $FF) << 8) ...
                 | ((ch++ & $FF) << 16) | ((ch++ & $FF) << 24)
     ' feed the whole window in one message; the host unpacks each long into
     ' four 8-bit values (packed data is streamed as an array, not one long
@@ -201,18 +209,19 @@ two-color image using `LUT1` with `LONGS_1BIT`, sending one long per 32-pixel
 row segment:
 
 ```{.spin2 caption="ch13-packed-bitmap-frame.spin2"}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
-PUB main() | row, x, packed, bit
+PUB main() | row, col, packed, bit
   ' 1-bit pixels -> LUT1 (2-color)
   debug(`BITMAP Frame SIZE 32 16 DOTSIZE 8 LUT1 LONGS_1BIT)
   debug(`Frame LUTCOLORS $000000 $00FFFF)   ' index 0 = background, 1 = cyan
   repeat
     repeat row from 0 to 15
       packed := 0
-      repeat x from 0 to 31
-        bit := (((x + row) & 3) == 0) & 1  ' a diagonal stripe pattern
-        packed := packed | (bit << x)
+      repeat col from 0 to 31
+        bit := (((col + row) & 3) == 0) & 1  ' a diagonal stripe pattern
+        packed := packed | (bit << col)
       debug(`Frame `(packed))  ' one long = 32 pixels of one row
     waitms(200)
 ```
@@ -245,9 +254,9 @@ a fast sample stream would saturate the 2 Mbaud link ([Chapter 1](#ch-1)).
 
 The concrete case is a **high-rate burst** you have captured in a tight PASM loop —
 a triggered scope frame, a logic-analyzer capture, a block destined for the FFT —
-and now have to move over the slow link. Sending one long per sample wastes three
-or more bytes on values only a few bits wide; packing them (up to 32 samples per
-long) is what lets the dump fit. This is the readout half of the **capture-and-dump**
+and now have to move over the slow link. Sending one element per sample spends at
+least a digit and a separator on values only a few bits wide; packing them (up to 32
+samples per long) is what lets the dump fit. This is the readout half of the **capture-and-dump**
 strategy ([Chapter 7](#ch-7)): capture fast, pack tight, dump once.
 
 **Bandwidth fit:** packing multiplies how much *fits*, not how fast the link runs —
@@ -283,12 +292,14 @@ chapter is the shared reference for what those keywords mean.
 
 ## Try it
 
-You have now seen the same two-bit element spent two ways — as one channel at maximum
+You have now seen the same 32-bit element spent two ways — as one channel at maximum
 time-resolution (`LONGS_1BIT`), and as two 1-bit channels (`LONGS_2BIT`). Spend it a
-third way: keep `LONGS_2BIT`, but declare a **single** channel with a `0 3` range, so
-each two-bit sample is one *value* (0..3) instead of two channel bits — now the same
-mode draws a stepped 0..3 waveform on one channel. Then declare the window with
-`SIGNED` and watch the same bit patterns reinterpret as −2..1. Finally, switch the
-container from `LONGS_` to `WORDS_` and `BYTES_` for the same bit width and observe how
+third way: keep `LONGS_2BIT`, but declare a **single** channel as a two-bit range,
+`'D' 2 RANGE`, so each two-bit sample is one *value* (0..3) instead of two channel bits
+— now the same mode draws a stepped 0..3 waveform on one channel. Then feed the same
+longs to a SCOPE window created with `LONGS_2BIT SIGNED`, give its channel the range
+`-2 1`, and watch the same bit patterns reinterpret as −2..1. Finally, switch the
+container from `LONGS_` to `WORDS_` and `BYTES_` for the same bit width, changing the
+buffer and its formatter to match (`uhex_word_array_`, `uhex_byte_array_`), and observe how
 the values-per-element count — and therefore the number of elements you send per
 screen — changes with the container size.

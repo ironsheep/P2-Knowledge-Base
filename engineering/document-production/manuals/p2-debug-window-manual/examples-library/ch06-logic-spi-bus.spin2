@@ -1,10 +1,10 @@
 '' ===========================================================================
 ''
 ''   File.......  ch06-logic-spi-bus.spin2
-''   Purpose....  A real SPI transaction captured on three channels, read
-''                as a bus rather than as pins
+''   Purpose....  A software-generated SPI transfer on three channels,
+''                read as a bus rather than as pins
 ''   Manual.....  P2 Debug Window Manual
-''   Version....  v1.1.5 (2026-11-05)
+''   Version....  v1.1.6 (2026-12-30)
 ''   Appears in.  Chapter 6: The LOGIC Window - Digital Waveforms -- A
 ''                complete software-only example
 ''   Authors....  Iron Sheep Productions, LLC
@@ -21,10 +21,12 @@
 CON
   _clkfreq = 100_000_000
 
-PUB main() | tx_byte, i, cs, clk, mosi
+PUB main() | tx_byte, bitnum, cs, clk, mosi
   debug(`LOGIC SPIbus 'CS' 1 $00FFFF 'CLK' 1 $00FF00 'MOSI' 1 $FFFF00)
   ' align display to CS going low (frame start)
-  debug(`SPIbus TRIGGER $1 $0 32)
+  debug(`SPIbus TRIGGER $1 $0 24)
+  ' a frame is 20 samples: re-arm in time to catch the next one
+  debug(`SPIbus HOLDOFF 10)
 
   tx_byte := $A5
   repeat
@@ -41,8 +43,8 @@ PUB main() | tx_byte, i, cs, clk, mosi
 
     ' clock out 8 bits, MSB first
     ' (mode 0: data set on low, sampled on rising edge)
-    repeat i from 7 to 0
-      mosi := (tx_byte >> i) & 1
+    repeat bitnum from 7 to 0
+      mosi := (tx_byte >> bitnum) & 1
       clk := 0
       emit(cs, clk, mosi)                    ' present data with clock low
       clk := 1
@@ -55,10 +57,10 @@ PUB main() | tx_byte, i, cs, clk, mosi
 
     tx_byte := (tx_byte + 1) & $FF           ' next byte
 
-PRI emit(cs, clk, mosi) | s
+PRI emit(cs, clk, mosi) | sample
   ' pack 3 lines into bits 0,1,2 of one sample
-  s := cs | (clk << 1) | (mosi << 2)
-  debug(`SPIbus `(s))
+  sample := cs | (clk << 1) | (mosi << 2)
+  debug(`SPIbus `(sample))
 
 {{
  ---------------------------------------------------------------------------

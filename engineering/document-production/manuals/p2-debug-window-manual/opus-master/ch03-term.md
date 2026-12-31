@@ -19,7 +19,7 @@ controlling when the display updates.
 \begin{figure}[H]
 \centering
 \screenshotfig[width=0.75\linewidth]{inbox/assets/fig-03-term-dashboard.png}
-\caption{The TERM window as a positioned status dashboard.}
+\caption{The TERM window as a positioned status dashboard, created with \texttt{BACKCOLOR WHITE}.}
 \end{figure}
 ```
 
@@ -84,11 +84,10 @@ Two things are happening here, and the difference matters:
   holds 25, the window shows the characters `25`. `` `(value) `` is how you display
   a number's text in a TERM (it is shorthand for signed decimal).
 
-> **Don't reach for `` `udec_() `` here.** The trailing-underscore formatters
-> (`` `udec_ ``, `` `sdec_ ``, `` `uhex_ ``) feed a *numeric data element* — the form
-> the graphical windows (SCOPE, LOGIC, FFT) consume as a data point. Send one to a
-> TERM and the number is rendered as a single **character glyph** (value 42 prints
-> `*`, not `42`). In a TERM, display a value with `` `(value) `` substitution.
+> **The quotes decide how the value appears, not the formatter.** Inside the single
+> quotes, `` `(temp) ``, `` `udec_(temp) `` and `` `$(temp) `` all print digits:
+> signed decimal, unsigned decimal, and hex with its `$`. Move any of them outside the
+> quotes and the number becomes a **character code** (value 42 prints `*`, not `42`).
 
 There is a second, lower-level way numbers reach the window — as **command codes** —
 and that is the next section. The rule to carry with you: *to display a value, put
@@ -97,7 +96,7 @@ number.*
 
 ## Command codes
 
-A bare number in the feed stream is not printed — it is a command. The window
+A bare number below 32 in the feed stream is not printed — it is a command. The window
 recognizes these codes:
 
 | Code | Command | Effect |
@@ -120,7 +119,8 @@ debug(`Status 3 2 2 5 'Heading') ' set row 2, set column 5, then print
 ```
 
 Read `3 2 2 5` as two commands: `3 2` (set row to 2) and `2 5` (set column to 5).
-To position with a variable instead of a literal, send the value with `` `() ``:
+To position with a variable instead of a literal, send the value with `` `() ``
+outside the quotes:
 
 ```spin2
 debug(`Status 3 `(line) 2 `(indent) 'Positioned')
@@ -128,8 +128,8 @@ debug(`Status 3 `(line) 2 `(indent) 'Positioned')
 
 Here `` `(line) `` supplies the *value* of `line` as the argument to the `3` (set
 row) command. It is the same `` `(value) `` substitution you use to display a
-number — the window interprets it as a command argument because a command code
-(`3`) precedes it. Position first, then print: the `'Positioned'` text lands at the
+number, but outside the quotes, so the window takes it as a number; and because a
+command code (`3`) precedes it, that number is the command's argument. Position first, then print: the `'Positioned'` text lands at the
 cursor you just set.
 
 ## Color
@@ -183,13 +183,19 @@ debug(`Log YELLOW BLACK 'warning' 13)         ' yellow on black
 debug(`Log GREEN 12 'all systems nominal' 13) ' green at brightness 12
 ```
 
-Each keyword takes the optional `0`–`15` brightness described in
-[Appendix C](#appendix-c). A runtime `BACKCOLOR` sets just the text background. The
-color stays in force until you change it or select a pair with a `4`–`7` code.
+Each keyword except `BLACK` and `WHITE` takes the optional `0`–`15` brightness
+described in [Appendix C](#appendix-c). A runtime `BACKCOLOR` sets just the text
+background. The color stays in force until you change it or select a pair with a
+`4`–`7` code.
 
-> This is a **v52 addition**. Build with a `pnut-ts` of v52 or later and put
-> `{Spin2_v52}` (or later) on the source file's first line; an older compiler does not
-> recognize the directive.
+> **Put control codes before the color.** A number straight after a color is read as
+> its brightness or as the background color, not as a control code, so `RED 13` gives
+> you a red and no newline. Write `13 RED 'alarm'` instead. Text between the two
+> also keeps them apart, as in the lines above.
+
+> This is a **v52 addition** to the TERM window. The compiler passes the color names
+> through as text, so your source file needs no version directive, but the host that
+> draws the window must be a v52 one or later.
 
 ## Cursor, tabs, and scrolling
 
@@ -218,7 +224,8 @@ PUB log_loop() | n
 > To replace text, reposition with `2`/`3` and overprint, or clear with `0`.
 
 There are no ANSI escape sequences and no text attributes (bold, underline,
-blink). Positioning and color are done entirely with the command codes above. Line
+blink). Positioning is done with the command codes above, and color with those codes or
+the color keywords. Line
 feed (`10`) and carriage return (`13`) both mean "newline," and a CR+LF pair counts
 as one newline. This holds when the newline is sent as a bare command number;
 inside a quoted string only CR (`13`) breaks the line, while `Chr(9)` and `Chr(10)`
@@ -255,20 +262,21 @@ Three more runtime keyword commands round out the set:
 
 - `` `CLEAR `` — clears the screen and homes the cursor (identical to code `0`).
 - `` `SAVE 'name' `` — saves the window image to `name.bmp` on the host. The filename
-  is **required** and must come last — a bare `` `SAVE `` writes nothing at all, and
-  says nothing about it ([Chapter 1](#ch-1)).
+  is **required** and must follow `SAVE`, `SAVE WINDOW`, or the four region numbers directly — a bare `` `SAVE `` writes nothing
+  at all, and says nothing about it ([Chapter 1](#ch-1)).
 - `` `CLOSE `` — closes this window and frees its resources.
 
 ## A positioned dashboard
 
-The scrolling log and the buffered Panel both rewrite the whole display each pass.
+The buffered Panel rewrites the whole display each pass.
 When a panel's *layout* is fixed — the labels never move, only the values change —
 draw the labels once, then overprint just the value fields in place with the `3`
 (set row) and `2` (set column) codes. Nothing scrolls, and there is no full clear.
 
 <!-- {K-waiver: 81 cols, window-create line; its config keywords are Configure-phase only and cannot be split} -->
 ```{.spin2 caption="ch03-term-dashboard.spin2"}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
 PUB main() | ang, signal, count
   ' pairs: 0 = labels (black/white), 1 = header (white/blue),
@@ -276,8 +284,8 @@ PUB main() | ang, signal, count
   debug(`TERM Panel SIZE 40 8 COLOR BLACK WHITE WHITE BLUE WHITE GREEN WHITE RED)
 
   ' Draw the static layout once: a title and three fixed labels.
-  debug(`Panel 0 5 'SIGNAL MONITOR')     ' clear, header pair, at (0,0)
-  debug(`Panel 3 2 2 0 'Sample:')        ' row 2, col 0
+  debug(`Panel 0 5 ' SIGNAL MONITOR ')   ' clear, header pair, at (0,0)
+  debug(`Panel 4 3 2 2 0 'Sample:')      ' label pair, row 2, col 0
   debug(`Panel 3 3 2 0 'Value :')        ' row 3, col 0
   debug(`Panel 3 4 2 0 'State :')        ' row 4, col 0
 
@@ -293,10 +301,10 @@ PUB main() | ang, signal, count
     debug(`Panel 3 3 2 8 '`(signal)    ')
     if abs signal > 800
       ' pair 3 (white on red = alert), then back to pair 0
-      debug(`Panel 3 4 2 8 7 'HIGH ' 4)
+      debug(`Panel 3 4 2 8 7 ' HIGH ' 4)
     else
       ' pair 2 (white on green = ok), then back to pair 0
-      debug(`Panel 3 4 2 8 6 'ok   ' 4)
+      debug(`Panel 3 4 2 8 6 '  ok  ' 4)
 
     ang   += 4
     count += 1
@@ -305,6 +313,9 @@ PUB main() | ang, signal, count
 
 The labels are written once; the loop touches only the three value cells, so the
 fields never scroll or interfere — the panel reads like a fixed instrument face.
+Each pair colors only the cells it prints in, and the rest of the canvas stays black.
+Add `BACKCOLOR WHITE` to the creation line for the all-white panel in the figure that
+opens this chapter.
 
 > Pad every in-place field to a constant width (the trailing spaces above).
 > Overprinting replaces only the characters you send, so without padding, printing
@@ -336,16 +347,15 @@ or register read, and the same panel reports live values.
   it off — real-time drawing is simpler and the per-character cost is negligible.
 - **Tabs are fixed at every 8 columns.** For arbitrary alignment, position
   explicitly with the `2` (set column) command instead.
-- **Use single quotes, and substitute values with `` `(value) ``.** The two most
-  common mistakes both fail silently: double-quoted text is dropped (use `'...'`),
-  and a value displayed with `` `udec_(x) `` arrives as a character glyph, not its
-  digits (use `` `(x) ``). And remember a bare `13` is a newline command, not the
-  text "13".
+- **Use single quotes, and keep the value inside them.** The two most common mistakes
+  both fail silently: double-quoted text is dropped (use `'...'`), and a value
+  substituted outside the quotes arrives as a character glyph, not its digits (use
+  `` '`(x)' ``). And remember a bare `13` is a newline command, not the text "13".
 
 ## Try it
 
-Start with the dashboard example above. Then: switch it to color — print the label
-in pair 0 and the value in pair 2, and set a custom `COLOR` combo so pair 3 is red,
-switching the value to pair 3 when it crosses a threshold. You will have a live, color-coded status panel in a dozen lines, and
-you will have used creation config, command codes, color pairs, and buffered
-updates together.
+Start with the dashboard example above. Then: add a row for a second reading, with its
+label in pair 0 and its value in pair 2, and switch the value to pair 3 when it crosses
+a threshold. Next, add `UPDATE` to the creation line and send one `` `UPDATE `` at the
+end of each pass, so every field changes at once. You will have used creation config,
+command codes, color pairs, and buffered updates together.

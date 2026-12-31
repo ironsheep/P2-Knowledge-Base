@@ -7,7 +7,7 @@ Colors are 24-bit RGB written `$RRGGBB` (for example `$FF7F00` is orange).
 ### Named color keywords
 
 Anywhere a debug display takes a color you may write a **keyword** instead of a
-number. There are ten, and eight of them accept an optional trailing **brightness**
+number. There are ten (`GREY` is another spelling of `GRAY`), and eight of them accept an optional trailing **brightness**
 nibble, `0`–`15`, defaulting to `8`:
 
 ```debug-update
@@ -77,10 +77,11 @@ or `HSV16` / `HSV16W` / `HSV16X`.
 | TERM | Character grid, 0-based: column 0…cols−1, row 0…rows−1 (top-left = 0,0) |
 | BITMAP | Pixels from the top-left; the trace cursor advances per the `TRACE` pattern, or you place it with `SET x y` |
 | PLOT | Cartesian by default (origin movable with `ORIGIN`), or `POLAR` (rho, theta); `SET` positions the drawing cursor |
+| LOGIC | Time advances left-to-right one step per sample; channels stack upward, channel 0 at the bottom |
 | SCOPE | Time advances left-to-right one step per sample set; vertical is the channel's value range (`AUTO` or `lo hi`) |
 | SCOPE_XY | Centered; `SIZE` is the radius and `RANGE` the symmetric ± extent; `POLAR` accepts (rho, theta) |
 | FFT | Horizontal = frequency bin (bin k ≈ k × sample_rate / N); vertical = magnitude |
-| SPECTRO | At the default `TRACE $F`: horizontal = **time** (the display scrolls), vertical = **frequency**; color = magnitude. Only traces `0`–`3` swap the axes, putting frequency on the horizontal ([Chapter 10](#ch-10)) |
+| SPECTRO | At the default `TRACE $F`: horizontal = **time** (the display scrolls), vertical = **frequency**; color = magnitude. Traces `0`–`3` and `8`–`11` swap the axes, putting frequency on the horizontal ([Chapter 10](#ch-10)) |
 | MIDI | A piano keyboard spanning the note `RANGE`; key fill height = note velocity |
 
 Frequency-in-hertz labeling for FFT and SPECTRO is your own calculation from the

@@ -38,6 +38,28 @@ the binary instead of discarding them. Without it, the `DEBUG()` calls in your
 source produce no output and no windows open. This is the single most common
 reason a window fails to appear: the program was compiled without `-d`.
 
+Without `-d` the whole statement is ignored, **its expressions included**. An
+increment or a method call written inside `DEBUG()` happens in the debug build and
+does not happen in the release build. Do the work on a line of its own, and give
+`DEBUG()` only the result to show.
+
+### The clock your program needs
+
+DEBUG has a clock requirement of its own: at least **10 MHz, from a crystal or an
+external clock input**. The compiler sees to that: with no clock set, a DEBUG build runs
+at 20 MHz from the crystal. Only `_rcfast` and `_rcslow` will not compile with DEBUG. The
+examples in this manual set the clock because they run at a higher speed:
+
+```spin2
+CON
+  _clkfreq = 200_000_000
+```
+
+`_clkfreq` is the speed you want. On its own, it assumes a 20 MHz clock source, which is
+what the P2 Edge modules and the P2 Eval Board carry. A board with a different source
+needs one more line: `_xtlfreq` for a crystal of another frequency, or `_xinfreq` for an
+external clock signal of another frequency.
+
 ## Running it
 
 Run the compiled program from `pnut-term-ts`. It programs the P2 over USB and then
@@ -51,12 +73,17 @@ not configure any of this; it is the default, and `pnut-term-ts` is already
 listening on it. You only need to know the link exists, because its speed is the
 ceiling on how fast a window can update.
 
+```{=latex}
+\needspace{20\baselineskip}
+```
+
 ## Your first window
 
 Here is a complete program that opens a text window and prints a value:
 
 ```{.spin2 caption="ch02-term-print-value.spin2"}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
 PUB main() | reading
   debug(`TERM Status SIZE 30 5)  ' create a 30x5 text window named "Status"
@@ -73,8 +100,8 @@ Two `DEBUG()` statements, two distinct jobs:
 - The second **feeds** that window, addressing it by the name you gave it. The
   single-quoted text prints as-is; the `` `(reading) `` substitution inside it
   prints the decimal text of `reading` — the characters `42`; the bare `13` is a
-  newline. (In a TERM, display a value with `` `(value) `` substitution, not
-  `` `udec_ `` — the trailing-underscore formatters render as a glyph here.)
+  newline. (The quotes matter: outside them, `` `(reading) `` would be taken as a
+  character code and print `*`.)
 
 This create-by-name, feed-by-name model is how every window in this manual works.
 You declare a window once with a type and a name, then drive it by that name for
@@ -104,7 +131,7 @@ The complete rule has five parts. A name is legal when **all** of them hold:
    digit makes the token parse as a *number*, which aborts the statement — a
    different failure from the one above, and just as quiet.
 2. **It is not one of the 103 reserved display words** — the nine window types, the
-   eleven color names, the nineteen color modes, the twelve packed-data modes, and
+   eleven color names (`GRAY` and `GREY` both count), the nineteen color modes, the twelve packed-data modes, and
    the fifty-two directives. [Appendix A](#appendix-a) lists the directives;
    remember that the colors, color modes and packed modes are reserved too, and
    that *another* window's directive is as fatal as your own window's.
@@ -120,14 +147,11 @@ In practice: pick a short, ordinary word that is not a display term — `Scan`,
 `Panel`, `Waves`, `Status`, `Probe` — and none of this comes up. Names are also
 reusable: `CLOSE` a window and its name is free again.
 
-> Display values as text, issue commands with bare numbers.
+> Inside single quotes a value is text; outside them it is a command or a character.
 > In a TERM, a `` `(x) `` substitution inside single-quoted text shows the digits of
-> `x`; a bare `13` is the newline command,
-> not the text "13". Value-only output formatters such as `UDEC_`, `SDEC_`,
-> `UHEX_`, `SHEX_`, and `UBIN_` — every DEBUG output command has a trailing-underscore
-> value-only form — feed a numeric data element (consumed by the
-> graphing windows), so to display a value's text in a TERM use `` `(value) ``
-> substitution instead.
+> `x`; a bare `13` is the newline command, not the text "13". The value-only output
+> formatters such as `UDEC_`, `SDEC_`, `UHEX_`, `SHEX_`, and `UBIN_` follow the same
+> rule. Every DEBUG output command except `C_Z` has this trailing-underscore form.
 
 Compile it with `pnut-ts -d`, run it from `pnut-term-ts`, and a small text window
 titled `Status` opens showing `Reading: 42`.
@@ -141,7 +165,8 @@ this manual, examples produce their own data using:
 
 - **counters** — a variable you increment in a loop,
 - **the CORDIC solver** — `QSIN` / `ROTXY` for smooth waveforms and rotations,
-- **the random-number generator** — `GETRND` (or the `??` operator) for noise,
+- **the random-number generator** — `GETRND` for noise, or the `??` operator on a
+  variable you have first set to a non-zero value (from zero, `??` returns 0 every time),
 - **`GETCT`** — the system counter, for timing and elapsed-time measurements.
 
 A counter feeding a text window, a CORDIC sine wave feeding a SCOPE, RNG noise
@@ -150,7 +175,8 @@ window with no wiring at all. This program drives a text window from two softwar
 sources, a CORDIC sine and the RNG:
 
 ```{.spin2 caption="ch02-term-signals.spin2"}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
 PUB main() | angle, wave, noise
   debug(`TERM Signals SIZE 40 5)
@@ -158,13 +184,14 @@ PUB main() | angle, wave, noise
   repeat
     wave  := qsin(1000, angle, $1000)              ' CORDIC: a sine value
     noise := getrnd() & $FF                        ' RNG: a noise value
-    debug(`Signals 1 'wave=`(wave)  noise=`(noise)')
+    debug(`Signals 1 'wave=`(wave)  noise=`(noise)      ')
     angle += $0040
     waitms(50)
 ```
 
 The `1` after the window name homes the cursor each pass, so the line updates in
-place. Where a real-hardware version of an example is worth showing, this manual
+place. The spaces before the closing quote erase what a longer earlier value left
+behind. Where a real-hardware version of an example is worth showing, this manual
 adds it as a short optional note *after* the software-only version — but you can
 work through the entire manual on a bare board.
 
@@ -177,19 +204,23 @@ symbols in a `CON` block and the compiler picks them up:
 |--------|---------|--------------|
 | `DEBUG_PIN_TX` | `62` | The P2 pin that transmits DEBUG data. Must be 62 for display windows to open. |
 | `DEBUG_PIN_RX` | `63` | The P2 pin that receives host input (keyboard, mouse). |
-| `DEBUG_BAUD` | `2_000_000` | The DEBUG serial baud rate. |
+| `DEBUG_BAUD` | `DOWNLOAD_BAUD` (2_000_000) | The DEBUG serial baud rate. |
 | `DEBUG_COGS` | `%11111111` | Which cogs have debugging enabled; bits 7..0 enable cogs 7..0. |
 | `DEBUG_DELAY` | `0` | Milliseconds to wait before the program starts transmitting DEBUG output. |
 | `DEBUG_WINDOWS_OFF` | `0` | Set non-zero to suppress all DEBUG windows after programming. |
+
+```{=latex}
+\needspace{20\baselineskip}
+```
 
 For display windows to open at all, `DEBUG_PIN_TX` must be 62 — that is the pin
 `pnut-term-ts` listens on. The defaults already satisfy this; the symbols exist for
 the cases where you must move the link or limit which cogs participate.
 
 ```{.spin2 caption="ch02-term-pin-config.spin2"}
-CON _clkfreq = 200_000_000
-
 CON
+  _clkfreq = 200_000_000
+
   DEBUG_PIN_TX = 62
   DEBUG_PIN_RX = 63
   DEBUG_BAUD   = 2_000_000

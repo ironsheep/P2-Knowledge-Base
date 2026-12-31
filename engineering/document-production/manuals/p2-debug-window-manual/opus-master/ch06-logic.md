@@ -25,8 +25,12 @@ declaring its channels in that one statement, then feed it sample values by name
 \begin{figure}[H]
 \centering
 \screenshotfig[width=0.95\linewidth]{inbox/assets/fig-06-logic.png}
-\caption{The LOGIC window showing eight channels of a binary ripple counter.}
+\caption{The LOGIC window showing a software SPI bus on three channels.}
 \end{figure}
+```
+
+```{=latex}
+\needspace{26\baselineskip}
 ```
 
 ## Creating a LOGIC window and declaring channels
@@ -39,7 +43,8 @@ count, the `RANGE` keyword, and a color. There are no `CHANNELS`, `LABELS`, or
 `COLORS` keywords; the labels, counts, and colors *are* the channel declaration.
 
 ```{.spin2 caption="ch06-logic-declare.spin2"}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
 PUB main() | sample
   ' create + declare 4 channels -- the 1 before each color
@@ -56,12 +61,12 @@ That line creates a window named `Bus` with four single-bit channels: `CLK`
 (green), `DATA` (yellow), and `CS` and `WR` (default cycling colors). Channel 0 is
 the first declared label, channel 1 the second, and so on.
 
-> **The `1` in front of each color is load-bearing.** The first number after a label
+> **The `1` in front of each color is required.** The first number after a label
 > is read as the channel **count**, not as a color — so `'CLK' $00FF00` does not
 > declare a green `CLK`, it declares **65,280 channels named `CLK`**, capped at the
 > window's limit of 32. The labels that follow are then silently dropped, and you
 > get 32 identical channels instead of the four you asked for. Whenever you give a
-> channel an explicit color, give it an explicit count first.
+> channel a numeric color, give it an explicit count first.
 
 The configuration keywords you can add to the creation line:
 
@@ -74,7 +79,7 @@ The configuration keywords you can add to the creation line:
 | `RATE` | `divisor` | `1` | 1–2048 | Redraw once per `divisor` samples |
 | `LINESIZE` | `half-pixels` | `3` | 1–32 | Waveform line thickness, in **half-pixels** |
 | `DOTSIZE` | `diameter` | `0` | 0–32 | Sample-dot diameter in pixels (`0` = no dots) |
-| `TEXTSIZE` | `points` | editor size | 6–200 | Channel-label font size |
+| `TEXTSIZE` | `points` | `10` | 6–200 | Channel-label font size |
 | `COLOR` | `back grid` | black / gray | `$RRGGBB` | Background and grid colors |
 | `HIDEXY` | — | shown | — | Hides the mouse-coordinate readout |
 | `LONGS_1BIT` … `BYTES_4BIT` | — | unpacked | 12 modes | Sets the data-packing mode (see "Packed sample data") |
@@ -85,10 +90,13 @@ The configuration keywords you can add to the creation line:
 > is an 8-pixel dot. The two are a half-step apart, and the only way to know is to
 > be told.
 
-`SAMPLES` and `SPACING` together set the window width: width in pixels is
-`SAMPLES x SPACING`. The default `SAMPLES 32 SPACING 8` gives a 256-pixel-wide
-trace. Increasing `SAMPLES` shows more history; increasing `SPACING` stretches each
-sample wider.
+`SAMPLES` and `SPACING` together set the width of the plot area: `SAMPLES x SPACING`
+pixels. The default `SAMPLES 32 SPACING 8` gives a 256-pixel-wide trace. Increasing
+`SAMPLES` shows more history; increasing `SPACING` stretches each sample wider.
+
+The window itself is larger than its plot area. It adds a left margin for the labels,
+(longest label + 2) character widths, and a margin of one character height at the
+top, right, and bottom. Allow for those when you place windows side by side with `POS`.
 
 > The window holds **up to 32 channels** and a single shared **2048-sample**
 > circular buffer. The buffer is shared across all channels — every sample you send
@@ -111,9 +119,10 @@ combinations shown below:
   waveform instead of a single high/low line.
 - **`color`** — an `$RRGGBB` waveform color. Omit it and channels cycle through eight
   built-in colors (lime, red, cyan, yellow, magenta, blue, orange, olive).
-  **A color must be preceded by an explicit count** — the parser reads the first
+  **A numeric color must be preceded by an explicit count** — the parser reads the first
   number after a label as the count, so a bare `'CLK' $00FF00` is a channel *count*
-  of `$00FF00`, not a green channel. Write `'CLK' 1 $00FF00`.
+  of `$00FF00`, not a green channel. Write `'CLK' 1 $00FF00`. A named color is not a
+  number, so `'CLK' GREEN` needs no count.
 
 **One single-bit channel:**
 
@@ -125,7 +134,7 @@ debug(`LOGIC L 'CLK')              ' one channel, bit 0, default lime
 that many consecutive single-bit channels, labeled `D 0`, `1`, `2`, …:
 
 ```spin2
-debug(`LOGIC L 'D' 8)  ' 8 single-bit channels: D 0 .. D 7, bits 0..7
+debug(`LOGIC L 'D' 8)  ' 8 single-bit channels, bits 0..7
 ```
 
 **A multi-bit range channel** — `RANGE` after a count makes a single channel that
@@ -177,8 +186,8 @@ debug(`Bus `(s0) `(s1) `(s2) `(s3))   ' four samples in one DEBUG call
 
 ### Packed sample data
 
-Sending one 32-bit long per sample is the simplest form, but it spends four serial
-bytes on every sample. When a sample needs only a few bits, a **packing mode** lets
+Sending one value per sample is the simplest form, but every value travels as text,
+and every message carries its own overhead. When a sample needs only a few bits, a **packing mode** lets
 you carry many samples in one transmitted value. You set the mode as a keyword on the
 creation line; the window then unpacks each value you send into multiple samples.
 
@@ -201,12 +210,12 @@ With `LONGS_4BIT`, for example, each long you send is unpacked into eight sample
 four bits each — sample 0 in bits 0–3, sample 1 in bits 4–7, and so on:
 
 ```spin2
-PUB main() | packed, j
+PUB main() | packed, idx
   debug(`LOGIC Packed SAMPLES 256 LONGS_4BIT 'CLK' 'MOSI' 'MISO' 'CS')
   repeat
     packed := 0
-    repeat j from 0 to 7                 ' build 8 four-bit samples
-      packed |= (getrnd() & $F) << (j << 2)
+    repeat idx from 0 to 7               ' build 8 four-bit samples
+      packed |= (getrnd() & $F) << (idx << 2)
     debug(`Packed `(packed))             ' one value -> eight samples
 ```
 
@@ -220,16 +229,21 @@ and no run-length or compression modes.
 
 By default the window is **free-running**: every sample (after rate limiting)
 redraws the trace. To stabilize the display on a repeating event, set a trigger. The
-trigger watches a chosen set of channels for a specific bit pattern and aligns the
-display to the moment that pattern is matched.
+trigger watches chosen bits of each sample for a specific pattern and aligns the
+display to the moment that pattern is matched. With a trigger set, the window draws
+nothing until a full window of samples has arrived **and** the trigger has fired. A
+blank window usually means the pattern has not occurred yet.
 
 ```debug-update
 TRIGGER mask match {offset}
 ```
 
-- **`mask`** — which channels participate, one bit per channel. `$1` watches channel
-  0; `$3` watches channels 0 and 1; `0` disables the trigger (free-running).
-- **`match`** — the bit values expected on the masked channels.
+- **`mask`** — which bits of the sample participate. `$1` watches bit 0; `$3` watches
+  bits 0 and 1; `0` disables the trigger (free-running). While every channel is a
+  single bit, bit number and channel number are the same. A `RANGE` channel takes
+  several bits, so for the channels above it count bits, not channels: in the mixed
+  declaration earlier, `BUSY` is the third channel but bit 9, so its mask is `$200`.
+- **`match`** — the values expected on the masked bits.
 - **`offset`** — where the trigger event sits in the display, `0` to `SAMPLES-1`.
   `0` puts it at the **right** edge — it tests the newest sample, so you see the
   lead-up *to* the event (pre-trigger history). `SAMPLES-1` puts it at the **left**
@@ -243,9 +257,9 @@ sample that does *not* match (which arms it), then fires on the next sample that
 every sample.
 
 ```spin2
-' fire when channel 0 (CLK) goes high, event at sample 32
+' fire when bit 0 (CLK) goes high, event 32 samples from the right
 debug(`Bus TRIGGER $1 $1 32)
-' fire when ch0=1 and ch1=0, event 16 samples from left
+' fire when bit 0 = 1 and bit 1 = 0, event 16 samples from the right
 debug(`Bus TRIGGER $3 $1 16)
 debug(`Bus TRIGGER 0 0)            ' disable trigger (free-running)
 ```
@@ -263,8 +277,10 @@ so a busy or noisy signal does not re-trigger immediately:
 HOLDOFF count
 ```
 
-`count` ranges from 2 to 2048. After each trigger the window ignores trigger matches
-for `count` samples, then re-arms.
+`count` ranges from 2 to 2048, and starts out equal to `SAMPLES`. After each trigger
+the window ignores trigger matches for `count` samples, then re-arms. If your event
+repeats more often than once per `SAMPLES` samples, set a smaller `HOLDOFF`, or the
+window will skip some of them.
 
 ```spin2
 ' after a trigger, skip 128 samples before re-arming
@@ -282,8 +298,8 @@ Three runtime commands manage the display:
   **The `.bmp` extension is added for you — do not write it yourself**, or you will
   get `file.bmp.bmp`. Add `WINDOW` before the filename
   (`` `SAVE WINDOW 'file' ``) to capture the entire window instead of just the
-  display area. The filename is required, and it must be the last thing in the
-  message ([Chapter 1](#ch-1) has the full set of `SAVE` traps).
+  display area. The filename is required, and nothing but `WINDOW` or the four region numbers may come between
+  it and `SAVE` ([Chapter 1](#ch-1) lists all four ways `SAVE` can fail).
 - `` `CLOSE `` — closes this window and frees its resources.
 
 ```spin2
@@ -307,10 +323,12 @@ only the three waveforms; it does not know they are SPI.
 CON
   _clkfreq = 100_000_000
 
-PUB main() | tx_byte, i, cs, clk, mosi
+PUB main() | tx_byte, bitnum, cs, clk, mosi
   debug(`LOGIC SPIbus 'CS' 1 $00FFFF 'CLK' 1 $00FF00 'MOSI' 1 $FFFF00)
   ' align display to CS going low (frame start)
-  debug(`SPIbus TRIGGER $1 $0 32)
+  debug(`SPIbus TRIGGER $1 $0 24)
+  ' a frame is 20 samples: re-arm in time to catch the next one
+  debug(`SPIbus HOLDOFF 10)
 
   tx_byte := $A5
   repeat
@@ -327,8 +345,8 @@ PUB main() | tx_byte, i, cs, clk, mosi
 
     ' clock out 8 bits, MSB first
     ' (mode 0: data set on low, sampled on rising edge)
-    repeat i from 7 to 0
-      mosi := (tx_byte >> i) & 1
+    repeat bitnum from 7 to 0
+      mosi := (tx_byte >> bitnum) & 1
       clk := 0
       emit(cs, clk, mosi)                    ' present data with clock low
       clk := 1
@@ -341,23 +359,27 @@ PUB main() | tx_byte, i, cs, clk, mosi
 
     tx_byte := (tx_byte + 1) & $FF           ' next byte
 
-PRI emit(cs, clk, mosi) | s
+PRI emit(cs, clk, mosi) | sample
   ' pack 3 lines into bits 0,1,2 of one sample
-  s := cs | (clk << 1) | (mosi << 2)
-  debug(`SPIbus `(s))
+  sample := cs | (clk << 1) | (mosi << 2)
+  debug(`SPIbus `(sample))
 ```
 
 Run it and the window shows `CS` framing each byte, eight clock pulses per frame, and
 `MOSI` carrying the bit pattern of `$A5`, `$A6`, `$A7`, … Because the trigger is set
 on `CS` low, every frame redraws in the same horizontal position and the display
-holds steady. To watch a multi-bit value instead, declare a `RANGE` channel and send
+holds steady. The `HOLDOFF` line is part of that: one frame is 20 samples, and the
+starting holdoff of 32 would pass over every second frame.
+
+To watch a multi-bit value instead of single lines, declare a `RANGE` channel and send
 the byte value directly:
 
 ```spin2
 debug(`LOGIC Counter SAMPLES 256 'BYTE' 8 RANGE $00FF00)
 repeat
   ' 8-bit ramp drawn as an analog-style trace
-  debug(`Counter `(value++ & $FF))
+  debug(`Counter `(value & $FF))
+  value++
 ```
 
 ## Acquisition: software-paced sampling and transition capture
@@ -367,8 +389,8 @@ because digital debugging rarely needs a continuous full-rate stream. Two
 logic-specific habits keep it that way.
 
 **Software-paced — one sample per event.** You do not have to sample a bus on
-every `sysclk` tick. The SPI example above sends one sample each time a line
-*changes* — idle, CS low, each clock edge — not one per clock cycle. Driving the
+every `sysclk` tick. The SPI example above sends one sample for each *step* of the
+transfer — idle, CS low, each clock edge — not one per tick. Driving the
 window from your protocol's own events, rather than a free-running sample clock,
 is what keeps a bring-up trace small enough to stream live: a few hundred samples
 frame an entire transaction.
@@ -376,14 +398,13 @@ frame an entire transaction.
 **Transition + timestamp capture.** When you do need to record a fast bus, store
 *transitions*, not samples. Each time a watched line changes, capture the new
 line state together with a timestamp (from `GETCT` or a free-running counter) and
-keep only those pairs. An idle bus then costs nothing while idle and a single
-entry per edge when it moves — far less than one sample per clock. The pairs pack
-tightly ([Chapter 13](#ch-13)), and you reconstruct the timing from the
-timestamps on the host. This is how a logic analyzer records minutes of a sparse
+keep only those pairs. A bus then costs nothing while idle and a single
+entry per edge when it moves — far less than one sample per clock. You reconstruct
+the timing from the timestamps on the host. This is how a logic analyzer records minutes of a sparse
 bus without a giant buffer.
 
 The mechanics underneath a fast capture — a circular buffer filled in a tight PASM
-loop, an arm/trigger/freeze cycle, dumping one frozen frame over the slow link —
+loop, an arm-trigger-freeze cycle, dumping one frozen frame over the slow link —
 are shared with SCOPE; the acquisition section of [Chapter 7](#ch-7) develops them
 once. LOGIC's trigger (above) arms and fires on a bit pattern the same way.
 
@@ -406,7 +427,7 @@ capture strategies above exist to handle.
 
 **Extension (real hardware):** replace the simulated lines with real pin reads —
 sample the actual port bits into each sample value — and the same channels,
-trigger, and decode-in-code approach shows a live bus.
+trigger, and decode-in-code approach show a live bus.
 
 ## Considerations
 
@@ -431,8 +452,8 @@ trigger, and decode-in-code approach shows a live bus.
   trace repaints, lowering host load, while every sample still enters the buffer.
   **What it divides depends on whether a trigger is armed:** free-running, `RATE`
   counts *samples*; with a `TRIGGER` set, the rate counter only advances on samples
-  that actually fire the trigger, so `RATE` counts *triggers*. `TRIGGER ... RATE 10`
-  means "redraw every tenth trigger," not "every tenth sample."
+  that actually fire the trigger, so `RATE` counts *triggers*. A window created with
+  `RATE 10` and given a trigger redraws every tenth trigger, not every tenth sample.
 - **LOGIC vs. SCOPE.** Use LOGIC for discrete digital lines and bit patterns; use
   SCOPE ([Chapter 7](#ch-7)) for a continuously varying analog value over time. A `RANGE`
   channel bridges the two when you want a small multi-bit value shown as a stepped
@@ -447,7 +468,8 @@ Start with the SPI example above. Then: add a fourth channel `MISO` and have the
 simulated peripheral drive a reply byte back on it (compute the bits in code — the
 window still only shows the lines). Next, switch `CS`/`CLK`/`MOSI`/`MISO` to a
 packed feed using `LONGS_4BIT`, building each long from eight four-bit samples, and
-confirm the same waveforms appear with a quarter of the serial traffic. Finally,
+confirm the same waveforms appear with much less serial traffic. Finally,
+go back to one value per sample, because four lines and a byte need twelve bits, and
 add an 8-bit `RANGE` channel that shows the byte value your code has assembled, so
 you can watch the decoded byte rise and fall beside the raw lines — proof that the
 decoding is yours and the display is just the waveforms.

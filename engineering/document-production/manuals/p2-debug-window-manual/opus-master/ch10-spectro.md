@@ -27,8 +27,8 @@ runtime commands.
 ```{=latex}
 \begin{figure}[H]
 \centering
-\screenshotfig[width=0.65\linewidth]{inbox/assets/fig-10-spectro.png}
-\caption{The SPECTRO window as a motor run-up: rising vibration frequency draws a diagonal streak down the waterfall.}
+\screenshotfig[width=0.42\linewidth]{inbox/assets/fig-10-spectro.png}
+\caption{The SPECTRO window as a motor run-up, at the default trace with time running left to right: rising vibration frequency draws a diagonal streak.}
 \end{figure}
 ```
 
@@ -51,7 +51,7 @@ The configuration keywords for the creation line:
 | `POS` | `left top` | host-placed | Screen position of the window, in pixels |
 | `SAMPLES` | `count {first last}` | `512` | FFT size (a power of two, **4–2048**), and an optional displayed bin range |
 | `DEPTH` | `pixels` | `256` | Time-history depth (the scrolling dimension), **1–2048** |
-| `RANGE` | `value` | `$7FFFFFFF` | Magnitude ceiling — the bin magnitude that maps to full color, **1–$7FFFFFFF** |
+| `RANGE` | `value` | `$7FFFFFFF` | Magnitude ceiling — the bin magnitude that maps to full color, **1–$7FFFFFFF**. Set it to suit your signal (see "Color mapping") |
 | `RATE` | `samples` | `SAMPLES`/8 | Samples taken in between display updates, **1–2048** |
 | `TRACE` | `mode` | `15` | Scroll direction and scroll-enable (see "Scroll direction") |
 | `MAG` | `shift` | `0` | Magnitude pre-scale; multiplies FFT output by 2^shift^, **0–11** |
@@ -59,6 +59,7 @@ The configuration keywords for the creation line:
 | *color mode* | — | `LUMA8X` | One color-mode keyword (see "Color mapping") |
 | `LOGSCALE` | — | linear | Logarithmic magnitude scaling instead of linear |
 | `HIDEXY` | — | off | Hides the coordinate readout |
+| Packing keyword | — | unpacked | Sets the data-packing format (see [Chapter 13](#ch-13)) |
 
 `SAMPLES` is the first decision. It sets the FFT size, and the FFT produces
 `SAMPLES`/2 frequency bins spanning DC up to the Nyquist frequency (half your
@@ -85,8 +86,8 @@ before scrolling off. Which axis is horizontal and which is vertical depends on
 ## Feeding samples
 
 After the window exists, send signed sample values by its name. Each value is one
-time-domain sample. Send the *value* with `` `() `` — not a display formatter, which
-would print visible digits rather than deliver a number:
+time-domain sample. Send it with `` `() ``, outside any quotes, so that it arrives as a
+signed number:
 
 ```spin2
 debug(`Wfall `(sample))
@@ -98,13 +99,13 @@ most recent `SAMPLES` samples whenever the rate counter says it is time, and plo
 the result as one line. You keep feeding samples; the window decides when to
 transform and draw.
 
-You can send several samples in one `DEBUG` call by listing them, and you can pack
+You can send several samples in one `DEBUG` statement by listing them, and you can pack
 multiple samples per long for higher throughput. SPECTRO uses the same 12-mode
-packing scheme as the other sampling windows: a packing keyword on the feed selects
-how many samples each long carries; an optional `SIGNED` keyword sign-extends them.
+packing scheme as the other sampling windows: a packing keyword on the creation line
+selects how many samples each long carries; an optional `SIGNED` keyword sign-extends them.
 
 ```spin2
-debug(`SPECTRO Pk SAMPLES 512 RANGE $4000 LONGS_8BIT SIGNED LUMA8X)
+debug(`SPECTRO Pk SAMPLES 512 RANGE 100 LONGS_8BIT SIGNED LUMA8X)
 ' four signed bytes -> four samples ($C0 = -64)
 debug(`Pk `($7F | $40 << 8 | $C0 << 16 | $10 << 24))
 ```
@@ -113,8 +114,7 @@ The packing keywords come in three families: `LONGS_1BIT` through `LONGS_16BIT`,
 `WORDS_1BIT` through `WORDS_8BIT`, and `BYTES_1BIT` through `BYTES_4BIT` — twelve
 modes in all. Every mode delivers unsigned (zero-extended) values by
 default; append the optional `SIGNED` keyword to sign-extend them. `LONGS_8BIT`
-carries four 8-bit samples per long, a 4× bandwidth gain over sending one sample
-per long.
+carries four 8-bit samples per long, so one value sent does the work of four.
 
 ## Scroll direction — TRACE
 
@@ -138,12 +138,12 @@ debug(`SPECTRO Wfall SAMPLES 512 DEPTH 256 TRACE 8 RANGE $40000 LUMA8X)
 ```
 
 For a vertical waterfall scrolling sideways — frequency up the side, time advancing
-horizontally — use a direction in the 4–7 group with bit 3 set, for example
-`TRACE 12`:
+horizontally — use `TRACE 13` or `TRACE 15`. The other two in that group, `TRACE 12`
+and `TRACE 14`, run the axis the other way, with the low frequencies at the top:
 
 <!-- {K-waiver: 80 cols, window-create line; its config keywords are Configure-phase only and cannot be split} -->
 ```spin2
-debug(`SPECTRO Vert SAMPLES 256 DEPTH 400 TRACE 12 RANGE $20000 HSV16X LOGSCALE)
+debug(`SPECTRO Vert SAMPLES 256 DEPTH 400 TRACE 13 RANGE $20000 HSV16X LOGSCALE)
 ```
 
 > **Set scrolling on (`TRACE` 8–15) for a waterfall.** Values 0–7 wrap in place,
@@ -176,7 +176,8 @@ SPECTRO turns each bin's magnitude into a color. First the magnitude is scaled:
 sensitivity. A single value — `RANGE $40000` — is the ceiling; magnitudes at or
 above it saturate, magnitudes below scale proportionally to 0–255. There is no
 floor, no second value. Lower `RANGE` to make weak signals brighter; raise it when
-strong signals wash out.
+strong signals wash out. At the default, ordinary samples give a nearly black picture
+unless `LOGSCALE` is on, so start at about your samples' peak amplitude.
 
 ```spin2
 debug(`SPECTRO Sens SAMPLES 512 RANGE $8000 MAG 4 LOGSCALE LUMA8X)
@@ -219,10 +220,9 @@ drives the value, so an HSV16 waterfall shows both how strong each frequency is 
 its phase relationship. Choose a luminance mode when magnitude is all you need;
 choose an HSV16 mode when phase matters.
 
-> The theory-of-operations lists additional color-encoding constants (HSV8, RGBI8,
-> RGB8/16/24, and LUT modes) shared across the display infrastructure, but SPECTRO's
-> own configuration parser accepts only the LUMA8 and HSV16 families above. Those are
-> the modes to use here.
+> The other color modes you met in [Chapter 4](#ch-4) (HSV8, RGBI8, the RGB modes, and
+> the LUT modes) are not accepted here. SPECTRO takes only the LUMA8 and HSV16 families
+> above.
 
 ## Runtime commands — CLEAR, SAVE, and CLOSE
 
@@ -233,7 +233,8 @@ Three keyword commands work at runtime, sent by the window's name:
   its starting edge.
 - `` `SAVE 'name' `` — saves the **display area** to `name.bmp` on the host; write
   `` `SAVE WINDOW 'name' `` to capture the whole window instead. The filename is
-  required, and nothing may follow it ([Chapter 1](#ch-1)).
+  required, and must come straight after `SAVE`, `SAVE WINDOW`, or the four region
+  numbers ([Chapter 1](#ch-1)).
 - `` `CLOSE `` — closes this window and frees its resources.
 
 ```spin2
@@ -259,7 +260,7 @@ a picture.
 CON
   _clkfreq = 200_000_000
 
-PUB main() | i, phase, ainc, sample
+PUB main() | phase, ainc, sample
   ' One scrolling spectrogram, 512-point FFT, 256 lines of history.
   debug(`SPECTRO Run SAMPLES 512 DEPTH 256 RANGE 500 RATE 512 TRACE 8 LUMA8X)
 
@@ -268,7 +269,7 @@ PUB main() | i, phase, ainc, sample
 
   repeat
     ' Feed one 512-sample FFT window at the current speed, then accelerate.
-    repeat i from 1 to 512
+    repeat 512
       sample := sine(2000, phase)
       phase += ainc            ' advance the synthesized vibration tone
       debug(`Run `(sample))
@@ -277,12 +278,12 @@ PUB main() | i, phase, ainc, sample
       debug(`Run CLEAR)      ' reached top speed: clear and run up again
       ainc := 8_000_000
 
-PRI sine(amp, angle) : y
+PRI sine(amp, angle) : result
   ' amp * sin(angle), via the CORDIC.
   ' angle $0000_0000..$FFFF_FFFF spans one full circle.
   org
     qrotate amp, angle         ' X = amp, Y = 0 (no SETQ)
-    getqy   y                  ' Y result = amp * sin(angle)
+    getqy   result             ' Y result = amp * sin(angle)
   end
 ```
 
@@ -310,7 +311,7 @@ trending a motor or bearing's vibration spectrum so you can see a fault band gro
 watching resonance crossings during run-up and coast-down (as here), or following a
 narrowband or voice signal over time.
 
-**Bandwidth fit:** vibration and acoustic monitoring live at sub-10 kHz and play
+**Bandwidth fit:** vibration and acoustic monitoring live below 10 kHz and play
 out over seconds to minutes — low sample rate, long duration — which is exactly
 what the link and the waterfall want. A full-rate RF or music spectrum does not fit
 and is out.
@@ -344,19 +345,20 @@ and the waterfall shows live machine vibration.
 
 Start from the run-up example. Then:
 
-1. **Switch axes.** Change `TRACE 8` to `TRACE 12` and watch the waterfall scroll
+1. **Switch axes.** Change `TRACE 8` to `TRACE 13` and watch the waterfall scroll
    sideways with frequency up the side.
 2. **Add a second source.** Sum a second `sine()` at a fixed frequency into each
-   sample so a steady horizontal line — a second machine running at constant speed —
+   sample so a steady straight line — a second machine running at constant speed —
    sits alongside the moving diagonal; toggle it on and off per block to see it
-   appear and vanish:
+   appear and vanish. Add `phase2` and `block` to the local variables, set both to `0`
+   before the loop, count `block++` once per 512-sample block, and compute the sample
+   this way:
 
    ```spin2
-   sample := sine(1500, p1)
-   p1 += 200_000
-   if t & 1
-     sample += sine(1500, p2)   ' second tone toggles per block
-     p2 += 600_000
+   sample := sine(2000, phase)
+   if block & 1
+     sample += sine(2000, phase2)   ' second tone toggles per block
+   phase2 += 160_000_000            ' a fixed tone, near bin 19
    ```
 
 3. **Reveal weak detail.** Lower `RANGE`, then add `LOGSCALE`, and compare how much

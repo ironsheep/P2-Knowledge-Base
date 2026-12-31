@@ -25,7 +25,7 @@ size, feeding samples across one or more channels, the two amplitude controls
 \begin{figure}[H]
 \centering
 \screenshotfig[width=0.80\linewidth]{inbox/assets/fig-09-fft.png}
-\caption{The FFT window showing two tones as spectral peaks.}
+\caption{The FFT window showing three tones as spectral peaks above a noise floor.}
 \end{figure}
 ```
 
@@ -57,15 +57,15 @@ choose. Before it will display anything you must declare at least one channel �
 covered in the next section — and then feed it samples by that name:
 
 ```spin2
-PUB main() | phase, s
+PUB main() | phase, sample
   debug(`FFT Spectrum SIZE 512 256 SAMPLES 1024 LOGSCALE) ' create window
   debug(`Spectrum 'Signal' 0 1000 256 0 1 $00FF00) ' declare one channel
   phase := 0
   repeat
     repeat 1024
-      s := qsin(1000, phase, $1_0000)                     ' a sample
+      sample := qsin(1000, phase, $1_0000)                 ' a sample
       phase += 3072                                        ' steady tone
-      debug(`Spectrum `(s))                                ' feed it by name
+      debug(`Spectrum `(sample))                           ' feed it by name
 ```
 
 The configuration keywords you can add to the creation line:
@@ -79,7 +79,7 @@ The configuration keywords you can add to the creation line:
 | `RATE` | `count` | one per buffer | Redraw every `count` samples (**1–2048**) |
 | `DOTSIZE` | `diameter` | `0` | Dot diameter in pixels (**0–32**) |
 | `LINESIZE` | `half-pixels` | `3` | Line width in **half-pixels** (**−32–32**; negative draws filled bars, wider for larger negative values) |
-| `TEXTSIZE` | `points` | editor text size | Label font size; defaults to the editor's text size (**6–200**) |
+| `TEXTSIZE` | `points` | `10` | Label font size (**6–200**) |
 | `COLOR` | `back grid` | black/grey | Background color, then grid/frame color (`$RRGGBB`) |
 | `LOGSCALE` | — | off | Logarithmic amplitude scaling |
 | `HIDEXY` | — | off | Hides the coordinate readout |
@@ -126,7 +126,7 @@ label:
 |----------|---------|-------|------------|
 | label | Channel name (string) | — | required — the label is what declares the channel |
 | `MAG` gain | Magnitude **gain**: multiplies by 2 to the power `MAG` (a higher `MAG` makes the trace *taller*) | **0–11** | `0` — magnitude drawn at ×1 |
-| high | Full-scale value for the Y axis | `1 ... $7FFF_FFFF` | `$7FFF_FFFF` — the full positive 32-bit scale |
+| high | Full-scale value for the Y axis | `1 ... $7FFF_FFFF` | `$7FFF_FFFF` — the full positive 32-bit scale, on which ordinary samples draw as a flat line unless `LOGSCALE` is on |
 | tall | Channel height in pixels | pixels | the full plot-area height — `SIZE`'s height, `256` unless you set it |
 | base | Baseline offset from the bottom, in pixels | pixels | `0` — baseline at the bottom of the plot area |
 | grid | Flags, 4 bits: bit 0 = baseline line, bit 1 = top line, bit 2 = minimum-value label, bit 3 = maximum-value label | 4-bit mask | `0` — no grid lines, no legend text |
@@ -140,11 +140,16 @@ an argument to reach a later one: to set `color` you must supply `MAG`, `high`, 
 declared as `'Signal' 0 $7FFF_FFFF` gets its default `tall`, `base`, `grid` and color,
 and one declared as `'Signal'` alone gets every default.
 
+> **Set `high` to your signal, or the trace looks dead.** Without `LOGSCALE`, set `high`
+> to about the peak amplitude of your samples. At the default full scale, ordinary
+> samples are too small to lift the trace off its baseline.
+
 The two upper `grid` bits add printed **legend text**, not lines: bit 3 labels the
 channel's maximum, and bit 2 its minimum — which for FFT always reads `+0`, because
 the window never sets a low value.
 
-A single green channel, full height, with a baseline grid line:
+A single green channel, full height, with a baseline grid line, for a window created
+with `LOGSCALE`:
 
 ```spin2
 debug(`Spectrum 'Signal' 0 $7FFF_FFFF 256 0 1 $00FF00)
@@ -158,15 +163,19 @@ To stack two channels in one window — say a left and right pair, one in the lo
 half and one in the upper half — declare both, then interleave their samples:
 
 ```spin2
-PUB main() | a, b
+PUB main() | phase1, phase2, left, right
   debug(`FFT Dual SIZE 512 256 SAMPLES 512)
-  debug(`Dual 'Left'  0 $7FFF_FFFF 128   0 1 $00FF00)
-  debug(`Dual 'Right' 0 $7FFF_FFFF 128 128 1 $FF7F00)
+  ' no LOGSCALE, so each full scale matches its signal's amplitude
+  debug(`Dual 'Left'  0 20000 128   0 1 $00FF00)
+  debug(`Dual 'Right' 0 10000 128 128 1 $FF7F00)
+  phase1 := 0
+  phase2 := 0
   repeat
-    repeat 512
-      a := qsin(20000, getct(), $1_0000)
-      b := qsin(10000, getct(), $1_0000)
-      debug(`Dual `(a) `(b))               ' one sample per channel
+    left  := qsin(20000, phase1, 0)        ' twopi 0 = 2^32 per turn
+    right := qsin(10000, phase2, 0)
+    debug(`Dual `(left) `(right))          ' one sample per channel
+    phase1 += $0A00_0000                   ' 20 cycles per 512: bin 20
+    phase2 += $1E00_0000                   ' 60 cycles per 512: bin 60
 ```
 
 `Left` sits in the bottom 128 pixels (base 0), `Right` in the top 128 (base 128).
@@ -257,12 +266,12 @@ naturally narrow; for full-range FFT input it is rarely needed.
 ## A complete example: a multi-tone spectrum, no hardware
 
 This program needs nothing but a P2 board and the host. It synthesizes a signal
-in software — three sine tones summed (think of them as a fundamental and two
-harmonics of a vibrating machine), plus a little noise — and feeds it to the FFT
+in software — three sine tones summed (a fundamental with its second and third
+harmonics, as a vibrating machine might produce), plus a little noise — and feeds it to the FFT
 window so you can see the three tones as three spikes and the noise as a low floor
 beneath them.
 
-The tones come from the CORDIC `qsin` operator. Each tone has its own phase
+The tones come from the CORDIC `qsin` method. Each tone has its own phase
 accumulator; adding a fixed increment to a phase each sample sets that tone's
 frequency, and the size of the increment relative to a full `$1_0000_0000` turn
 fixes which bin the spike lands in.
@@ -270,10 +279,9 @@ fixes which bin the spike lands in.
 ```{.spin2 caption="ch09-fft-spectrum.spin2"}
 CON
   _clkfreq = 180_000_000
+  POINTS   = 1024                      ' FFT size (power of 2, 4..2048)
 
-  N        = 1024                      ' FFT size (power of 2, 4..2048)
-
-PUB main() | p1, p2, p3, s
+PUB main() | phase1, phase2, phase3, sample
 
   ' Create a 512x256 FFT window, 1024-point transform, log amplitude.
   debug(`FFT Spectrum SIZE 512 256 SAMPLES 1024 LOGSCALE)
@@ -282,20 +290,20 @@ PUB main() | p1, p2, p3, s
   ' baseline grid line, drawn green.
   debug(`Spectrum 'Signal' 0 $7FFF_FFFF 256 0 1 $00FF00)
 
-  p1 := 0                              ' phase accumulators
-  p2 := 0
-  p3 := 0
+  phase1 := 0                          ' phase accumulators
+  phase2 := 0
+  phase3 := 0
   repeat
-    repeat N                           ' one full FFT buffer per pass
-      s :=  qsin(20000, p1, 0)         ' tone 1 (twopi 0 = full 2^32 turn)
-      s += qsin(12000, p2, 0)          ' tone 2
-      s += qsin( 6000, p3, 0)          ' tone 3
-      s += (getrnd() & $FFF) - $800    ' +/- noise
-      debug(`Spectrum `(s))            ' feed one sample
+    repeat POINTS                      ' one full FFT buffer per pass
+      sample := qsin(20000, phase1, 0)   ' tone 1 (twopi 0 = 2^32 turn)
+      sample += qsin(12000, phase2, 0)   ' tone 2
+      sample += qsin( 6000, phase3, 0)   ' tone 3
+      sample += (getrnd() & $FFF) - $800 ' +/- noise
+      debug(`Spectrum `(sample))       ' feed one sample
 
-      p1 += $0080_0000                 ' lowest tone
-      p2 += $0140_0000                 ' middle tone
-      p3 += $0300_0000                 ' highest tone
+      phase1 += $0800_0000             ' fundamental: bin 32
+      phase2 += $1000_0000             ' 2nd harmonic: bin 64
+      phase3 += $1800_0000             ' 3rd harmonic: bin 96
     waitms(20)
 ```
 
@@ -308,8 +316,9 @@ time produces a spectrum with three clear peaks at the three increment-determine
 bins.
 
 The bin each tone lands in is set by its phase increment: a larger increment
-advances the phase faster, which is a higher frequency, which is a higher bin.
-Change an increment and watch the corresponding spike slide along the axis.
+advances the phase faster, which is a higher frequency, which is a higher bin. With
+1024 points, one bin is `$1_0000_0000 / 1024`, or `$40_0000`, so `$0800_0000` lands in
+bin 32. Change an increment and watch the corresponding spike slide along the axis.
 
 > **Extension (real hardware).** To analyze a real signal instead of a synthetic
 > one, read an ADC-configured smart pin in the sample loop and feed its value in
@@ -319,24 +328,21 @@ Change an increment and watch the corresponding spike slide along the axis.
 ### Where you'd use this
 
 In computer science and computer engineering, the FFT window is the tool for
-**audio and DSP analysis** — measuring harmonics, total harmonic distortion, and
-noise floors — and for **condition monitoring**, identifying the frequencies a
+**audio and DSP analysis** — seeing harmonics and noise floors — and for **condition monitoring**, identifying the frequencies a
 machine or circuit is producing.
 
 **On an embedded project**, you reach for it to find a motor or bearing's vibration
-signature, to measure power-line harmonics and THD, to hunt an EMI noise source by
+signature, to see power-line harmonics, to hunt an EMI noise source by
 its frequency, or to identify a mechanical or electrical resonance. The three
 synthetic tones above stand in for exactly that kind of content — real components
-such as a fundamental and two harmonics.
+such as a fundamental and two harmonics. The window draws the spectrum and takes no
+measurements from it: a figure such as total harmonic distortion is yours to compute in
+your own code.
 
 **Bandwidth fit:** vibration and harmonic work lives at low sample rates, where a
 buffered block transforms cleanly — an ideal fit. Live full-rate audio is tempered:
 feed it in buffered or decimated blocks rather than as a continuous stream (see
 [Chapter 7](#ch-7)).
-
-**Extension (real hardware):** read an ADC-configured smart pin in the sample loop
-and feed its value in place of the `qsin` sum — the window, channel, and redraw
-stay the same.
 
 ## Considerations
 
@@ -377,12 +383,12 @@ Start with the multi-tone example above. Then:
 
 1. Change one phase increment and watch its spike move; double an increment and
    confirm the spike lands roughly twice as far along the axis.
-2. Add `SAMPLES 1024 0 200` to zoom into the low end where your tones sit, and
-   see them spread across the full width.
+2. Change `SAMPLES 1024` to `SAMPLES 1024 0 127` to zoom into the low end where your
+   tones sit, and see them spread across the plot.
 3. Declare a second channel with a different color and baseline, feed it a single
    pure tone, and compare the clean spike against the noisy three-tone trace.
-4. Toggle `LOGSCALE` off and on to see the noise floor rise into view under log
-   scaling, then raise `MAG` on the channel to lift weak content further.
+4. Set the channel's full scale to `20000` and remove `LOGSCALE`, then put `LOGSCALE`
+   back, to see the noise floor rise into view under log scaling. Then raise `MAG` on the channel to lift weak content further.
 
 You will have used creation config, the `SAMPLES` size and bin range, a channel
 declaration with color and grid flags, and both amplitude controls together — a

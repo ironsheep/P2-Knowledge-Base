@@ -9,7 +9,7 @@ a signal, the moment an event crosses a threshold.
 One SCOPE window holds up to **eight channels**, each with its own label, color,
 vertical range, and position. Behind the display is a circular buffer of **2048
 sample sets** per window — a set being one sample from every active channel. You
-declare the window once, naming its channels in the same statement, and then feed
+create the window with one statement, name its channels in the next, and then feed
 it bare numeric values for the rest of the run.
 
 > SCOPE plots one value against time. For one value against *another* value — phase
@@ -28,10 +28,11 @@ it bare numeric values for the rest of the run.
 
 ## Creating the window and declaring its channels
 
-You create and configure a SCOPE window in a single `DEBUG` statement. The first
-token after the backtick is the window type (`SCOPE`); the second is a name you
-choose and address the window by afterward. Configuration keywords and channel
-declarations follow on the same line:
+A SCOPE window takes two steps. The first `DEBUG` statement creates and configures
+it: the first token after the backtick is the window type (`SCOPE`), the second is a
+name you choose and address the window by afterward, and configuration keywords
+follow on the same line. The second statement, addressed to that name, declares the
+channels:
 
 ```spin2
 PUB main() | ang
@@ -74,7 +75,7 @@ so traces remain visible.
 ### Channels are declared as elements, not keywords
 
 You do not declare channels with a `CHANNELS` or `LABELS` keyword. Each channel is
-introduced by a **quoted label** in the creation stream, optionally followed by
+introduced by a **quoted label** sent to the window's name, optionally followed by
 numeric arguments that configure that one channel:
 
 ```debug-config
@@ -167,7 +168,11 @@ the spacing of your `DEBUG` calls in the loop is what determines the time scale.
 By default a SCOPE window free-runs: it redraws continuously as samples arrive. A
 **trigger** instead holds the display until the signal does something specific —
 crosses a level in a particular direction — so a repeating waveform appears
-stationary and a one-shot event is captured at a known position.
+stationary and a rare event is shown at a known position.
+
+With a trigger enabled, the window draws nothing until `SAMPLES` samples have
+arrived **and** the trigger has fired. If the window stays blank, the signal has not
+crossed both levels.
 
 You configure the trigger at runtime with the `TRIGGER` command:
 
@@ -283,7 +288,7 @@ PUB main() | ang, sine, tri, dir, noise
     tri   += dir                           ' ramp up/down for a triangle
     if tri >= 1000 or tri <= -1000
       dir := -dir
-    noise := (GETRND() // 2001) - 1000     ' random in -1000..1000
+    noise := (GETRND() +// 2001) - 1000    ' random in -1000..1000
 
     ' one set: three values, in channel order
     debug(`Waves `(sine) `(tri) `(noise))
@@ -294,7 +299,7 @@ PUB main() | ang, sine, tri, dir, noise
 
 ## Acquisition: catching a fast event over a slow link
 
-[Chapter 1](#ch-1) named the debt plainly: every sample you send crosses the
+[Chapter 1](#ch-1) explained the limit: every sample you send crosses the
 2 Mbaud debug link, so a *continuous* full-rate stream of a fast signal will not
 fit. The SCOPE window is still the right tool for fast signals — you just stop
 streaming them live and use the two techniques every bench oscilloscope uses
@@ -314,11 +319,10 @@ readout. You see one frame per trigger and are blind between events; that is the
 price of full detail, and it is exactly the oscilloscope's *arm → acquire →
 trigger → freeze → read out* model.
 
-The SCOPE window models this directly: a `TRIGGER` holds the display on the event
-and freezes the frame. Recasting the free-running display as a **one-shot
-capture** is one line of setup. Here the window waits for the signal to rise past
-500 (armed below at −500, fired at or above 500 — `fire` >= `arm`, so rising) and
-freezes a 512-sample frame with the trigger point centered:
+The SCOPE window models most of this directly: a `TRIGGER` draws the frame around
+the event and holds it until the next trigger. Here the window waits for the signal
+to rise past 500 (armed below at −500, fired at or above 500 — `fire` >= `arm`, so
+rising) and shows a 512-sample frame with the trigger point centered:
 
 ```{.spin2 caption="ch07-scope-triggered.spin2"}
 CON
@@ -340,52 +344,58 @@ PUB main() | ang, sig
     waitms(2)
 ```
 
+The window has no single-shot mode. After its holdoff the trigger re-arms, and the
+next event replaces the frame. For a true one-shot, have your program stop feeding the
+window once the event and its aftermath have been sent; the last frame then stays up.
+
 The trigger and the buffer belong to the acquisition, not to the link. In a real
 high-rate capture you would move that arm-and-test loop into PASM so it runs at
 full speed, and only the frozen frame would ever cross the wire.
 
 #### Worked example: catch a rare glitch
 
-This is the capture-and-dump pattern end to end, fully synthetic. A clean,
+This is the trigger's part of that pattern, fully synthetic: the program streams every
+sample, and the window holds the frame that matters. A clean,
 low-amplitude signal — it stands in for any quiet line you are watching —
 occasionally throws a single out-of-range spike. A `TRIGGER` set well above the
 clean signal's range arms on the quiet signal and fires the moment a spike
-crosses it, freezing a 512-sample frame with the glitch centered, its lead-up to
+crosses it, holding a 512-sample frame with that glitch centered, its lead-up to
 the left and its aftermath to the right:
 
 ```{.spin2 caption="ch07-scope-glitch.spin2"}
 CON
   _clkfreq = 200_000_000
 
-PUB main() | ang, n, sig
+PUB main() | ang, count, sig
   debug(`SCOPE Glitch SIZE 512 256 SAMPLES 512)
   debug(`Glitch 'Signal' -1000 1000)
   ' arm on the quiet signal, fire on the spike (fire >= arm -> rising)
   debug(`Glitch TRIGGER 0 200 800 256)   ' centered: see before and after
   debug(`Glitch HOLDOFF 512)
 
-  ang := 0
-  n   := 0
+  ang   := 0
+  count := 0
   repeat
     sig := qsin(300, ang, 256)           ' clean signal, well inside range
-    if n // 233 == 0                     ' a rare, occasional fault
+    if count // 233 == 0                 ' a rare, occasional fault
       sig := 950                         ' one out-of-range sample
     debug(`Glitch `(sig))
-    ang += 5
-    n   += 1
+    ang   += 5
+    count += 1
     waitms(1)
 ```
 
-The display free-runs on the quiet signal until a spike crosses 800; then it
-locks, showing the glitch at the center of the frame with the clean signal before
-and after it. `HOLDOFF` keeps it from re-arming until you have had a full frame to
-read the captured event.
+The window stays blank while the signal is quiet. When a spike crosses 800 it draws
+one frame, with that glitch at the center and the signal before and after it, and
+holds the frame until the next trigger. The spikes here come 233 samples apart and the
+frame is 512 samples wide, so the two neighboring spikes show near its edges. `HOLDOFF`
+keeps the trigger from re-arming until a full frame has passed.
 
 ```{=latex}
 \begin{figure}[H]
 \centering
 \screenshotfig[width=0.80\linewidth]{inbox/assets/fig-07-scope-glitch.png}
-\caption{A rare out-of-range glitch frozen by a SCOPE trigger, shown with its lead-up and aftermath.}
+\caption{An out-of-range glitch centered by a SCOPE trigger, with its lead-up and aftermath. The spikes before and after it fall inside the same frame.}
 \end{figure}
 ```
 
@@ -394,8 +404,8 @@ read the captured event.
 When you want a *continuous* view of a slowly-evolving signal rather than a frozen
 event, **decimate** ([Chapter 1](#ch-1)): send only one sample in every N. The
 window updates forever; you have traded resolution for a live trend. The naive
-form — take every Nth sample — carries a trap any instrument engineer will warn
-you about: a narrow spike that lands between the kept samples simply disappears,
+form — take every Nth sample — has two
+faults: a narrow spike that lands between the kept samples simply disappears,
 and a periodic signal can alias into a slower phantom.
 
 ```spin2
@@ -404,7 +414,7 @@ if n // 8 == 0
   debug(`Trend `(sig))
 ```
 
-The honest fix is **min/max (peak) decimation**: over each group of N samples keep
+The fix is **min/max (peak) decimation**: over each group of N samples keep
 both the smallest and the largest, and send both. A one-cycle spike now survives,
 because it lands as the group's min or max even though you never sent that exact
 sample:
@@ -430,12 +440,12 @@ settling of a control loop — and for **power and control electronics**, where 
 shape of a signal in time is the measurement.
 
 **On an embedded project**, you reach for it to watch an ADC capture, a PWM edge
-or duty cycle, supply ripple or inrush at power-on (a triggered one-shot),
+or duty cycle, supply ripple or inrush at power-on (a triggered capture),
 contact bounce on a switch, or an intermittent fault line — the glitch-capture
 pattern above.
 
 **Bandwidth fit:** low-rate live signals stream comfortably; a fast transient is
-caught as a triggered one-shot; a *continuous* high-rate analog stream does not
+caught as a triggered frame; a *continuous* high-rate analog stream does not
 fit, and is the case the acquisition strategies above exist to handle.
 
 **Extension (real hardware):** replace the synthetic `qsin`/spike source with a
@@ -471,7 +481,7 @@ channel, trigger, and capture code shows the live signal.
 Start from the three-channel example. First switch the `Sine` channel from its fixed
 `-1000 1000` range to `AUTO` and watch the trace rescale on its own as you change the
 amplitude argument to `qsin`. Then add a trigger on the sine channel
-(``debug(`Waves TRIGGER 0 -500 500 256)``) and observe the waveform stand still instead
+(``debug(`Waves TRIGGER 0 -500 500 128)``) and observe the waveform stand still instead
 of scrolling. Finally, vary the trigger `offset` between `0`, `SAMPLES/2`, and
 `SAMPLES-1` to move the trigger point from the right edge to the center to the left
 edge, and see the post-trigger region grow.

@@ -4,7 +4,7 @@
 ''   Purpose....  Printing a live value rather than a message, so the
 ''                window becomes a readout
 ''   Manual.....  P2 Debug Window Manual
-''   Version....  v1.1.5 (2026-11-05)
+''   Version....  v1.1.6 (2026-12-30)
 ''   Appears in.  Chapter 2: Getting Started -- Your first window
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
@@ -17,7 +17,8 @@
 ''
 '' ===========================================================================
 
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
 PUB main() | reading
   debug(`TERM Status SIZE 30 5)  ' create a 30x5 text window named "Status"

@@ -133,24 +133,25 @@ waitms(500)
 debug(`Piano $80 60 0)    ' middle C off
 ```
 
-When a note number comes from a variable, send its value with `` `() `` so it
-goes out as a data byte rather than visible digits:
+When a note number comes from a variable, send its value with `` `() ``, outside any
+quotes, so it goes out as a data byte:
 
 ```spin2
 debug(`Piano $90 `(note) `(vel))   ' note-on with variable note and velocity
 ```
 
-This is the same distinction as in the other windows: `` `(note) `` sends the
-*value* of `note` as a byte the parser consumes, whereas a formatter such as
-`` `udec_(note) `` would render the digits as **text**.
+This is the same distinction as in the other windows. Outside quotes, `` `(note) ``
+sends the *value* of `note` as a byte the parser consumes. Inside single quotes it
+would be **text**.
 
 > **A string does not get ignored — it ends the feed.** When the MIDI window meets a
 > string element, it **stops processing that message**: every byte after the string is
-> discarded, not just the string itself. So a stray `` `udec_() `` in the middle of a
-> feed silently swallows the rest of your MIDI bytes.
+> discarded, not just the string itself. So a quoted string in the middle of a feed
+> silently swallows the rest of your MIDI bytes.
 >
-> Note that `` `uhex_byte_() `` is **not** a string in this sense — it is a
-> value-carrying formatter, and it is the normal way to feed MIDI bytes from PASM.
+> A value formatter outside quotes is **not** a string in this sense.
+> `` `uhex_byte_() ``, for example, carries a value, and it is the normal way to feed
+> MIDI bytes from PASM.
 
 ## Clearing and saving
 
@@ -178,13 +179,16 @@ C-major chord using running status, then clears the keyboard.
 CON
   _clkfreq = 200_000_000
 
-PUB main() | i, note
+DAT
+scale word 60, 62, 64, 65, 67, 69, 71  ' C D E F G A B (MIDI note numbers)
+
+PUB main() | idx, note
   debug(`MIDI Piano SIZE 6 RANGE 48 84 CHANNEL 0)
 
   ' --- C major scale, one note at a time, on channel 0 ---
   ' note-on  = $90, note, velocity ;  note-off = $80, note, velocity
-  repeat i from 0 to 6
-    note := word[@scale][i]
+  repeat idx from 0 to 6
+    note := word[@scale][idx]
     debug(`Piano $90 `(note) 96)       ' note-on, velocity 96 -> key fills
     waitms(300)
     debug(`Piano $80 `(note) 0)        ' note-off -> key clears
@@ -200,9 +204,6 @@ PUB main() | i, note
   debug(`Piano CLEAR)                 ' reset every key
 
   repeat                             ' keep the window open
-
-DAT
-scale word 60, 62, 64, 65, 67, 69, 71  ' C D E F G A B (MIDI note numbers)
 ```
 
 Watch the keyboard: each scale note lights one key for 300 ms, then the three
@@ -233,9 +234,8 @@ PUB main() | vel
 
 ### Where you'd use this
 
-The honest answer is narrow: the MIDI window is for **music technology and MIDI
-protocol work**. Its job is to show Note-On / Note-Off activity on a keyboard, and
-that is the whole of it.
+The MIDI window is for **music technology and MIDI
+protocol work**. Its job is to show Note-On / Note-Off activity on a keyboard.
 
 **On an embedded project**, that means debugging a synth or sequencer engine you
 are writing, verifying the note output of a MIDI controller, or visualizing a
@@ -269,8 +269,8 @@ and digital event timing in LOGIC ([Chapter 6](#ch-6)).
 - **One channel at a time.** The window shows exactly the channel set by
   `CHANNEL`; notes on other channels are ignored. To watch several channels at
   once, open one MIDI window per channel, each with its own `CHANNEL` value.
-- **Choose the range to the job.** A narrow `RANGE` makes each key larger and the
-  window narrower for the notes you care about; the full `RANGE 21 108` (88 keys)
+- **Choose the range to the job.** A narrow `RANGE` draws only the notes you care
+  about, so the window is narrower and there is room for a larger `SIZE`; the full `RANGE 21 108` (88 keys)
   or `RANGE 0 127` is wide. Combine `RANGE` with `SIZE` to fit your display.
 - **Note numbers, not note names.** Keys are labelled with MIDI note numbers
   (0–127). Middle C is 60; concert-pitch A is 69. There is no note-name labelling

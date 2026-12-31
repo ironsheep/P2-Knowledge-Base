@@ -4,7 +4,7 @@
 ''   Purpose....  A dial drawn from primitives - polar placement doing the
 ''                work an image would otherwise do
 ''   Manual.....  P2 Debug Window Manual
-''   Version....  v1.1.5 (2026-11-05)
+''   Version....  v1.1.6 (2026-12-30)
 ''   Appears in.  Chapter 5: The PLOT Window - Vector Drawing Canvas -- A
 ''                worked instrument: an analog gauge
 ''   Authors....  Iron Sheep Productions, LLC
@@ -18,9 +18,10 @@
 ''
 '' ===========================================================================
 
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
-PUB main() | ang, value, needle, i, tick
+PUB main() | ang, value, needle, mark, tick
   ' Buffered gauge: redraw the whole dial + needle each frame, flicker-free.
   debug(`PLOT Gauge SIZE 400 400 BACKCOLOR $000000 UPDATE)
   debug(`Gauge ORIGIN 200 200)            ' (0,0) at the dial center
@@ -35,8 +36,8 @@ PUB main() | ang, value, needle, i, tick
 
     ' Scale: eleven radial ticks across the 240-degree sweep.
     debug(`Gauge COLOR $404040)
-    repeat i from 0 to 10
-      tick := (i * 24) - 120
+    repeat mark from 0 to 10
+      tick := (mark * 24) - 120
       debug(`Gauge SET 90 `(tick) LINE 100 `(tick) 2 255)
 
     ' Dial ring and center hub.

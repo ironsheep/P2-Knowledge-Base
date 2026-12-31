@@ -168,10 +168,13 @@ PUB main() | theta
   debug(`PLOT Rose SIZE 512 512 BACKCOLOR $000000)
   debug(`Rose ORIGIN 256 256 POLAR $1_0000)
   debug(`Rose COLOR $00FFFF)
-  debug(`Rose SET 0 0)
-  repeat theta from 0 to $1_0000
-    debug(`Rose LINE 200 `(theta) 1 255)   ' spokes of a wheel, radius 200
+  repeat theta from 0 to $F800 step $800   ' 32 spokes, radius 200
+    debug(`Rose SET 0 0 LINE 200 `(theta) 1 255)
 ```
+
+The `SET 0 0` belongs inside the loop. `LINE` leaves the cursor at its endpoint, so
+without it every line after the first would run from one rim point to the next, and you
+would get one spoke and something close to a circle.
 
 Send `CARTESIAN` to leave polar mode.
 
@@ -366,7 +369,9 @@ in opposite words, which is exactly how a table like this gets written down back
 Concretely: horizontal `2` puts the text to the **right** of the anchor, so the anchor
 is the text's *left* edge; vertical `2` puts the text **above** the anchor, so the
 anchor is its *bottom* edge. If a label lands on the wrong side of its point, you have
-almost certainly read the row in the other vocabulary rather than found a bug.
+most likely read the row in the other vocabulary. The other possibility is the host:
+viewers differ on which side they put `%10` and `%11` text. Where a layout must look the
+same in PNut and `pnut-term-ts`, use the centered alignment (`%00`) in both fields.
 
 The weight field selects a *nominal* font weight, but the DEBUG display font does
 not render it as a weight progression: `$00` looks identical to the `$01` default,
@@ -389,8 +394,8 @@ COLOR rgb
 The argument is a `$RRGGBB` value — for example `COLOR $FF0000` is red,
 `COLOR $00FF00` is green, `COLOR $0000FF` is blue. Named colors (`RED`, `GREEN`,
 `BLUE`, `WHITE`, `BLACK`, `CYAN`, `MAGENTA`, `YELLOW`, `ORANGE`, `GRAY`) are also
-accepted in the command stream, each with an optional `0`–`15` brightness — but a
-keyword resolves to a *computed* color, not to the palette value of the same name
+accepted in the command stream, all but `BLACK` and `WHITE` with an optional
+`0`–`15` brightness — but a keyword resolves to a *computed* color, not to the palette value of the same name
 ([Appendix C](#appendix-c)). Until you set `COLOR`, the default drawing color is
 cyan (`$00FFFF`).
 
@@ -405,7 +410,7 @@ with. It is most often set on the creation line.
 own:
 
 ```debug-update
-OPACITY byte
+OPACITY level
 ```
 
 The value is a byte `0`–`255`, where `255` is fully opaque and lower values blend
@@ -415,8 +420,8 @@ this default for that one primitive.
 
 > **`OPACITY 256` makes everything vanish.** The value is stored in a byte and it
 > is **not** clamped — it wraps. Reach past the top of the range for "as opaque as
-> possible" and `256` wraps to **`0`, fully transparent**: every primitive you draw
-> next is invisible, with no error and no clue. The most opaque value is **`255`**.
+> possible" and `256` wraps to **`0`, fully transparent**: every dot, line, shape
+> and sprite you draw next is invisible, with no error and no clue. The most opaque value is **`255`**.
 > (Hardware-verified.)
 
 ```spin2
@@ -438,11 +443,10 @@ Beyond live primitives, the PLOT window holds **eight bitmap layers** and a
 rather than redrawing primitives every frame: you composite a layer or stamp a
 sprite with a single command, which avoids re-issuing the geometry that built it.
 
-> **`LAYER`/`CROP` need `{Spin2_v50}`.** The hidden-bitmap `LAYER` and `CROP`
-> commands are V50 additions; `SPRITEDEF` and `SPRITE` were added earlier (V35n).
-> Because this section uses `LAYER` and `CROP`, build it with a Spin2 v50+
-> `pnut-ts` and put `{Spin2_v50}` (or later) on the source file's first line;
-> without that, those two commands are not recognized.
+> **`LAYER` and `CROP` need a host of v50 or later.** The hidden-bitmap `LAYER` and
+> `CROP` commands are v50 additions; `SPRITEDEF` and `SPRITE` were added earlier
+> (v35n). The compiler passes all four through as text, so your source file needs no
+> version directive. It is the program drawing the window that has to know them.
 
 ### LAYER — load a bitmap into a layer
 
@@ -481,12 +485,16 @@ CROP layer left top width height {x y}
   canvas. The destination defaults to (`left`, `top`) and can be overridden with
   the optional trailing (`x`, `y`).
 
+`CROP` does not use the coordinate system you set for drawing. Its coordinates always
+count from the upper-left corner, `x` to the right and `y` **down**, for the layer and
+the canvas alike, whatever `ORIGIN`, `CARTESIAN`, or `POLAR` is in force.
+
 The copy is a pixel-for-pixel block transfer with no scaling, and in the default
 pixel format it is an **opaque** block copy, so each `CROP` overwrites its
 destination rectangle completely. That is why there is no separate "clear": you *erase by restoring* —
-copy clean background back over a region (the second form) or repaint the whole scene
+copy clean background back over a region (the third form) or repaint the whole scene
 (the first form). [Chapter 15](#ch-15) builds the sprite-sheet panel technique on
-these three idioms.
+these forms.
 
 ### SPRITEDEF and SPRITE — defining and stamping sprites
 
@@ -513,6 +521,10 @@ SPRITEDEF id xsize ysize pixels... colors...
 ```debug-update
 SPRITE id {orientation {scale {opacity}}}
 ```
+
+The shapes earlier in this chapter are centered on the cursor. A sprite is not: its
+**upper-left corner** lands on the cursor, and it extends right and down from there,
+even while y increases upward for everything else.
 
 - `id` — which sprite to draw, **`0`–`255`**.
 - `orientation` — **`0`–`7`**, selecting one of the eight ways a square can be
@@ -558,7 +570,7 @@ PUB main()
 ```{=latex}
 \begin{figure}[H]
 \centering
-\screenshotfig[width=0.50\linewidth]{inbox/assets/fig-05-plot-sprite.png}
+\screenshotfig[width=0.40\linewidth]{inbox/assets/fig-05-plot-sprite.png}
 \caption{A sprite stamped at several scales in the PLOT window.}
 \end{figure}
 ```
@@ -569,22 +581,23 @@ new position — you re-send one command, not the primitives. In buffered mode t
 is flicker-free:
 
 ```{.spin2 caption="ch05-plot-field.spin2"}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
-PUB main() | x
+PUB main() | xpos
   debug(`PLOT Field SIZE 256 256 BACKCOLOR $000000 UPDATE)
   ' Define a 3x3 "blip" sprite once: index 1 = lit, index 0 = transparent.
   ' Palette: entry 0 = transparent ($00......),
   ' entry 1 = opaque cyan ($FF00FFFF).
   debug(`Field SPRITEDEF 0 3 3  0 1 0  1 1 1  0 1 0  $00000000 $FF00FFFF)
 
-  x := 0
+  xpos := 0
   repeat
     debug(`Field CLEAR)  ' clear the buffered canvas
-    ' stamp the sprite at (x,128), 8x
-    debug(`Field SET `(x) 128 SPRITE 0 0 8 255)
+    ' stamp the sprite, upper-left corner at (xpos,128), 8x
+    debug(`Field SET `(xpos) 128 SPRITE 0 0 8 255)
     debug(`Field UPDATE)                          ' present the frame
-    x := (x + 4) +// 256                          ' move right, wrap
+    xpos := (xpos + 4) +// 256                    ' move right, wrap
     waitms(20)
 ```
 
@@ -625,7 +638,7 @@ Three more commands round out display control:
   frame. In buffered mode this clears the off-screen canvas; the cleared state
   becomes visible at the next `UPDATE`.
 - `` `SAVE 'name' `` — save the canvas image to a BMP file on the host. The
-  filename is **required** and must come last: `SAVE 'name'` writes `name.bmp`
+  filename is **required** and must follow `SAVE`, `SAVE WINDOW`, or the four region numbers directly: `SAVE 'name'` writes `name.bmp`
   (the `.bmp` extension is added for you — do not include it).
 - `` `CLOSE `` — close this window and free its resources.
 
@@ -634,8 +647,8 @@ Three more commands round out display control:
 > `SAVE` without an intervening `` `UPDATE ``, the file holds the **previous**
 > frame — the new drawing is still off-screen. Send `` `UPDATE `` first, then
 > `SAVE`. (Hardware-verified — and easy to miss, because the file is written, it
-> is valid, and it looks plausible.) See [Chapter 1](#ch-1) for the rest of the
-> `SAVE` traps.
+> is valid, and it looks plausible.) See [Chapter 1](#ch-1) for the other
+> ways `SAVE` can fail.
 
 > `UPDATE` plays two roles. On the creation line it is the **flag** that turns
 > buffered mode on. At runtime, `` `UPDATE `` is the **command** that presents the
@@ -654,9 +667,10 @@ increases upward in the default coordinate system. The two worked instruments th
 follow put these same primitives to work on real tasks.
 
 ```{.spin2 caption="ch05-plot-wave-scatter.spin2"}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
-PUB main() | x, y, angle, i, sx, sy
+PUB main() | col, height, angle, sx, sy
 
   ' Create a 512x512 plotting canvas on a black background
   debug(`PLOT Wave SIZE 512 512 BACKCOLOR $000000)
@@ -674,14 +688,14 @@ PUB main() | x, y, angle, i, sx, sy
   ' across 512 columns.
   debug(`Wave COLOR $00FF00)
   debug(`Wave SET 0 0)
-  repeat x from 0 to 511
-    angle := x * ($FFFF_FFFF +/ 511)             ' +/ is UNSIGNED divide
-    y := sine(angle, 200)                        ' amplitude 200 px
-    debug(`Wave LINE `(x) `(y) 1 255)
+  repeat col from 0 to 511
+    angle := col * ($FFFF_FFFF +/ 511)           ' +/ is UNSIGNED divide
+    height := sine(angle, 200)                   ' amplitude 200 px
+    debug(`Wave LINE `(col) `(height) 1 255)
 
   ' Random red scatter using the hardware RNG
   debug(`Wave COLOR $FF0000)
-  repeat i from 0 to 99
+  repeat 100
     sx := rnd() +// 512                           ' 0..511
     sy := (rnd() +// 400) - 200                   ' -200..+199
     debug(`Wave SET `(sx) `(sy))
@@ -700,9 +714,9 @@ PRI sine(angle, length) : result
               getqy     result  ' result = length * sin(angle)
   end
 
-PRI rnd() : r
+PRI rnd() : result
   org
-              getrnd    r  ' 32-bit hardware random value
+              getrnd    result  ' 32-bit hardware random value
   end
 ```
 
@@ -720,7 +734,8 @@ PASM so the example builds and runs on a bare P2 board.
 > axis this program draws two statements earlier**. It compiles, it runs, and it
 > looks plausible. Any time you treat a 32-bit value as a full unsigned range —
 > which is exactly what a full-circle angle is — use the unsigned operators: `+/`
-> and `+//`. (`1 << 23` computes the same step here with no divide at all.)
+> and `+//`. (`1 << 23`, which is 2³²/512, gives nearly the same step
+> with no divide at all.)
 
 ## A worked instrument: an analog gauge
 
@@ -740,9 +755,10 @@ marks and a ring — is drawn the same way, so a complete analog gauge needs onl
 scale, redrawing in buffered mode so it never flickers:
 
 ```{.spin2 caption="ch05-plot-gauge.spin2"}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
-PUB main() | ang, value, needle, i, tick
+PUB main() | ang, value, needle, mark, tick
   ' Buffered gauge: redraw the whole dial + needle each frame, flicker-free.
   debug(`PLOT Gauge SIZE 400 400 BACKCOLOR $000000 UPDATE)
   debug(`Gauge ORIGIN 200 200)            ' (0,0) at the dial center
@@ -757,8 +773,8 @@ PUB main() | ang, value, needle, i, tick
 
     ' Scale: eleven radial ticks across the 240-degree sweep.
     debug(`Gauge COLOR $404040)
-    repeat i from 0 to 10
-      tick := (i * 24) - 120
+    repeat mark from 0 to 10
+      tick := (mark * 24) - 120
       debug(`Gauge SET 90 `(tick) LINE 100 `(tick) 2 255)
 
     ' Dial ring and center hub.
@@ -789,19 +805,19 @@ value your program computes and the needle follows.
 \begin{figure}[H]
 \centering
 \screenshotfig[width=0.75\linewidth]{inbox/assets/fig-05-plot-pid.png}
-\caption{A PID control loop on the PLOT window: setpoint, the process variable's overshoot-and-settle, and the controller output.}
+\caption{A PI control loop on the PLOT window: the setpoint (blue), the process variable closing on it (green), and the controller output (gray).}
 \end{figure}
 ```
 
 A strip chart — several values traced against time — is how you watch a control
 loop behave while you tune it. This program runs a complete loop in software: a
 **PI controller** driving a simulated **first-order process**, with nothing wired
-up. The setpoint steps up and then back down; the process variable chases it,
-overshoots, and settles; the controller output is the effort that drives it there.
-Plotting all three together is exactly what you do on the bench to choose P, I, and
-D gains.
+up. The setpoint steps up and then back down; the process variable chases it, quickly
+at first and then creeping in as the integral term builds; the controller output is the
+effort that drives it there. Plotting all three together is exactly what you do on the
+bench to choose the P and I gains.
 
-The loop is an honest little simulation. Each step computes the error, accumulates
+The loop is a small simulation. Each step computes the error, accumulates
 it for the integral term, forms the controller output (clamped, like a real
 actuator), and advances a first-order process model toward that output. The three
 histories are then drawn as three polylines across the canvas:
@@ -814,22 +830,22 @@ CON
 VAR
   long spH[STEPS], pvH[STEPS], ctlH[STEPS]
 
-PUB main() | t, sp, pv, ctl, err, integ
+PUB main() | idx, sp, pv, ctl, err, integ
   debug(`PLOT Loop SIZE 512 320 BACKCOLOR $E8E8E8)
   debug(`Loop ORIGIN 0 10)              ' baseline at bottom; y up (default)
 
   repeat                               ' re-run the experiment continuously
     pv := 0
     integ := 0
-    repeat t from 0 to STEPS-1
-      sp := (t < 128) ? 70 : 30        ' setpoint steps up then down
+    repeat idx from 0 to STEPS-1
+      sp := (idx < 128) ? 70 : 30      ' setpoint steps up then down
       err := sp - pv
       integ += err
       ctl := (err*2 + integ/32) #> 0 <# 100   ' PI control, clamp 0..100
       pv += (ctl - pv) / 10            ' first-order process lag
-      spH[t] := sp
-      pvH[t] := pv
-      ctlH[t] := ctl
+      spH[idx] := sp
+      pvH[idx] := pv
+      ctlH[idx] := ctl
 
     debug(`Loop CLEAR)
     debug(`Loop COLOR $606060)
@@ -840,17 +856,17 @@ PUB main() | t, sp, pv, ctl, err, integ
     trace(@pvH)                        ' process variable (green)
     waitms(500)
 
-PRI trace(p) | t
-  debug(`Loop SET 0 `(long[p][0] * 3))    ' value 0..100 -> 0..300 px
-  repeat t from 1 to STEPS-1
-    debug(`Loop LINE `(t*2) `(long[p][t] * 3) 2 255)
+PRI trace(pHist) | idx
+  debug(`Loop SET 0 `(long[pHist][0] * 3))    ' value 0..100 -> 0..300 px
+  repeat idx from 1 to STEPS-1
+    debug(`Loop LINE `(idx*2) `(long[pHist][idx] * 3) 2 255)
 ```
 
 `trace` draws one history array as a connected polyline: it `SET`s the cursor to
 the first point, then issues a `LINE` to each following point, scaling the 0–100
 value range to the canvas height. Each pass re-runs the whole experiment and
 redraws all three traces together. Raise the proportional gain (the `*2`) or change
-the integral divisor (`/32`) and the overshoot and settling time shift exactly as a
+the integral divisor (`/32`) and the speed of that approach shifts exactly as a
 real loop's would — the chart *is* the tuning feedback.
 
 ### Where you'd use this
@@ -901,7 +917,7 @@ actual control output, and the same strip chart shows a live loop.
 
 Start from the worked example. Then: switch the window to buffered mode by adding
 `UPDATE` to the creation line, wrap the whole drawing in a `repeat`, animate the
-phase by adding a growing offset to `angle`, and end each frame with `CLEAR` …
+phase by adding a growing offset to `angle`, and make each frame `CLEAR` …
 draw … `` `UPDATE ``. You will have a scrolling sine wave with a fresh scatter each
 frame, built entirely from CORDIC and the RNG, using the coordinate system,
 primitives, color, and the buffered update model together.

@@ -30,7 +30,7 @@ PUB main() | key, mouse[7]
   repeat
 ```
 
-Two rules govern both, and the second one is the trap.
+Two rules govern both. The second is easy to miss.
 
 **1. `PC_KEY` and `PC_MOUSE` must be the last command in their `DEBUG()`
 statement.** You can send output earlier in the same statement, but the input
@@ -104,11 +104,12 @@ read "Ctrl is held" independently of a key.
 ### Example: arrow keys adjust a value
 
 This program opens a TERM window and lets the arrow keys nudge a number up and
-down. Up/Down change it by one; Left/Right by ten. The value is redrawn only when a
+down. Up and Down change it by one; Left and Right by ten. The value is redrawn only when a
 key is actually pressed:
 
 ```{.spin2 caption="ch12-keyboard-adjust.spin2"}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
 PUB main() | key, value
   debug(`TERM Adjust SIZE 32 6 TITLE 'Arrow Keys Adjust')
@@ -126,8 +127,8 @@ PUB main() | key, value
       show(value)
     waitms(20)
 
-PRI show(v)
-  debug(`Adjust 0 'Value: `(v)' 13 'Up/Down +/-1, Left/Right +/-10')
+PRI show(amount)
+  debug(`Adjust 0 'Value: `(amount)' 13 'Up/Down +/-1, Left/Right +/-10')
 ```
 
 Click the window to give it focus, then press the arrow keys. Each `case` arm acts
@@ -159,17 +160,27 @@ The seven longs, in order, are:
 
 ### The value you receive is not the number on the screen
 
-Most windows print a coordinate readout next to the mouse pointer. **That readout is
-drawn by the host, and for five of the nine windows it is not what your P2 receives.**
-The window computes a friendly, chapter-native number for the display — a sample
-index, a signal value, an inverted Y, a polar angle — and sends your program the
-**raw pixel position inside the window's client area** instead.
+Every window but MIDI prints a coordinate readout next to the mouse pointer. **That
+readout is drawn by the host, and only in TERM and PLOT is it what your P2 receives.**
+Elsewhere the window computes a friendly, chapter-native number for the display — a
+sample index, a signal value, an inverted Y, a polar angle — and sends your program a
+**pixel position** instead.
 
 | Window | What `mouse[0]` / `mouse[1]` actually carry |
 |--------|---------------------------------------------|
 | TERM | character **column and row** |
-| PLOT, BITMAP, SPECTRO | canvas pixels — divided by `DOTSIZE`, and flipped if `CARTESIAN` flipped them |
+| PLOT | canvas pixels, divided by `DOTSIZE` and following the axis directions set with `CARTESIAN`; `ORIGIN` is not subtracted |
+| BITMAP, SPECTRO | pixels, divided by `DOTSIZE`, with `ypos` counted **up from the bottom** — the reverse of the readout |
 | **LOGIC, SCOPE, SCOPE_XY, FFT, MIDI** | **raw client pixels** — *not* the sample index, value, or angle shown on screen |
+
+Two of these need a small conversion before you draw at the pointer. The formulas are
+for `DOTSIZE 1`:
+
+- **PLOT**, with the default axes (x to the right, y upward): `ypos` is one higher than the
+  pixel's y. Draw at `mouse[0]` and `mouse[1] - 1`, and if you moved `ORIGIN`, subtract
+  its x and y as well.
+- **BITMAP**: `SET` counts y down from the top. Use `height - mouse[1]`, where `height`
+  is the canvas height you gave to `SIZE`.
 
 For the five windows in the last row, the transform you see on screen is
 **display-only**. If you read `mouse[0]` from a SCOPE expecting the sample index under
@@ -206,7 +217,8 @@ This program continuously displays the mouse state in a TERM window, clearing an
 redrawing each pass:
 
 ```{.spin2 caption="ch12-mouse-pointer.spin2"}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
 PUB main() | mouse[7]
   debug(`TERM Pointer SIZE 40 8 TITLE 'Mouse State')
@@ -260,12 +272,12 @@ gain, step a motor from an arrow key — turning the panel into live control.
   Design around single-key input.
 - **Buttons and "outside" are sentinel values, not flags.** Buttons are `0` / `-1`;
   position goes negative and `pixel` becomes `-1` when the pointer leaves the
-  window. Test these as whole-long states.
+  window. Test the whole long.
 - **Must be the last command in the `DEBUG()` statement.** Put any output earlier;
   end the statement with the input command.
 - **Focus matters.** The host user must click the window to give it focus before
-  keypresses and wheel deltas register. The window name in the command selects
-  *which* window's input you read.
+  keypresses and wheel deltas register. The window name selects *which*
+  window you read.
 
 ## Try it
 
@@ -273,5 +285,5 @@ Start from the mouse example and turn the window into a click target: when
 `mouse[3]` goes from `0` to `-1` (a press edge — track the previous value in a
 variable so you fire once per click, not every poll), increment a counter and show
 it. Then combine both commands in one loop: poll `PC_KEY` to reset the counter on
-Esc (code 27) and `PC_MOUSE` to count clicks. You will have a single window that
-reads both input devices, using nothing but the debug link and a bare P2 board.
+Esc (code 27) and `PC_MOUSE` to count clicks. You will have one window that
+reads both input devices over nothing but the debug link.

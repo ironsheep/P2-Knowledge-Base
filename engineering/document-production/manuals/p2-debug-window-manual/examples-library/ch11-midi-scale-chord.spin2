@@ -4,7 +4,7 @@
 ''   Purpose....  A scale and a chord on the MIDI keyboard, showing notes
 ''                sounding together
 ''   Manual.....  P2 Debug Window Manual
-''   Version....  v1.1.5 (2026-11-05)
+''   Version....  v1.1.6 (2026-12-30)
 ''   Appears in.  Chapter 11: The MIDI Window - Piano-Keyboard Display --
 ''                A complete software-only example
 ''   Authors....  Iron Sheep Productions, LLC
@@ -21,13 +21,16 @@
 CON
   _clkfreq = 200_000_000
 
-PUB main() | i, note
+DAT
+scale word 60, 62, 64, 65, 67, 69, 71  ' C D E F G A B (MIDI note numbers)
+
+PUB main() | idx, note
   debug(`MIDI Piano SIZE 6 RANGE 48 84 CHANNEL 0)
 
   ' --- C major scale, one note at a time, on channel 0 ---
   ' note-on  = $90, note, velocity ;  note-off = $80, note, velocity
-  repeat i from 0 to 6
-    note := word[@scale][i]
+  repeat idx from 0 to 6
+    note := word[@scale][idx]
     debug(`Piano $90 `(note) 96)       ' note-on, velocity 96 -> key fills
     waitms(300)
     debug(`Piano $80 `(note) 0)        ' note-off -> key clears
@@ -43,9 +46,6 @@ PUB main() | i, note
   debug(`Piano CLEAR)                 ' reset every key
 
   repeat                             ' keep the window open
-
-DAT
-scale word 60, 62, 64, 65, 67, 69, 71  ' C D E F G A B (MIDI note numbers)
 
 {{
  ---------------------------------------------------------------------------

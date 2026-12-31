@@ -1,10 +1,10 @@
 '' ===========================================================================
 ''
 ''   File.......  ch05-plot-wave-scatter.spin2
-''   Purpose....  The same data as a trace and as a scatter, showing what
-''                each view hides
+''   Purpose....  One cycle of a sine drawn as a connected line, with
+''                random points scattered over it
 ''   Manual.....  P2 Debug Window Manual
-''   Version....  v1.1.5 (2026-11-05)
+''   Version....  v1.1.6 (2026-12-30)
 ''   Appears in.  Chapter 5: The PLOT Window - Vector Drawing Canvas -- A
 ''                complete worked example
 ''   Authors....  Iron Sheep Productions, LLC
@@ -18,9 +18,10 @@
 ''
 '' ===========================================================================
 
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
-PUB main() | x, y, angle, i, sx, sy
+PUB main() | col, height, angle, sx, sy
 
   ' Create a 512x512 plotting canvas on a black background
   debug(`PLOT Wave SIZE 512 512 BACKCOLOR $000000)
@@ -38,14 +39,14 @@ PUB main() | x, y, angle, i, sx, sy
   ' across 512 columns.
   debug(`Wave COLOR $00FF00)
   debug(`Wave SET 0 0)
-  repeat x from 0 to 511
-    angle := x * ($FFFF_FFFF +/ 511)             ' +/ is UNSIGNED divide
-    y := sine(angle, 200)                        ' amplitude 200 px
-    debug(`Wave LINE `(x) `(y) 1 255)
+  repeat col from 0 to 511
+    angle := col * ($FFFF_FFFF +/ 511)           ' +/ is UNSIGNED divide
+    height := sine(angle, 200)                   ' amplitude 200 px
+    debug(`Wave LINE `(col) `(height) 1 255)
 
   ' Random red scatter using the hardware RNG
   debug(`Wave COLOR $FF0000)
-  repeat i from 0 to 99
+  repeat 100
     sx := rnd() +// 512                           ' 0..511
     sy := (rnd() +// 400) - 200                   ' -200..+199
     debug(`Wave SET `(sx) `(sy))
@@ -64,9 +65,9 @@ PRI sine(angle, length) : result
               getqy     result  ' result = length * sin(angle)
   end
 
-PRI rnd() : r
+PRI rnd() : result
   org
-              getrnd    r  ' 32-bit hardware random value
+              getrnd    result  ' 32-bit hardware random value
   end
 
 {{

@@ -1555,13 +1555,11 @@ end;
 > (`shl 6`, `shl 7`) are therefore **code facts about that geometric parameter** — they are
 > **not** a user-facing pixel unit. Do not compute a stroke width from them: `SmoothLine`'s
 > anti-aliasing envelope widens small radii, so the arithmetic does not predict what is drawn.
-> Measured on hardware (EF-027): **`LINESIZE 3` renders a 3-px-wide line — 1:1, whole pixels**,
-> and `LINESIZE` accepts up to 32 (17 px at 32). Any "half-pixel" reading of `vLineSize shl 6`
-> is arithmetically tidy and **wrong about rendered output**.
+> Measured on hardware (EF-027 as corrected 2026-07-14, and EF-041): **`LINESIZE` is in half-pixels**,
+> on top of an anti-aliasing envelope of about 1 px that dominates at small values. `LINESIZE` accepts
+> up to 32 (17 px at 32).
 >
-> **`DOTSIZE`'s rendered width has never been measured — NEEDS-HARDWARE.** Since the
-> shift-constant derivation demonstrably fails to predict rendered width for `LINESIZE`, it
-> cannot be trusted for `DOTSIZE` either. State `vDotSize shl 7` as code fact; do **not** assert
+> **`DOTSIZE`'s rendered width in a LOGIC window has not been measured — NEEDS-HARDWARE.** State `vDotSize shl 7` as code fact; do **not** assert
 > "radius" or "diameter" in user-facing pixel terms until it is measured.
 
 **Line/Dot Modes** — LOGIC clamps `LINESIZE` to **1..32** in `LOGIC_Configure:958-959` (`KeyValWithin(vLineSize, 1, 32)`), so `vLineSize` is **never 0** (default 3, :938):

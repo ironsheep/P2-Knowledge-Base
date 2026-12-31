@@ -1,10 +1,10 @@
 '' ===========================================================================
 ''
 ''   File.......  ch15-panel-plot.spin2
-''   Purpose....  A compact plot panel with the axes hidden, sized to sit
-''                alongside other windows
+''   Purpose....  A three-digit readout copied from a bitmap font strip,
+''                with the coordinate readout hidden
 ''   Manual.....  P2 Debug Window Manual
-''   Version....  v1.1.5 (2026-11-05)
+''   Version....  v1.1.6 (2026-12-30)
 ''   Appears in.  Chapter 15: Building Control and Status Panels - From
 ''                Text Dashboards to Sprite-Blitted Instruments -- A
 ''                status panel is positioned output, refreshed in place
@@ -19,8 +19,8 @@
 ''
 '' ===========================================================================
 
-{Spin2_v50}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
 PUB main() | angle, reading
   ' Two BMP layers, loaded once and reused every frame.
@@ -40,13 +40,13 @@ PUB main() | angle, reading
 
 ' Blit a fixed-width 3-digit reading using the font strip (form c), after
 ' erasing the readout box by restoring its background (form b).
-PRI show3(value) | d, col, x, div
+PRI show3(value) | digit, col, slotx, div
   debug(`Panel CROP 1 45 24 110 48)         ' erase box: restore bg patch
   div := 100
   repeat col from 0 to 2
-    d := (value / div) // 10                 ' this column's digit, 0..9
-    x := 50 + col * 36                        ' on-screen slot
-    debug(`Panel CROP 2 `(d * 30, 0, 30, 48, x, 28))
+    digit := (value / div) // 10              ' this column's digit, 0..9
+    slotx := 50 + col * 36                    ' on-screen slot
+    debug(`Panel CROP 2 `(digit * 30, 0, 30, 48, slotx, 28))
     div /= 10
 
 {{

@@ -13,10 +13,10 @@ in this manual. Each entry links to the chapter(s) where the topic is explained.
 
 **B**
 
-- `BACKCOLOR`: [Ch5](#ch-5)
+- `BACKCOLOR`: [Ch3](#ch-3), [Ch5](#ch-5)
 - `BITMAP` window: [Ch4](#ch-4)
 - `BOX`: [Ch5](#ch-5)
-- buffered mode: [Ch1](#ch-1), [Ch3](#ch-3), [Ch5](#ch-5)
+- buffered mode: [Ch1](#ch-1), [Ch3](#ch-3), [Ch4](#ch-4), [Ch5](#ch-5)
 
 **C**
 
@@ -25,12 +25,12 @@ in this manual. Each entry links to the chapter(s) where the topic is explained.
 - channels: [Ch6](#ch-6), [Ch7](#ch-7)
 - `CIRCLE`: [Ch5](#ch-5)
 - `CLEAR`: [Ch1](#ch-1), [Ch3](#ch-3), [Ch4](#ch-4), [Ch5](#ch-5), [Ch6](#ch-6), [Ch7](#ch-7), [Ch8](#ch-8), [Ch9](#ch-9), [Ch10](#ch-10), [Ch11](#ch-11)
-- `COLOR`: [Ch3](#ch-3), [Ch5](#ch-5), [Ch11](#ch-11)
+- `COLOR`: [Ch3](#ch-3), [Ch5](#ch-5), [Ch6](#ch-6), [Ch7](#ch-7), [Ch8](#ch-8), [Ch9](#ch-9), [Ch11](#ch-11)
 - color mode: [Ch4](#ch-4), [Ch10](#ch-10)
 - color pairs: [Ch3](#ch-3)
 - command codes: [Ch1](#ch-1), [Ch3](#ch-3)
 - compiling with debug: [Ch2](#ch-2)
-- `CORDIC`: [Ch4](#ch-4), [Ch5](#ch-5)
+- `CORDIC`: [Ch5](#ch-5), [Ch7](#ch-7), [Ch8](#ch-8), [Ch9](#ch-9), [Ch10](#ch-10)
 - `CROP`: [Ch5](#ch-5)
 - cursor positioning: [Ch3](#ch-3)
 
@@ -40,7 +40,7 @@ in this manual. Each entry links to the chapter(s) where the topic is explained.
 - `DEBUG_PIN_TX`: [Ch2](#ch-2)
 - `DEPTH`: [Ch10](#ch-10)
 - `DOT`: [Ch5](#ch-5)
-- `DOTSIZE`: [Ch4](#ch-4), [Ch5](#ch-5)
+- `DOTSIZE`: [Ch4](#ch-4), [Ch5](#ch-5), [Ch6](#ch-6), [Ch7](#ch-7), [Ch8](#ch-8), [Ch9](#ch-9), [Ch10](#ch-10)
 
 **F**
 
@@ -61,9 +61,9 @@ in this manual. Each entry links to the chapter(s) where the topic is explained.
 - `LAYER`: [Ch5](#ch-5)
 - layers: [Ch5](#ch-5)
 - `LINE`: [Ch5](#ch-5)
-- `LINESIZE`: [Ch5](#ch-5)
+- `LINESIZE`: [Ch5](#ch-5), [Ch6](#ch-6), [Ch7](#ch-7), [Ch9](#ch-9)
 - Lissajous figures: [Ch8](#ch-8)
-- log scale: [Ch9](#ch-9), [Ch10](#ch-10)
+- log scale: [Ch8](#ch-8), [Ch9](#ch-9), [Ch10](#ch-10)
 - `LOGIC` window: [Ch6](#ch-6)
 - `LOGSCALE`: [Ch8](#ch-8), [Ch9](#ch-9), [Ch10](#ch-10)
 - `LUTCOLORS`: [Ch4](#ch-4)
@@ -100,13 +100,13 @@ in this manual. Each entry links to the chapter(s) where the topic is explained.
 - piano keyboard: [Ch11](#ch-11)
 - `PLOT` window: [Ch5](#ch-5)
 - `POLAR`: [Ch5](#ch-5), [Ch8](#ch-8)
-- `POS`: [Ch1](#ch-1)
+- `POS`: [Ch1](#ch-1), [Ch14](#ch-14)
 - `PRECISE`: [Ch5](#ch-5)
 
 **R**
 
 - `RANGE`: [Ch6](#ch-6), [Ch8](#ch-8), [Ch10](#ch-10), [Ch11](#ch-11)
-- `RATE`: [Ch4](#ch-4), [Ch7](#ch-7), [Ch8](#ch-8), [Ch9](#ch-9), [Ch10](#ch-10)
+- `RATE`: [Ch4](#ch-4), [Ch6](#ch-6), [Ch7](#ch-7), [Ch8](#ch-8), [Ch9](#ch-9), [Ch10](#ch-10)
 - running status: [Ch11](#ch-11)
 
 **S**
@@ -117,8 +117,8 @@ in this manual. Each entry links to the chapter(s) where the topic is explained.
 - `SCOPE_XY` window: [Ch8](#ch-8)
 - `SCROLL`: [Ch4](#ch-4)
 - scrolling: [Ch3](#ch-3)
-- `SET`: [Ch5](#ch-5)
-- `SIZE`: [Ch1](#ch-1), [Ch3](#ch-3), [Ch5](#ch-5), [Ch8](#ch-8), [Ch11](#ch-11)
+- `SET`: [Ch4](#ch-4), [Ch5](#ch-5)
+- `SIZE`: [Ch1](#ch-1), [Ch3](#ch-3), [Ch4](#ch-4), [Ch5](#ch-5), [Ch7](#ch-7), [Ch8](#ch-8), [Ch9](#ch-9), [Ch11](#ch-11)
 - `SPACING`: [Ch6](#ch-6)
 - `SPARSE`: [Ch4](#ch-4)
 - `SPECTRO` window: [Ch10](#ch-10)
@@ -131,7 +131,7 @@ in this manual. Each entry links to the chapter(s) where the topic is explained.
 
 - `TERM` window: [Ch3](#ch-3)
 - `TEXT`: [Ch5](#ch-5)
-- `TEXTSIZE`: [Ch5](#ch-5)
+- `TEXTSIZE`: [Ch3](#ch-3), [Ch5](#ch-5), [Ch6](#ch-6), [Ch7](#ch-7), [Ch8](#ch-8), [Ch9](#ch-9)
 - `TITLE`: [Ch1](#ch-1)
 - `TRACE`: [Ch4](#ch-4), [Ch10](#ch-10)
 - `TRIGGER`: [Ch6](#ch-6), [Ch7](#ch-7)
@@ -139,7 +139,7 @@ in this manual. Each entry links to the chapter(s) where the topic is explained.
 
 **U**
 
-- `UPDATE`: [Ch1](#ch-1), [Ch4](#ch-4), [Ch5](#ch-5)
+- `UPDATE`: [Ch1](#ch-1), [Ch3](#ch-3), [Ch4](#ch-4), [Ch5](#ch-5)
 
 **W**
 

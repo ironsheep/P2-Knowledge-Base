@@ -1,10 +1,10 @@
 '' ===========================================================================
 ''
 ''   File.......  ch03-term-dashboard.spin2
-''   Purpose....  Colour used to separate fields, turning a text window
+''   Purpose....  Color used to separate fields, turning a text window
 ''                into a status panel
 ''   Manual.....  P2 Debug Window Manual
-''   Version....  v1.1.5 (2026-11-05)
+''   Version....  v1.1.6 (2026-12-30)
 ''   Appears in.  Chapter 3: The TERM Window - Text Output -- A positioned
 ''                dashboard
 ''   Authors....  Iron Sheep Productions, LLC
@@ -18,7 +18,8 @@
 ''
 '' ===========================================================================
 
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
 PUB main() | ang, signal, count
   ' pairs: 0 = labels (black/white), 1 = header (white/blue),
@@ -26,8 +27,8 @@ PUB main() | ang, signal, count
   debug(`TERM Panel SIZE 40 8 COLOR BLACK WHITE WHITE BLUE WHITE GREEN WHITE RED)
 
   ' Draw the static layout once: a title and three fixed labels.
-  debug(`Panel 0 5 'SIGNAL MONITOR')     ' clear, header pair, at (0,0)
-  debug(`Panel 3 2 2 0 'Sample:')        ' row 2, col 0
+  debug(`Panel 0 5 ' SIGNAL MONITOR ')   ' clear, header pair, at (0,0)
+  debug(`Panel 4 3 2 2 0 'Sample:')      ' label pair, row 2, col 0
   debug(`Panel 3 3 2 0 'Value :')        ' row 3, col 0
   debug(`Panel 3 4 2 0 'State :')        ' row 4, col 0
 
@@ -43,10 +44,10 @@ PUB main() | ang, signal, count
     debug(`Panel 3 3 2 8 '`(signal)    ')
     if abs signal > 800
       ' pair 3 (white on red = alert), then back to pair 0
-      debug(`Panel 3 4 2 8 7 'HIGH ' 4)
+      debug(`Panel 3 4 2 8 7 ' HIGH ' 4)
     else
       ' pair 2 (white on green = ok), then back to pair 0
-      debug(`Panel 3 4 2 8 6 'ok   ' 4)
+      debug(`Panel 3 4 2 8 6 '  ok  ' 4)
 
     ang   += 4
     count += 1

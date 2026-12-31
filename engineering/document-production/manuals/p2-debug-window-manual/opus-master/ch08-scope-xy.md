@@ -53,7 +53,7 @@ The configuration keywords you can add to the creation line:
 | `SAMPLES` | `count` | `256` | Persistence depth: how many recent points are kept and faded. `0` means infinite persistence — points accumulate and never fade |
 | `RATE` | `divisor` | `1` | Plot one display update per this many samples received |
 | `DOTSIZE` | `half-pixels` | `6` | Sample-dot diameter in **half-pixels**, `2`–`20` (the default `6` draws a 3-pixel dot) |
-| `TEXTSIZE` | `points` | editor size | Legend text size, `6`–`200` |
+| `TEXTSIZE` | `points` | `10` | Legend text size, `6`–`200` |
 | `COLOR` | `back {grid}` | black, gray | Background color and, optionally, grid color |
 | `POLAR` | `{twopi {offset}}` | — | Interpret pairs as `(radius, angle)` instead of `(x, y)` — see below |
 | `LOGSCALE` | — | linear | Logarithmic radial scale, to magnify points near the center |
@@ -209,17 +209,18 @@ whose signature is `QSIN(length, step, stepsInCircle)` — it returns
 you treat `step` as degrees.
 
 ```{.spin2 caption="ch08-scope-xy-lissajous.spin2"}
-CON _clkfreq = 100_000_000
+CON
+  _clkfreq = 100_000_000
 
-PUB main() | ph, x, y
+PUB main() | ph, xval, yval
   ' SIZE 256 -> 512x512 plot; RANGE 1000 -> axes span -1000..+1000;
   ' SAMPLES 0 -> persistent (the whole figure accumulates)
   debug(`SCOPE_XY Lissajous SIZE 256 RANGE 1000 SAMPLES 0 'XY')
   ph := 0
   repeat
-    x := QSIN(1000, ph, 360)        ' amplitude 1000, fills the range
-    y := QSIN(1000, ph * 3, 360)    ' three times the X frequency
-    debug(`Lissajous `(x, y))       ' one (x, y) point per pass
+    xval := QSIN(1000, ph, 360)       ' amplitude 1000, fills the range
+    yval := QSIN(1000, ph * 3, 360)   ' three times the X frequency
+    debug(`Lissajous `(xval, yval))   ' one (x, y) point per pass
     ph += 1
     waitms(5)
 ```
@@ -235,8 +236,8 @@ To turn this into a moving point with a trail instead of a static figure, change
 a comet sweeping around a circle:
 
 ```spin2
-    x := QCOS(800, ph, 360)         ' QCOS gives the X leg
-    y := QSIN(800, ph, 360)         ' QSIN gives the Y leg -> a circle
+    xval := QCOS(800, ph, 360)      ' QCOS gives the X leg
+    yval := QSIN(800, ph, 360)      ' QSIN gives the Y leg -> a circle
 ```
 
 ### Where you'd use this
@@ -272,10 +273,10 @@ sines, and the figure shows the live relationship.
 - **Use `RATE` to throttle fast data.** With `RATE n` the window repaints once per
   `n` samples received. This reduces host load when you are feeding points faster
   than you need to see them; the samples between repaints are still buffered.
-- **Send pairs, not formatted text.** `` `(x, y) `` sends the *values* as a
-  coordinate pair. A backtick formatter like `` `udec_(x) `` would send the decimal
-  digits as a label string, not plot a point — the same value/format distinction as
-  every other window.
+- **Send pairs outside quotes.** `` `(x, y) `` sends the *values* as a coordinate
+  pair. Inside single quotes the same thing would be a text string, not a point. Use
+  `` `() `` rather than `` `udec_() ``, which is unsigned: a coordinate of `-5` would
+  arrive as `4294967291`.
 - **Match amplitude to `RANGE` with QSIN's `length`.** Because `QSIN`/`QCOS` scale
   by their `length` argument, setting `length` equal to `RANGE` makes a unit-circle
   signal fill the plot. Scale `length` down to shrink the figure.
@@ -286,7 +287,7 @@ sines, and the figure shows the live relationship.
 
 ## Try it
 
-Start from the Lissajous example. Then change the frequency ratio — make `y` use
+Start from the Lissajous example. Then change the frequency ratio — make `yval` use
 `ph * 2` instead of `ph * 3`, and watch the figure change shape; a `2:1` ratio
 draws a different knot than `3:1`. Next, add a small offset to the Y phase
 (`QSIN(1000, ph * 3 + 30, 360)`) and watch the figure rotate and open — that offset

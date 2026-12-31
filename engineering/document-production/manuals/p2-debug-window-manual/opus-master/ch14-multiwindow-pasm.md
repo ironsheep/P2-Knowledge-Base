@@ -87,7 +87,7 @@ This opens a scrolling oscilloscope trace alongside a text panel that reprints t
 sample count and the current value on every pass. Each `DEBUG` statement names its
 target; nothing about the SCOPE feed affects the TERM feed or vice versa.
 
-## Coordinating windows is just your code
+## Coordinating windows from your own code
 
 There is **no cross-window *interaction***. Nothing you send to one window changes
 what another shows, and there is no wildcard "all windows" target, no
@@ -104,8 +104,7 @@ moment, you send to both in the same iteration — as the example above does. Th
 Sending one piece of data to several windows *does* have a built-in shortcut: list
 more than one instance name after the backtick, and the same elements go to all of
 them in a single statement. This works when the windows interpret the data the same
-way — typically windows of the same type, or a shared directive such as `CLEAR` or
-`SAVE`:
+way — typically windows of the same type, or a shared directive such as `CLEAR`:
 
 ```spin2
 debug(`ScopeA ScopeB `(sample))    ' same sample to both SCOPEs
@@ -181,6 +180,10 @@ value         long      0
 The cog creates the `Wave` window with its first `debug`, then feeds it one value
 per loop. The window opens and animates identically to a Spin2-driven one.
 
+```{=latex}
+\needspace{20\baselineskip}
+```
+
 Feeding a TERM from PASM works the same way. This cog reprints a register's value as
 hex on a text panel:
 
@@ -197,12 +200,12 @@ DAT
 counter
               debug(`TERM Mon SIZE 30 8)
 .loop
-              add       n, #1
-              debug(`Mon 0 'count = `$(n)' 13)
+              add       count, #1
+              debug(`Mon 0 'count = `$(count)' 13)
               waitx     ##50_000_000
               jmp       #.loop
 
-n             long      0
+count         long      0
 ```
 
 The same `DEBUG` also works in an **inline** `ORG`/`END` block inside a Spin2
@@ -212,13 +215,13 @@ method, where the assembly shares the method's local variables:
 CON
   _clkfreq = 200_000_000
 
-PUB main() | x
+PUB main() | count
   debug(`TERM Inline SIZE 30 6)
-  x := 0
+  count := 0
   repeat
     org
-                add       x, #1
-                debug(`Inline 0 'x = `(x)' 13)
+                add       count, #1
+                debug(`Inline 0 'count = `(count)' 13)
     end
     waitms(500)
 ```
@@ -244,20 +247,22 @@ PUB main() | x
   `waitms`/`waitx` generous enough that the combined traffic fits — tune it against
   your own serial baud rate and message sizes.
 
-- **Slow a busy cog with `DLY`.** Adding `` `DLY `` (in Spin2) or `DLY(#ms)` (in
-  PASM, where the millisecond count is an immediate) as the *last* item in a `DEBUG`
-  statement delays that cog and releases the lock, letting other cogs get their
-  messages onto the link. Use it when one cog would otherwise monopolize the output.
+- **Slow a busy cog with `DLY`.** Adding `DLY(ms)` in Spin2, or `DLY(#ms)` in PASM where
+  the millisecond count is an immediate, as the *last* item in a `DEBUG` statement
+  delays that cog and releases the lock, letting other cogs get their
+  messages onto the link. At the end of a display message it needs its own backtick,
+  `` `DLY(ms) ``, as `PC_KEY` does. Use it when one cog would otherwise monopolize the
+  output.
 
 - **For high-rate data, pack it rather than sending faster.** When a single window
   needs more samples than the link comfortably carries one-at-a-time, the packed-data
   formats ([Chapter 13](#ch-13)) move many samples per `DEBUG` packet, which is the right tool
   before you reach for a faster loop.
 
-- **There is no chip-side screenshot or export.** No `DEBUG` command captures the
-  screen or exports a window from the chip. To save a single window's image, send
-  that window's `` `SAVE `` command, which writes a `.bmp` on the host; capturing the
-  whole screen is an action you take on the PC, outside the DEBUG system.
+- **Images are saved on the host, not on the chip.** To save a single window's image,
+  send that window's `` `SAVE `` command, which writes a `.bmp` on the host. To capture
+  several windows in one picture, give `SAVE` a rectangle of the host's screen,
+  `` `SAVE left top width height 'name' ``. The four numbers are screen coordinates.
 
 - **Use `` `SAVE `` to capture a window for documentation or a bug report.** Send
   `` `SAVE 'name' `` at the moment the display shows what you want to keep — for

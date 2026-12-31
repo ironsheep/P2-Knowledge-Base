@@ -1,5 +1,57 @@
 # P2 Debug Window Manual: Change Log
 
+## v1.1.6 (2026-12-30)
+
+**The clock your program needs, when a value is text and when it is a number, and mouse positions you can draw at.**
+
+### Added
+
+- **The clock your program needs** (Chapter 2): when `_clkfreq` alone is enough, and what a DEBUG build selects when you give none
+- **Quotes decide how a value arrives** (Chapters 1, 2, 3, 11): inside single quotes it is text, outside them it is a number
+- **When the log file is written** (Chapter 1): PNut writes it only when `DEBUG_LOG_SIZE` is set
+- **When a BITMAP pixel appears** (Chapter 4): a single pixel needs `RATE 1`, and `TRACE` and `CLEAR` reset `RATE`
+- **Where `CROP` and sprites land** (Chapter 5): `CROP` counts from the upper left, and a sprite's upper-left corner sits on the cursor
+- **Why a triggered window can be blank** (Chapters 6, 7): it draws nothing until the first trigger
+- **Full-scale settings that show your signal** (Chapters 9, 10): the defaults leave ordinary samples flat or black
+- **Mouse positions for drawing** (Chapter 12): what each window sends, with the conversions for PLOT and BITMAP
+- **What a packed value costs on the wire** (Chapter 13): elements travel as text, so count bytes and elements separately
+- **`TEXTSTYLE`, `TEXTANGLE` and packing rows** in the command reference (Appendix A)
+- **Saving a rectangle of the host's screen** with `SAVE` (Chapter 14, Appendix A)
+
+### Changed
+
+- **The programs** use full names in place of one-letter ones
+- **`LAYER`, `CROP` and TERM's named colors** (Chapters 3, 5, 15) need a recent host program, not a version line in your source
+- **Short listings** stay in one piece on the page
+
+### Fixed
+
+- **The `--debug` option** (Chapter 2) prints in lower case, the only form `pnut-ts` accepts
+- **Ordinary words** such as "below" and "statement" print in lower case in sentences
+- **Running several panels at once** (Chapter 15) shows its `PLOT` and `TERM` forms in full
+- **The LOGIC trigger on the SPI example** (Chapter 6) finds the start of each frame
+- **What the SPI example samples** (Chapter 6): one sample for each step of the transfer
+- **The LOGIC trigger mask** (Chapter 6) counts bits, so a `RANGE` channel takes several
+- **The TERM dashboard** (Chapter 3) prints its labels in their own color pair
+- **A new BITMAP palette** (Chapter 4) colors the pixels you send after it
+- **Polar spokes** (Chapter 5) all start at the center
+- **The control-loop strip chart** (Chapter 5) is described as the PI loop it runs
+- **The noise trace** (Chapter 7) stays between -1000 and 1000
+- **The signed 16-bit SCOPE example** (Chapter 13) declares the full range of its samples
+- **`DLY` at the end of a display message** (Chapter 14) has its own backtick
+- **Default text size** for LOGIC, SCOPE_XY and FFT (Chapters 6, 8, 9) is `10`
+- **Figure captions** (Chapters 3, 5, 6, 7, 9, 10) say what each figure shows
+- **The FFT tones** (Chapter 9) fall in separate, countable bins
+- **SPECTRO `TRACE` patterns** (Chapter 10, Appendix C): `0`–`3` and `8`–`11` put frequency on the horizontal
+- **SCOPE channels** (Chapter 7, Appendix A) go in a second message, after the one that creates the window
+- **Hit-testing a panel drawn from bitmaps** (Chapter 15) lands on the row you clicked
+- **Buffered mode** (Chapter 1): TERM, BITMAP and PLOT support it
+- **The two `SAVE` failures that are hard to notice** (Chapter 1): the previous frame, and a covered window
+- **The exercises** (Chapters 3, 5, 6, 7, 9, 10, 13) can be done as written, starting from their examples
+- **The three `CROP` forms** (Chapter 15) carry the letters the text and program use
+- **The command reference** (Appendix A) lists TERM's runtime colors, BITMAP's runtime color mode and SPECTRO's bin range
+- **The index** points to the chapters that explain each keyword
+
 ## v1.1.5 (2026-11-05)
 
 **Names in capitals stay whole at a line end.**

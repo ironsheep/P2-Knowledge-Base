@@ -4,7 +4,7 @@
 ''   Purpose....  PLOT built into a control panel, where the window both
 ''                shows state and takes input
 ''   Manual.....  P2 Debug Window Manual
-''   Version....  v1.1.5 (2026-11-05)
+''   Version....  v1.1.6 (2026-12-30)
 ''   Appears in.  Chapter 15: Building Control and Status Panels - From
 ''                Text Dashboards to Sprite-Blitted Instruments -- Control
 ''                panels - reading the surface back
@@ -19,10 +19,10 @@
 ''
 '' ===========================================================================
 
-{Spin2_v50}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
-PUB main() | m[7], key, value, dirty, lastL
+PUB main() | mouse[7], px, py, key, value, dirty, lastL
   debug(`PLOT Ctrl SIZE 300 140 POS 200 200 BACKCOLOR $202020 HIDEXY UPDATE)
   value := 50
   dirty := true                              ' force the first draw
@@ -32,7 +32,9 @@ PUB main() | m[7], key, value, dirty, lastL
     ' Poll both inputs; each is the LAST command in its statement.
     key := 0
     debug(`Ctrl `PC_KEY(@key))
-    debug(`Ctrl `PC_MOUSE(@m))
+    debug(`Ctrl `PC_MOUSE(@mouse))
+    px := mouse[0]
+    py := mouse[1] - 1                       ' ypos reads one high in PLOT
 
     case key                                 ' keyboard: arrows nudge
       1: value -= 5                           ' Left  arrow
@@ -40,14 +42,14 @@ PUB main() | m[7], key, value, dirty, lastL
       2: value += 5                           ' Right arrow
          dirty := true
 
-    if m[3] and not lastL                     ' left-button press edge
-      if in_box(m[0], m[1], 25, 45, 75, 95)
+    if mouse[3] and not lastL                 ' left-button press edge
+      if in_box(px, py, 25, 45, 75, 95)
         value -= 5
         dirty := true
-      if in_box(m[0], m[1], 225, 45, 275, 95)
+      if in_box(px, py, 225, 45, 275, 95)
         value += 5
         dirty := true
-    lastL := m[3]
+    lastL := mouse[3]
 
     value := 0 #> value <# 100                ' clamp to range
 
@@ -57,15 +59,15 @@ PUB main() | m[7], key, value, dirty, lastL
       dirty := false
     waitms(20)
 
-' Bounding-box hit test: true when (x,y) is inside the rectangle.
-PRI in_box(x, y, x1, y1, x2, y2) : hit
-  hit := (x >= x1) and (x <= x2) and (y >= y1) and (y <= y2)
+' Bounding-box hit test: true when (px,py) is inside the rectangle.
+PRI in_box(px, py, left, bottom, right, top) : hit
+  hit := (px >= left) and (px <= right) and (py >= bottom) and (py <= top)
 
-PRI draw(v) | len
+PRI draw(level) | len
   debug(`Ctrl CLEAR)
   debug(`Ctrl COLOR $C04040 SET 50 70 BOX 50 50 0 255)   ' minus button
   debug(`Ctrl COLOR $40C040 SET 250 70 BOX 50 50 0 255)  ' plus button
-  len := 1 + v * 150 / 100                    ' value 0..100 -> bar length
+  len := 1 + level * 150 / 100                ' value 0..100 -> bar length
   debug(`Ctrl COLOR $4080FF)
   debug(`Ctrl SET `(75 + len / 2, 70) BOX `(len, 24, 0, 255))
 

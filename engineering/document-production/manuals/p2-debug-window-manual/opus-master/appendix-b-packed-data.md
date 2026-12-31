@@ -1,8 +1,8 @@
 # Appendix B: Packed-Data Format Reference {#appendix-b}
 
-Packed-data modes let one `DEBUG` call carry many small samples, multiplying the
-throughput of the debug link. You name a packing mode in a window's feed, then send
-packed longs/words/bytes; the window unpacks them. See [Chapter 13](#ch-13) for usage.
+Packed-data modes let one `DEBUG` statement carry many small samples, so more of them fit
+through the debug link. You name a packing mode on a window's creation line, then send
+packed longs, words, or bytes; the window unpacks them. See [Chapter 13](#ch-13) for usage.
 
 ## The twelve formats
 
@@ -37,5 +37,5 @@ Syntax: `<packing-mode> {ALT} {SIGNED}`.
 ## Choosing a format
 
 Match the field width to your data's range: a single digital line packs at
-`LONGS_1BIT` (32×); an 8-bit sample at `LONGS_8BIT` (4×) or `BYTES_*`. Windows that
+`LONGS_1BIT` (32×); an 8-bit sample at `LONGS_8BIT` (4×) or `WORDS_8BIT` (2×). Windows that
 accept packed data include BITMAP, LOGIC, SCOPE, SCOPE_XY, FFT, and SPECTRO.

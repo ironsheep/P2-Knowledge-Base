@@ -111,7 +111,7 @@ One folder each, beside this file: `<slug>/` with `<slug>-side-by-side.pdf`, the
 | Streamer Guide | v1.1.4, 92 pages | v1.1.5, 97 pages | 37 | `p2-streamer-programming-guide/` | 2026-12-28; Question 5 answered and done |
 | XBYTE Guide | v1.1.2, 116 pages | v1.1.3, 117 pages | 26 | `p2-xbyte-programming-guide/` | 2026-12-28, with the wording pass |
 | deSilva Tutorial | v3.0.10, 171 pages | v3.0.11, 176 pages | 42 | `p2-pasm-desilva-style/` | 2026-12-28, with 8 wording fixes |
-| Debug Window Manual | v1.1.5, 169 pages | v1.1.6, 173 pages | 46 | `p2-debug-window-manual/` | 2026-12-28, with 12 wording fixes |
+| Debug Window Manual | v1.1.5, 169 pages | v1.1.6, 173 pages | 53 | `p2-debug-window-manual/` | 2026-12-28, with 12 wording fixes |
 | I/O & Smart Pins User Guide | v1.0.12, 397 pages | v1.0.13, 417 pages | 78 | `p2-io-and-smart-pins-user-guide/` | 2026-12-27 |
 | Assembly Language Reference Manual | v3.1.12, 524 pages | v3.1.13, 567 pages | 96 | `p2-assembly-language-manual/` | 2026-12-27 |
 | AI Privacy Guide | v1.0, 12 pages | v2.0.0, 12 pages | rewritten | `ai-privacy-guide/` | 2026-12-28 |
@@ -152,7 +152,7 @@ Stephen approves each document's content here. The release still waits for his p
   mistakes stayed fixed (row 43); the check was then made on the changed passages only, and found nothing to smooth.
   Page 16's "the P2 Eval board I'm writing against" stays as released (Stephen, 2026-12-29: not changed for now).
 - Debug Window Manual v1.1.6: approved 2026-12-29 "after all the edits": `_xinfreq` out of every program, page 18
-  reworded.
+  reworded. **Released 2026-12-30.**
 - I/O & Smart Pins User Guide v1.0.13: approved 2026-12-29 ("smart pins good").
 - Assembly Language Reference Manual v3.1.13: approved 2026-12-29, with §1.4.1 and the `ALIGNL` notes giving the
   alignment rule by size (row 97). All 18 are approved. **Released 2026-12-30.**

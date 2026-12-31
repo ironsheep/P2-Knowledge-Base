@@ -1,10 +1,10 @@
 '' ===========================================================================
 ''
 ''   File.......  ch11-midi-velocity.spin2
-''   Purpose....  Velocity carried as colour, so a dynamic passage is
+''   Purpose....  Velocity shown as fill height, so a dynamic passage is
 ''                legible at a glance
 ''   Manual.....  P2 Debug Window Manual
-''   Version....  v1.1.5 (2026-11-05)
+''   Version....  v1.1.6 (2026-12-30)
 ''   Appears in.  Chapter 11: The MIDI Window - Piano-Keyboard Display --
 ''                A complete software-only example
 ''   Authors....  Iron Sheep Productions, LLC

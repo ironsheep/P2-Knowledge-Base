@@ -4,7 +4,7 @@
 ''   Purpose....  Arrow keys read back from the window, making a display
 ''                into an input
 ''   Manual.....  P2 Debug Window Manual
-''   Version....  v1.1.5 (2026-11-05)
+''   Version....  v1.1.6 (2026-12-30)
 ''   Appears in.  Chapter 12: Bidirectional Control - Keyboard and Mouse
 ''                -- PC_KEY - reading the keyboard
 ''   Authors....  Iron Sheep Productions, LLC
@@ -18,7 +18,8 @@
 ''
 '' ===========================================================================
 
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
 PUB main() | key, value
   debug(`TERM Adjust SIZE 32 6 TITLE 'Arrow Keys Adjust')
@@ -36,8 +37,8 @@ PUB main() | key, value
       show(value)
     waitms(20)
 
-PRI show(v)
-  debug(`Adjust 0 'Value: `(v)' 13 'Up/Down +/-1, Left/Right +/-10')
+PRI show(amount)
+  debug(`Adjust 0 'Value: `(amount)' 13 'Up/Down +/-1, Left/Right +/-10')
 
 {{
  ---------------------------------------------------------------------------

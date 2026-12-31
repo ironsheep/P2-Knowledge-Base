@@ -30,9 +30,10 @@ attached — no external wiring is required.
 | `ch05-plot-gauge.spin2` | PLOT | Analog gauge instrument |
 | `ch05-plot-wave-scatter.spin2` | PLOT | Drawing-primitive tour — sine polyline + scatter |
 | `ch05-plot-pid.spin2` | PLOT | PI control-loop strip chart |
+| `ch06-logic-declare.spin2` | LOGIC | Declare four named channels |
 | `ch06-logic-spi-bus.spin2` | LOGIC | Software SPI bus on a LOGIC window |
 | `ch07-scope-three-channel.spin2` | SCOPE | Three-channel scope |
-| `ch07-scope-triggered.spin2` | SCOPE | One-shot triggered capture |
+| `ch07-scope-triggered.spin2` | SCOPE | Triggered capture |
 | `ch07-scope-glitch.spin2` | SCOPE | Catch a rare glitch (trigger + holdoff) |
 | `ch08-scope-xy-lissajous.spin2` | SCOPE_XY | Lissajous figure |
 | `ch09-fft-spectrum.spin2` | FFT | Multi-tone spectrum |

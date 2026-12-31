@@ -88,7 +88,8 @@ window from many places in your program, and you can feed two windows the same d
 by naming both. A complete minimal program:
 
 ```{.spin2 caption="ch01-getting-started-term.spin2"}
-CON _clkfreq = 200_000_000
+CON
+  _clkfreq = 200_000_000
 
 PUB main()
   debug(`TERM Status SIZE 40 20)   ' create a window named "Status"
@@ -134,29 +135,31 @@ A number in the feed stream is interpreted one of two ways, and you control whic
 
   These punctuation forms are shorthands for the long-named formatters:
   `` `(x) `` is `SDEC_`, `` `.(x) `` is `FDEC_`, and `` `?(x) `` is `BOOL_`. Use
-  whichever reads better — they compile to the same thing.
+  whichever reads better — they compile to the same thing. The one difference is that
+  the name `BOOL_` needs `{Spin2_v45}` or later at the top of the file; `` `?(x) ``
+  does not.
 
   The value-only `DEBUG()` formatters you use for serial output — `` `udec_(x) ``,
-  `` `uhex_(x) ``, `` `sdec_(x) ``, and so on — also put a value in the stream, but
-  as a **numeric data element**: the form the graphing windows (SCOPE, LOGIC, FFT)
-  consume as a data point. Send one to a **TERM** and it renders as a single
-  **character glyph** (value 42 prints `*`, not `42`), not as digits. So in a TERM,
-  display a value's text with `` `(value) `` substitution — not `` `udec_ ``.
-- A **bare number** — one not wrapped in a formatter or substitution — is *raw
-  input* the window interprets in its own way: in a TERM window it is a **command
-  code** (cursor, color, and control); in the graphing windows it is a **data
-  value** (a sample to plot). Either way it is not shown as the literal digits.
+  `` `uhex_(x) ``, `` `sdec_(x) ``, and so on — work in the stream too, and follow the
+  same rule as `` `(x) ``. **The single quotes decide, not the formatter.** Inside
+  single-quoted text a substituted value appears as its digits.
+- A number **outside** single quotes is *raw input* the window interprets in its own
+  way: in a TERM window it is a **command code** (cursor, color, and control) or, from
+  32 up, the **character** with that code; in the graphing windows it is a **data
+  value** (a sample to plot). Either way it is not shown as the literal digits. This
+  holds for a bare number and for a substituted value alike: `` debug(`Status `(x)) ``
+  with `x` holding 42 prints `*`, and so does `` `udec_(x) `` in the same place.
 
 This is why a terminal treats a bare `13` as a newline rather than printing the
 digits "13": `13` is the newline command code. To show the number thirteen as text,
 put it inside single-quoted text — `` debug(`Status '`(13)') `` — or write the
 literal string `'13'`. Carry this rule into every chapter:
 
-> **To display a number, format it. Send it bare and the window takes it as raw
-> input** — a command code in TERM, a plotted data value in the graphing windows.
-> In a TERM, a `` `(temp) `` substitution inside single-quoted text shows the value
-> of `temp`; a bare `13` is a command code,
-> not the text "13".
+> **To display a number, put it inside the single quotes. Outside them the window
+> takes it as raw input** — a command code or a character in TERM, a plotted data
+> value in the graphing windows. In a TERM, a `` `(temp) `` substitution inside
+> single-quoted text shows the value of `temp`; a bare `13` is a command code, not
+> the text "13".
 
 Each window assigns its own meaning to its command codes and to its raw data
 values — what a number does in a TERM window (cursor and color control) is not what
@@ -195,7 +198,7 @@ after the window name, the same way you send data:
   accept `SAVE 'filename'`, and optionally `SAVE WINDOW 'filename'` to capture the
   whole window rather than just the display area. The file is a `.bmp`; the
   extension is appended automatically, so give the name *without* it (`'scope'`,
-  not `'scope.bmp'`). **`SAVE` has four traps — read the box below before you use it.**
+  not `'scope.bmp'`). **`SAVE` can fail silently in four ways: read them below before you use it.**
 - **`CLOSE`** — close one window and free it. Most programs never need this — a
   window also stops when the program stops feeding it — but `` `CLOSE `` lets you
   dismiss a single window explicitly while the rest of the program keeps running.
@@ -206,8 +209,8 @@ after the window name, the same way you send data:
 - **`UPDATE`** — control buffered repainting. A window placed in update mode (by
   adding `UPDATE` to its creation line) does not redraw as data arrives; it
   repaints only when you feed it the `UPDATE` command. This prevents flicker when
-  you redraw a whole display at once. Not every window supports buffered mode — its
-  chapter says whether it does.
+  you redraw a whole display at once. Three windows support buffered mode: TERM,
+  BITMAP, and PLOT.
 - **`PC_KEY`** and **`PC_MOUSE`** — read the host keyboard and mouse back into your
   program, so a window can be interactive. These work across window types and share
   one mechanism, so they are covered together in [Chapter 12](#ch-12).
@@ -216,17 +219,18 @@ Each window also has commands of its own — `TRIGGER` and `HOLDOFF` on SCOPE an
 LOGIC, the drawing commands on PLOT, and so on. Those belong to the window and are
 documented in its chapter.
 
-### The four `SAVE` traps
+### Four ways `SAVE` fails silently
 
 `SAVE` writes a file and tells you nothing about how it went. All four of these
 failures are silent, and all four have been confirmed on hardware:
 
 1. **No filename, no file.** The filename is *required*. A bare `` `Win SAVE ``
    writes nothing at all — no file, no error, no warning. It simply does not happen.
-2. **A keyword after `SAVE` is eaten.** The filename must be the **last** thing in the
-   message. Anything you put after `SAVE` other than a filename is consumed and
-   discarded — `` `Win SAVE CLEAR `` writes no file **and** does not clear the window.
-   You lose both commands.
+2. **A keyword in the filename's place is eaten.** The filename must follow `SAVE`
+   **directly** (or follow `WINDOW`, or the four region numbers). Another keyword put
+   there is consumed and discarded — `` `Win SAVE CLEAR `` writes no file **and** does
+   not clear the window. You lose both commands. A command placed *after* the filename
+   is safe, as in `` `Win SAVE 'shot' CLOSE ``.
 3. **In buffered mode you save the *previous* frame.** `SAVE` captures the front
    buffer — what is on screen — not the drawing you have accumulated off-screen.
    Under `UPDATE` mode, send `` `UPDATE `` *before* `SAVE`, or you will file the frame
@@ -236,8 +240,8 @@ failures are silent, and all four have been confirmed on hardware:
    window occupies — so anything overlapping it gets captured too. Keep the window
    unobscured, or prefer the plain form.
 
-Trap 1 and trap 3 are the ones that waste an afternoon: in both cases the program
-runs, the file appears (or doesn't) without complaint, and the picture you get is a
+Failures 3 and 4 are the hardest to notice: in both cases the program
+runs, the file appears without complaint, and the picture you get is a
 plausible one — just not the picture you asked for.
 
 > **Prefer the plain `SAVE 'name'` form.** It renders from the window's **own buffer**,
@@ -255,7 +259,9 @@ it is the global counterpart, and it is not a window command but a `DEBUG()`
 statement of its own:
 
 ```spin2
-{Spin2_v52}                ' must be the FIRST line of the file
+{Spin2_v52}                  ' must come before any code
+CON
+  DEBUG_LOG_SIZE = 1_000_000 ' bytes; at the default, 0, no log is written
 
 PUB main()
   ' ... your program ...
@@ -266,10 +272,13 @@ Executing it closes any open DEBUG windows *and* the `DEBUG.LOG` file, and **you
 program keeps running**. It exists chiefly so that a run can signal "the output is
 complete": the log file is closed and flushed, which is what lets a script — or an AI
 coding assistant — know the results are ready to read rather than still being written.
+PNut writes that log only when `DEBUG_LOG_SIZE` is set to a non-zero size in a `CON`
+block, as above. Its default is 0, which writes no log for the script to find.
 
 `DEBUG_END_SESSION` was added in Spin2 v52, and it is **version-gated**: without
-`{Spin2_v52}` (or later) as the literal first line of your source file, the compiler
-does not know the symbol and the build fails with an expression error.
+`{Spin2_v52}` (or later) at the top of your source file, where only comments may come
+ahead of it, the compiler does not know the symbol and the build fails with an
+expression error.
 
 ## How these differ from the single-step debugger
 
@@ -288,13 +297,17 @@ mentions it only to draw the line: when you want to *halt and step* code, you re
 for the single-step debugger; when you want to *watch data flow* while code runs,
 you reach for these display windows.
 
-## Tooling, in one line
+## The program that shows the windows
 
 These windows are hosted by **`pnut-term-ts`**, the host application this manual
 uses throughout to open and draw them. The same DEBUG display windows are also
 hosted by **PNut**, so the examples work there as well. You produce a program that
 drives them by compiling with **`pnut-ts`** using the `-d` (debug) option.
-[Chapter 2](#ch-2) walks through installing and running both.
+[Chapter 2](#ch-2) walks through running both.
+
+The pictures of windows in this manual were taken with light backgrounds, so that they
+print well. Their colors, labels, and settings can differ from the listing nearby; most
+windows draw on black unless your program sets other colors.
 
 ## A note on high data rates
 
@@ -327,21 +340,20 @@ reach for one of three strategies for living within the budget:
   at the P2's speed, not the link's; the link only carries the readout once.
   Detailed in [Chapter 7](#ch-7).
 
-You do not need any of these to get started — but knowing the budget exists, and
-that these three strategies live within it, is what keeps the later chapters
-honest about which uses a given window can really serve.
+You do not need any of these to get started. The later chapters use this budget
+and these three strategies when they say which uses a given window can serve.
 
 **One discipline follows from the link being serial: sending output is not free.**
-Each `DEBUG()` call shifts its bytes out one at a time, and the cog waits while it
+Each `DEBUG()` statement shifts its bytes out one at a time, and the cog waits while it
 does — even at 2 Mbaud that is thousands of clocks per message. Keep `DEBUG()` out
-of time-critical regions: a debug call inside a tight timing loop distorts the very
+of time-critical regions: a `DEBUG()` inside a tight timing loop distorts the very
 timing you are trying to observe. When you must watch a fast path, capture into a
 buffer at full speed and dump it once afterward (the capture-and-dump strategy
 above) rather than printing from inside the loop.
 
 ## Where to go next
 
-Read **[Chapter 2](#ch-2)** for setup — installing the tools and getting your first window
+Read **[Chapter 2](#ch-2)** for setup — compiling with debugging and getting your first window
 on screen. Then go to the chapter for the window you need: **TERM** ([Ch 3](#ch-3)) is the
 right first stop, since most debugging starts as text and the chapter exercises
 every part of the model you just learned. From there, choose by the shape of your

@@ -4,7 +4,7 @@
 ''   Purpose....  The same from a PASM cog into TERM, showing debug works
 ''                below Spin2
 ''   Manual.....  P2 Debug Window Manual
-''   Version....  v1.1.5 (2026-11-05)
+''   Version....  v1.1.6 (2026-12-30)
 ''   Appears in.  Chapter 14: Multiple Windows and PASM Debugging --
 ''                Debugging from PASM
 ''   Authors....  Iron Sheep Productions, LLC
@@ -30,12 +30,12 @@ DAT
 counter
               debug(`TERM Mon SIZE 30 8)
 .loop
-              add       n, #1
-              debug(`Mon 0 'count = `$(n)' 13)
+              add       count, #1
+              debug(`Mon 0 'count = `$(count)' 13)
               waitx     ##50_000_000
               jmp       #.loop
 
-n             long      0
+count         long      0
 
 {{
  ---------------------------------------------------------------------------
