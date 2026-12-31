@@ -50,7 +50,7 @@ That's the bar. Now, honestly, against it:
   the same docs-as-code discipline the standard calls for. A fact lives in one place and
   flows out to wherever it's needed.
 - **Code that actually runs: yes, and this is where we're strongest.** Every code
-  example is compiled clean on `pnut_ts` before it ships. `pnut_ts` is a cross-platform
+  example is compiled clean on `pnut-ts` before it ships. `pnut-ts` is a cross-platform
   port of Chip's own PNut compiler, developed jointly with the chip's designer, and
   anything PNut compiles it compiles to a byte-for-byte identical binary. That's checked
   continuously: the bulk of its regression suite is golden files produced by PNut itself,

@@ -56,16 +56,16 @@ for good.
 
 This is the part we're proudest of, and it's the part most documentation can't offer.
 
-Every code example we ship is run through `pnut_ts` and has to compile clean before it
-goes in the book. And `pnut_ts` isn't a third-party tool we're taking on faith. It's a
+Every code example we ship is run through `pnut-ts` and has to compile clean before it
+goes in the book. And `pnut-ts` isn't a third-party tool we're taking on faith. It's a
 cross-platform port of Chip's own PNut compiler, developed jointly by Parallax and Iron
 Sheep Productions by studying PNut's original source and re-implementing it line by
-line. Anything PNut compiles, `pnut_ts` compiles to a **byte-for-byte identical
+line. Anything PNut compiles, `pnut-ts` compiles to a **byte-for-byte identical
 binary**, and that isn't an aspiration: the bulk of its regression suite is golden
 files produced by PNut itself, compared byte-for-byte on every platform, every build.
-(`pnut_ts` also accepts a superset, a handful of directives PNut doesn't provide. Our
+(`pnut-ts` also accepts a superset, a handful of directives PNut doesn't provide. Our
 examples deliberately stay inside what PNut accepts, so the code in these manuals
-builds under either compiler.) So checking a program against `pnut_ts` really is
+builds under either compiler.) So checking a program against `pnut-ts` really is
 checking it against Chip's compiler. For the debug-window code, that compile is run
 with the flag that actually evaluates the `DEBUG()` directives, so the compiler is
 checking the part that matters instead of skipping past it.
@@ -134,7 +134,7 @@ we didn't merely audit our own draft against it. We accepted his document *into*
 process as a first-class source, to be ratified, broadened, and carried forward into
 formal manuals.
 
-Ratifying it meant running every code example through `pnut_ts`, Chip's own compiler,
+Ratifying it meant running every code example through `pnut-ts`, the port of Chip's own compiler,
 and holding every claim against the Silicon Doc and, where it mattered, against real
 silicon. Most of it held up beautifully. A few things didn't, including one bit-field
 table Jon's own readers had already questioned and the chip confirmed wrong, and a
