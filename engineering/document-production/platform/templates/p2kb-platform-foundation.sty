@@ -151,6 +151,9 @@
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{8pt}
 \linespread{1.2}
+% Extra room for a line that has no good break, so it is set a little loose
+% instead of running past the right edge. Other lines do not change.
+\setlength{\emergencystretch}{3em}
 
 % ==================== HEADING SPACING ====================
 % Reference manual uses tighter spacing than tutorials
@@ -218,9 +221,13 @@
 %     its reserve doesn't fit) and STRAND the section heading above it — exactly the
 %     §9.4 widow. Code boxes (which issue their own \par and would otherwise break
 %     away) are held by the \nobreak in the Shaded environment below.
-\titleformat*{\section}{\needspace{3\baselineskip}\sffamily\bfseries\LARGE}
-\titleformat*{\subsection}{\sffamily\bfseries\Large}
-\titleformat*{\subsubsection}{\sffamily\bfseries\large}
+% Product names that are never hyphenated, in the front lists as well as the text.
+\AtBeginDocument{\hyphenation{macOS PropPlug PropPlugs}}
+
+% A heading breaks between words: ragged right, never hyphenated, never stretched.
+\titleformat*{\section}{\needspace{3\baselineskip}\raggedright\hyphenpenalty=10000\sffamily\bfseries\LARGE}
+\titleformat*{\subsection}{\raggedright\hyphenpenalty=10000\sffamily\bfseries\Large}
+\titleformat*{\subsubsection}{\raggedright\hyphenpenalty=10000\sffamily\bfseries\large}
 
 \titlespacing*{\section}{0pt}{14pt plus 4pt minus 2pt}{4pt plus 1pt minus 1pt}
 \titlespacing*{\subsection}{0pt}{10pt plus 3pt minus 2pt}{3pt plus 1pt minus 1pt}
@@ -235,6 +242,10 @@
 \renewcommand{\cftchapfont}{\bfseries}
 \renewcommand{\cftsecfont}{\normalfont}
 \renewcommand{\cftsubsecfont}{\normalfont\small}
+
+% Number columns wide enough for a two-digit chapter ("10.12").
+\setlength{\cftfignumwidth}{3.2em}
+\setlength{\cfttabnumwidth}{3.2em}
 
 % TOC depth: Chapters and Sections
 \setcounter{tocdepth}{1}
@@ -266,6 +277,12 @@
 % ==================== HYPERREF SETUP ====================
 % Links must be visually distinct - use clear blue color
 % Note: Pandoc may inject its own hypersetup, so we force ours with \AtBeginDocument
+
+% A long web address breaks after its own punctuation, and never inside "https://":
+% two slashes in a row count as one break point, and the colon is none.
+\Urlmuskip=0mu plus 1mu\relax
+\def\UrlBigBreaks{\do\/}
+\def\UrlBreaks{\do\-\do\.\do\?\do\=\do\&\do\_}
 
 \hypersetup{
   colorlinks=true,
@@ -425,7 +442,8 @@
 \lstset{
   basicstyle=\footnotesize\ttfamily,
   numbers=none,
-  xleftmargin=0pt,
+  xleftmargin=5pt,
+  xrightmargin=5pt,
   framexleftmargin=0pt,
   breaklines=true,
   breakatwhitespace=false,
@@ -439,11 +457,115 @@
   frame=single,
   frameround=tttt,
   rulecolor=\color{gray!40},
-  framesep=0pt,
+  framesep=4pt,
+  aboveskip=12pt,
+  belowskip=12pt,
   % Render Ω/μ/µ from the main font inside code (Plex Mono lacks them) — see
   % the missing-glyph fallback note in the font section above.
   literate={Ω}{{\rmfamily\char"03A9}}1 {μ}{{\rmfamily\char"03BC}}1 {µ}{{\rmfamily\char"00B5}}1 {θ}{{\rmfamily\char"03B8}}1
 }
+
+% ==================== INLINE CODE ====================
+% Pandoc writes inline code as \passthrough{\lstinline!...!}. listings breaks it
+% at any character and starts a continued line with a visible space, so the code
+% is set here as ordinary monospaced text instead:
+%   * a space is real glue: it disappears at a line break;
+%   * a span of up to 12 characters stays whole;
+%   * a word breaks only after / . _ , ( | - , and only when the line has no
+%     other way to fit; a word over 24 characters breaks there more freely.
+% The argument arrives pandoc-escaped (\_ \# \% \{ \} \\ \& \~ \^).
+\ExplSyntaxOn
+\str_new:N \l__pkb_code_str
+\str_new:N \l__pkb_plain_str
+\bool_new:N \l__pkb_esc_bool
+\bool_new:N \l__pkb_break_bool
+\int_new:N \l__pkb_word_int
+\int_new:N \l__pkb_left_int
+\int_new:N \l__pkb_done_int
+\int_new:N \l__pkb_pen_int
+\seq_new:N \l__pkb_words_seq
+\cs_new_protected:Npn \pkb_code_unescape:
+  {
+    \str_clear:N \l__pkb_plain_str
+    \bool_set_false:N \l__pkb_esc_bool
+    \str_map_inline:Nn \l__pkb_code_str
+      {
+        \bool_lazy_and:nnTF
+          { ! \l__pkb_esc_bool }
+          { \str_if_eq_p:Vn \c_backslash_str {##1} }
+          { \bool_set_true:N \l__pkb_esc_bool }
+          {
+            \bool_set_false:N \l__pkb_esc_bool
+            \str_put_right:Nn \l__pkb_plain_str {##1}
+          }
+      }
+  }
+\cs_new_protected:Npn \pkb_code_char:n #1
+  {
+    \str_case:nnF {#1}
+      {
+        { Ω } { { \rmfamily \char"03A9 } }
+        { μ } { { \rmfamily \char"03BC } }
+        { µ } { { \rmfamily \char"00B5 } }
+        { θ } { { \rmfamily \char"03B8 } }
+      }
+      {#1}
+    \int_decr:N \l__pkb_left_int
+    \int_incr:N \l__pkb_done_int
+    \str_if_in:nnTF { /._,(|- } {#1}
+      { \bool_set_true:N \l__pkb_break_bool }
+      { \bool_set_false:N \l__pkb_break_bool }
+    \bool_lazy_all:nTF
+      {
+        { \l__pkb_break_bool }
+        { \int_compare_p:nNn \l__pkb_done_int > 2 }
+        { \int_compare_p:nNn \l__pkb_left_int > 1 }
+      }
+      { \penalty \l__pkb_pen_int }
+      { \int_compare:nNnT \l__pkb_left_int > 0 { \kern 0pt } }
+  }
+\cs_new_protected:Npn \pkb_code_word:n #1
+  {
+    \int_set:Nn \l__pkb_left_int { \str_count:n {#1} }
+    \int_zero:N \l__pkb_done_int
+    \int_set:Nn \l__pkb_pen_int
+      {
+        \int_compare:nNnTF \l__pkb_left_int > { 24 } { 300 }
+          { \int_compare:nNnTF \l__pkb_left_int > { 12 } { 5000 } { 10000 } }
+      }
+    \str_map_function:nN {#1} \pkb_code_char:n
+  }
+\cs_new_protected:Npn \pkb_code_typeset:
+  {
+    \group_begin:
+    \footnotesize \ttfamily
+    \int_compare:nNnTF { \str_count:N \l__pkb_plain_str } > { 12 }
+      { \int_set:Nn \l__pkb_word_int { 50 } }
+      { \int_set:Nn \l__pkb_word_int { 10000 } }
+    \seq_set_split:NnV \l__pkb_words_seq { ~ } \l__pkb_plain_str
+    \leavevmode
+    \seq_map_indexed_inline:Nn \l__pkb_words_seq
+      {
+        \int_compare:nNnT {##1} > { 1 }
+          { \penalty \l__pkb_word_int \hskip 0.6em \relax }
+        \pkb_code_word:n {##2}
+      }
+    \group_end:
+  }
+\cs_new_protected:Npn \pkb_code:nn #1#2
+  {
+    \str_set:Nn \l__pkb_code_str {#2}
+    \str_set:Nx \l__pkb_code_str { \str_range:Nnn \l__pkb_code_str { 2 } { -2 } }
+    \pkb_code_unescape:
+    \pkb_code_typeset:
+  }
+\RenewDocumentCommand \passthrough { +m }
+  {
+    \tl_if_head_eq_meaning:nNTF {#1} \lstinline
+      { \exp_args:Nne \pkb_code:nn { } { \exp_not:o { \use_none:n #1 } } }
+      {#1}
+  }
+\ExplSyntaxOff
 
 % ==================== CHAPTER FORMATTING ====================
 
@@ -477,6 +599,34 @@
 % ==================== PANDOC SYNTAX HIGHLIGHTING ====================
 
 \RequirePackage{fancyvrb}
+
+% The last five lines of a listing stay together, so that a listing which goes on
+% overleaf never leaves a line or two alone there. Four finished lines wait in the
+% boxes below, beside the one fancyvrb itself holds back; the last line's own
+% handling is fancyvrb's, unchanged. No break after the last line either, so the
+% file name under a listing stays with it.
+\makeatletter
+\newbox\pkb@linea \newbox\pkb@lineb \newbox\pkb@linec \newbox\pkb@lined
+\newcount\pkb@linepenalty
+\def\pkb@flushline#1{%
+  \ifvoid#1\else
+    \penalty\pkb@linepenalty\box#1\pkb@linepenalty=10000\relax
+  \fi}
+\def\FV@ListProcessLine@iv#1{%
+  \ifvoid\pkb@linea\else\penalty\interlinepenalty\box\pkb@linea\fi
+  \setbox\pkb@linea\box\pkb@lineb
+  \setbox\pkb@lineb\box\pkb@linec
+  \setbox\pkb@linec\box\pkb@lined
+  \setbox\pkb@lined\box\@tempboxa
+  \setbox\@tempboxa=\FV@ListProcessLine{#1}}
+\let\pkb@FVlastline\FV@ListProcessLastLine
+\def\FV@ListProcessLastLine{%
+  \@endparpenalty=10000\relax
+  \pkb@linepenalty=\interlinepenalty
+  \pkb@flushline\pkb@linea\pkb@flushline\pkb@lineb
+  \pkb@flushline\pkb@linec\pkb@flushline\pkb@lined
+  \pkb@FVlastline}
+\makeatother
 
 % Define all *Tok commands as pass-through
 \providecommand{\AlertTok}[1]{#1}

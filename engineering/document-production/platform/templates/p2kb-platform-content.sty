@@ -38,6 +38,16 @@
     {\small\bfseries\UseTblrTemplate{caption-tag}{default}\UseTblrTemplate{caption-sep}{default}}%
     {\small\UseTblrTemplate{caption-text}{default}}}}%
 }
+% The foot of a table that continues overleaf reads as it does under a continued box.
+\DefTblrTemplate{contfoot-text}{default}{%
+  {\scriptsize\itshape\color{black!55}continues on next page $\rightarrow$}}
+% A breaking table with no caption: no caption line on any page. Its header row still
+% repeats, and the "continued" line at the foot stays.
+\NewTblrTheme{untitled}{%
+  \SetTblrTemplate{firsthead}{empty}%
+  \SetTblrTemplate{middlehead}{empty}%
+  \SetTblrTemplate{lasthead}{empty}%
+}
 
 % ==================== SCREENSHOT KEYLINE (layout standard) ====================
 % Screenshots (captured IDE / oscilloscope / UI images, as opposed to vector
@@ -222,23 +232,26 @@
 % previous page" marker in the HEADER on the part where it resumes. The
 % breakable library keeps the colored frame/fill intact on every part by itself;
 % these overlays only add the wording. The overlay keys target exactly the right
-% parts -- "first and middle" = every part that is followed by more (gets the
-% footer), "middle and last" = every part that follows more (gets the header) --
+% parts -- first and middle parts are followed by more (footer), middle and last
+% parts follow more (header) --
 % so an UNBROKEN box shows no markers at all. Drawn just outside the frame edge
 % so they never overprint the box content.
 \tcbset{
   contmarkers/.style={
     enhanced,
-    overlay first and middle={%
-      \node[anchor=north east, font=\scriptsize\itshape, text=black!55, inner sep=0pt]
-        at ([yshift=-2.5pt]frame.south east) {continues on next page $\rightarrow$};%
-    },
-    overlay middle and last={%
-      \node[anchor=south east, font=\scriptsize\itshape, text=black!55, inner sep=0pt]
-        at ([yshift=2.5pt]frame.north east) {$\hookrightarrow$ continued from previous page};%
-    },
+    overlay first={\pkbcontnext},
+    overlay middle={\pkbcontnext\pkbcontprev},
+    overlay last={\pkbcontprev},
   }
 }
+% One overlay per part: setting "first and middle" and then "middle and last" sets the
+% middle part twice, and only the second would print there.
+\newcommand{\pkbcontnext}{%
+  \node[anchor=north east, font=\scriptsize\itshape, text=black!55, inner sep=0pt]
+    at ([yshift=-2.5pt]frame.south east) {continues on next page $\rightarrow$};}
+\newcommand{\pkbcontprev}{%
+  \node[anchor=south east, font=\scriptsize\itshape, text=black!55, inner sep=0pt]
+    at ([yshift=2.5pt]frame.north east) {$\hookrightarrow$ continued from previous page};}
 
 % Shared geometry for all five code blocks (matches the live publications):
 %   thick left rule for accessibility, left=30pt to clear inset line numbers.

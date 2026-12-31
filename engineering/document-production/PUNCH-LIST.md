@@ -399,14 +399,6 @@ document's list if one is created. For the next documentation pass (documentatio
 
 ---
 
-## deSilva Tutorial: a missing "continues on next page" note — OPEN
-
-Seen 2026-12-30 in the released v3.0.11, p. 158: the middle page of the three-page robot listing (Chapter 16) has no note
-at its foot. The shared `p2kb-platform-content.sty` now prints it, so the next build fixes it. Look at any other released
-manual that has a listing over three pages.
-
----
-
 ## Front-matter `\markboth{}{}` missing in two manuals — OPEN
 
 **Status:** ⏳ Open — relocated here 2026-08-15 from a stale auto-memory during the Sprint-2

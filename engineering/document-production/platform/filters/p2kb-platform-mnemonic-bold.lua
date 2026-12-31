@@ -804,7 +804,9 @@ end
 
 -- Allow a line break after the slash in a list of all-caps names ("RDLONG/WRLONG").
 -- These names never hyphenate (see Pandoc below), so without this a long list has
--- no break point and runs past the margin. Prose with a slash ("and/or") is untouched.
+-- no break point and runs past the margin. Two longer words of prose joined by a slash
+-- ("load/store") get the same break: TeX would otherwise print "load-" and "/store".
+-- A short pair ("and/or") and a web address are untouched.
 -- The leading \kern0pt keeps the list's first name whole: TeX considers only the first
 -- word after a space for hyphenation, an explicit kern ends that search, and an
 -- exception does not reach a word with a slash directly after it.
@@ -812,9 +814,11 @@ local function break_after_slash(str)
   local text = str.text
   local inlines = {}
   local start = 1
+  local address = text:match("://") or text:match("%w%.%w")
   for pos in text:gmatch("()/") do
-    local before = text:sub(1, pos - 1)
-    if before:match("%u%u[%w_]*$") and text:sub(pos + 1):match("^%u%u") then
+    local before, after = text:sub(1, pos - 1), text:sub(pos + 1)
+    if (before:match("%u%u[%w_]*$") and after:match("^%u%u"))
+        or (not address and before:match("%a%a%a%a$") and after:match("^%a%a%a%a")) then
       if start == 1 then
         table.insert(inlines, pandoc.RawInline("latex", "\\kern0pt{}"))
       end

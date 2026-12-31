@@ -158,6 +158,12 @@ def app_note_corpus_gap(doc: Path) -> bool:
     return "caption=" not in body.read_text(encoding="utf-8", errors="replace")
 
 
+def newest_render(slug: str) -> str:
+    """The newest forge-test PDF of this document, or a path that names what is missing."""
+    runs = (DOCPROD.parent / "pdf-forge/interactive-testing/test-runs").glob(f"{slug}-*/*/output.pdf")
+    return str(max(runs, key=lambda p: p.stat().st_mtime, default=f"no-test-render-of-{slug}.pdf"))
+
+
 def build_gates(slug: str, phase: str, pdfs: list[str] | None):
     doc, ws = doc_dirs(slug)
     srcs = source_mds(doc)
@@ -183,6 +189,10 @@ def build_gates(slug: str, phase: str, pdfs: list[str] | None):
             # against itself.
             ("read-through", f"{V}/audit-read-through.py", ["--slug", slug], True,
              "this exact text must have been read whole, by two readers, with no mistake open"),
+            # The look at the pages happens before staging, on the newest test render of
+            # this document. With no render to measure, the gate cannot run and says so.
+            ("pdf-page-faults", f"{V}/audit-pdf-page-faults.py", [newest_render(slug)], True,
+             "faults seen on the page, measured on the newest test render"),
             ("code-line-length", f"{V}/audit-code-line-length.py", srcs, True,
              "code boxes do not wrap; an over-long line is an authorship defect"),
             ("inline-code-ascii", f"{V}/audit-inline-code-ascii.py", srcs, True,
@@ -302,6 +312,11 @@ def build_gates(slug: str, phase: str, pdfs: list[str] | None):
                 return None
             return next(iter(sorted(ob.glob(f"*{suffix}"))), None)
 
+        # A fault found on the returned build is written in the read-through record as
+        # open, and an open fault stops the release here. deSilva v3.0.11 was tagged with
+        # one noted for later, because this gate ran in preparation only (2026-12-30).
+        G.append(("read-through", f"{V}/audit-read-through.py", ["--slug", slug], True,
+                  "every page looked at, and no mistake or page fault still open"))
         for stem in ([s for _, s in wsdocs] or [None]):
             tex, log = handback(stem, ".tex"), handback(stem, ".compile.log")
             pdf = next((p for p in pdfs if Path(p).stem == stem),
@@ -341,6 +356,8 @@ def build_gates(slug: str, phase: str, pdfs: list[str] | None):
                     ("pdf-metadata", "audit-pdf-metadata.py",
                      [pdf, "--request", str(ws / "request.json")],
                      "the PDF must carry the identity it declares"),
+                    ("pdf-page-faults", "audit-pdf-page-faults.py", [pdf],
+                     "faults seen on the page: parted lead-ins, missing notes, stray spaces"),
                     ("pdf-margin-overflow", "audit-pdf-margin-overflow.py", [pdf],
                      "text crossing the right margin, measured not eyeballed")):
                 G.append((per_doc(gate, stem), f"{V}/{script}" if pdf else None,

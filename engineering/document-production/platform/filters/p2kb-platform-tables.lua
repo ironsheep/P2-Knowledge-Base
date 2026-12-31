@@ -74,9 +74,11 @@ end
 -- separator, small font, bold "Table N.M" label) is matched to the caption-package
 -- look used by figures and short tables via the tabularray caption-template
 -- overrides in p2kb-platform-content.sty, so both table paths read identically.
+-- A table with no caption takes the "untitled" theme (same .sty): no "Table A.1." line
+-- with nothing after it, and no number used up.
 local function longtblr_begin(cap, label)
   if cap == "" then
-    return "\\begin{longtblr}{"
+    return "\\begin{longtblr}[theme=untitled,entry=none,label=none]{"
   end
   local opt = "caption={" .. cap .. "}"
   if label ~= "" then
@@ -727,7 +729,11 @@ local function handle_auto_shrink_table(el)
         local ok_walk = pcall(function()
           pandoc.walk_block(pandoc.Div(cell.contents), {
             Code = function(c)
-              local need = math.ceil(#c.text * HARD_FACTOR)
+              -- A long code span (an instruction encoding) is digits and spaces at
+              -- the monospace width, which cpl already matches; the full factor
+              -- would take the room its neighbours need.
+              local factor = (#c.text >= 30) and 1.05 or HARD_FACTOR
+              local need = math.ceil(#c.text * factor)
               if need > maxtok[i] then maxtok[i] = need end
             end
           })
@@ -857,6 +863,29 @@ local function handle_auto_shrink_table(el)
         width[i] = minfrac[i] + leftover * (excess[i] / excess_total)
       else
         width[i] = minfrac[i]
+      end
+    end
+    -- A table that would fill most of a page breaks across pages too: whole, it
+    -- moves to the next page and leaves its introduction on a page of its own.
+    if not use_longtblr then
+      local lead = ({["\\small"]=14.4, ["\\footnotesize"]=13.2,
+                     ["\\scriptsize"]=11.4, ["\\tiny"]=8.4})[chosen.name]
+      local height = 0
+      for _, body in ipairs(el.bodies) do
+        for _, r in ipairs(body.body or {}) do
+          local lines = 1
+          for i, cell in ipairs(r.cells) do
+            if width[i] then
+              local n = #pandoc.utils.stringify(cell.contents)
+              lines = math.max(lines, math.ceil(n * 1.05 / (width[i] * chosen.cpl)))
+            end
+          end
+          height = height + lines * lead + 4
+        end
+      end
+      if height > 450 then
+        use_longtblr = true
+        latex[1] = longtblr_begin(cap, label)
       end
     end
     table.insert(latex, "  width=\\linewidth,")
@@ -1037,6 +1066,11 @@ local function handle_content_table(el)
         widths[1] = math.min(0.45, (tok1 + 1.5) / 87)
         widths[2] = math.min(0.40, (tok2 + 1.5) / 87)
         widths[3] = math.max(0.25, 0.95 - widths[1] - widths[2])
+      elseif max_value_len <= 8 then
+        -- Short values ("%0110", "$1F6") leave their room to the description.
+        widths[1] = 0.22
+        widths[2] = 0.15
+        widths[3] = 0.58
       else
         widths[1] = 0.22
         widths[2] = 0.32
@@ -1272,7 +1306,8 @@ local function handle_content_table(el)
   else
     table.insert(latex, "\\end{tblr}")
     -- Non-breaking tblr -> weld a numbered caption above it via a table[H] float
-    return pandoc.RawBlock("latex", wrap_float(table.concat(latex, "\n"), cap, label))
+    return pandoc.RawBlock("latex",
+      wrap_float(table.concat(latex, "\n"), cap, label) .. "\n\\vspace{8pt}")
   end
 end
 

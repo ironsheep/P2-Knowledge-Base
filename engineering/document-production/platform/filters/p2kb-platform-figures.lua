@@ -105,7 +105,12 @@ local function code_box_lines(blk)
   return n
 end
 
--- Emit a \needspace reserve that keeps the following lead-in + box/table unit on one
+-- Every reserve is \Needspace (exact), never \needspace. The small form adds stretch, which
+-- makes the page break before a lead-in look cheap: a listing that still fits then moves to
+-- the next page with its lead-in and leaves this one nearly empty. The exact form breaks only
+-- when the space is not there.
+--
+-- Emit a reserve that keeps the following lead-in + box/table unit on one
 -- page. CRITICAL: if that unit sits directly under a heading (the heading is the last
 -- block already emitted), the reserve must go BEFORE the heading — otherwise it lands
 -- between the heading and the lead-in and, when the remaining page space is short,
@@ -118,7 +123,7 @@ local function emit_reserve(result, n)
     hdr = table.remove(result)
   end
   table.insert(result, pandoc.RawBlock("latex",
-    string.format("\\needspace{%d\\baselineskip}", n)))
+    string.format("\\Needspace{%d\\baselineskip}", n)))
   if hdr then table.insert(result, hdr) end
 end
 
@@ -202,6 +207,187 @@ function Blocks(blocks)
   end
 
   return result
+end
+
+-- Marks what this filter itself puts inside a callout, so that the sizing below skips it.
+local function is_own_mark(blk)
+  return blk.t == "RawBlock" and (blk.text:match("^\\Needspace") or blk.text:match("^%%callout")) ~= nil
+end
+
+local function short_para(blk)
+  return blk and blk.t == "Para" and #pandoc.utils.stringify(blk.content) <= 160
+end
+
+-- Spacing inside a callout.
+-- A heading that opens a callout leaves LaTeX thinking it is still at the top of the box, where
+-- vertical space is dropped, so a listing after the first paragraph sat against its text. A
+-- callout has no space between paragraphs, so a table needs its own. And the last two or three
+-- short lines ("Goal", "Hint", "Success Check") stay on one page.
+function Div(div)
+  if div.classes:includes("figurecaption") or is_code_box(div) then return nil end
+  local n = #div.content
+  local first_of_tail = n
+  while first_of_tail > 1 and first_of_tail > n - 2
+        and short_para(div.content[first_of_tail]) and short_para(div.content[first_of_tail - 1]) do
+    first_of_tail = first_of_tail - 1
+  end
+  local out = pandoc.List()
+  for i, blk in ipairs(div.content) do
+    if blk.t == "Table" and i > 1 and div.content[i - 1].t == "Para" then
+      out:insert(pandoc.RawBlock("latex", "%callout table\n\\par\\nopagebreak\\vspace{6pt}"))
+    elseif i > first_of_tail then
+      out:insert(pandoc.RawBlock("latex", "%callout tail\n\\par\\nopagebreak"))
+    end
+    out:insert(blk)
+    if blk.t == "Header" then
+      out:insert(pandoc.RawBlock("latex", "%callout heading\n\\csname @minipagefalse\\endcsname"))
+    end
+  end
+  div.content = out
+  return div
+end
+
+-- Lines a list, quote, table or code box needs below its lead-in, so that the lead-in
+-- is not left alone at the page foot. nil: not such a block.
+local leadin_follower_lines
+function leadin_follower_lines(blk)
+  -- A listing of up to ten lines stays whole; a longer one breaks across pages anyway, so
+  -- it needs only its start. A code line is three quarters of a text line.
+  if is_code_box(blk) then
+    local n = code_box_lines(blk)
+    return n <= 10 and math.ceil(n * 0.75) + 3 or 7
+  end
+  if blk.t == "BlockQuote" then
+    local chars = #pandoc.utils.stringify(blk.content)
+    return math.min(math.ceil(chars / 80) + 1, 8)
+  end
+  if blk.t == "BulletList" or blk.t == "OrderedList" then
+    -- An item of up to three lines cannot be split, so it needs all of them.
+    local first = blk.content[1] and blk.content[1][1]
+    local n = first and first.content and math.ceil(#pandoc.utils.stringify(first) / 80) or 1
+    return (n <= 3 and math.max(n, 1) or 2) + 2
+  end
+  -- A table of up to twenty rows is set whole, so its lead-in needs room for all of it. A
+  -- one-line row is a line and a quarter high.
+  if blk.t == "Table" then
+    local rows = table_data_rows(blk)
+    local start = math.min(rows * 2 + 3, 9)
+    return rows <= 20 and math.max(start, math.ceil(rows * 1.25) + 2) or start
+  end
+  -- A callout that opens with a few lines and then a listing, list or table ("Your Turn:
+  -- ... Starting code:"). Nothing inside the box can reserve space, so the box as a whole
+  -- asks for its title, those lines and the start of what they introduce. A listing inside
+  -- a callout is never split, so with a listing it asks for all of that.
+  if blk.t == "Div" and not blk.classes:includes("figurecaption") then
+    local above = 3
+    for _, inner in ipairs(blk.content) do
+      if is_code_box(inner) then
+        local all = above + math.ceil(code_box_lines(inner) * 0.75) + 3
+        if above <= 16 and all <= 32 then return all end
+        break
+      elseif inner.t == "Header" then
+        above = above + 2
+      elseif is_own_mark(inner) then
+        above = above + 0
+      elseif inner.t == "BulletList" or inner.t == "OrderedList" then
+        for _, item in ipairs(inner.content) do
+          above = above + math.ceil(#pandoc.utils.stringify(pandoc.Div(item)) / 80)
+        end
+      elseif inner.t == "Para" or inner.t == "Plain" then
+        above = above + math.ceil(#pandoc.utils.stringify(inner.content) / 80)
+      else
+        break
+      end
+    end
+    above = 3
+    for _, inner in ipairs(blk.content) do
+      if inner.t == "Para" or inner.t == "Plain" then
+        above = above + math.ceil(#pandoc.utils.stringify(inner.content) / 80)
+        if above > 9 then return nil end
+      elseif inner.t == "Header" then
+        above = above + 2
+      elseif not is_own_mark(inner) then
+        local below = inner.t ~= "Div" and leadin_follower_lines(inner)
+                      or is_code_box(inner) and leadin_follower_lines(inner)
+        return below and above + below or nil
+      end
+    end
+  end
+  return nil
+end
+
+-- Lines to reserve for a short lead-in paragraph and the start of what it introduces.
+-- A lead-in ends in a colon; before a table or a listing any short paragraph is one. A
+-- paragraph of more than four lines is left alone: moving it whole would leave a hole.
+local function leadin_reserve(blk, next_blk, after)
+  if not next_blk or blk.t ~= "Para" then return nil end
+  local below
+  if next_blk.t == "Header" then  -- "Three patterns:" and then the first one's heading
+    below = 3 + (after and leadin_follower_lines(after) or 2)
+  else
+    below = leadin_follower_lines(next_blk)
+  end
+  if not below then return nil end
+  local text = pandoc.utils.stringify(blk.content):gsub("%s+$", "")
+  if next_blk.t ~= "Table" and not is_code_box(next_blk) and not text:match(":$") then
+    return nil
+  end
+  local lines = math.ceil(#text / 88)
+  if lines > 4 then return nil end
+  return lines + below
+end
+
+-- A paragraph or list item that prints a long web address is set ragged right. An address
+-- has no word spaces, so a justified line of it is pulled apart at every dot and slash.
+local function ragged_address(blk)
+  local long = false
+  pandoc.walk_block(blk, { Link = function(l)
+    local shown = pandoc.utils.stringify(l.content)
+    if #shown > 55 and shown:match("^https?://") then long = true end
+  end })
+  if long then
+    local set = pandoc.List({ pandoc.RawInline("latex", "{\\raggedright ") })
+    set:extend(blk.content)
+    set:insert(pandoc.RawInline("latex", "\\par}"))
+    blk.content = set
+  end
+  return blk
+end
+
+function Para(p) return ragged_address(p) end
+
+local function ragged_items(list)
+  local items = pandoc.List()
+  for _, item in ipairs(list.content) do
+    local blocks = pandoc.List()
+    for _, blk in ipairs(item) do
+      blocks:insert(blk.t == "Plain" and ragged_address(blk) or blk)
+    end
+    items:insert(blocks)
+  end
+  list.content = items
+  return list
+end
+
+function BulletList(l) return ragged_items(l) end
+function OrderedList(l) return ragged_items(l) end
+
+-- A number stays on the same line as its unit: "3.3 V", "200 MHz".
+local UNITS = {}
+for u in ([[V mV µV μV A mA µA μA W mW Ω kΩ MΩ Hz kHz MHz GHz s ms µs μs ns
+            F pF nF µF μF KB MB GB baud bps kbps Mbps dB °C pt]]):gmatch("%S+") do
+  UNITS[u] = true
+end
+
+function Inlines(inlines)
+  for i = 1, #inlines - 2 do
+    local num, gap, unit = inlines[i], inlines[i + 1], inlines[i + 2]
+    if num.t == "Str" and gap.t == "Space" and unit.t == "Str"
+       and num.text:match("%d$") and UNITS[(unit.text:gsub("[%p]+$", ""))] then
+      inlines[i + 1] = pandoc.Str("\194\160")
+    end
+  end
+  return inlines
 end
 
 -- Keep a diagram together with the heading + intro that introduce it.
@@ -291,7 +477,7 @@ function Pandoc(doc)
     local prev_is_header = (i > 1 and blocks[i - 1].t == "Header")
     if needs_reserve[i] then
       table.insert(out, pandoc.RawBlock("latex",
-        string.format("\\needspace{%.2f\\textheight}", needs_reserve[i])))
+        string.format("\\Needspace{%.2f\\textheight}", needs_reserve[i])))
     elseif b.t == "Header" and b.level and b.level >= 2 and b.level <= 4
            and not prev_is_header then
       -- Orphan-heading guard, STACK-AWARE: reserve space before a section /
@@ -309,8 +495,18 @@ function Pandoc(doc)
       while blocks[j] and blocks[j].t == "Header" do run = run + 1; j = j + 1 end
       local n = run * 2 + 2          -- ~2 lines per heading in the run + ~2 body lines
       if n > 10 then n = 10 end
+      local need = blocks[j] and (leadin_follower_lines(blocks[j])
+                                  or leadin_reserve(blocks[j], blocks[j + 1], blocks[j + 2]))
+      if need and run * 2 + need > n then n = run * 2 + need end
       table.insert(out, pandoc.RawBlock("latex",
-        string.format("\\needspace{%d\\baselineskip}", n)))
+        string.format("\\Needspace{%d\\baselineskip}", n)))
+    elseif not prev_is_header then
+      local need = leadin_reserve(b, blocks[i + 1], blocks[i + 2])
+                   or b.t == "Div" and not is_code_box(b) and leadin_follower_lines(b)
+      if need then
+        table.insert(out, pandoc.RawBlock("latex",
+          string.format("\\Needspace{%d\\baselineskip}", need)))
+      end
     end
     table.insert(out, b)
   end
