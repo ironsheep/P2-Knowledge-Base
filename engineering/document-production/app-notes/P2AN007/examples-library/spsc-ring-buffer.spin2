@@ -4,13 +4,13 @@
 ''   Purpose....  Stream records from exactly one producer cog to one
 ''                consumer cog through a ring buffer, with no lock
 ''   Manual.....  Data Structures with the New Language Facilities
-''   Version....  v1.0.4 (2026-11-06)
+''   Version....  v1.0.5 (2026-12-27)
 ''   Appears in.  Recipe R2 - Lock-Free Ring Buffer (One Producer, One
 ''                Consumer)
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jul 2026
-''   Updated....  Jul 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -23,39 +23,54 @@ CON
   _clkfreq = 200_000_000
   QSIZE = 16  ' power of two -> the & mask below is fast modulo
   QMASK = QSIZE - 1
+  VALUE_STEP  = 10                        ' value = seq * VALUE_STEP
+  STACK_LONGS = 64
 
-  STRUCT sample_t(LONG seq, LONG value)  ' element type carried by the ring
+  STRUCT sample_t(LONG seq, LONG value)   ' element type carried by the ring
 
 VAR
+  ALIGNL                                  ' shared longs must be aligned
+  LONG qhead                              ' written ONLY by the producer
+  LONG qtail                              ' written ONLY by the consumer
   sample_t queue[QSIZE]                   ' shared hub ring of records
-  LONG qhead, qtail  ' producer OWNS head, consumer OWNS tail
 
 DAT
-  prodStack   LONG 0[64]
+  prodStack   LONG 0[STACK_LONGS]
 
-PUB main() | sample_t s
+PUB main() | sample_t sample
+'' Start a producer cog, then consume its records in this cog.
+''
+
+' Local Variables:
+' @local sample - this cog's own copy of the record it took
+
   qhead := 0
   qtail := 0
   cogspin(NEWCOG, producer(), @prodStack) ' producer runs in its own cog
 
-  ' Consumer (this cog): lock-free because only it writes qtail
-  ' and only the producer writes qhead.
   repeat
     if qtail <> qhead                     ' something to take?
-      s := queue[qtail]                   ' copy the record OUT first
+      sample := queue[qtail]              ' copy the record OUT first
       ' THEN publish the advance (single atomic long)
       qtail := (qtail + 1) & QMASK
-      debug("consumed seq=", udec(s.seq), " value=", sdec(s.value))
+      debug("consumed seq=", udec_(sample.seq), ...
+            " value=", udec_(sample.value))
 
-PRI producer() | n
-  n := 0
+PRI producer() | nextSeq
+' Fill the ring as fast as the consumer empties it.
+'
+
+' Local Variables:
+' @local nextSeq - number of the next record
+
+  nextSeq := 0
   repeat
     if ((qhead + 1) & QMASK) <> qtail     ' not full?
-      queue[qhead].seq   := n             ' fill the record FIRST
-      queue[qhead].value := n * 10
+      queue[qhead].seq   := nextSeq       ' fill the record FIRST
+      queue[qhead].value := nextSeq * VALUE_STEP
       ' THEN publish head (single atomic long) -> element visible
       qhead := (qhead + 1) & QMASK
-      n++
+      nextSeq++
 
 {{
  ---------------------------------------------------------------------------

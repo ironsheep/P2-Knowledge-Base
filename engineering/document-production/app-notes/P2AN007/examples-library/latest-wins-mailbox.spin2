@@ -2,15 +2,15 @@
 ''
 ''   File.......  latest-wins-mailbox.spin2
 ''   Purpose....  Send commands from one cog to another where only the
-''                newest matters, published with a sequence counter and no
-''                lock
+''                newest matters and neither cog may wait, published with
+''                a sequence counter and no lock
 ''   Manual.....  Data Structures with the New Language Facilities
-''   Version....  v1.0.4 (2026-11-06)
+''   Version....  v1.0.5 (2026-12-27)
 ''   Appears in.  Recipe R3 - Latest-Wins Mailbox
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jul 2026
-''   Updated....  Jul 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -21,39 +21,80 @@
 {Spin2_v45}
 CON
   _clkfreq = 200_000_000
+  COMMANDS    = 20                        ' how many the writer issues
+  ISSUE_MS    = 10                        ' the writer's loop time
+  LAST_TRIES  = 20                        ' passes allowed for the last one
+  WORK_MS     = 44                        ' the worker's time per command
+  ARG0_STEP   = 100
+  ARG1_STEP   = 1_000
+  STACK_LONGS = 64
 
-  STRUCT cmd_t(LONG opcode, LONG arg0, LONG arg1)  ' command's arg block
+  STRUCT cmd_t(LONG opcode, LONG arg0, LONG arg1)  ' one whole command
 
 VAR
-  cmd_t cmd  ' shared command block (one writer, one reader)
-  LONG cmdSeq, cmdAck  ' writer bumps seq LAST; reader writes ack
+  ALIGNL                                  ' shared longs must be aligned
+  LONG cmdSeq                             ' written ONLY by the writer
+  LONG cmdAck                             ' written ONLY by the worker
+  cmd_t cmd                               ' the shared slot
 
 DAT
-  workerStack LONG 0[64]
+  workerStack LONG 0[STACK_LONGS]
 
-PUB main() | i
+PUB main() | number, isHeld, cmd_t newest
+'' Issue commands faster than the worker can carry them out.
+''
+
+' Local Variables:
+' @local number - which command this is, from 1
+' @local isHeld - TRUE while the newest command is not posted yet
+' @local newest - the newest command; it replaces one still held
+
   cmdSeq := 0
   cmdAck := 0
   cogspin(NEWCOG, worker(), @workerStack)
 
-  repeat i from 1 to 5
-    cmd.opcode := i                       ' fill the arg block FIRST...
-    cmd.arg0   := i * 100
-    cmd.arg1   := i * 1000
-    ' ...then publish LAST (single atomic long) -> command visible
-    cmdSeq++
-    repeat until cmdAck == cmdSeq  ' wait for the worker to ack this one
-    waitms(10)
-  debug("all commands acknowledged")
+  repeat number from 1 to COMMANDS
+    newest.opcode := number
+    newest.arg0   := number * ARG0_STEP
+    newest.arg1   := number * ARG1_STEP
+    isHeld := NOT tryPost(newest)         ' never waits
+    waitms(ISSUE_MS)
 
-PRI worker()
+  repeat LAST_TRIES                       ' the last one still has to go
+    if isHeld
+      isHeld := NOT tryPost(newest)
+    waitms(ISSUE_MS)
+
+  if isHeld
+    debug("the worker has stopped")
+  else
+    debug("issued ", udec_(COMMANDS), ", posted ", udec_(cmdSeq))
+
+PRI tryPost(cmd_t offered) : isPosted
+' Post a command if the slot is free. Returns at once either way.
+'
+' @param offered - the command to post
+' @returns isPosted - TRUE if posted, FALSE if the slot is still in use
+
+  if cmdAck == cmdSeq                     ' has the last one been copied?
+    cmd := offered                        ' fill the whole record FIRST...
+    cmdSeq++                              ' ...then publish it LAST
+    isPosted := TRUE
+
+PRI worker() | cmd_t active
+' Carry out each command that is posted.
+'
+
+' Local Variables:
+' @local active - this cog's own copy of the command
+
   repeat
-    if cmdSeq <> cmdAck                   ' a new command is published?
-      execute(cmd.opcode, cmd.arg0, cmd.arg1)
-      cmdAck := cmdSeq                    ' acknowledge (single atomic long)
-
-PRI execute(op, a0, a1)
-  debug("worker exec op=", udec(op), " a0=", udec(a0), " a1=", udec(a1))
+    if cmdSeq <> cmdAck                   ' a new command is posted?
+      active := cmd                       ' copy the WHOLE record out...
+      cmdAck := cmdSeq                    ' ...THEN hand the slot back
+      debug("worker exec op=", udec_(active.opcode), ...
+            " a0=", udec_(active.arg0), " a1=", udec_(active.arg1))
+      waitms(WORK_MS)                     ' stand in for real work
 
 {{
  ---------------------------------------------------------------------------

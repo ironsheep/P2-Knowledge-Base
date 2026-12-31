@@ -127,7 +127,7 @@ Stephen approves each document's content here. The release still waits for his p
 - P2AN002 v1.0.6: approved 2026-12-28, no corrections. Stephen checked the result spacing against EF-178 (reads 8 clocks
   apart, 4 queued). A timing run with 7 queued was offered; not answered yet. **Released 2026-12-31**, 17 pages.
 - P2AN007 v1.0.5: approved 2026-12-28, with two additions he asked for: atomic access for bytes and words with
-  `ALIGNW`, and the `LOCKNEW` failure value.
+  `ALIGNW`, and the `LOCKNEW` failure value. **Released 2026-12-31**, 19 pages.
 - P2AN003 v1.0.4: approved 2026-12-28, with the DAC outputs moved from pins 48 and 49 to 24 and 25. Then,
   on his yes, the cover and abstract say "takes 16-bit samples" and "takes 16-bit values".
   **Released 2026-12-31**, 21 pages.

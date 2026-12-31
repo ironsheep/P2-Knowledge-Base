@@ -83,6 +83,7 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 - closed 2026-12-31 at the P2AN003 v1.0.4 release (F-814) → `correction-sweeps/2026-12-31-p2an003-v1.0.4-P2KB-CORRECTION-FINDINGS-archive.md`
 - closed 2026-12-31 at the P2AN004 v1.0.5 release (F-815) → `correction-sweeps/2026-12-31-p2an004-v1.0.5-P2KB-CORRECTION-FINDINGS-archive.md`
 - closed 2026-12-31 at the P2AN006 v1.0.3 release (F-280, F-300, F-301) → `correction-sweeps/2026-12-31-p2an006-v1.0.3-P2KB-CORRECTION-FINDINGS-archive.md`
+- closed 2026-12-31 at the P2AN007 v1.0.5 release (F-317, F-817) → `correction-sweeps/2026-12-31-p2an007-v1.0.5-P2KB-CORRECTION-FINDINGS-archive.md`
 
 ---
 
@@ -237,11 +238,7 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 
 The application notes' `.yaml` companions were corrected in v1.27.0. These entries are the published documents and the example programs shipped with them. Paths are under `engineering/document-production/app-notes/<note>/`: `opus-master/` for the document, `examples-library/` for programs.
 
-### F-817 — P2AN007 states one rule too widely: swap "works at any size" — `PARTIAL` (found 2026-12-23; the P2AN006 half, "128 longs can't overflow", closed at its v1.0.3)
-> **KB decision:** not KB: the app note; the YAML half shipped in v1.27.0
-**Where:** `P2AN007.md:57`. Fixed in `application-notes/p2an007-data-structures-new-facilities.yaml`.
-**Evidence:** pnut-ts 1.55.13 refuses `:=:` on a nameless structure ("Variable needs an operator").
-**Fix:** "swap works at any size, except on a nameless structure: write `a, b := b, a`".
+No entry is open.
 
 ---
 
@@ -263,11 +260,6 @@ Per-document adoption state is `engineering/document-production/PLATFORM-FEATURE
 > **KB decision:** not KB: PDF metadata
 **Where:** the XMP part only. All 18 published PDFs carry the copyright and the licence in Keywords (read 2026-12-31).
 **Fix:** each document's `request.json` gives `copyright` and `license`, per document: the PNut-Term-TS Guide is Iron Sheep Productions only, so this is never a platform constant. XMP `dc:rights` waits on whether the Forge has `hyperxmp`; do not load it speculatively in a production build.
-
-### F-317 — seven app notes' `request.json` subtitles contradict their printed covers, and that string becomes the PDF Subject at adoption — `PARTIAL` (found 2026-08-22; 2 of 9 resolved, re-verified 2026-10-05, «#386»)
-> **KB decision:** not KB: PDF metadata
-**Where:** P2AN007, `request.json` `metadata.subtitle` (P2AN005 closed at v1.0.3, P2AN001 at v1.0.7, P2AN002 at v1.0.6, P2AN003 at v1.0.4, P2AN004 at v1.0.5, P2AN006 at v1.0.3).
-**Fix:** the cover wins («#283»). Correct it before staging the document. Decide per note whether the cover's descriptive line or the catalog tagline is the subtitle; do not sweep one reading across all seven.
 
 ### F-299 — wide 6-column tables extend 5 to 6pt past the text edge — `CONFIRMED` (found 2026-08-19; polish, inside the 20pt margin tolerance)
 > **KB decision:** not KB: `p2kb-platform-tables.lua`
@@ -333,7 +325,7 @@ v1.27.0 changed 832 YAML files, in every part of the KB, so it reaches the decla
 | P2AN004 | drained: released against KB v1.27.2 as v1.0.5, 2026-12-31 | — |
 | P2AN005 | drained: released against KB v1.27.2 as v1.0.3, 2026-12-31 | — |
 | P2AN006 | drained: released against KB v1.27.2 as v1.0.3, 2026-12-31 | — |
-| P2AN007 | this row | `P2AN007.md:281` points to lock-ordering advice the KB no longer gives; F-817 |
+| P2AN007 | drained: released against KB v1.27.2 as v1.0.5, 2026-12-31 | — |
 | AI Privacy Guide | no impact: no P2 technical content | — |
 
 P2 Errata (in progress, not live) takes the reach file's one row with its own build.

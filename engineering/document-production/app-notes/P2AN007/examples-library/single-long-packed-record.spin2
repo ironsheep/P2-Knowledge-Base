@@ -4,12 +4,12 @@
 ''   Purpose....  Pack a whole record into one long with member bitfields
 ''                so it publishes in a single atomic store
 ''   Manual.....  Data Structures with the New Language Facilities
-''   Version....  v1.0.4 (2026-11-06)
+''   Version....  v1.0.5 (2026-12-27)
 ''   Appears in.  Recipe R5 - A Whole Record in One Long
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jul 2026
-''   Updated....  Jul 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -20,38 +20,57 @@
 {Spin2_v54}
 CON
   _clkfreq = 200_000_000
+  COMMANDS    = 5                         ' how many the writer publishes
+  PUBLISH_MS  = 50                        ' time between two commands
+  ARG_STEP    = 100
+  STACK_LONGS = 64
 
   ' The WHOLE command, packed into one long. The nameless form means the
   ' struct IS the backing long - no intermediate member name to write.
   STRUCT cmd_t(LONG.opcode[3..0].arg[19..4].seq[31..20])
 
 VAR
-  cmd_t cmd  ' the entire shared command block - exactly one long
+  ALIGNL                                  ' a shared long must be aligned
+  cmd_t cmd                               ' the whole command: one long
 
 DAT
-  workerStack LONG 0[64]
+  workerStack LONG 0[STACK_LONGS]
 
-PUB main() | i, cmd_t staged
-  cmd := 0  ' whole-struct zero
+PUB main() | number, cmd_t staged
+'' Publish numbered commands, each with a single store.
+''
+
+' Local Variables:
+' @local number - which command this is, from 1
+' @local staged - private copy, where the command is built
+
+  cmd := 0                                ' whole-struct zero
   cogspin(NEWCOG, worker(), @workerStack)
 
-  repeat i from 1 to 5
-    staged.opcode := i                  ' build it PRIVATELY, field by field
-    staged.arg    := i * 100
-    staged.seq    := i                  ' the sequence rides INSIDE the long
-    cmd := staged                       ' publish: ONE whole-struct store
-    waitms(50)
+  repeat number from 1 to COMMANDS
+    staged.opcode := number               ' build it PRIVATELY, by field
+    staged.arg    := number * ARG_STEP
+    staged.seq    := number               ' the sequence rides INSIDE
+    cmd := staged                         ' publish: ONE whole-struct store
+    waitms(PUBLISH_MS)
 
   debug("all commands published")
 
 PRI worker() | cmd_t snap, lastSeq
+' Carry out each new command, judged by its sequence number.
+'
+
+' Local Variables:
+' @local snap - private copy of the command, taken with one load
+' @local lastSeq - sequence number of the last command carried out
+
   lastSeq := 0
   repeat
     snap := cmd                           ' snapshot: ONE whole-struct load
     if snap.seq <> lastSeq                ' new command? ask the SNAPSHOT
       lastSeq := snap.seq
-      debug("worker exec op=", udec(snap.opcode), ...
-            " arg=", udec(snap.arg), " seq=", udec(snap.seq))
+      debug("worker exec op=", udec_(snap.opcode), ...
+            " arg=", udec_(snap.arg), " seq=", udec_(snap.seq))
 
 {{
  ---------------------------------------------------------------------------

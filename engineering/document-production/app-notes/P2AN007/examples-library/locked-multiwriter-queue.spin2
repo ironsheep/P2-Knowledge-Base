@@ -4,12 +4,12 @@
 ''   Purpose....  Feed one queue from several cogs, with a P2 hardware
 ''                lock making each enqueue exclusive
 ''   Manual.....  Data Structures with the New Language Facilities
-''   Version....  v1.0.4 (2026-11-06)
+''   Version....  v1.0.5 (2026-12-27)
 ''   Appears in.  Recipe R4 - Locked Multi-Writer Queue
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jul 2026
-''   Updated....  Jul 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -22,51 +22,80 @@ CON
   _clkfreq = 200_000_000
   QSIZE = 16
   QMASK = QSIZE - 1
+  WRITER_A    = 1                         ' id carried in each job
+  WRITER_B    = 2
+  WRITE_MS    = 5                         ' time between a writer's jobs
+  STACK_LONGS = 64
 
   STRUCT job_t(LONG writerId, LONG payload)
 
 VAR
+  ALIGNL                                  ' shared longs must be aligned
+  LONG jhead                              ' advanced ONLY under the lock
+  LONG jtail                              ' written ONLY by the consumer
+  LONG qlock                              ' the hardware lock's number
   job_t jobs[QSIZE]                       ' shared hub queue of records
-  LONG jhead, jtail
-  LONG qlock  ' a hardware lock guards the multi-writer head advance
 
 DAT
-  writerStackA LONG 0[64]
-  writerStackB LONG 0[64]
+  writerStackA LONG 0[STACK_LONGS]
+  writerStackB LONG 0[STACK_LONGS]
 
-PUB main() | job_t j
+PUB main()
+'' Start two writer cogs, then drain their jobs in this cog.
+''
+
   jhead := 0
   jtail := 0
-  qlock := LOCKNEW()  ' allocate one of the 16 hardware locks
+  qlock := LOCKNEW()                      ' one of the 16 hardware locks
   if qlock < 0
     debug("no lock available")
-    return
+  else
+    ' TWO writers contend for the head -> lock needed
+    cogspin(NEWCOG, writer(WRITER_A), @writerStackA)
+    cogspin(NEWCOG, writer(WRITER_B), @writerStackB)
+    drainJobs()
 
-  ' TWO writers contend for the head -> lock needed
-  cogspin(NEWCOG, writer(1), @writerStackA)
-  cogspin(NEWCOG, writer(2), @writerStackB)
+PRI drainJobs() | job_t job
+' Take jobs forever. The single consumer owns jtail: no lock to read.
+'
 
-  ' Single consumer (this cog) drains; owns jtail, no lock to read.
+' Local Variables:
+' @local job - this cog's own copy of the job it took
+
   repeat
     if jtail <> jhead
-      j := jobs[jtail]
+      job := jobs[jtail]                  ' copy the record OUT first
       jtail := (jtail + 1) & QMASK
-      debug("job from writer ", udec(j.writerId), ...
-            " payload ", udec(j.payload))
+      debug("job from writer ", udec_(job.writerId), ...
+            " payload ", udec_(job.payload))
 
-PRI writer(id) | n
-  n := 0
+PRI writer(id) | job_t job
+' Queue one numbered job after another.
+'
+' @param id - which writer this is
+
+' Local Variables:
+' @local job - the job being offered
+
+  job.writerId := id
+  job.payload  := 0
   repeat
-    ' Enqueue is a read-modify-write on jhead shared by both
-    ' writers -> bracket it with the lock.
-    repeat until LOCKTRY(qlock)           ' spin-acquire
-    if ((jhead + 1) & QMASK) <> jtail     ' not full
-      jobs[jhead].writerId := id
-      jobs[jhead].payload  := n
-      jhead := (jhead + 1) & QMASK
-    LOCKREL(qlock)  ' release on the single path out of the section
-    n++
-    waitms(5)
+    if enqueue(job)                       ' queue full: offer it again
+      job.payload++
+    waitms(WRITE_MS)
+
+PRI enqueue(job_t offered) : isQueued
+' Add a job. Both writers advance jhead -> bracket it with the lock.
+'
+' @param offered - the job to add
+' @returns isQueued - TRUE if added, FALSE if the queue is full
+
+  repeat until LOCKTRY(qlock)             ' spin-acquire
+  if ((jhead + 1) & QMASK) <> jtail       ' not full?
+    jobs[jhead] := offered                ' fill the record FIRST
+    jhead := (jhead + 1) & QMASK          ' THEN publish it
+    isQueued := TRUE
+  LOCKREL(qlock)                          ' the single path out
 
 {{
  ---------------------------------------------------------------------------

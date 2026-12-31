@@ -1,5 +1,34 @@
 # P2AN007 Changelog: Data Structures with the New Language Facilities
 
+## v1.0.5 (2026-12-27)
+
+**The latest-wins mailbox never makes its writer wait, and every cross-cog program aligns its shared longs.**
+
+### Added
+
+- **Alignment** (How It Works, Pitfalls): a byte is always atomic, a word or a long when aligned; `ALIGNL` or `ALIGNW` guarantees it
+- **Swap** (How It Works): for the nameless form of a record, write `a, b := b, a`
+- **Ring capacity** (Recipe R2): one slot always stays empty, so 16 slots hold 15 records
+- **Clean runs** (Recipes R2 and R5): a wrong publish can go unseen, so check the code as well
+- **No ack** (Recipe R5): a new command may safely replace one the worker has not read
+- **`LOCKNEW` failure value** (Pitfalls): `$8000_000F`, so test with `< 0`, never against −1; used unchecked, it names lock 15
+
+### Changed
+
+- **Recipe R3** keeps the newest command and offers it again on the next pass, so a stopped worker cannot hang the writer
+- **Recipe R3 demonstration**: the writer issues 20 commands and the worker runs about seven, ending with the newest
+- **Recipe R4** offers a job again when the queue is full, so no job is lost
+- **Version gate** (Prerequisites): Recipes R1 to R4 carry `{Spin2_v45}` before any code
+- **Bitfields** (Newer STRUCT Facilities): `pnut-ts` accepts them under a version directive that is too low
+- **Record pointers without brackets** (Recipe R6, Pitfalls): assigning to a record of 4 bytes or fewer compiles and overwrites it
+- **Deque** (Going Further): needs a lock once two cogs can add or remove at the same time
+- **Example programs**: constants are named and every method is documented
+- **DEBUG output** prints each value once, without the variable's name, and every Verify says what to expect
+- **Recipe R1** says where its log is: in hub RAM, used by one cog
+- **Resources** names the structures this note gives code for: ring buffer, mailbox, and multi-writer queue
+- **Revision History** is a table with one line for each version
+- **Page layout**: names in code stay on one line, and Recipe R1's listing fits on one page
+
 ## v1.0.4 (2026-11-06)
 
 **A record pointer from a method takes brackets, in a child object or the same object.**

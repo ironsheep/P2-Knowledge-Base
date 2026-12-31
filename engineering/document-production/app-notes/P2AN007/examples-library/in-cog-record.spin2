@@ -5,12 +5,12 @@
 ''                timestamp, value and status into one named STRUCT record
 ''                in an array, instead of three parallel arrays
 ''   Manual.....  Data Structures with the New Language Facilities
-''   Version....  v1.0.4 (2026-11-06)
+''   Version....  v1.0.5 (2026-12-27)
 ''   Appears in.  Recipe R1 - In-Cog Record + Array
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jul 2026
-''   Updated....  Jul 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -27,25 +27,31 @@ CON
   STRUCT reading_t(LONG timestamp, LONG value, BYTE status)
 
 VAR
-  reading_t log[LOG_SIZE]  ' an array of records, in this cog's memory
-  LONG head
+  LONG head                               ' where the next record goes
+  reading_t log[LOG_SIZE]                 ' hub RAM; only this cog uses it
 
-PUB main() | i, reading_t r
+PUB main() | slot, reading_t entry
+'' Fill a rolling log of records, then read it back by member.
+''
+
+' Local Variables:
+' @local slot - position in the log
+' @local entry - the record being built
+
   head := 0
-  ' fill a rolling log of records
-  repeat i from 0 to LOG_SIZE - 1
-    r.timestamp := getct()                ' set members by name
-    r.value     := i * i
-    r.status    := i & 1
-    log[head] := r  ' whole-struct copy into the array slot
+  repeat slot from 0 to LOG_SIZE - 1
+    entry.timestamp := getct()            ' set members by name
+    entry.value     := slot * slot
+    entry.status    := slot & 1           ' 0 for even slots, 1 for odd
+    log[head] := entry                    ' whole-struct copy into the array
     head := (head + 1) // LOG_SIZE
 
-  ' read them back by member
-  repeat i from 0 to LOG_SIZE - 1
-    debug("log[", udec(i), "] t=", uhex_long(log[i].timestamp), ...
-          " v=", sdec(log[i].value), " s=", uhex(log[i].status))
+  repeat slot from 0 to LOG_SIZE - 1
+    debug("log[", udec_(slot), ...
+          "] t=", uhex_long_(log[slot].timestamp), ...
+          " v=", udec_(log[slot].value), " s=", udec_(log[slot].status))
 
-  debug("sizeof(reading_t) = ", udec(SIZEOF(reading_t)), " bytes")
+  debug("sizeof(reading_t) = ", udec_(SIZEOF(reading_t)), " bytes")
 
 {{
  ---------------------------------------------------------------------------

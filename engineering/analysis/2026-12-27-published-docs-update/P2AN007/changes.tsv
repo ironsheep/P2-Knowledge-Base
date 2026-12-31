@@ -1,0 +1,23 @@
+1	1	Version 1.0.5, December 2026
+2	2	The version directive comes before any code
+3	3	A long is atomic only when it is aligned
+4	4	Swap does not compile on the nameless form
+3	4	New: why alignment matters, and ALIGNL
+18	4	Bytes are always atomic; words and longs when aligned; ALIGNW
+5	5	Programs: constants named, methods documented (all listings)
+6	5	R1: the array is in hub RAM, not cog-private memory
+7	6	DEBUG shows each value once; Verify gives the values
+8	7	R2: 16 slots hold 15 records
+9	7	R2: a clean run does not prove the publish order
+10	8	R3: the writer keeps the newest command and never waits
+10	9	R3: how the latest wins; a worker that has stopped is reported
+11	10	R3: the expected commands, worked out from the timings
+12	11	R4: a job is offered again when the queue is full
+13	12	The two-locks advice no longer cites the Knowledge Base
+14	12	A clean compile does not check the version directive
+9	15	R5: a clean run does not prove a single store
+15	16	A small record is overwritten if you forget the brackets
+16	16	A deque needs a lock once two cogs use it at the same time
+3	17	New pitfall: a long is atomic only when it is aligned
+19	18	What LOCKNEW returns when no lock is free
+17	19	Revision History in short form, with a row for 1.0.5

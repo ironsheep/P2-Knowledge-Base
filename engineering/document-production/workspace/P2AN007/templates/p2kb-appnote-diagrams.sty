@@ -62,7 +62,7 @@ resistor, then floats so the capacitor discharges through the sensor resistance.
   % GND down
   \draw (u.south) node[below right=0pt, font=\tiny]{GND} -- (0,-1.6) node[ground]{};
   % OUT right
-  \draw (u.east) node[above left=0pt, font=\tiny]{OUT}
+  \draw (u.east) node[above right=0pt, font=\tiny]{OUT}
         -- ++(2.4,0) node[right]{to P2 pin (signal)};
   % decoupling cap across the supply, on the left; label on the far (west)
   % side with l_ so it never overlaps the device box or the supply rails.
@@ -73,8 +73,8 @@ with a 0.1\,$\mu$F decoupling capacitor close to the device.}
 \end{figure}}
 
 % ==================== R3 — quadrature A/B timing ====================
-% Two square waves a quarter-cycle apart; each detent = four counted edges; which
-% channel leads sets the sign. Uses the platform waveform/brace styles.
+% Two square waves a quarter-cycle apart; each full A/B cycle = four counted edges
+% (counts per detent depend on the encoder); which channel leads sets the sign. Uses the platform waveform/brace styles.
 \newcommand{\DiagQuadratureTiming}{%
 \begin{figure}[H]\centering
 \begin{tikzpicture}[x=0.7cm, y=0.7cm,
@@ -89,13 +89,13 @@ with a 0.1\,$\mu$F decoupling capacitor close to the device.}
               -- (6,-0.5) -- (6,0.5) -- (8,0.5) -- (8,-0.5);
   % transition grid (every unit = one counted edge)
   \foreach \x in {1,2,3,4,5,6,7}{\draw[wcell] (\x,-1) -- (\x,3);}
-  % one-detent brace over [0,4]
+  % full-cycle brace over [0,4]
   \draw[tbrace] (0,-1.3) -- (4,-1.3);
-  \node[wlbl] at (2,-2) {one detent = 4 edges (\texttimes4 decode)};
+  \node[wlbl] at (2,-2) {one full cycle = 4 edges (\texttimes4 decode)};
   \node[wlbl, right] at (8,2.4) {A leads B: forward ($+$)};
 \end{tikzpicture}
 \caption{R3 --- quadrature A/B timing: the two channels are a quarter-cycle apart,
-so each detent produces four counted edges; which channel leads sets the sign.}
+so each full cycle produces four counted edges; which channel leads sets the sign.}
 \end{figure}}
 
 \endinput
