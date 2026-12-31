@@ -359,7 +359,7 @@ v1.27.0 changed 832 YAML files, in every part of the KB, so it reaches the decla
 | Document | Flag held in | Already located |
 |---|---|---|
 | Assembly Reference | drained: released against KB v1.27.2 as v3.1.13, 2026-12-30 | — |
-| Streamer Guide | its `workspace/<slug>/PUNCH-LIST.md` | reach file |
+| Streamer Guide | drained: released against KB v1.27.2 as v1.1.5, 2026-12-31 | — |
 | Debug Window | drained: released against KB v1.27.2 as v1.1.6, 2026-12-30 | — |
 | Getting Started | drained: released against KB v1.27.2 as v1.0.5, 2026-12-30 | — |
 | I/O & Smart Pins | drained: released against KB v1.27.2 as v1.0.13, 2026-12-30 | — |
@@ -380,7 +380,7 @@ P2 Errata (in progress, not live) takes the reach file's one row with its own bu
 | Document | Located |
 |---|---|
 | Assembly Reference | drained at v3.1.13 |
-| Streamer Guide | its `PUNCH-LIST.md` |
+| Streamer Guide | drained at v1.1.5 |
 | I/O & Smart Pins | drained at v1.0.13 |
 | P2AN002 | F-833 |
 | P2 Errata (not live) | E6: TT = `%10` and `%11` are now run (EF-448); `e6-dac-mode-adc-enable.md:19`, `verification/e6-sources.md:109` |

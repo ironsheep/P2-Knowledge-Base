@@ -1,5 +1,50 @@
 # P2 Streamer Programming Guide - Changelog
 
+## v1.1.5 (2026-12-31)
+
+**The VGA, HDMI and DDS programs carry their own clock settings, VGA makes its own sync, and the waits and captures say when they are safe.**
+
+### Added
+
+- **What can overwrite the LUT** (§5.1): the Spin2 interpreter's own use of it, and writes from the paired cog
+- **When captured data is in hub RAM** (§8.0, §8.1, §9.2): a `WRFAST #0,#0` after `WAITXFI`
+- **Waits that never end** (§14.2): four cases to avoid, and a timeout with **SETQ**
+- **Capture speed and filter delay** (§8.0): one sample per clock in the 4- to 32-pin modes, and N + 1 clocks for a filter of N flipflops
+- **The 16-bit count limit** (§4.6, §16.1): at most 8,191 bytes in one 1-pin SPI command
+
+### Changed
+
+- **The sine/cosine table is built in the LUT** by a PASM2 loop (§10.4), used by the detector and the function generator
+- **The Goertzel detector takes its pin from one constant** and discards its first three readings (§17.1)
+- **Double buffering swaps at the end of a frame** with **FBLOCK** (§18.1)
+- **Edge oscillator by board revision** (§3.5): the standard module has the TCXO from its Rev C on
+- **The ADC capture waits for its filter to fill** and sets its own sample rate (§9.2)
+- **The function generator is a complete PASM2 program** that builds its own table (§17.2)
+- **SPI data-to-clock spacing** (§16.1): find it for each SCK rate, by reading back known data or with a logic analyzer
+- **HDMI blanking** (§15.2) is shown by the program; the two notes on trimming it are gone
+- **NCO accuracy at low rates** (§3.5): up to 2.4 ppm at a 48 kHz sample rate
+- **Page layout**: tables and lists stay with the sentence that introduces them
+
+### Fixed
+
+- **VGA program** (§15.1): blank lines are 800 pixels in all, horizontal sync is a full-swing, active-low pulse made by the colorspace converter, and pixel data stays off the digital pins
+- **VGA color level** (§15.1): red, green and blue use `P_DAC_75R_2V`, scaled by 90/128, for 0.70 V at full white; the earlier setting works out to about 1.25 V. Both figures are calculated
+- **`X_ALT_ON`** (§12.4) orders the 1-, 2- or 4-bit values within each byte, and belongs only in modes with an `a` bit
+- **`X_WRITE_ON`** (§8.1, §13.2) turns on the streamer's hub writes; **WRFAST** is a separate step
+- **`EVENT_XMT`** (§14.1) means the streamer took an **XCONT** or **XZERO**
+- **SINC2 results** (§10.5) are the difference between two successive readings
+- **DEBUG and measurements** (§14.5): a `DEBUG` inside the measurement holds the reading past the end of the burst
+- **RGB24** (§7.2, Figure 7.1): the low byte of the long is unused
+- **Digital output through the LUT modes** (§5.1, §6.1) needs `OUT` low as well as DIR high
+- **LUT base in the RFLONG → LUT modes** (Appendix A) comes from `S[3:0]`, not from the command word
+- **A 32-pin window that spans both ports** (§6.1) needs one **DRVL** for each port
+- **RGB16 example** (§7.3): it drives the DAC channels only, and 350 lines, so the picture fits in hub RAM
+- **An unaligned pin base** (§12.0): what `+` and `|` each do with it, by mode
+- **DAC mode words** (§11.3) name no pin and leave the digital outputs off; the mono and differential ones use the 8-bit mode
+- **`XCONT` and `XZERO`** (§4.7) return in 2 clocks when the command buffer is empty, and wait only when a command is already queued
+- **`RDFAST`, `WRFAST` and the commands that use them** (Chapters 6 and 8) run from cog or LUT RAM, not from hub execution
+- **The DAC setup listing** (§11.0) ends in a loop, so the cog does not run on into its data
+
 ## v1.1.4 (2026-11-06)
 
 **The hub-symbol patterns say where they apply.**

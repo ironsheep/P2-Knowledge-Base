@@ -45,8 +45,7 @@
   % not a separate output terminal -- so they flow INTO Pins.
   \node[iospbox, below=10mm of pins, text width=22mm] (dac) {DAC Channels\\X0--X3\\{\scriptsize (analog)}};
   \draw[iospflow] (lut.south) |- (dac.west);
-  \draw[iospflow] (dac.north) -- (pins.south);
-  \node[wlbl, right=8mm of dac, align=center] {on DAC-mode\\pins};
+  \draw[iospflow] (dac.north) -- node[wlbl, right=1mm, align=left] {on DAC-mode\\pins} (pins.south);
   % NCO timing feeds the shifter from below
   \node[iospbox, below=16mm of shift, text width=18mm] (nco) {NCO\\{\scriptsize 32-bit}};
   \node[wlbl, left=10mm of nco] (sx) {SETXFRQ};
@@ -142,7 +141,7 @@
   \foreach \x/\n in {3/1, 6/2, 9/3}{
     \draw[ttick] (\x,-0.35)--(\x,0.35);
     \node[wlbl, text=diagram-accent, anchor=north] at (\x,-0.5){advance \n};}
-  \node[wlbl, font=\scriptsize\itshape, anchor=west] at (0.2,3.45){MSB set $\to$ rollover $\to$ next data element};
+  \node[wlbl, font=\scriptsize\itshape, anchor=west] at (1.2,3.45){MSB set $\to$ rollover $\to$ next data element};
 \end{tikzpicture}
 \caption{NCO phase accumulation and rollover}
 \end{figure}}
@@ -212,9 +211,10 @@
   \node[rl] at (-1,0) {RGB24};
   \node[rseg, minimum width=32mm, anchor=west] (d0) at (0,0) {R 8};
   \node[gseg, minimum width=32mm, right=0pt of d0] (d1) {G 8};
-  \node[bseg, minimum width=32mm, right=0pt of d1] {B 8};
+  \node[bseg, minimum width=32mm, right=0pt of d1] (d2) {B 8};
+  \node[iseg, minimum width=32mm, right=0pt of d2] {unused 8};
 \end{tikzpicture}}
-\caption{Source-format bit packing. LUMA8 and RGBI8 both select one of eight colors and carry a luminance value -- LUMA8 takes its color from \texttt{S[2:0]}, RGBI8 from the pixel's top three bits. Only RGB8/16/24 carry per-channel values.}
+\caption{Source-format bit packing, highest bit at the left. LUMA8 and RGBI8 both select one of eight colors and carry a luminance value -- LUMA8 takes its color from \texttt{S[2:0]}, RGBI8 from the pixel's top three bits. Only RGB8/16/24 carry per-channel values.}
 \end{figure}}
 
 % ==================== Chapter 10 -- DDS / Goertzel ====================

@@ -1,0 +1,76 @@
+1	1	Version 1.1.5, December 2026
+2	8	Published name of the Spin2 document
+3	10	NCO accuracy at pixel rates
+4	17	How DAC channels reach the pins
+5	18	Figure 3.1: the "phase" label is clear of the note
+3	21	NCO accuracy at low rates
+6	21	Which Edge modules have the TCXO
+7	24	Capture: hub writes are separate from WRFAST
+8	24	The count field is 16 bits, unchecked
+9	25	How long XCONT and XZERO wait
+10	27	Pins need DIR high, not WRPIN
+11	27	New caution: what can overwrite the LUT
+10	29	Pins need only DIR high
+12	29	RDFAST modes run from cog or LUT RAM
+13	29	What the %a bit reorders
+14	30	DRVL stays inside one port
+15	33	Figure 7.1 and RGB24: the low byte is unused
+16	34	RGB16 example on the DACs only, 350 lines
+12	35	WRFAST and captures run from cog or LUT RAM
+17	36	When captured data is in hub RAM
+18	37	New box: capture speed and filter delay
+7	37	What D[23] does
+17	38	WRFAST #0,#0 ends the capture example
+19	39	ADC capture follows from one adc_pin constant
+19	40	Filter fill, sample rate, and what the readings span
+17	40	WRFAST #0,#0 ends the ADC capture
+20	44	Sine/cosine table built in the LUT by PASM2
+21	44	A SINC2 result is a difference of two readings
+21	45	What a one-clock change does to SINC1
+22	49	Digital output needs OUT low as well
+23	50	DAC mode words: X_PINS_OFF and no pin number
+23	51	DAC mode words: X_PINS_OFF and no pin number
+36	51	Lead-in moved to join its example
+24	52	Where the shift goes wrong
+24	53	What + and | each do; stray backslash gone
+7	55	X_WRITE_ON wording
+13	55	What X_ALT_ON reorders
+36	55	Lead-in moved to join its table
+13	56	New caution: modes X_ALT_ON does not belong in
+7	58	X_WRITE_ON and X_ALT_ON rows
+25	58	DDS values in hexadecimal
+26	60	VGA word without X_PINS_ON; adc_base
+26	61	adc_base
+27	62	EVENT_XMT means a queued command was taken
+27	63	New caution: waits that may never end
+28	64	What DEBUG does to a measurement
+28	65	What DEBUG does to a measurement
+29	66	What VGA uses the converter for
+29	68	Selection %01 explained
+30	70	How the sync travels
+30	71	VGA program: clock, converter, sync
+30	72	VGA program: blank lines and sync
+37	66	VGA also uses the converter to set the color level
+37	68	Selection %01 can scale each color
+37	70	Color pins connect straight to the VGA connector
+37	71	VGA color level: P_DAC_75R_2V x 90/128, 0.70 V
+37	72	Separate mode word for the color pins
+37	74	How VGA carries its syncs: wording
+31	74	HDMI program: clock settings
+31	75	Two boxes about blanking removed
+8	78	At most 8,191 bytes in one command
+32	78	SPI phase: where the clock starts
+33	79	The ADC pin's DIR stays low
+33	80	Detector: one pin constant, real clock
+33	81	Detector: first three readings thrown away
+21	81	SINC2 needs the difference
+34	82	Function generator: full ±127
+34	83	Function generator builds its own table
+35	84	Double buffering: the swap ends the frame
+35	85	Which displays the loop suits
+36	86	Lead-in moved to join its example
+10	92	No output: DIR high and OUT low
+21	93	SINC2 row; DEBUG row
+36	93	Heading moved to join its list
+36	95	Index letter E moved to join its entries
+36	96	Index letter N moved to join its entry

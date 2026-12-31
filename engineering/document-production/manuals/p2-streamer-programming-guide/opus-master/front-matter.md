@@ -144,7 +144,7 @@ This guide would not exist without the contributions of many individuals and org
 This guide draws on the following primary and community sources:
 
 - **Parallax Propeller 2 Documentation v35 - Rev B/C** (Chip Gracey, Parallax Inc.) — streamer architecture, mode encodings, NCO and DDS/Goertzel behavior
-- **Spin2 Reference Manual v51** (Parallax Inc.) — built-in streamer symbols and language integration
+- **Spin2 Language Documentation v55** (Parallax Inc.) — built-in streamer symbols and language integration
 - **Community video and Goertzel drivers** (Parallax OBEX) — application patterns
 
 ## How to Use This Guide
@@ -163,7 +163,7 @@ This reference serves developers implementing high-speed I/O on the Propeller 2.
 
 | Element | Format | Example |
 |---------|--------|---------|
-| Instructions | Bold uppercase | **XINIT**, **XCONT** |
+| Instructions | Uppercase, bold or monospace | **XINIT**, `WRPIN` |
 | Symbols | Monospace | `X_RFWORD_RGB16` |
 | Bit fields | Brackets | D[31:28], S[19:16] |
 | Binary | Percent + underscores | `%1011_0000` |
@@ -176,6 +176,8 @@ Three colored callout boxes set "things to know" apart from the running text:
 - **CAUTION** (amber) — common mistakes with non-obvious consequences
 - **TIP** (teal) — non-obvious techniques or optimizations
 - **HARDWARE** (graphite) — silicon-level details affecting usage
+
+A small **Rev C** tag inside a paragraph marks a rule about how the current silicon, Rev C, behaves.
 
 ## Code Blocks
 

@@ -28,7 +28,7 @@ prose), with all per-publication detail in the roster.*
 | Assembly Reference | manual | 3.1.13 | 567 | ✅ |
 | DeSilva Tutorial | manual | 3.0.11 | 174 | ✅ |
 | Debug Window | manual | 1.1.6 | 173 | ✅ |
-| Streamer Guide | manual | 1.1.4 | 92 | ✅ |
+| Streamer Guide | manual | 1.1.5 | 98 | ✅ |
 | Architect's Guide | manual | 1.1.3 | 60 | ✅ |
 | Interpreters & Emulators (XBYTE) | manual | 1.1.2 | 116 | ✅ |
 | P2AN001 — ADC Instrumentation | app-note | 1.0.6 | 20 | ✅ |
