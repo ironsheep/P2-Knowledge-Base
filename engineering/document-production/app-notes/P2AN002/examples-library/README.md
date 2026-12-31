@@ -12,7 +12,7 @@ drift.
 | `cordic-draw-circle.spin2` | R3 | `POLXY` — points around a circle (DEBUG `PLOT`) |
 | `cordic-sine-cosine.spin2` | R4 | `QSIN` / `QCOS` — waveform synthesis (DEBUG `SCOPE`) |
 | `cordic-fixed-point.spin2` | R5 | `MULDIV64`, `XYPOL`, **QLOG**/**QEXP** — fixed-point scale & magnitude |
-| `cordic-pipeline-throughput.spin2` | R6 | pipelined **QMUL** — fill / steady-state / drain |
+| `cordic-pipeline-throughput.spin2` | R6 | pipelined **QMUL** — batches of seven, fill then drain |
 
 **Verification.** Every file compiles clean under `pnut-ts -d` (v1.55, `_clkfreq =
 200_000_000`). Build with DEBUG enabled (`-d`) so the `debug()` output windows

@@ -18,10 +18,10 @@
       ],
       "metadata": {
         "title": "CORDIC for Real Work",
-        "subtitle": "Application Note P2AN002 \u2014 Hardware Math on the P2",
+        "subtitle": "Application Note P2AN002: Rotations, distances, headings, and transcendentals from the P2's hardware math solver",
         "author": "Iron Sheep Productions, LLC",
-        "version": "1.0.5",
-        "date": "November 2026",
+        "version": "1.0.6",
+        "date": "December 2026",
         "copyright": "Copyright 2026 Iron Sheep Productions, LLC and Parallax Inc.",
         "license": "CC BY-SA 4.0"
       }

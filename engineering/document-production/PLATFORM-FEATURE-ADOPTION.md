@@ -406,7 +406,8 @@ their own next update, exactly as footnote 5 directs.
 
 ¹⁹ **P2AN002 — all four PROVEN on the returned v1.0.4 PDF, 2026-09-11 00:01**, and split out for the
 same reason P2AN001 was: the row's documents diverged. P2AN004 is staged and unrendered. Held on
-v1.0.5 (cover "November 2026", "Version 1.0.5"; metadata gate, rights and example corpus green).
+v1.0.5 (cover "November 2026", "Version 1.0.5"; metadata gate, rights and example corpus green) and on
+v1.0.6 (cover "December 2026", "Version 1.0.6"; the same gates green, all six captions read on the pages).
 
 Unlike P2AN001, this note needed only ONE render. It carried the fixed app-note template, the
 corrected `foundation.sty` and the fence captions in a single bundle, because P2AN001 paid for all

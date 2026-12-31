@@ -1,15 +1,15 @@
 '' ===========================================================================
 ''
 ''   File.......  cordic-sine-cosine.spin2
-''   Purpose....  Generate a sine or cosine wave with QSIN and QCOS,
-''                scaled by an amplitude you choose
+''   Purpose....  Generate a sine wave with QSIN, scaled by an amplitude
+''                you choose
 ''   Manual.....  CORDIC for Real Work
-''   Version....  v1.0.5 (2026-11-06)
+''   Version....  v1.0.6 (2026-12-27)
 ''   Appears in.  Recipe 4 - Sine & Cosine
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jun 2026
-''   Updated....  Jun 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -20,18 +20,26 @@
 CON
   _clkfreq = 200_000_000
 
-  AMPL  = 1000
-  ASTEP = $0200_0000            ' angle increment per sample
+  AMPL      = 1000              ' peak value of the wave
+  ASTEP     = $0200_0000        ' angle increment per sample
+  SAMPLE_MS = 2                 ' pause between samples
 
-PUB main() | ang, s
+PUB main() | ang, sample
+'' Stream a sine wave to a DEBUG scope.
+''
+
+' Local Variables:
+' @local ang - angle of the current sample, as a 32-bit binary angle
+' @local sample - AMPL * sin(ang)
+
   debug(`SCOPE sine size 400 200 samples 256 rate 1 pos 100 100)
   debug(`sine 'sin' -1100 1100 180 20 15 CYAN)
   ang := 0
   repeat
-    s := QSIN(AMPL, ang, 0)     ' AMPL * sin(ang); 0 -> full 2^32 circle
-    debug(`sine `(s))
+    sample := QSIN(AMPL, ang, 0)          ' 0 -> full 2^32 circle
+    debug(`sine `(sample))
     ang += ASTEP
-    waitms(2)
+    waitms(SAMPLE_MS)
 
 {{
  ---------------------------------------------------------------------------

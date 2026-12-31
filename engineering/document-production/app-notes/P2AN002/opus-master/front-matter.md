@@ -42,7 +42,7 @@
   colbacktitle=gray!15,
   coltitle=black
 ]
-\textbf{Compute rotations, distances, headings, and trig on the P2 — in a few cycles, with no math library.}
+\textbf{Compute rotations, distances, headings, and trig on the P2 — in hardware, with no math library.}
 
 \vspace{0.10cm}
 {\footnotesize
@@ -55,7 +55,7 @@ small catalog of recipes you choose among by what your project needs:
 \item \textbf{Draw a circle} — polar-to-cartesian, plotted live in a DEBUG window
 \item \textbf{Sine \& cosine} — waveform synthesis straight from the angle
 \item \textbf{Fixed-point scale \& magnitude} — 64-bit-safe multiply/divide, log and exp
-\item \textbf{Pipeline for throughput} — overlap operations for one result every eight clocks
+\item \textbf{Pipeline for throughput} — overlap operations, up to seven in flight at once
 \item \textbf{The ceiling} — three-phase motor control as coordinate rotations (reference)
 \end{itemize}
 

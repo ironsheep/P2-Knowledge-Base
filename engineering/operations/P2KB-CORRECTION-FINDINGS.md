@@ -79,6 +79,7 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 - closed 2026-12-30 at the I/O & Smart Pins v1.0.13 release (F-424) → `correction-sweeps/2026-12-30-p2-io-and-smart-pins-user-guide-v1.0.13-P2KB-CORRECTION-FINDINGS-archive.md`
 - closed 2026-12-31 at the P2AN005 v1.0.3 release (F-816) → `correction-sweeps/2026-12-31-p2an005-v1.0.3-P2KB-CORRECTION-FINDINGS-archive.md`
 - closed 2026-12-31 at the P2AN001 v1.0.7 release (F-812) → `correction-sweeps/2026-12-31-p2an001-v1.0.7-P2KB-CORRECTION-FINDINGS-archive.md`
+- closed 2026-12-31 at the P2AN002 v1.0.6 release (F-813, F-833) → `correction-sweeps/2026-12-31-p2an002-v1.0.6-P2KB-CORRECTION-FINDINGS-archive.md`
 
 ---
 
@@ -233,18 +234,6 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 
 The application notes' `.yaml` companions were corrected in v1.27.0. These entries are the published documents and the example programs shipped with them. Paths are under `engineering/document-production/app-notes/<note>/`: `opus-master/` for the document, `examples-library/` for programs.
 
-### F-813 — P2AN002 Recipe 6 reads one CORDIC result and issues one command in a 16-clock loop while results arrive every 8 clocks, so results are lost — `CONFIRMED` (found 2026-12-23, EF-053, EF-182)
-> **KB decision:** not KB: the app note and its program; the YAML half shipped in v1.27.0
-**Where:** `P2AN002.md:70, 235, 284-292, 318, 322`; `cordic-pipeline-throughput.spin2:64-72`. Fixed in `application-notes/p2an002-cordic-for-real-work.yaml` and `architecture/cordic.yaml`.
-**Evidence:** EF-053, EF-182; Silicon Doc OVERLAPPING CORDIC COMMANDS, `silicon-doc-text.txt:2272`. The shipped program has not been run for this fault.
-**Fix:** the forms in `architecture/cordic.yaml:30-47`: at most 8 instruction clocks per pass, or batches of up to 7 with one `REP` loop to issue and one to read, `STALLI` and `ALLOWI` around both.
-
-### F-833 — P2AN002 divides `$8000_0000` with the signed `/`, so the circle's step is negative and the dots are placed the other way round — `CONFIRMED` (found 2026-12-26, the v1.27.1 impact survey)
-> **KB decision:** not KB: the app note and its program; no `.yaml` file carries the expression
-**Where:** `P2AN002.md:145, 157`; `cordic-draw-circle.spin2:25`.
-**Evidence:** CP-087: `2147483648 / 32` is `$FC00_0000`, `2147483648 +/ 32` is `$0400_0000`. The finished circle looks the same.
-**Fix:** `ASTEP = $8000_0000 +/ (STEPS / 2)`, and the text says why the divide is unsigned.
-
 ### F-814 — P2AN003 Recipe 4 uses SINC2 samples before the third, and clamps the DAC value to $FFFF where $FF00 is the limit — `CONFIRMED` (found 2026-12-23)
 > **KB decision:** not KB: the app note and its program; the YAML half shipped in v1.27.0
 **Where:** `P2AN003.md:333-334, 344-345, 357`; `dac-adc-passthrough.spin2:49-50, 60-61`. Fixed in `application-notes/p2an003-dac-analog-signal-generation.yaml`.
@@ -291,7 +280,7 @@ Per-document adoption state is `engineering/document-production/PLATFORM-FEATURE
 
 ### F-317 — seven app notes' `request.json` subtitles contradict their printed covers, and that string becomes the PDF Subject at adoption — `PARTIAL` (found 2026-08-22; 2 of 9 resolved, re-verified 2026-10-05, «#386»)
 > **KB decision:** not KB: PDF metadata
-**Where:** P2AN002 to P2AN004, P2AN006 and P2AN007, `request.json` `metadata.subtitle` (P2AN005 closed at v1.0.3, P2AN001 at v1.0.7). P2AN002 is corrected in the working tree (2026-12-27) and closes at its release, v1.0.6.
+**Where:** P2AN003, P2AN004, P2AN006 and P2AN007, `request.json` `metadata.subtitle` (P2AN005 closed at v1.0.3, P2AN001 at v1.0.7, P2AN002 at v1.0.6).
 **Fix:** the cover wins («#283»). Correct it before staging the document. Decide per note whether the cover's descriptive line or the catalog tagline is the subtitle; do not sweep one reading across all seven.
 
 ### F-301 — the cross-reference filter's adopt-at-next-release rule was passed over about a dozen times — `PARTIAL` (found 2026-08-19; re-verified 2026-10-05, «#386»)
@@ -363,7 +352,8 @@ v1.27.0 changed 832 YAML files, in every part of the KB, so it reaches the decla
 | Single-Step Debugger | drained: released against KB v1.27.2 as v1.0.3, 2026-12-31 | — |
 | PNut-Term-TS User Guide | this row | — |
 | P2AN001 | drained: released against KB v1.27.2 as v1.0.7, 2026-12-31 | — |
-| P2AN002 · P2AN003 · P2AN004 | this row | reach file; F-813 to F-815, F-833 |
+| P2AN002 | drained: released against KB v1.27.2 as v1.0.6, 2026-12-31 | — |
+| P2AN003 · P2AN004 | this row | reach file; F-814, F-815 |
 | P2AN005 | drained: released against KB v1.27.2 as v1.0.3, 2026-12-31 | — |
 | P2AN006 | this row | `P2AN006.md:83`, `:333` cite the KB's `cogspin` guidance for stack sizes it does not state; `:333` "not detected in hardware" is stronger than the KB; F-817 |
 | P2AN007 | this row | `P2AN007.md:281` points to lock-ordering advice the KB no longer gives; F-817 |
@@ -378,7 +368,7 @@ P2 Errata (in progress, not live) takes the reach file's one row with its own bu
 | Assembly Reference | drained at v3.1.13 |
 | Streamer Guide | drained at v1.1.5 |
 | I/O & Smart Pins | drained at v1.0.13 |
-| P2AN002 | F-833 |
+| P2AN002 | drained at v1.0.6 |
 | P2 Errata (not live) | E6: TT = `%10` and `%11` are now run (EF-448); `e6-dac-mode-adc-enable.md:19`, `verification/e6-sources.md:109` |
 | Debug Window · PNut-Term-TS · AI Privacy | no impact from this release |
 

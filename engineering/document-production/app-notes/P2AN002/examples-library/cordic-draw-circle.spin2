@@ -1,15 +1,15 @@
 '' ===========================================================================
 ''
 ''   File.......  cordic-draw-circle.spin2
-''   Purpose....  Place points around a circle or arc with POLXY, polar to
-''                cartesian one point at a time
+''   Purpose....  Draw a circle of dots with POLXY, polar to cartesian one
+''                point at a time
 ''   Manual.....  CORDIC for Real Work
-''   Version....  v1.0.5 (2026-11-06)
+''   Version....  v1.0.6 (2026-12-27)
 ''   Appears in.  Recipe 3 - Draw a Circle
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jun 2026
-''   Updated....  Jun 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -20,18 +20,34 @@
 CON
   _clkfreq = 200_000_000
 
-  R       = 100                 ' circle radius
+  RADIUS  = 100                 ' circle radius
   STEPS   = 64                  ' points around the circle (even)
-  ASTEP   = $8000_0000 / (STEPS / 2)   ' one full 2^32 circle / STEPS
+  ASTEP   = $8000_0000 +/ (STEPS / 2)  ' one full 2^32 circle / STEPS
 
-PUB main() | i, ang, x, y
-  debug(`PLOT myplot size 240 240 origin 120 120 dotsize 4)
+  DOT_PIX = 4                   ' dot size, in pixels
+  DOT_MS  = 20                  ' pause after each dot
+  HOLD_MS = 500                 ' pause on the finished circle
+
+PUB main() | index, ang, dotX, dotY
+'' Draw a circle of dots in a DEBUG PLOT window, over and over.
+''
+
+' Local Variables:
+' @local index - number of the dot being placed
+' @local ang - its angle, as a 32-bit binary angle
+' @local dotX - its x, from the center of the circle
+' @local dotY - its y, from the center of the circle
+
+  debug(`PLOT myplot size 240 240)
+  debug(`myplot origin 120 120)           ' put (0,0) mid-window
   repeat
-    repeat i from 0 to STEPS-1
-      ang := i * ASTEP                    ' fraction of a full 2^32 circle
-      x, y := POLXY(R, ang)               ' (length,angle) -> (x,y)
-      debug(`myplot `(x, y))
-    waitms(500)
+    debug(`myplot clear)
+    repeat index from 0 to STEPS-1
+      ang := index * ASTEP                ' fraction of a full 2^32 circle
+      dotX, dotY := POLXY(RADIUS, ang)    ' (length,angle) -> (x,y)
+      debug(`myplot set `(dotX, dotY) dot `(DOT_PIX))
+      waitms(DOT_MS)
+    waitms(HOLD_MS)
 
 {{
  ---------------------------------------------------------------------------

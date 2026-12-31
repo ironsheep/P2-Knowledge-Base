@@ -1,15 +1,15 @@
 '' ===========================================================================
 ''
 ''   File.......  cordic-distance-heading.spin2
-''   Purpose....  Distance and bearing between two points from one XYPOL,
-''                the cartesian-to-polar navigation primitive
+''   Purpose....  Distance and direction between two points from one
+''                XYPOL, the cartesian-to-polar navigation primitive
 ''   Manual.....  CORDIC for Real Work
-''   Version....  v1.0.5 (2026-11-06)
+''   Version....  v1.0.6 (2026-12-27)
 ''   Appears in.  Recipe 1 - Distance & Heading
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jun 2026
-''   Updated....  Jun 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -20,11 +20,19 @@
 CON
   _clkfreq = 200_000_000
 
-PUB main() | dist, heading, dx, dy
-  dx := 3
-  dy := 4
-  dist, heading := XYPOL(dx, dy)        ' (x,y) -> (length, angle)
-  debug("distance=", sdec(dist), "  heading=", uhex_long(heading))
+  DX = 3                        ' target x - current x
+  DY = 4                        ' target y - current y
+
+PUB main() | dist, heading
+'' Show how far away the target is, and in what direction.
+''
+
+' Local Variables:
+' @local dist - distance to the target, in the units of DX and DY
+' @local heading - direction to it, as a 32-bit binary angle
+
+  dist, heading := XYPOL(DX, DY)        ' (x,y) -> (length, angle)
+  debug("distance=", udec_(dist), "  heading=", uhex_long_(heading))
 
 {{
  ---------------------------------------------------------------------------

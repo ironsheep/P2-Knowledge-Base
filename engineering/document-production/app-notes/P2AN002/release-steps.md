@@ -1,0 +1,41 @@
+# Release steps: P2AN002 v1.0.6
+
+The certificate for the build of 2026-12-31 13:43. `audit-release-steps.py` reads it.
+
+build: b30fd67a0854f2b48086de4f44cdb9e5
+read: SKILL.md 861f174a47d2480814ccecb5e133acd2
+read: project-overlay.md 7eb84695d96265a10945cbaddef2ea6f
+read: changelog-voicing.md f169e40954c955203e643367be95e476
+read: changelog-style-guide.md 7c44796278245875b705adcfe0a46354
+sheets viewed: 27 of 27
+changelog lines checked: 17 of 17
+source changes matched: 18 of 18
+step Phase 0: P2AN002 v1.0.6, one PDF, prior tag p2an002-v1.0.5, packet P2AN002/ in the campaign folder; Stephen named it on 2026-12-31
+step 1a: runner 14 passed, 3 RED as expected (zip-currency, descriptor-baseline, release-steps); log 313 of 313 lines read, 10 warnings judged: 5 option or column notices and 3 underfull boxes with no visible effect, 2 for small capitals missing on the cover line, which prints in normal capitals as in v1.0.5; no overfull box
+step 1b: 5 LOOK lines explained: words gone, Recipe 6, Recipe 5, Going Further and the removed Recipe 6 passage, by CHANGES.md rows 2, 6, 10-13, 15, 16; 1086 source runs checked, 0 not found; 8 listings and 3 tables in source and PDF, no figures; .tex 1242 of 1242 lines read
+step 1c: word diff of both master files read whole; 18 of 18 CHANGES.md rows found on their pages; other changes trace to the read-through record; 16 to 17 pages, 21.4% of released words gone, 1 heading added (References), style unchanged
+step 1d: 17 of 17 pages viewed at full size and beside v1.0.5; no layout fault; pages 4, 5 and 6 end with white space because the next recipe's listing is kept in one piece
+step 1e: metadata gate has one hit, the 1.0.5 row of the printed Revision History, which is right; rights present
+step 1f: Revision History top row 1.0.6 equals the cover, and rows 1.0.0 to 1.0.5 all have tags; the YAML companion still describes the v1.0.5 programs in two lines (F-836), held by Stephen until every document is released
+step 2a: audit-changelog first NOT READY, 5 changes without a line and 2 lines inexact; fixed; the re-audit found one added line wrong (only the listings of Recipes 1 and 5 were split in v1.0.5) and it was corrected; then READY, both text checks empty, 17 lines found on the pages, 18 rows matched
+step 2b: heading v1.0.6 (2026-12-27), the date the page prints; index says 1.0.6 and December 2026, as the cover does
+step 2c: master changelog copied to DOCs/p2an002-changelog.md, byte for byte
+step 2d: headers synced 6 of 6; 6 of 6 programs compile with and without -d; corpus identity 6 of 6; ZIP rebuilt, 7 of 7 files identical
+step 2e: index version and month changed; description reread, two claims corrected (a result every eight clocks, exact math); ZIP linked in index and announcement
+step 3a: PUBLISH line 2026-12-31 13:43 added, the v1.0.5 line removed, freshness row current; no PLATFORM line is ready to drop
+step 3b: roster row 1.0.6, detail entry written, descriptor tag p2an002-v1.0.6 with 2026-12-31 and 17pp
+step 3c: document dashboard row 1.0.6 and 17 pages; heads board newest P2AN002 v1.0.6, 5 more approved; no old version left
+step 3d: announcement row v1.0.5 -> v1.0.6, both from tags; description corrected; the other 15 rows agree with their latest tags
+step 3e: all four features already adopted; footnote 19 records that they hold on v1.0.6
+step 3f: F-813 and F-833 closed and archived after reading pages 7 and 10 to 12; F-317 no longer lists this note; punch-list item PL-1 removed; campaign file marked released; register hygiene CLEAN
+step 3g: cover, metadata, request.json, both changelogs, Revision History, index, two dashboards, roster row, detail, ledger, freshness row, descriptor and announcement all say 1.0.6; page count 17 throughout
+step Phase 4: every remaining 1.0.5 is history, another document's version, or F-836's own text; nothing to fix
+step 5a: shared tools were committed in 67a1fe01; no shared tool, filter or guide is changed since
+overlay "Augments Phase 1 — VERIFY: add the example-corpus identity gate": identity 6 of 6 GREEN, then ZIP currency 7 of 7 GREEN
+overlay "Augments Phase 1 — VERIFY: the in-doc Revision History agreement gate": read from the PDF, cover 1.0.6 and top row 1.0.6
+overlay "Augments Phase 1 — VERIFY: the PDF metadata gate (MANDATORY, every release)": 7 fields verified with --prior 1.0.5 --require-rights
+overlay "Augments Phase 1 — VERIFY: the all-caps line-break search must use `-layout`": 0 hits in layout mode, 1 in the prior PDF as control
+overlay "Augments Phase 5 — the example ZIP is NOT gitignored in this repo": ZIP staged by explicit path and seen in the staged list
+overlay "Augments Phase 3 — advance `last_published_tag` to the tag THIS release creates": set; fleet loop shows only this note, until its tag exists, and two unreleased manuals
+overlay "Augments Phase 5 — a manual release's push publishes unreleased KB content (F-476)": GREEN, no KB content past v1.27.2
+overlay "Augments Phase 0 — release cadence: which vehicle carries a fix": one patch bump, 1.0.5 to 1.0.6, carries every open correction for this note

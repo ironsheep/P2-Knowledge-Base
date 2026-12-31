@@ -4,12 +4,12 @@
 ''   Purpose....  64-bit-safe scaling, magnitude, and log/exp without
 ''                overflow, via MULDIV64 and the solver
 ''   Manual.....  CORDIC for Real Work
-''   Version....  v1.0.5 (2026-11-06)
+''   Version....  v1.0.6 (2026-12-27)
 ''   Appears in.  Recipe 5 - Fixed-Point Scale & Magnitude
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jun 2026
-''   Updated....  Jun 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -20,28 +20,26 @@
 CON
   _clkfreq = 200_000_000
 
-PUB main() | a, b, c, scaled, mag, ang, lg, back
-  a := 123_456
-  b := 789_012
-  c := 1000
-  scaled := muldiv64(a, b, c)        ' (a*b)/c, 64-bit intermediate
-  mag, ang := XYPOL(a, b)            ' sqrt(a*a + b*b), 64-bit-safe
-  lg  := qlog_of(a)                  ' base-2 log, 5.27 fixed-point
-  back := qexp_of(lg)                ' antilog round-trips back to ~a
-  debug("scaled=", udec(scaled), "  mag=", udec(mag))
-  debug("log2=", uhex_long(lg), "  back=", udec(back))
+  VAL_A   = 123_456             ' sample inputs
+  VAL_B   = 789_012
+  DIVISOR = 1000
 
-PRI qlog_of(v) : r
-  org
-    qlog v
-    getqx r
-  end
+PUB main() | scaled, mag, log2, back
+'' Show a scaled product, a magnitude and a log/antilog round trip.
+''
 
-PRI qexp_of(v) : r
-  org
-    qexp v
-    getqx r
-  end
+' Local Variables:
+' @local scaled - VAL_A * VAL_B / DIVISOR
+' @local mag - length of the vector (VAL_A, VAL_B)
+' @local log2 - base-2 logarithm of VAL_A, in 5.27 fixed-point
+' @local back - VAL_A again, recovered from its logarithm
+
+  scaled := MULDIV64(VAL_A, VAL_B, DIVISOR)  ' 64-bit intermediate
+  mag, _ := XYPOL(VAL_A, VAL_B)              ' sqrt(a*a + b*b)
+  log2   := QLOG(VAL_A)
+  back   := QEXP(log2)                       ' antilog: about VAL_A
+  debug("scaled=", udec_(scaled), "  mag=", udec_(mag))
+  debug("log2=", uhex_long_(log2), "  back=", udec_(back))
 
 {{
  ---------------------------------------------------------------------------

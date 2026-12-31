@@ -1,0 +1,31 @@
+1	1	Version 1.0.6, December 2026; "up to seven in flight at once"
+2	2	Overlapped operations, in place of a result every eight clocks
+3	2	Which answers are exact and which land within a count or two
+4	3	Sentences shortened so that listings do not split
+2	4	Results are held, not queued: read each before the next arrives
+5	4	When GETQX sets the QMT event
+6	5	Constants named and explained (all six programs, pages 5-11)
+7	5	Where zero is, which way angles grow, and compass bearings
+3	5	Answers may be a count off
+8	6	Angle step uses the unsigned divide
+3	6	Either coordinate may read a count off
+9	7	The program now draws its dots: ORIGIN, then SET and DOT
+8	7	Why the divide must be unsigned
+3	8	Answers within a count or two
+10	9	QLOG and QEXP methods replace inline assembly
+11	9	MULDIV64 is unsigned, and its answer must fit in 32 bits
+2	10	Recipe 6 works in batches of seven
+2	11	Fill and drain loops, each keeping the eight-clock pace
+2	12	Three things that make a read late
+12	12	New tip: a continuous stream
+13	12	STALLI and ALLOWI around the batch; REP cannot be nested
+14	13	OBEX #2811 is a snippet to read
+15	13	Forum-only FFT timings removed
+16	13	MUL and MULS for small operands; compass driver claim corrected
+2	14	Results are held, not queued
+17	14	New pitfall: very large coordinates
+3	14	Exact and approximate operations
+3	15	Exact and approximate operations
+14	15	OBEX #2811 described as a snippet
+15	16	FFT objects described as published
+18	16	Revision history row for 1.0.6

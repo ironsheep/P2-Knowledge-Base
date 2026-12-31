@@ -1,15 +1,15 @@
 '' ===========================================================================
 ''
 ''   File.......  cordic-pipeline-throughput.spin2
-''   Purpose....  Keep the 54-stage pipeline full so a finished result
-''                arrives every eight clocks instead of every 55
+''   Purpose....  Square an array in batches of seven overlapped
+''                multiplies, reading a result every eight clocks
 ''   Manual.....  CORDIC for Real Work
-''   Version....  v1.0.5 (2026-11-06)
+''   Version....  v1.0.6 (2026-12-27)
 ''   Appears in.  Recipe 6 - Pipelining for Throughput
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jun 2026
-''   Updated....  Aug 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -19,80 +19,86 @@
 
 CON
   _clkfreq = 200_000_000
-  N    = 8                      ' elements to transform
-  FILL = 6                      ' in flight (~6-7: 54-stage/8)
+
+  BATCH   = 7                   ' commands in flight at once (7 at most)
+  BATCHES = 2                   ' batches to run
+  COUNT   = BATCHES * BATCH     ' elements to transform
+
+  FIRST_VALUE = 10              ' inputs are 10, 11, ... 23
 
 VAR
-  long inbuf[N]                 ' source values
-  long outbuf[N]                ' results (follow inbuf in hub)
-  long done                     ' handshake flag
+  long inbuf[COUNT]             ' source values
+  long outbuf[COUNT]            ' results (follow inbuf in hub)
+  long done                     ' set by the cog when outbuf is ready
 
-PUB main() | i
-  repeat i from 0 to N-1
-    inbuf[i] := 10 + i          ' 10,11,...,17
+PUB main() | index
+'' Square an array in another cog, then show each input and its result.
+''
+
+' Local Variables:
+' @local index - element being filled or shown
+
+  repeat index from 0 to COUNT-1
+    inbuf[index] := FIRST_VALUE + index
   done := 0
   coginit(NEWCOG, @square_engine, @inbuf)
   repeat until done
-  repeat i from 0 to N-1
-    debug(udec(inbuf[i]), " squared = ", udec(outbuf[i]))
+  repeat index from 0 to COUNT-1
+    debug(udec_(inbuf[index]), " squared = ", udec_(outbuf[index]))
 
 
 DAT             org
 
-' THE RULE: no hub access inside either CORDIC loop. Block-read the
-' inputs, keep fill and drain register-only, block-write the results.
-' This shape assumes N >= FILL.
+' THE RULE: once results arrive, read one every 8 clocks. So: no hub
+' access in either CORDIC loop, nothing between the two loops, and never
+' more than 7 commands in a batch.
 square_engine
                 mov     donep, ptra
-                add     donep, ##N*8         ' @done
+                add     donep, ##COUNT*8     ' @done
 
-                setq    #N-1                 ' one burst: hub -> cog
-                rdlong  vals, ptra           ' @inbuf -> vals[0..N-1]
+                setq    #COUNT-1             ' one burst: hub -> cog
+                rdlong  vals, ptra           ' @inbuf -> vals[]
 
-                mov     ii, #0               ' issue index (cog)
-                mov     jj, #0               ' retire index (cog)
+                mov     issued, #0           ' next element to issue
+                mov     readidx, #0          ' next element to read
+                mov     batchcnt, #BATCHES
 
-' Fill phase: queue FILL operations. Register-only.
-                rep     @.fill_end, #FILL
-                alts    ii, #vals
-                mov     t, 0-0
-                qmul    t, t                 ' queue: t*t
-                add     ii, #1
+.batch          stalli                       ' hold off interrupts
+
+' Fill: issue BATCH commands, one every 8 clocks. Register-only.
+                rep     @.fill_end, #BATCH
+                alts    issued, #vals
+                mov     value, 0-0
+                qmul    value, value         ' queue: value * value
+                add     issued, #1
 .fill_end
 
-' Steady state: retire one result, queue one more. Register-only.
-                rep     @.steady_end, #N-FILL
-                altd    jj, #vals
+' Drain: read BATCH results, one every 8 clocks. Register-only.
+                rep     @.drain_end, #BATCH
+                altd    readidx, #vals
                 getqx   0-0                  ' result lands in cog RAM
-                add     jj, #1
-                alts    ii, #vals
-                mov     t, 0-0
-                qmul    t, t
-                add     ii, #1
-.steady_end
-
-' Drain phase: retire the last FILL results. Register-only.
-                rep     @.drain_end, #FILL
-                altd    jj, #vals
-                getqx   0-0
-                add     jj, #1
+                add     readidx, #1
 .drain_end
 
+                allowi                       ' interrupts may run again
+                djnz    batchcnt, #.batch
+
                 mov     outp, ptra
-                add     outp, ##N*4          ' @outbuf
-                setq    #N-1                 ' one burst: cog -> hub
+                add     outp, ##COUNT*4      ' @outbuf
+                setq    #COUNT-1             ' one burst: cog -> hub
                 wrlong  vals, outp
 
                 wrlong  #1, donep
-                cogid   t
-                cogstop t
+                cogid   value
+                cogstop value
 
-outp            res     1
-donep           res     1
-ii              res     1
-jj              res     1
-t               res     1
-vals            res     N
+outp            res     1                    ' hub address of outbuf
+donep           res     1                    ' hub address of done
+issued          res     1                    ' elements issued so far
+readidx         res     1                    ' results read so far
+batchcnt        res     1                    ' batches left to run
+value           res     1                    ' element being issued
+vals            res     COUNT                ' inputs, then results
 
 {{
  ---------------------------------------------------------------------------

@@ -4,12 +4,12 @@
 ''   Purpose....  Rotate a point about the origin with ROTXY, using the
 ''                P2's full-circle 32-bit binary angle
 ''   Manual.....  CORDIC for Real Work
-''   Version....  v1.0.5 (2026-11-06)
+''   Version....  v1.0.6 (2026-12-27)
 ''   Appears in.  Recipe 2 - Rotate a Point
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jun 2026
-''   Updated....  Jun 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -20,12 +20,20 @@
 CON
   _clkfreq = 200_000_000
 
-  QTR = $4000_0000              ' 90 degrees as a 32-bit binary angle
+  POINT_X = 100                 ' the point to rotate
+  POINT_Y = 0
+  QTR     = $4000_0000          ' 90 degrees as a 32-bit binary angle
 
-PUB main() | x, y
-  ' Rotate the point (100, 0) by 90 degrees about the origin.
-  x, y := ROTXY(100, 0, QTR)
-  debug("x=", sdec(x), "  y=", sdec(y))
+PUB main() | newX, newY
+'' Rotate the point by 90 degrees about the origin and show where it lands.
+''
+
+' Local Variables:
+' @local newX - x of the rotated point
+' @local newY - y of the rotated point
+
+  newX, newY := ROTXY(POINT_X, POINT_Y, QTR)
+  debug("x=", sdec_(newX), "  y=", sdec_(newY))
 
 {{
  ---------------------------------------------------------------------------

@@ -383,8 +383,6 @@ each item's evidence (Chip Gracey's forum posts and clarifications are hints, no
 2026-11-25). Recorded here because these documents keep no `PUNCH-LIST.md` of their own; move each to its
 document's list if one is created. For the next documentation pass (documentation suspended 2026-10-15).
 
-- **P2AN002** (`P2AN002.md:342`, `:383`): "~3 ms at 250 MHz", "~700 µs" and "79 longs" are designer
-  figures with no document or bench result (PL-1).
 - **I/O & Smart Pins** (`chapter-09-pwm-output.md:37-52`, `CHANGELOG.md:69`): "a complementary pair is
   always two Smart Pins … dead-band in software" — the Silicon Doc lists no complementary mode, nothing
   states the rest (PL-5; the served side is F-724).
