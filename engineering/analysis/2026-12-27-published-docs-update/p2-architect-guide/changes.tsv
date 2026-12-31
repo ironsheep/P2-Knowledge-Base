@@ -1,0 +1,40 @@
+1	1	Version 1.1.2, December 2026
+2	8	Two notes about code removed: the guide has no code
+3	12	The pins that do care where they land
+4	16	LUT sharing within a pair of cogs
+5	18	Atomic access is to an aligned long
+5	20	Atomic access is to aligned longs
+6	20	Latest-wins mailbox: the producer never waits, and offers its newest again
+5	21	Atomic access for bytes, words and longs; ALIGNL and ALIGNW
+7	22	GALS is an analogy: all cogs share one system clock
+8	22	"call" or "skip" printed in capitals: reworded
+8	23	"call" printed in capitals: reworded
+9	23	512 longs of register RAM (496 usable) and 512 of LUT
+8	25	"call" printed in capitals: reworded
+4	26	LUT sharing pairs named
+9	26	Register RAM and LUT both counted
+8	27	"call" or "skip" printed in capitals: reworded
+10	28	What debug() costs, and what an observer cog costs
+6	32	The orchestrator keeps its newest command and carries on
+5	32	Telemetry sits in aligned longs
+11	32	The I2C buses use pins, not smart pins
+11	33	Pins row: the I2C buses counted as pins
+12	33	CORDIC row: each cog has its own turn
+13	33	Figure 7.1 redrawn: no covered labels or boxes
+14	34	Pool slots in hub RAM, not hub bandwidth
+8	36	"skip" printed in capitals: reworded
+8	39	"skip" printed in capitals: reworded
+8	46	"call" printed in capitals: reworded
+11	46	About eight pins, not smart pins
+8	49	"skip" printed in capitals: reworded
+4	53	Systolic array row: the pairs that share
+7	54	GALS row: an analogy
+7	56	Chapiro entry: an analogy
+8	57	"call" printed in capitals: reworded
+15	57	Fan-out publication added
+5	58	Publish-last: an aligned long
+7	58	GALS: an analogy
+16	59	The Spin2 manual's published name; DEBUG windows open on your computer
+17	19	Clearer heading: Three forms an owner can take
+17	38	Clearer heading: When a project goes beyond your own expertise
+17	39	Clearer heading: Keeping up after the first release
