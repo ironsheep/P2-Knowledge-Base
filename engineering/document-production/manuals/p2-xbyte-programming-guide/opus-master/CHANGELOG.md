@@ -1,5 +1,52 @@
 # P2 Interpreters & Emulators Guide - Changelog
 
+## v1.1.3 (2026-12-31)
+
+**What the engine really saves, how a compressed table is laid out, and what interrupts may do beside it.**
+
+### Added
+
+- **Whole loops compared** (§3.2, §9.2): 13 clocks in software against 8 under XBYTE, 5 saved on every bytecode
+- **Compression group entries** (§11.3): where each one sits in LUT, worked through for a threshold of `%1010`
+- **Rules for an interrupt routine** beside the engine, and what a `REP` fence does not cover (§9.4)
+- **Calls and jumps in a skipped body** (§4.5): which calls suspend the pattern, and where a jump picks it up
+- **`RDFAST` block wrap** and how soon the first `RFBYTE` may follow (§5.1)
+- **How much LUT the engine needs** (§3.5): 256 longs at full size, 16 in the smallest mode; a cog running Spin2 has too little free, so the engine gets a PASM2 cog of its own
+- **A column map** on the shared `LDA`/`LDX`/`LDY` body (§16.3)
+
+### Changed
+
+- **The debug loop's landing pad** is 21 `NOP`s, enough for any leftover pattern, and the text names the table modes the loop covers (§13.3)
+- **Guest interrupts** are remembered when they arrive with interrupts off (§17.2, §17.4)
+- **Plainer wording** throughout: shorter lead-ins and fewer figures of speech, with the same facts; thirteen section headings now name their subject
+- **Ordinary words** such as "call", "push" and "debug" print in lower case in sentences; instruction names stay in capitals
+- **Instruction tables** (Chapter 20) give the encoding and the effect in one column
+- **Page layout**: tables, lists and short listings stay with the sentence that introduces them, and two long web addresses in Appendix C no longer run into the margin
+
+### Fixed
+
+- **`PB`** (§5.4, §12.3, §17.4) is fixed at dispatch; after reading operands, use **GETPTR** for the stream position
+- **The F bit** (§9.3, §11.4) writes C and Z from the table index, which is not always the bytecode's low bits
+- **SKIPF** (§4.2) charges 2 clocks when it skips the first instruction after it, and acts as **SKIP** in hub code
+- **Starting the engine** (§10.1, §10.3) takes `_RET_ SETQ`; **SETQ2** belongs in a handler
+- **A leftover `$1FF`** (§12.4, §15.6) restarts the engine at an ordinary `RET`
+- **Bit 10 of a dispatch entry** (§4.5) is spare only in a loop you write yourself
+- **The Z80 `ADD` example** (§8.5) takes its carry from bit 8
+- **The FIFO** (§12.1, §12.3) belongs to the bytecode stream; a handler that disturbs it re-points it before returning
+- **The F-bit example** (§11.4) no longer uses a reserved word as a register name
+- **An interrupt taken before a handler's work** (§7.4) must return to that same guest instruction, at `PB` − 1
+- **The guest survey** (§8.2, Appendix C): the working 6502 is on rung 2, the 68000 on rung 1, and the 8086 on both
+- **Two-stage dispatch** (§16.4) is the 65816 core's method, not the 68000's
+- **Figure 9.1** braces clocks 2 to 7 as the 6-clock overhead
+- **`RFWORD` and `RFLONG`** are in the encoding summary (Appendix B)
+- **The mode operand** (§10.2) carries four choices: base, size, index form and flags
+- **Waiting `RDFAST`** (Chapter 20, Appendix B) takes 10 to 17 clocks, plus any time an earlier `WRFAST` needs
+- **`SETQ` block moves** (§3.6) do not use the FIFO, so they still work beside the engine
+- **`JATN`** (§17.2) costs two clocks when nothing is waiting
+- **After a hub call** (Appendix D), step `PB` past any operand bytes before you restart the stream
+- **MIDI System Exclusive** (§19.6) is a block of many bytes, so its table is held with `SETQ`
+- **The dedicated engine cog** (§14.4) loads its own LUT; `COGINIT` does not
+
 ## v1.1.2 (2026-11-05)
 
 **The variable-length operand format, and the directives that emit it.**

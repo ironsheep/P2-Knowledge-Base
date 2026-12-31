@@ -311,8 +311,8 @@ other manuals, so it needs its own before/after render of every manual with a ta
 threshold. **Gate gap closed the same day:** `audit-pdf-margin-overflow.py` checked only the RIGHT
 margin; it now also measures the bottom edge from the platform geometry (0.75in) and flags content
 below it or off the paper. Measured on every released PDF before arming: one hit —
-**XBYTE p112**, a table's closing rule 28pt into the bottom margin (visible, not cut); XBYTE's next
-release gate will stop on it.
+XBYTE p112, a table's closing rule in the bottom margin. Gone in XBYTE v1.1.3 (2026-12-31): no rule or text
+is below the margin on any page.
 
 ---
 
@@ -388,9 +388,6 @@ document's list if one is created. For the next documentation pass (documentatio
 - **I/O & Smart Pins** (`chapter-09-pwm-output.md:37-52`, `CHANGELOG.md:69`): "a complementary pair is
   always two Smart Pins … dead-band in software" — the Silicon Doc lists no complementary mode, nothing
   states the rest (PL-5; the served side is F-724).
-- **XBYTE guide** (`xbyte-body.md:992`, `:1062`, `:1110`, `:2389`, `:2562`): "genuine don't-care" /
-  "ignored in 256 mode" for the mode operand's bit 1 is in no document or bench result; the Silicon Doc's
-  table shows it as `x` (undefined) (PL-6).
 - **P2AN001** (`P2AN001.md:245`): the three-pin technique is the designer's forum technique; say that no
   document or bench result states it (PL-11; the served side is F-725).
 - **P2AN004** (`P2AN004.md:333`): "a few ppm" is a forum-derived figure (PL-12).
@@ -770,6 +767,8 @@ totalspectrum/riscvemu` as inline code, ending at 557.6pt on p110 (17.6pt into t
 margin, under the 20pt tolerance, so the gate reports CLEAN on all 115 pages). The
 other Appendix C URLs end at or inside 540pt. Still OPEN for the platform fix: inline
 code in prose has no break points but `/`, in every manual.
+
+**XBYTE v1.1.3, 2026-12-31:** the §C.8 overhang is gone; the largest left in the guide is 3.8pt (p113, p114).
 
 ---
 

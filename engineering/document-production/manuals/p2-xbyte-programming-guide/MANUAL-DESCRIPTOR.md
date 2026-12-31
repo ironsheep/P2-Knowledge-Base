@@ -2,7 +2,8 @@
 manual_slug: p2-xbyte-programming-guide
 doc_class: reference                              # YAML-backed + Silicon-Doc-backed reference + teaching (two-register), Streamer model
 code_line_budget_K: 76                            # inherits platform reference K (creation-guide §Code Line Budget)
-last_published_tag: p2-xbyte-programming-guide-v1.1.2   # baseline for Dimension #15 (released 2026-11-06, 116pp)
+last_published_tag: p2-xbyte-programming-guide-v1.1.3   # baseline for Dimension #15 (released 2026-12-31, 118pp)
+spin2_blocking_rules: 2.1, 2.4, 3.1, 3.2, 3.4, 4.1, 4.2, 4.2.1, 4.5, 4.9, 5.0, 5.1, 5.2, 5.3, 5.4.1   # 0 sites when armed, 2026-12-27
 guide_paths:
   creation_guide: ./creation-guide.md
   voice_guide: ./voice-guide.md

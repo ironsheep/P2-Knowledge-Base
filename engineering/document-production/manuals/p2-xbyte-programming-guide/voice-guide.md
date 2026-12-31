@@ -74,6 +74,11 @@ Teaching-register rules:
 | "the obvious way to think about X is wrong" · "it is tempting to..." · "Read that again" | **Reader-as-foil** — tells the reader what they think, then corrects them (the "besserwisser" register) | State the correct fact; let the reader draw the contrast |
 | "this one is free money" · "the single most elegant part" · "nothing else comes close" · "if you read one thing, read this" | **Self-admiration** — the text praising its subject or its own explanation | State what the thing does; let the reader judge it |
 | "and here is the trap" · "they stop one sentence too early" · "Hold that result" | **Staged reveal** — withholding a fact to manufacture a beat | Deliver the fact where it belongs, unstaged |
+| "All this has a flip side worth stating plainly:" · "The interrupt routine has two rules to keep" · "This is the trade, stated plainly:" | **Announced point** — saying that a point is coming, or how much it matters | Start with the point: "An interrupt can also land in the middle of your handler." |
+| "This is not folklore" · "The map is not decoration" · "This is not a theoretical hazard" | **Empty denial** — denying what nobody claimed | Say what it is or does |
+| "wearing a different hat" · "let the card go back to sleep" · "it has just been cut in half" | **Costume metaphor** — an image where the plain fact is shorter. The analogies §1.4 allows explain a mechanism; these explain nothing | State the fact |
+| "15.6 Running twice, and why the stack cares" · "13.4 Leaving the switch in" | **A heading that hints** — the reader must read the section to learn what the heading meant | Name the subject or the rule: "15.6 Running twice: pop the `$1FF` first" |
+| "not a complete 6502, by charter" | **Our own planning word** — the reader has never seen our charter | Say what is left out |
 | interpreter clock timings for Spin2 methods | Banned class (unverifiable, rev-dependent) | cite the 6-clock HARDWARE overhead only, or describe the code path |
 
 #### 2.2a Calibrated confidence is required — it is not hedging {#sec-2-2a}

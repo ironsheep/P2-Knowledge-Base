@@ -148,7 +148,7 @@ Stephen approves each document's content here. The release still waits for his p
   The check led to two wording fixes elsewhere, made on his yes: DEBUG Window Manual page 18, I/O guide page 19.
   **Released 2026-12-31**, 98 pages.
 - XBYTE guide (*P2 Interpreters & Emulators Guide*) v1.1.3: approved 2026-12-28 "after you fix those (mine and any others
-  you found)": the 15.6 heading he reported and 28 other passages.
+  you found)": the 15.6 heading he reported and 28 other passages. **Released 2026-12-31**, 118 pages.
 - deSilva Tutorial v3.0.11: approved 2026-12-28 once a final voicing audit was made and its findings fixed. The first
   audit rewrote 67 released passages that no `.yaml` change had touched. On his ruling 64 were put back and three plain
   mistakes stayed fixed (row 43); the check was then made on the changed passages only, and found nothing to smooth.

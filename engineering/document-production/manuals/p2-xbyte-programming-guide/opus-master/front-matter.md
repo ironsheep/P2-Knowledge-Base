@@ -155,6 +155,7 @@ This guide would not exist without the contributions of many individuals and org
 This guide draws on the following primary sources:
 
 - **Parallax Propeller 2 Documentation v35 - Rev B/C** (Chip Gracey, Parallax Inc.) — the XBYTE dispatch cycle, overhead figures, table-size and compression modes, and the F bit
+- **P2 Instructions v35 - Rev B/C Silicon** (Parallax Inc.) — the instruction table, for `_RET_` and branching instructions
 - **P2 Knowledge Base YAML** (Iron Sheep Productions / P2 Knowledge Base Project) — the XBYTE engine reference and the per-instruction encodings for the skip family, the FIFO read instructions, and SETQ/SETQ2
 
 ## How to Use This Guide
@@ -167,7 +168,7 @@ This guide serves developers building interpreters, virtual machines, and CPU em
 - **Part II (Dispatch on the P2)** teaches the machinery that *both* dispatch approaches share — XBYTE in outline, the skip family (SKIP/SKIPF/EXECF), the bytecode stream, and LUT dispatch. It is named for the machinery rather than the engine on purpose.
 - **Part III (Choosing Your Rung)** is the decision. With the machinery understood, it walks the three-rung dispatch ladder and surveys what each classic guest CPU will cost you. **Most P2 emulator authors land on rung 2 — hand-rolled dispatch — and this Part is where you find out whether you are one of them.**
 - **Part IV (The XBYTE Engine)** is the engine reference for a reader whose decision landed on rung 3: the dispatch cycle, arming, the table-size and compression modes, the rules a bytecode routine follows, and how to debug a hardware dispatch loop.
-- **Part V (Building Interpreters and Emulators)** builds, in rungs of difficulty: a minimal VM, that same VM grown until its dispatch table has to work for a living, a tiny 6502, guest interrupts, prefix bytes, and then the same engine used well outside interpreters.
+- **Part V (Building Interpreters and Emulators)** builds, in order of difficulty: a minimal VM, that same VM grown with a shared body, variables and a branch, a tiny 6502, guest interrupts, prefix bytes, and then the same engine used well outside interpreters.
 - **Part VI (Reference)** is quick lookup for the instructions and the configuration bits.
 - **Part VII (Appendices)** holds the quick-reference cards, the encoding summary, pointers to community implementations, and troubleshooting.
 
@@ -179,15 +180,15 @@ The 6502 emulator in Part V is deliberately **tiny and illustrative** — enough
 
 **Path 2 — you have a project in mind.** Go to the **Intent Index** below, find the thing you are building, and start where it points. Come back to Part III before you commit to an approach — it is the Part that will tell you to *not* use the full engine, which is the answer for more projects than not.
 
-**Path 3 — you have a specific question.** Part IV is the engine reference and Part VI is the instruction and configuration lookup. **Appendix A** is the one-page card: the dispatch cycle, every table-size operand, and the arming checklist. If you know the mechanism and want the numbers, start there and ignore the rest of the book.
+**Path 3 — you have a specific question.** Part IV is the engine reference and Part VI is the instruction and configuration lookup. **Appendix A** is the quick-reference card: the dispatch cycle, every table-size operand, and the arming checklist. If you know the mechanism and want the numbers, start there and ignore the rest of the book.
 
 ## The engine in brief
 
-The rest of this guide takes its time. This page does not — it is the whole mechanism in one place, for a reader who wants the shape before the detail.
+This page gives the whole mechanism in one place, before the detail.
 
-**XBYTE is a hardware bytecode dispatch loop.** Once armed, the cog repeats a cycle you never write: fetch the next byte from the hub FIFO, use it to index a table in LUT RAM, and jump to the handler that entry names — carrying a skip pattern that tailors the handler as it runs. Your handler ends in `RET`, and that return is what triggers the next fetch. There is **no loop body**, because the loop is the silicon.
+**XBYTE is a hardware bytecode dispatch loop.** Once armed, the cog repeats a cycle you never write: fetch the next byte from the hub FIFO, use it to index a table in LUT RAM, and jump to the handler that entry names — carrying a skip pattern that tailors the handler as it runs. Your handler ends in `RET`, and that return is what triggers the next fetch. There is **no loop body**, because the loop is hardware.
 
-The cycle costs **8 clocks, 6 of them overhead** (Chapter 9), against 9 for the tightest equivalent written by hand. That margin — 6 versus 9 — is the whole economic argument for the engine, and Chapter 7 is where you decide whether it applies to you.
+The shortest cycle costs **8 clocks, 6 of them overhead** (Chapter 9), against 13 for the tightest equivalent written by hand. That margin — 5 clocks on every bytecode — is the reason to use the engine, and Chapter 7 is where you decide whether it applies to you.
 
 Arming takes four steps, and the shape rarely varies (written for a PASM-only file; §5.1 gives the rule for a Spin2 object):
 
@@ -205,9 +206,9 @@ h_example                                   ' a handler is ordinary PASM2
         _ret_   add     total, value        ' _RET_ = back to dispatch
 ```
 
-The `PUSH #$1FF` is not optional and a `CALL` will not substitute for it (§10.1). The value handed to `SETQ` is the **mode operand**, which packs three independent choices — where the table sits in LUT, how big it is, and whether dispatch writes the flags (Chapter 11).
+The `PUSH #$1FF` is not optional and a `CALL` will not substitute for it (§10.1). The value handed to `SETQ` is the **mode operand**, which says where the table sits in LUT, how big it is, which of the bytecode's bits index it, and whether dispatch writes the flags (Chapter 11).
 
-That is the engine. **Appendix A** carries the same material as a lookup card — the cycle clock by clock, every table-size operand, and the arming checklist — and Chapters 9 through 12 are the full reference.
+**Appendix A** carries the same material as a lookup card — the cycle clock by clock, every table-size operand, and the arming checklist — and Chapters 9 through 12 are the full reference.
 
 ## Intent Index
 
@@ -240,7 +241,7 @@ Find what you are building. The chapters named are the ones to read closely firs
 
 > **I want to decode a binary format or TLV structure**
 > → **§19.2** — the byte as a type tag
-> → Also consider: §19.7, which is honest about when this is the wrong tool
+> → Also consider: §19.7, for when this is the wrong tool
 
 > **I want to sequence events or animation**
 > → **§19.2** — seek, so the read cursor loops and branches for free
@@ -254,7 +255,7 @@ Find what you are building. The chapters named are the ones to read closely firs
 
 | Element | Format | Example |
 |---------|--------|---------|
-| Instructions | Bold uppercase | **EXECF**, **SETQ** |
+| Instructions | Uppercase, bold or monospace | **EXECF**, `SETQ` |
 | Registers / symbols | Monospace | `PA`, `PB`, `_RET_` |
 | Bit fields | Brackets | D[31:10], D[9:0], b[7:4] |
 | Binary | Percent + underscores | `%A000000xF` |
@@ -267,6 +268,8 @@ Three colored callout boxes set "things to know" apart from the running text:
 - **CAUTION** (amber) — common mistakes with non-obvious consequences
 - **TIP** (teal) — non-obvious techniques or optimizations
 - **HARDWARE** (graphite) — silicon-level details affecting usage
+
+A small **Rev C** tag inside a paragraph marks a rule about how the current silicon, Rev C, behaves.
 
 ```{=latex}
 \clearpage

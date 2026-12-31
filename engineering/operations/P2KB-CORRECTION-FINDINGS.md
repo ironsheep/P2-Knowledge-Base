@@ -306,7 +306,7 @@ Per-document adoption state is `engineering/document-production/PLATFORM-FEATURE
 
 ### F-300 — published PDFs have empty Title and Author properties — `PARTIAL` (found 2026-08-19; 10 of 17 adopted, 2026-09-21, «#344»)
 > **KB decision:** not KB: PDF metadata
-**Where:** empty on 2026-09-21: P2AN003, P2AN006, P2AN007, XBYTE (P2AN005 adopted at v1.0.3).
+**Where:** empty on 2026-09-21: P2AN003, P2AN006, P2AN007 (P2AN005 adopted at v1.0.3, XBYTE at v1.1.1).
 **Fix:** the identity strings live once, in `request.json`, through the `\Doc*` macros. Each document adopts at its next render; re-measure with `pdfinfo` on the released files. Reconcile F-317 first.
 
 ### F-299 — wide 6-column tables extend 5 to 6pt past the text edge — `CONFIRMED` (found 2026-08-19; polish, inside the 20pt margin tolerance)
@@ -364,7 +364,7 @@ v1.27.0 changed 832 YAML files, in every part of the KB, so it reaches the decla
 | Getting Started | drained: released against KB v1.27.2 as v1.0.5, 2026-12-30 | — |
 | I/O & Smart Pins | drained: released against KB v1.27.2 as v1.0.13, 2026-12-30 | — |
 | deSilva Tutorial | drained: released against KB v1.27.2 as v3.0.11, 2026-12-30 | — |
-| Interpreters & Emulators (XBYTE) | this row | reach file, ~13 sites |
+| Interpreters & Emulators (XBYTE) | drained: released against KB v1.27.2 as v1.1.3, 2026-12-31 | — |
 | Single-Step Debugger | drained: released against KB v1.27.2 as v1.0.3, 2026-12-31 | — |
 | PNut-Term-TS User Guide | this row | — |
 | P2AN001 · P2AN002 · P2AN003 · P2AN004 | this row | reach file; F-812 to F-815 |

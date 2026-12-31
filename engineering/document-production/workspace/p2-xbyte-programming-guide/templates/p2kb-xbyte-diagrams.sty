@@ -36,8 +36,9 @@
   \draw[iospflow] (lut)--(execf);
   \draw[iospflow] (execf)--(rout);
   % return loop: routine -> back to the FIFO for the next bytecode
-  \draw[iospflow] (rout.south) -- ++(0,-13mm) -| (fifo.south);
-  \node[wlbl, text=diagram-accent, align=center] at ($(lut.south)+(0,-13mm)$)
+  \path (rout.south) ++(0,-14mm) coordinate (low);
+  \draw[iospflow] (rout.south) -- (low) -| ($(fifo.west)+(-7mm,0)$) -- (fifo.west);
+  \node[wlbl, text=diagram-accent, align=center, anchor=south] at ($(lut.south |- low)+(0,1mm)$)
     {\texttt{\_RET\_} returns to \$1FF $\to$ next bytecode \quad(6-clock overhead)};
 \end{tikzpicture}}
 \caption{The XBYTE dispatch loop: fetch, look up, dispatch, run, repeat}
@@ -85,7 +86,7 @@
   \node[clk, right=0pt of c7, fill=diagram-highlight] (c8) {handler\\instr 1};
   \foreach \n/\c in {1/c1,2/c2,3/c3,4/c4,5/c5,6/c6,7/c7,8/c8}{
     \node[num, above=1mm of \c] {clk \n};}
-  \draw[tbrace] (c1.south west) -- node[below=5pt, wlbl] {6-clock overhead} (c6.south east);
+  \draw[tbrace] (c2.south west) -- node[below=5pt, wlbl] {6-clock overhead} (c7.south east);
   \draw[tbrace] (c8.south west) -- node[below=5pt, wlbl] {routine} (c8.south east);
 \end{tikzpicture}}
 \caption{The 8-clock XBYTE dispatch cycle (clock 1 overlaps the prior \texttt{\_RET\_})}
