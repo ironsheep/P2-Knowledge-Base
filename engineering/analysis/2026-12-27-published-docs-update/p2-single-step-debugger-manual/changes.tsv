@@ -1,0 +1,19 @@
+1	1	Version 1.0.3, December 2026
+2	6	The heat map is explained in Chapter 3, not Chapter 4
+3	9	The clock the debugger needs, and that the compiler normally selects it
+4	11	DEBUG_MAIN holds back DEBUG statements until you press D
+5	11	New section: what debugging takes from your program
+6	20	C and Z are shown before the highlighted instruction runs
+7	23	The call stack follows PASM CALL and RET only
+8	27	First session: a new program, in PASM
+9	28	First session: arm MAIN to step, DEBUG to resume; the values to expect; what changes in Spin2
+10	35	Which condition is armed when the window opens
+11	36	DEBUG combines only with INIT
+12	38	LUT memory: only the pair partner can write into it, with permission
+13	40	PA and PB: their real uses
+7	41	The call stack follows PASM CALL and RET only
+14	42	PASM example ends in a loop and gives b a value; click MAIN to step
+15	42	Two-cog example sets the clock and names its LED pin
+16	44	Caution: a DEBUG can stop a repeating smart-pin interrupt
+17	45	The spectrogram joins the list; messages start with the cog number
+18	46	Troubleshooting: DEBUG_MAIN, and programs that fail only with -d

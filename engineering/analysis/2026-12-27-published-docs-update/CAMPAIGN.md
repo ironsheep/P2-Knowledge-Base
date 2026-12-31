@@ -141,6 +141,7 @@ Stephen approves each document's content here. The release still waits for his p
   figure: Parallax P2 datasheet 2022/11/01, p.48 (20 / 24 / 30 MHz) and p.18. **Released 2026-12-30.**
 - Single-Step Debugger Manual v1.0.3: approved 2026-12-28, with the clock paragraph (page 9) reworded, because the
   compiler normally selects the clock, and the clock taken out of the "Debugger never appears" row (page 46).
+  **Released 2026-12-31.**
 - PNut-Term-TS User Guide v1.0.2: approved 2026-12-28, with both forms of `DEBUG_END_SESSION` (pages 35, 39, 42),
   "not shown" printed as the tool writes it (page 16), and the clock taken out of "No `debug()` output" (page 44).
 - Streamer Guide v1.1.5: approved 2026-12-28, no corrections. He asked whether its `_xinfreq` lines still hold: they do.
@@ -250,8 +251,6 @@ pins **and** the color coefficients `$80` → `$5A`, about 0.703 V; the sync pin
 
 - Test requests come from `engineering/tools/make-forge-test-request.py`. Released P2AN004, Single-Step
   Debugger, Streamer, XBYTE and deSilva rendered pixel-identical to their published PDFs on 2026-12-27.
-- Single-Step Debugger: production still has the old template (without the `\makeatletter` fix of
-  2026-09-11). Its template is staged with its update.
 - Released Assembly renders within the daemon's 30-minute limit: 13½ minutes, 524 pages, `.tex` identical to
   production's (2026-12-27). Run nothing else meanwhile: requests are handled one at a time.
 - Production is current for P2AN001, P2AN002, P2AN003 and Assembly. The app notes have no template or filter to

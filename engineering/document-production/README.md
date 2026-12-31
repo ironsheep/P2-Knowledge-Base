@@ -39,7 +39,7 @@ prose), with all per-publication detail in the roster.*
 | P2AN006 — Sizing Cog & Task Stacks | app-note | 1.0.2 | 14 | ✅ |
 | P2AN007 — Data Structures (STRUCT, cross-cog) | app-note | 1.0.4 | 16 | ✅ |
 | AI Privacy Guide | guide | 2.0.0 | 12 | ✅ |
-| Single-Step Debugger | manual | 1.0.2 | 47 | ✅ |
+| Single-Step Debugger | manual | 1.0.3 | 46 | ✅ |
 | PNut-Term-TS User Guide | tool-guide | 1.0.1 | 47 | ✅ |
 
 ## In progress

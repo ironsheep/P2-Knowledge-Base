@@ -39,7 +39,7 @@
 \textbf{A teaching guide to the P2 single-step debugger}
 
 \vspace{0.3cm}
-\begin{minipage}[t]{0.45\textwidth}
+\begin{minipage}[t]{0.52\linewidth}
 \textbf{Getting Started}
 \begin{itemize}[leftmargin=*, itemsep=1pt, topsep=2pt]
 \item What Single-Step Debugging Is
@@ -49,7 +49,7 @@
 \item Commands and Controls
 \end{itemize}
 \end{minipage}%
-\begin{minipage}[t]{0.45\textwidth}
+\begin{minipage}[t]{0.47\linewidth}
 \textbf{Working With the Debugger}
 \begin{itemize}[leftmargin=*, itemsep=1pt, topsep=2pt]
 \item Breakpoints

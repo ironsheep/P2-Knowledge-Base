@@ -23,7 +23,7 @@ When the debugger has your program paused, you can see the live state of the cog
 you are looking at:
 
 - **Cog and LUT memory** — all 512 longs of cog RAM and 512 longs of LUT RAM,
-  with a *heat map* that shows which locations are being read and written.
+  with a *heat map* that shows which locations have just changed.
 - **The flags** — the C (carry) and Z (zero) flags.
 - **The Program Counter (PC)** — exactly which instruction is next.
 - **Registers** — any cog register, including the special-function registers
@@ -31,12 +31,12 @@ you are looking at:
 - **Hub memory** — the shared RAM, shown as hex and as text.
 - **The call stack** — how deep into nested calls you are, and the return
   addresses.
-- **Smart pins and events** — the configuration and state of the chip's
-  peripherals.
+- **Smart pins and events** — the smart pins' results, and which hardware
+  events are set.
 
-> A *heat map* is a colored overlay that shows activity at a glance: locations
-> being written show one color, locations being read another, quiet locations
-> stay dark. You will meet it properly in Chapter 4.
+> A *heat map* is a colored overlay that shows activity at a glance: a location
+> that just changed shows bright and then fades, and quiet locations stay dark.
+> You will meet it properly in Chapter 3.
 
 ## What you can control
 
@@ -130,6 +130,11 @@ Without `-d`, your `DEBUG` statements are stripped out and the debugger never
 appears — your program just runs normally. This is exactly what you want for a
 finished build, and it means you can leave `DEBUG` statements in your source.
 
+The debugger needs a clock of at least 10 MHz from the board's crystal or oscillator, and
+the compiler normally sees to that. If your program sets no clock, a DEBUG build runs at
+20 MHz from the crystal. If you want it faster, set `_clkfreq` as usual. The one thing that
+will not work is `_rcfast` or `_rcslow`: the compiler stops with an error.
+
 ## Step 2: Run it from the debug host
 
 You need a **debug host** — the program that downloads your binary and puts the
@@ -198,7 +203,7 @@ turn this behavior on with the INIT breakpoint in Chapter 6.)
 
 ### Opening the debugger automatically (CON-block settings)
 
-The three ways above all place a breakpoint *in your code*. You can also make the
+The first two ways above place a breakpoint *in your code*. You can also make the
 debugger open automatically — without adding a single `DEBUG` line — by defining
 a constant in your program's top-level `CON` block. These are read at compile
 time, so you still build with `pnut-ts -d`. Two of them open the debugger, and a
@@ -217,7 +222,7 @@ take a value, because it carries the cog mask:
 ```spin2
 CON
   DEBUG_MAIN                  ' open the debugger at program start
-  DEBUG_COGINIT              ' ...and again whenever a cog starts
+  DEBUG_COGINIT               ' ...and again whenever a cog starts
   DEBUG_COGS    = %0000_0011  ' but only watch cogs 0 and 1
 ```
 
@@ -230,11 +235,23 @@ care about. (`DEBUG_COGINIT` is the
 compile-time equivalent of the INIT breakpoint you will arm by hand in
 Chapter 6.)
 
+One surprise to know about: when `DEBUG_MAIN` opens the debugger, your `DEBUG`
+statements do nothing until you arm the DEBUG condition. Press **D** to arm it.
+
 ## What "with debugging enabled" costs
 
-Debugging adds a small amount of code and RAM per cog so the chip can talk to
-the host. For a finished release you simply compile without `-d` and the
-overhead is gone.
+Debugging takes a few things your program may already be using. If a program works
+without `-d` and misbehaves with it, check this list first:
+
+- **The top 16 KB of hub RAM**, `$7C000`–`$7FFFF`. It is write-protected, so anything
+  your program writes there is lost without a word.
+- **The debug serial pins**, P62 and P63. The chip sets P62 up again at every `DEBUG`, so
+  a smart pin you put there stops working.
+- **One hardware lock**, number 15.
+- **An interrupt at every cog start.** Each cog with debugging enabled takes one, whether
+  or not it contains a `DEBUG`. Clear a cog's bit in `DEBUG_COGS` to spare it.
+
+For a finished release, compile without `-d` and all of it is yours again.
 
 
 # Chapter 3: The Debugger Window — A Guided Tour
@@ -302,14 +319,14 @@ these and you can drive the debugger; everything else is detail you look up.
   2 & Status strip & top row: \texttt{C Z PC SKIPF XBYTE CT} & where you are: flags, PC, skip pattern, XBYTE state, system counter & click \textbf{PC} to re-lock the disassembly to the PC; hover \textbf{CT} for elapsed seconds & --- \\
   5 & Disassembly & center; code lines, one highlighted & your code, decoded; the highlighted line is the next instruction & L-click = lock to PC \textperiodcentered{} R-click a line = toggle an address breakpoint \textperiodcentered{} wheel scrolls, faster with \textbf{Ctrl}, \textbf{Shift}, \textbf{Ctrl+Shift} (full step sizes in Chapter 5) & --- \\
   9 & Execution mode & small tag below disassembly & \texttt{MAIN}, or \texttt{INT1/2/3} while in an interrupt & --- & --- \\
-  18 & Break buttons \& Go & bottom-right cluster around the big button & which break conditions are armed; run/step control & L-click a condition = set it exclusively \textperiodcentered{} R-click = toggle it \emph{and} clear DEBUG \textperiodcentered{} L-click \textbf{Go} = run to next break \textperiodcentered{} R-click \textbf{Go} = run through breaks & \textbf{SPACE} = Go \textperiodcentered{} \textbf{ENTER} = run/stop \textperiodcentered{} \textbf{B} \textbf{I} \textbf{D} \textbf{M} toggle BREAK/\allowbreak{}INIT/\allowbreak{}DEBUG/\allowbreak{}MAIN \\
-  19 & Hint bar & very bottom edge (empty until you hover) & a one-line description of whatever you point at & hover any region to read what it is and how to use it & --- \\
+  18 & Break buttons \& Go & bottom-right cluster around the big button & which break conditions are armed; run/step control & L-click a condition = set it exclusively \textperiodcentered{} R-click = toggle it \emph{and} clear DEBUG \textperiodcentered{} L-click \textbf{Go} = run to next break \textperiodcentered{} R-click \textbf{Go} = run through breaks & \textbf{SPACE} = Go \textperiodcentered{} \textbf{ENTER} = run/stop \textperiodcentered{} \textbf{B} = BREAK \textperiodcentered{} \textbf{I} \textbf{D} \textbf{M} toggle INIT/\allowbreak{}DEBUG/\allowbreak{}MAIN \\
+  19 & Hint bar & very bottom edge (the clock frequency until you hover) & a one-line description of whatever you point at & hover most regions to read what it is and how to use it & --- \\
 \end{regiontbl}
 ```
 
 > **The hint bar is how you learn the rest of the screen.** Hover the mouse over
-> anything and region 19 tells you what it is and what a click will do, so you can
-> read any region you have not met yet without leaving the window.
+> most regions and region 19 tells you what it is and what a click will do, so you can
+> read a region you have not met yet without leaving the window.
 
 ```{=latex}
 \clearpage
@@ -384,7 +401,7 @@ the window.
   14 & Pin states & rows \texttt{DIR / OUT / IN}, 64 bits each & pin direction, output, and live input for all 64 pins & --- & --- \\
   15 & Smart-Pin Watch & one-row strip tagged \texttt{RQPIN} with a delta marker & smart pins whose \texttt{RQPIN} value changed & L-click = reset \textperiodcentered{} R-click = reset \textbf{and} toggle the DIR-only/all-pins filter & --- \\
   16 & Hub viewer & bottom band tagged \texttt{HUB}: address + hex + ASCII & shared hub RAM as hex and text & click a byte to jump there --- hex and ASCII are separate regions, same effect \textperiodcentered{} wheel over the address digits changes one nibble \textperiodcentered{} wheel over the data scrolls it (step sizes in Chapter 5) & $\uparrow$ $\downarrow$ = $\pm$\$10 \textperiodcentered{} \textbf{PgUp}/\textbf{PgDn} = $\pm$\$80 (\textbf{Ctrl} \$1000, \textbf{Shift} \$10000) \\
-  17 & Hub heat map & colored block right of the hub data & recent hub read/write activity & click a bright spot to jump the viewer to that 128-byte sub-block \textperiodcentered{} the wheel does \emph{nothing} here --- click, do not scroll & --- \\
+  17 & Hub heat map & colored block right of the hub data & hub memory that changed recently & click a bright spot to jump the viewer to that 128-byte sub-block \textperiodcentered{} the wheel does \emph{nothing} here --- click, do not scroll & --- \\
 \end{regiontbl}
 ```
 
@@ -407,8 +424,8 @@ and you tell them apart here.
 Just below it, the **status strip** is the handful of values that define *where
 you are*:
 
-- **C** and **Z** — the carry and zero flags, as they stand after the highlighted
-  instruction executes.
+- **C** and **Z** — the carry and zero flags as they stand now, before the
+  highlighted instruction executes.
 - **PC** — the Program Counter: the address of the next instruction. Click it to
   snap the disassembly back to the PC if you have scrolled away.
 - **SKIPF** — the active skip pattern (or *Suspended during INTx* while an
@@ -429,7 +446,7 @@ you are*:
 
 Two tall columns run the full height of the left edge: **REG** is all 512 longs
 of cog RAM ($000–$1FF), **LUT** is all 512 longs of LUT RAM ($200–$3FF). Both
-carry the *heat-map* overlay — brighter cells are being read or written, darker
+carry the *heat-map* overlay — brighter cells have just changed, darker
 cells are quiet — so this is where you catch "something is hammering this
 location." Click anywhere in either column to lock the disassembly to that
 address and see the code living there.
@@ -469,7 +486,7 @@ changes — that is normal, not a rendering glitch.
 
 ### The watch cluster — Register Watch, Special registers, Event flags (regions 6–8)
 
-To the right of the disassembly sit three stacked columns that update as you step.
+To the right of the disassembly sit three side-by-side columns that update as you step.
 
 The **Register Watch** (tagged `REG` with a small delta marker) builds itself: as you step, it lists the
 cog registers whose values just changed, brightest for the freshest. You do not
@@ -477,7 +494,7 @@ curate it — it surfaces exactly what your stepping is touching. Press **R**, o
 click the box, to clear it and start fresh. (Only ordinary registers $000–$1EF
 appear here; the special registers show in the next column instead.)
 
-The **Special registers** column lists the 16 special-function registers,
+The **Special registers** column lists the 16 special-function registers (SFRs),
 $1F0–$1FF, by name — the interrupt vectors, PA/PB, PTRA/PTRB, and the DIR/OUT/IN
 pin registers. Click a **PTRA** or **PTRB** value to jump the hub viewer straight
 to the address it holds. **INA/INB** are read-only — they mirror the live pins.
@@ -503,7 +520,8 @@ A band across the middle reports how you got here and where your pointers aim.
   while you are stopped inside an interrupt handler.
 - The **Call stack** (`STACK`) shows the eight hardware CALL levels as hex return
   addresses. Click any value to jump the disassembly to that return address —
-  the quickest way to see "who called me."
+  the quickest way to see "who called me." It follows PASM `call` and `ret`. Spin2
+  method calls keep their return addresses in hub RAM, so they do not appear here.
 - **Interrupt status** shows `INT1/2/3` each as `off`, `idle`, `wait` (armed), or
   `busy` (its handler is running).
 - **Pointers** shows the FIFO (`RFxx`) and `PTRA`/`PTRB`, each with a strip of the
@@ -543,7 +561,7 @@ level, and `IN` is what the pins actually read right now.
 A one-row strip tagged `RQPIN` with a delta marker, just under the pin rows, is the smart-pin
 counterpart to the register watch: it lists the smart pins whose `RQPIN` result
 changed as you step. **Left-click** it to reset the list; **right-click** resets
-it *and* toggles between showing only configured pins and all pins.
+it *and* toggles between showing only pins with DIR set and all pins.
 
 ```{=latex}
 \begin{figure}[H]
@@ -556,7 +574,7 @@ it *and* toggles between showing only configured pins and all pins.
 ### The hub viewer (regions 16–17)
 
 The bottom band is the shared **hub** RAM: a 5-hex address, the hex bytes, and an
-ASCII column, with a **heat map** to its right showing recent activity. Move
+ASCII column, with a **heat map** to its right showing recent changes. Move
 around with the arrow keys (one row, $10 bytes), PgUp/PgDn (a page, $80 — more
 with Ctrl/Shift), or the scroll wheel; jump straight to a location by clicking a
 byte, clicking a bright spot on the heat map, or clicking a pointer value
@@ -576,7 +594,7 @@ its individual hex digits.
 The bottom-right cluster is your control panel. The small buttons arm the break
 conditions (MAIN, the interrupts, DEBUG, INIT, an event, an address); **left-click**
 one to make it the only armed condition, **right-click** to toggle it alongside
-the others. The large **Go** button runs the program: press **SPACE** to go to
+the others (which also clears DEBUG). The large **Go** button runs the program: press **SPACE** to go to
 the next armed break, or **ENTER** to run continuously through breaks (press
 ENTER again to stop). Chapters 5 and 6 cover these in full.
 
@@ -599,21 +617,32 @@ same three again. Most of a debugging session is that loop, with breakpoints
 # Chapter 4: Your First Session
 
 Reading about the debugger only takes you so far. Let's drive it. This chapter
-uses the small program from Chapter 2; type it in (or use your own) and follow
-along.
+uses a small program written in PASM, because the debugger steps through machine
+instructions: in PASM, each line you wrote is one step. Type it in as
+`firststep.spin2` and follow along.
 
 ```spin2
-PUB main() | a, b, sum
-  a := 10
-  b := 32
-  ' argument-less: single-step debugger opens here
-  DEBUG
-  sum := add_two(a, b)
-  ' has arguments: display output only, no break
-  DEBUG("sum = ", UDEC_(sum))
+CON
+  _clkfreq = 200_000_000
 
-PRI add_two(x, y) : result
-  result := x + y
+DAT
+              org       0
+start
+              mov       first, #10
+              mov       second, #32
+              debug                         ' the debugger opens here
+              call      #add_two
+              debug("sum = ", udec_(sum))   ' output only, no break
+done          jmp       #done
+
+add_two
+              mov       sum, first
+              add       sum, second
+              ret
+
+first         res       1
+second        res       1
+sum           res       1
 ```
 
 **1. Compile with debugging and run it.**
@@ -623,39 +652,47 @@ pnut-ts -d firststep.spin2
 ```
 
 Launch it from `pnut-term-ts`. The program runs until it reaches the
-argument-less `DEBUG`, then the single-step debugger window appears and execution
-pauses. (The second statement, `DEBUG("sum = ", UDEC_(sum))`, has arguments, so it only
-prints to the display windows — it will not stop here.) Your program is now
+argument-less `debug`, then the single-step debugger window appears and execution
+pauses. (The second one, `debug("sum = ", udec_(sum))`, has arguments, so it only
+prints a message — it does not open the debugger.) Your program is now
 waiting for you.
 
 **2. Get oriented.** Find the **disassembly** pane and the highlighted current
 line — that is your PC. Glance at the **C** and **Z** flags in the status strip.
 Nothing has gone wrong; the chip is simply holding still.
 
-**3. Take one step.** Press **Space**. Exactly one instruction executes, and the
-debugger stops again. Watch the highlighted line in the disassembly move, and
-watch the PC change in the status strip. You just executed a single instruction
-by hand. (Space really means "run to the next armed break"; because the default
-armed condition is MAIN, that works out to one instruction per press. You will
+**3. Take one step.** Click the **MAIN** button in the bottom-right cluster, then press
+**Space**. Exactly one instruction executes, and the debugger stops again. Watch the
+highlighted line in the disassembly move, and watch the PC change in the status strip.
+You just executed a single instruction by hand. (Space really means "run to the next
+armed break". A plain `debug` opens the window with DEBUG armed, so Space would run on
+to the next plain `debug`; with MAIN armed, it is one instruction per press. You will
 meet the other break conditions in Chapter 6.)
 
-**4. Watch the values change.** As you step toward `add_two`, keep an eye on the
-**Register Watch** pane: the debugger lists registers automatically as they
-change, so the result register shows up there on the step that writes it. Step
-through the addition and watch the value land — you are seeing the computation
-happen one instruction at a time.
+**4. Watch the values change.** Step through the `call` and into `add_two`, and keep an
+eye on the **Register Watch** pane: the debugger lists registers automatically as they
+change, so `sum` shows up there, by its address, on the step that writes it. The first
+instruction puts 10 in it, which the pane shows in hex as `0000000A`. Step the `add` and
+it becomes `0000002A`, which is 42 — you are seeing the computation happen one
+instruction at a time.
 
-**5. Resume.** Press **Enter** to let the program run again. It
-continues to the second `DEBUG`, prints `sum = 42`, and finishes.
+**5. Resume.** Once you are back from `add_two`, click the **DEBUG** button, because
+messages print only while DEBUG is armed. Then press **Space** to let the program run.
+It prints `Cog0  sum = 42` and stays in the loop at `done`.
 
 That is a complete debug session: **stop, look, step, look, resume.** The chapters
 that follow add breakpoints, so you can skip ahead to the part you care about
 instead of stepping from the start, and more places to look while you are stopped.
 
-> Try this: run it again, and this time keep stepping *into* `add_two` instead of
-> resuming. Watch the call stack pane gain a level as you enter the method and
-> lose it as you return. That is the call stack tracking you will use to find
-> your way through nested code.
+> Try this: run it again, and watch the call stack pane this time. The `call` puts a
+> return address there, and the `ret` takes it off again. That is the tracking you
+> will use to find your way through nested code.
+
+**What changes in Spin2.** The two-method program in Chapter 2 opens the same window,
+but what you step through is different. Spin2 runs on an interpreter, so each press of
+Space executes one instruction of the *interpreter*, and one line of Spin2 takes many.
+The method's variables and its result live in hub RAM, not in the registers the Register
+Watch lists. To see a Spin2 value, print it with a `DEBUG` that has arguments.
 
 
 # Chapter 5: Command Reference
@@ -698,8 +735,8 @@ through to the plain letter, so `Alt+M` is not `M`; it is nothing.
 
 ## Control-key combinations
 
-Five Ctrl combinations reach the hub-navigation commands instead of the letter
-commands. Every other Ctrl combination does nothing.
+Five Ctrl+letter combinations reach other commands instead of the letter
+commands. Every other Ctrl+letter combination does nothing.
 
 | Key | Action |
 |-----|--------|
@@ -742,7 +779,7 @@ program, and everything you click to look at something.
 | **Break**, cog free-running (display dimmed) | request an asynchronous COGBRK for *this* cog | the same |
 
 **Go is a state machine, and it reads its state before it reads your button.** That
-is why the left/right distinction only means anything from a halted cog: while a
+is why left and right mean different things only from a halted cog: while a
 repeat run is going, either button stops it, and while the cog is free-running,
 either button requests a COGBRK. Space and Enter follow the same rule.
 
@@ -760,7 +797,7 @@ when the line resolves below `$400`**. Nothing appears to happen, and nothing is
 wrong — that address is cog space, which an address breakpoint set from hub mode
 cannot name.
 
-**Only four regions read which button you pressed** — the break buttons, the
+**Apart from Go, only four regions read which button you pressed** — the break buttons, the
 disassembly, the event names, and the smart-pin watch box. Everywhere else a
 right-click does **exactly what a left-click does**. It is not ignored and it is
 not a second command, so "same" in the table below means the region genuinely
@@ -803,8 +840,8 @@ tiers are not the same everywhere, so they are worth reading across:
 | **Shift** | 16 registers | 64 bytes | 4 bytes |
 | **Ctrl+Shift** | 32 registers | 128 bytes | 128 bytes (one sub-block) |
 
-Note the hub-data column: unmodified is the *coarse* step there and **Ctrl** the
-fine one — the reverse of the disassembly, where the modifiers only ever make the
+Note the hub-data column: the unmodified step is *bigger* there than the **Ctrl**
+or **Shift** one — the reverse of the disassembly, where the modifiers only ever make the
 step bigger.
 
 **Over the disassembly**, if the display is following the PC, the first scroll
@@ -901,6 +938,9 @@ INT1 is executing; the arrowed **→INT1** breaks only as INT1 is *entered*. The
 in different columns and do different things, so when this manual says "click
 INT1" it means the plain one.
 
+The window opens with DEBUG armed. With `DEBUG_MAIN` it opens with MAIN armed instead,
+and with `DEBUG_COGINIT` it is INIT. To single-step, arm MAIN.
+
 You arm and disarm these with the condition buttons in the bottom-right cluster.
 **Left-click** a button to arm that condition **exclusively** — every other
 condition clears, INIT excepted. **Right-click** toggles the one you clicked —
@@ -910,8 +950,9 @@ shows bright, a disarmed one dim — there is no numeric "break value" on screen
 the button brightness *is* your confirmation of what is armed.
 
 That DEBUG side-effect is easy to trip over: right-click any condition while
-break-on-`DEBUG` is armed and DEBUG quietly goes out. If you want both, arm the
-other condition first and toggle DEBUG **last**, or use the **D** key.
+break-on-`DEBUG` is armed and DEBUG quietly goes out. You cannot have both: DEBUG
+combines only with INIT. While it is out, your `DEBUG` statements neither break nor
+print, so click **DEBUG** when you want them back.
 
 ### Four buttons that do not follow that grammar
 
@@ -925,8 +966,8 @@ than discovering:
 | **EVENT** | Mutually exclusive with ADDR. Right-click clears it if it is armed; otherwise it clears ADDR and arms EVENT with the selected event number |
 | **ADDR** | The mirror image — right-click clears it, or clears EVENT and arms ADDR with the address you set by right-clicking a disassembly line |
 
-There is one exception to that rule. **`BREAK`, at the top of the cluster, lights
-up when *nothing* is armed.**
+A lit button means an armed condition, with one exception. **`BREAK`, at the top of
+the cluster, lights up when *nothing* is armed.**
 It is not a condition that just switched on — it is the debugger telling you there
 are no break conditions left, so nothing will stop the program. Disarm your last
 condition and you will see it come on.
@@ -970,7 +1011,7 @@ would send output to the display windows instead of breaking.
 One cog can break another. Enable **BREAK** mode (press **B**) in the cog you
 want to be interruptible; the break can then be fired across to it while you are
 stopped in another cog's debugger. This is how you stop a misbehaving worker cog
-that is not hitting a breakpoint of its own (Chapter 8).
+that is not hitting a breakpoint of its own.
 
 You can see when a cog is a candidate for this. A cog running free and not
 hitting any break gradually **dims**, and its **Go** button changes to read
@@ -986,11 +1027,12 @@ The reason to pause is to look. This chapter covers what you can inspect and how
 ## Memory
 
 **Cog memory ($000 – $1FF).** 512 longs of cog RAM — your registers and code.
-The heat map shows read/write activity, and the **Register Watch** pane lists
+The heat map shows what has just changed, and the **Register Watch** pane lists
 locations automatically as they change.
 
-**LUT memory ($200 – $3FF).** 512 longs of lookup-table RAM, shared between cog
-pairs (0–1, 2–3, 4–5, 6–7) and often used for fast data.
+**LUT memory ($200 – $3FF).** 512 longs of lookup-table RAM, often used for fast data.
+Each cog has its own. The other cog of its pair (0–1, 2–3, 4–5, 6–7) can write into
+it, but only after this cog allows that with `SETLUTS #1`.
 
 **Hub memory.** The shared RAM, shown as hex with an ASCII column. Navigate with
 the arrow keys (up/down one row, $10 bytes), PgUp/PgDn (by page), the scroll
@@ -1002,11 +1044,24 @@ digits.
 
 The special-function registers occupy the top of cog memory. Grouped by function,
 they are the interrupt vectors, the pointer/parameter registers, and the I/O
-registers:
+registers.
 
 ```{=latex}
 \SpecialRegistersMapDiagram
 ```
+
+In the debugger these appear in the **SFR** group: you watch them update as you
+step; **INA/INB** are read-only (they mirror the live pins), and clicking a
+**PTRA**/**PTRB** value jumps the hub viewer to that address.
+
+The P2's 64 I/O pins are split into two banks of 32, and each I/O register
+covers one bank: the **A** registers (DIRA/OUTA/INA) address pins **0–31**, and
+the **B** registers (DIRB/OUTB/INB) address pins **32–63**. Within a register,
+bit *N* is the pin at that position in its bank — so DIRA bit 0 is pin 0, while
+DIRB bit 0 is pin 32 and DIRB bit 31 is pin 63. In the direction registers a bit
+of 1 makes the pin an output and 0 makes it an input. So when you are watching a
+pin, pick the register for its bank and read the bit at the pin's position within
+that bank (pin 40, for example, is DIRB/OUTB/INB bit 8).
 
 The table below gives each register's read/write access — the detail you act on at
 the debugger:
@@ -1019,8 +1074,8 @@ the debugger:
 | IRET2 | $1F3 | R/W | INT2 return address |
 | IJMP1 | $1F4 | R/W | INT1 jump vector |
 | IRET1 | $1F5 | R/W | INT1 return address |
-| PA | $1F6 | R/W | Port A scratch / call argument |
-| PB | $1F7 | R/W | Port B scratch / call argument |
+| PA | $1F6 | R/W | CALLD return, CALLPA parameter, or LOC address |
+| PB | $1F7 | R/W | CALLD return, CALLPB parameter, or LOC address |
 | PTRA | $1F8 | R/W | Pointer A |
 | PTRB | $1F9 | R/W | Pointer B |
 | DIRA | $1FA | R/W | Direction register — pins 0–31 |
@@ -1029,19 +1084,6 @@ the debugger:
 | OUTB | $1FD | R/W | Output register — pins 32–63 |
 | INA | $1FE | R | Input register — pins 0–31 (read-only) |
 | INB | $1FF | R | Input register — pins 32–63 (read-only) |
-
-In the debugger these appear in the **SFR** group: you watch them update as you
-step; **INA/INB** are read-only (they mirror the live pins), and clicking a
-**PTRA**/**PTRB** value jumps the hub viewer to that address.
-
-The P2's 64 I/O pins are split into two banks of 32, and each of these registers
-covers one bank: the **A** registers (DIRA/OUTA/INA) address pins **0–31**, and
-the **B** registers (DIRB/OUTB/INB) address pins **32–63**. Within a register,
-bit *N* is the pin at that position in its bank — so DIRA bit 0 is pin 0, while
-DIRB bit 0 is pin 32 and DIRB bit 31 is pin 63. In the direction registers a bit
-of 1 makes the pin an output and 0 makes it an input. So when you are watching a
-pin, pick the register for its bank and read the bit at the pin's position within
-that bank (pin 40, for example, is DIRB/OUTB/INB bit 8).
 
 ## The watch list
 
@@ -1060,20 +1102,21 @@ empty, that is expected — look to the SFR column for it.
 ## The call stack
 
 The stack pane shows up to eight levels of the hardware CALL stack with their
-return addresses, and the disassembly indicates call depth — together they tell
-you how you got to where you are.
+return addresses, which tell you how you got to where you are in PASM code. Spin2 method calls use a stack in hub
+RAM instead, so this pane does not track them.
 
 ## Smart pins and events
 
-You can view smart-pin configuration and state to confirm a peripheral is set up
+You can watch your smart pins' `RQPIN` results to confirm a peripheral is running
 the way you intended, and watch the chip's event flags (interrupts, counter
 matches, streamer events, pattern matches, and so on) to see which events are
 firing.
 
 ## Reading the heat map
 
-The heat-map overlay turns raw access into a picture: brighter/warmer cells are
-being written or read heavily, darker cells are quiet. A location lighting up
+The heat-map overlay turns changes into a picture: a cell is brightest when its
+value has just changed, then fades, and darker cells are quiet. A read does not show.
+A location lighting up
 when you did not expect it is often your bug.
 
 
@@ -1084,8 +1127,8 @@ the debugger for.
 
 ## PASM-level debugging
 
-Drop a `debug` instruction wherever you want assembly execution to pause, then
-single-step and watch registers and flags change instruction by instruction:
+Drop a `debug` instruction wherever you want assembly execution to pause. Then click
+**MAIN**, single-step, and watch registers and flags change instruction by instruction:
 
 ```pasm2
               org       0
@@ -1093,8 +1136,10 @@ single-step and watch registers and flags change instruction by instruction:
               debug                     ' pause and inspect
               add       a, #1
               debug
+done          jmp       #done           ' stay out of the data below
+
+b             long      5
 a             res       1
-b             res       1
 ```
 
 Stepping this way shows each instruction's effect on the registers and flags
@@ -1109,20 +1154,24 @@ parallel, you typically arm breakpoints in each cog of interest and use COGBRK
 (Chapter 6) to coordinate stopping them.
 
 A cog's window appears only once that cog actually exists and breaks. In the
-example below, the download stops `main` at its first instruction — *before* the
-`COGSPIN` — so at first you see only the *Cog 0* window. Step or run `main`
+example below, the first `DEBUG` stops `main` *before* the
+`COGSPIN`, so at first you see only the *Cog 0* window. Step or run `main`
 through the `COGSPIN`, and the blink cog launches, hits its own `DEBUG`, and its
 window opens then. Do not expect the second window before the cog that owns it
 has started.
 
 ```spin2
+CON
+  _clkfreq = 200_000_000
+  LED      = 56               ' use 38 on a P2 Edge 32MB Module
+
 VAR
   long stack[64]
 
 PUB main()
   ' break in main; the debugger opens here
   DEBUG
-  COGSPIN(NEWCOG, blink(56, 5_000_000), @stack[0])
+  COGSPIN(NEWCOG, blink(LED, 5_000_000), @stack[0])
   repeat
     waitms(1000)
 
@@ -1145,10 +1194,10 @@ opens the single-step debugger. The blink cog opens in **its own window**
 ## Finding memory corruption
 
 When a value is being clobbered and you do not know by whom, lean on the heat
-maps. The debugger has no data watchpoint, but it *colors* every read and write:
+maps. The debugger has no data watchpoint, but it *colors* what has just changed:
 
 1. Keep the cog/LUT heat-map columns (or the hub heat-map) in view and step or
-   run between breakpoints, watching for write activity on the affected location.
+   run between breakpoints, watching for a change at the affected location.
 2. Watch the surrounding locations too — corruption often spills across
    neighbors.
 3. Once you suspect *which* instruction is doing the writing, set an address
@@ -1157,7 +1206,7 @@ maps. The debugger has no data watchpoint, but it *colors* every read and write:
 
 ## Debugging interrupts
 
-1. Arm the relevant interrupt breakpoint by clicking the **INT1**, **INT2**, or
+1. Arm the relevant interrupt breakpoint by right-clicking the **INT1**, **INT2**, or
    **INT3** button (alongside MAIN, so you can step up to the interrupt). When it
    fires, the **Execution mode** indicator flips from `MAIN` to `INT1`/`INT2`/`INT3`
    — that is how you know you are now stopped *inside* the handler.
@@ -1169,6 +1218,14 @@ maps. The debugger has no data watchpoint, but it *colors* every read and write:
 While you are inside a handler, the **SKIPF** panel reads *Suspended during INTx*
 rather than a skip pattern — a reminder that any skip sequence is paused for the
 duration of the interrupt. It clears when you step out through the return.
+
+::: caution
+**A `DEBUG` can stop a fast interrupt for good.** An interrupt that arrives during a
+`DEBUG` runs late. If its handler has to re-arm the source, as a repeating smart-pin
+interrupt does, it can miss the next edge, and the interrupt never comes again. The
+handler looks broken, but it is not. Put your `DEBUG` statements in cogs that have no
+interrupts running in the background. Timer (CT) interrupts do not have this problem.
+:::
 
 ## Timing and performance
 
@@ -1194,8 +1251,8 @@ on both sides of the section, then print the difference afterward:
 
 Beyond the single-step debugger, the P2 can stream live data to a set of
 graphical **DEBUG display windows** — a serial terminal, a logic analyzer, an
-oscilloscope, an XY scope, a plot, an FFT spectrum view, a bitmap display, and a
-MIDI view — all hosted in `pnut-term-ts` alongside the debugger.
+oscilloscope, an XY scope, a plot, an FFT spectrum view, a spectrogram, a bitmap
+display, and a MIDI view — all hosted in `pnut-term-ts` alongside the debugger.
 
 Those windows are a large topic with their own commands and workflows, and they
 are covered in depth in the **P2 Debug Window Manual**. This manual stays focused
@@ -1206,11 +1263,12 @@ What is worth knowing here: the same `DEBUG` statement that can pause execution
 can also send formatted output. When you display a value, use the P2's output
 formatters — `UDEC`, `SDEC`, `UHEX`, `SHEX`, `UBIN` — each with an optional
 trailing underscore (`UDEC_`, `UHEX_`, …) that suppresses the automatic label
-when you have already written your own:
+when you have already written your own. Each message starts with the number of the cog
+that sent it:
 
 ```spin2
-DEBUG("count = ", UDEC_(count))     ' prints: count = 42
-DEBUG(UDEC(count))                  ' prints: count = 42  (auto label)
+DEBUG("count = ", UDEC_(count))     ' prints: Cog0  count = 42
+DEBUG(UDEC(count))                  ' prints the same (auto label)
 ```
 
 
@@ -1233,6 +1291,8 @@ DEBUG(UDEC(count))                  ' prints: count = 42  (auto label)
 | Symptom | Likely cause / fix |
 |---------|--------------------|
 | Debugger never appears | Did you compile with `pnut-ts -d`? Without `-d`, DEBUG is stripped. |
+| `DEBUG` statements do nothing after `DEBUG_MAIN` | Press **D** to arm the DEBUG condition. |
+| It works without `-d` but not with it | Check what debugging takes from your program: the end of Chapter 2 lists it. |
 | A cog will not respond | It may be stalled; check whether it is waiting (e.g. on an event or `waitct`). |
 | Lost in hub memory | Click the hub heat-map to jump, or dial the address in with the scroll wheel. |
 | A breakpoint never hits | Re-check the address and that the matching condition (ADDR/DEBUG/INT…) is armed. |
@@ -1249,13 +1309,11 @@ there.
 
 | Capability | Available since |
 |------------|-----------------|
-| PASM-level single-step debugging, breakpoints | v35u |
-| Broad P2 hardware compatibility | v35v |
-| Robust exception handling / stability | v35g |
-| Automatic clock-frequency adaptation; flash-debug support | v36 |
-| Advanced multi-cog debugging | v36 |
-| Auto-triggering scope displays | v41 |
-| Complete feature set | v51 and later |
+| PASM-level single-step debugging, breakpoints | v35t |
+| Works on early P2 Edge modules that have no serial pull-ups | v35v |
+| Automatic clock-frequency adaptation | v36 |
+| 20 MHz crystal clock assumed for DEBUG when a program sets none | v44 |
+| Auto-triggering scope displays | v44 |
 
 > Note: this manual documents the debugger as delivered in the current
 > environment — compiled with `pnut-ts` and hosted in `pnut-term-ts` — where the

@@ -1,5 +1,43 @@
 # P2 Single-Step Debugger Manual Changelog
 
+## v1.0.3 (2026-12-31)
+
+**The first session steps through PASM, where every line you wrote is one step.**
+
+### Added
+
+- **What changes in Spin2** (Your First Session): stepping moves through the interpreter, and a method's variables are in hub RAM
+- **What debugging takes from your program**: the top 16 KB of hub RAM, P62 and P63, one lock, and an interrupt at every cog start
+- **The clock the debugger needs**: a crystal or oscillator, at least 10 MHz, which a DEBUG build selects for you unless you ask for `_rcfast` or `_rcslow`
+- **`DEBUG_MAIN` holds back your `DEBUG` statements** until you press **D**
+- **A caution for interrupts**: a `DEBUG` can stop a repeating smart-pin interrupt for good
+- **Two troubleshooting rows**: silent `DEBUG` statements, and programs that fail only with `-d`
+
+### Changed
+
+- **First session**: a new program with a `call` and a `ret`, and the values to expect at each step
+- **Ordinary words** such as "call" and "skip" print in lower case in sentences; instruction names stay in capitals
+- **Page layout**: tables and lists stay with the sentence that introduces them
+
+### Fixed
+
+- **Which condition is armed when the window opens**: DEBUG, not MAIN. Click **MAIN** before you single-step, and **DEBUG** to get your messages back
+- **DEBUG and the other conditions**: DEBUG combines only with INIT
+- **The C and Z flags** are shown as they stand before the highlighted instruction, not after it
+- **The call stack** follows PASM `call` and `ret`, not Spin2 method calls
+- **LUT memory** belongs to one cog; its pair partner can only write into it, with permission
+- **PA and PB** have their real uses in the register table
+- **PASM example** (Working Sessions): it ends in a loop and gives `b` a value
+- **Two-cog example**: it sets the clock, and says which pin to use on a 32MB Module
+- **`DEBUG` output** starts with the cog number
+- **Display windows**: the spectrogram joins the list
+- **Heat maps** show what has just changed; a read does not show
+- **The smart-pin pane** shows `RQPIN` results, not how a pin is configured
+- **Marker 17** in the third pass sits on the hub heat map
+- **Interrupt breakpoints**: right-click the button, so that MAIN stays armed
+- **The B key** selects BREAK; only I, D and M are toggles
+- **Feature Availability by Version** agrees with Parallax's release notes: the debugger arrived in v35t, auto-triggering in v44
+
 ## v1.0.2 (2026-11-05)
 
 **Names in capitals stay whole at a line end.**
