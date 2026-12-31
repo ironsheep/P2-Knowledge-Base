@@ -959,6 +959,10 @@ The fence is **`REP`**. A `REP` block cannot be interrupted, so wrapping the cri
 .done
 ```
 
+```{=latex}
+\tcbbreak
+```
+
 **Finish the skip pattern before the `REP`.** Every remaining bit of the handler's pattern must be 0 by the time the `REP` executes, so put the fence below the last line any bytecode skips.
 
 **`REP` holds off this cog's interrupts, and nothing else.** Another cog can still read or write the same hub variable while the block runs. Data shared between cogs needs a **lock**.
@@ -1235,6 +1239,10 @@ XBYTE runs until a handler chooses **not** to return to `$1FF`. A "halt" bytecod
 ```pasm2
 h_halt          pop     tmp                 ' reclaim the arming $1FF
                 jmp     #idle               ' back to the between-jobs wait
+```
+
+```{=latex}
+\needspace{15\baselineskip}
 ```
 
 ::: caution
@@ -1579,6 +1587,10 @@ br              rfvars  off         'a b   operand consumed either way
 **The operand is read on both paths, taken and not taken.** A conditional branch that skipped its own offset when the condition failed would leave that byte sitting in the stream, and the engine would dispatch it as the next bytecode — a program that runs correctly until the first branch is not taken, then executes its own operand. Putting `rfvars` above the test prevents that mistake.
 
 `GETPTR` is read *after* the operand, so it reports the position of the next bytecode, and the offset is relative to that. A not-taken `JZ` returns before `GETPTR` runs and the stream simply carries on from where the read left it.
+
+```{=latex}
+\needspace{14\baselineskip}
+```
 
 ::: caution
 **A one-byte signed offset reaches -64 to +63, not -128 to +127.**
@@ -2286,6 +2298,10 @@ Chapter 18 introduced one-shot `SETQ2` through the 6809's prefix pages, but it i
 - the **Z80** `CB` / `ED` and **x86** `$0F` (286+) escape prefixes (§18.1).
 
 It is also how Parallax's own **Spin2 interpreter** works internally: the interpreter uses one-shot `SETQ2` to reach a whole family of *variable-operator* bytecodes through an alternate table, then reverts — the persistent table never has to hold room for them. When you meet a stream where "the next thing means something different," `SETQ2` is the answer, and its automatic revert (§10.3) is what makes the shift free.
+
+```{=latex}
+\needspace{16\baselineskip}
+```
 
 ## 19.7 When XBYTE is the wrong tool {#sec-19-7}
 

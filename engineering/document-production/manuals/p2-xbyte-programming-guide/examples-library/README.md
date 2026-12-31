@@ -39,6 +39,6 @@ is the artifact of record.
 
 ## Verification status
 
-Both examples are **compile-verified** (`pnut-ts` v1.55.0). Running them on real P2 silicon
+All three examples are **compile-verified** (`pnut-ts` v1.55.13). Running them on real P2 silicon
 is a separate step; nothing here has been hardware-confirmed, and the manual does not claim
 otherwise.

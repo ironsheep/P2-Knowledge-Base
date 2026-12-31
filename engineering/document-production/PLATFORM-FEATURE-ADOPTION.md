@@ -638,7 +638,8 @@ tables in `request.json`.
 Author and Keywords "Copyright 2026 Iron Sheep Productions, LLC and Parallax Inc.; licensed under CC BY-SA
 4.0" — all four were empty in v1.1.0 (pymupdf metadata of the tagged PDF). **Cross-ref filter:** 322 → 765
 internal links; `.tex` sweep clean (no unresolved refs). **Silicon notes:** one chip (no-wait `RDFAST`,
-§5.1) renders on p31; one note, so no index; the filter sits before tables in `request.json`.
+§5.1) renders on p31; one note, so no index; the filter sits before tables in `request.json`. All four hold on
+v1.1.3 (cover "December 2026", "Version 1.1.3"; metadata, rights and silicon-note gates green; the chip is on p31).
 
 ³⁰ **Streamer Guide — silicon notes proven on the released v1.1.3 PDF, 2026-10-04** (23:42 build, 91pp = prior).
 Two `GETXACC` chips (E4 and E5) render inline on p43 (§10.6) and p75 (§17.1), rendered and read; two notes,

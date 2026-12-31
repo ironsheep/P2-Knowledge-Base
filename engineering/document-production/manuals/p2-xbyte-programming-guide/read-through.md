@@ -57,10 +57,25 @@ each page that a later fix changed. The faults, all fixed:
 
 The two split paragraphs were read again by the second reader.
 
+The released v1.1.3 build was looked at again on 2026-12-31. Four breaks were fixed with layout commands, no word
+changed, and the 12 pages that moved were viewed on a new test render (look-v3):
+
+| Where | Fault |
+|---|---|
+| §12.4 | a caution box showed only its title, with its text overleaf |
+| §9.4 | a caution box left its last sentence alone on the next page |
+| §15.4 | a caution box broke in mid-sentence after two lines |
+| §19.7 | the heading and one sentence parted from their tables |
+
 ## Looked at and left
 
 - §12.3 lets a handler call hub code and re-point the FIFO afterwards. The knowledge base says "must not". The 8080
   emulator in `REF-NO-COMMIT/P2_Space_Invaders` ships exactly this ("resume xbyte after hub call"), so the text stands.
+- §8.2 (pages 46 and 47): the heading and its paragraph end page 46 with about 3 inches of white space below, and the
+  table and its caution are on facing page 47. The paragraph is complete and does not introduce the table. Keeping them
+  all together, as v1.1.2 did, leaves page 46 empty from halfway down, which is worse.
+- §19.5: the paragraph before the display-list program ends in a colon, and the next paragraph introduces the program
+  with a colon of its own. Both point at the program; it reads correctly, and v1.1.2 has the same.
 
 ## Record
 
@@ -71,7 +86,7 @@ pages-viewed: 118
 page-faults-open: 0
 pointers: 583
 file: eb7d2e4289f4f0dcdaa9b7060843eae370f81ec8bc1b23d43d7f937e98ae8579 276 manuals/p2-xbyte-programming-guide/opus-master/front-matter.md
-file: 2ef57e1fa422c97236d1b2fa17fedc97f66eca846bd25127b155c79e83add572 2675 manuals/p2-xbyte-programming-guide/opus-master/xbyte-body.md
+file: bd9ee1a82b397e9ceec8f3732d3b1b83a6587d31c77fa2077abdc2e5ae745bd6 2691 manuals/p2-xbyte-programming-guide/opus-master/xbyte-body.md
 file: 059ce670e586db0b68fd4ede53855972b9c36ccf4eb14cd089f99aebcabe98cd 244 workspace/p2-xbyte-programming-guide/templates/p2kb-xbyte-diagrams.sty
 file: 117cf5d83e9a4e36209e6b52202db53e3d876ea8ccef06c39ece74c98c416ba8 18 workspace/p2-xbyte-programming-guide/templates/p2kb-xbyte-local.sty
 file: 2b8f9065cb7e202986cae50eaddf67ff1d403efd5f5d064bbb2aecf912563dcd 66 workspace/p2-xbyte-programming-guide/templates/p2kb-xbyte-reference.latex
