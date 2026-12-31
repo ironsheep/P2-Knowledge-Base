@@ -1,0 +1,24 @@
+1	1	Version 1.0.3, December 2026
+2	2	The version directive comes before any code
+3	4	Method table: names only, so the columns fit
+4	4	The utility prints plain figures, and the note quotes them
+5	4	New: overflowRoom, a harmless place for a deliberate overflow
+6	5	128 longs is a starting size, not a safe one; confirm the guard held
+7	5	New: the stack layout table, to estimate before you measure
+8	6	Programs: constants named, methods documented (all listings)
+9	7	R1 stops the overflowing worker before it reports
+10	7	R1: set STACK_LONGS to 10 to see the guard fire
+11	9	R2: check the guard before trusting the reading
+12	9	R2: predicted depths; at DEPTH 12 the buffer overflows
+13	10	R3: each step prints its name; LINK_DEPTH makes one overflow
+14	11	R3: new pitfall, the check needs stack too
+15	13	R4: polls a deadline, so the measured task keeps running
+16	13	R4: a task stack needs what a cog stack needs, plus 8 where it yields
+17	13	Use isStackGuardIntact in a build without DEBUG
+18	14	Why the sentinel must abut the buffer, corrected
+19	14	128 can be exceeded: enlarge and measure again
+20	15	Reference 2 is the Spin2 Interpreter; Revision History in short form
+21	1	Subtitle: an overflow is caught soon after it happens
+22	13	Compiling the guard out covers the utility's OBJ line too
+23	5	Layout table: what CASE and REPEAT hold
+24	14	A full reading has a third cause: an exact fit

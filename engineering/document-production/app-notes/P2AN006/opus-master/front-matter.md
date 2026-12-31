@@ -22,7 +22,7 @@
 \vspace{0.30cm}
 {\fontsize{30}{36}\selectfont\bfseries Sizing Cog \& Task Stacks\par}
 \vspace{0.25cm}
-{\Large\itshape Give every cog and task exactly the stack it needs — and catch an overflow before it corrupts memory\par}
+{\Large\itshape Give every cog and task the stack it needs — and catch an overflow soon after it happens\par}
 \vspace{0.35cm}
 {\large \DocDate\par}
 \vspace{0.15cm}
@@ -40,7 +40,7 @@
   colbacktitle=gray!15,
   coltitle=black
 ]
-\textbf{A repeatable way to size the stack buffer every cog and task needs — and a drop-in utility that turns a silent stack overflow into a clear, halted error message.}
+\textbf{A repeatable way to size the stack buffer every cog and task needs — and a drop-in utility that turns a silent stack overflow into a clear error \mbox{message}.}
 
 \vspace{0.10cm}
 {\footnotesize

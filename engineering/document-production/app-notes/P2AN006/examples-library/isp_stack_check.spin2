@@ -5,7 +5,7 @@
 ''   Author..... Stephen M. Moraco
 ''   E-mail..... stephen@ironsheep.biz
 ''   Started.... Sep 2022
-''   Updated.... 09 Sep 2026
+''   Updated.... 28 Dec 2026
 ''
 '' =========================================================================================
 
@@ -15,6 +15,9 @@ CON { ----- TEST Support ----- }
   NOT_WRITTEN_MARK = $a5a50df0
 
   #0, TST_UNKNOWN, TST_PASS, TST_FAIL
+
+  LONG_BYTES = 4                    ' bytes in one long
+  DUMP_ROW_BYTES = 16               ' bytes shown on one line of a memory dump
 
 DAT { read-only literals ONLY -- this object deliberately holds NO mutable state }
 
@@ -50,6 +53,10 @@ PUB prepStackForCheck(pStack, nStackLongCt) | pEndStackMark
 '' learned this the hard way: its byte-fill guard lost every time, its stack-guard check
 '' became a stuck-at-FAIL detector, and once that check was escalated to the caller every
 '' single command reported a stack overflow on a stack that had not overflowed.
+
+' Local Variables:
+' @local pEndStackMark - address of the guard long, just past the buffer
+
     pEndStackMark := @LONG[pStack][nStackLongCt]
     longfill(pStack, NOT_WRITTEN_MARK, nStackLongCt)
     LONG[pEndStackMark] := DO_NOT_WRITE_MARK
@@ -57,7 +64,7 @@ PUB prepStackForCheck(pStack, nStackLongCt) | pEndStackMark
 PUB isStackGuardIntact(pStack, nStackLongCt) : bIntact
 '' Report whether the end-of-stack sentinel is still in place -- WITHOUT halting.
 ''
-'' @param pStack - pointer to the stack buffer (previously prepared with prepStackForCheck)
+'' @param pStack - pointer to the stack buffer
 '' @param nStackLongCt - size of the stack in longs
 '' @returns bIntact - TRUE if the guard long still holds DO_NOT_WRITE_MARK
 ''
@@ -65,14 +72,19 @@ PUB isStackGuardIntact(pStack, nStackLongCt) : bIntact
 '' TEST can detect an overflow, score it as a failure, and carry on. Added 2026-08-30
 '' because checkStack() only offered the halting form, and five separate consumers had
 '' each hand-rolled this comparison rather than halt their own run.
+
     bIntact := (LONG[pStack][nStackLongCt] == DO_NOT_WRITE_MARK)
 
 PUB checkStack(pStack, nStackLongCt)
 '' Ensure the stack was not exceeded - reports and then HALTS this cog if the guard was overwritten
 ''
 '' Use isStackGuardIntact() instead when the caller wants to survive the finding.
+''
+'' @param pStack - pointer to the stack buffer
+'' @param nStackLongCt - size of the stack in longs
+
     ifnot isStackGuardIntact(pStack, nStackLongCt)
-        debug("^^^ STACK Overflow! Depth greater than ", udec(nStackLongCt),  " longs")
+        debug("^^^ STACK Overflow! Depth greater than ", udec_(nStackLongCt), " longs")
         lockupForAnly()
 
 PUB getStackDepth(pStack, nStackLongCt) : depth | idx
@@ -89,22 +101,26 @@ PUB getStackDepth(pStack, nStackLongCt) : depth | idx
 '' Found 2026-09-08, when a second stack scanner written independently was seen to scan in
 '' the OPPOSITE direction -- and its own comment already argued this case.
 ''
-'' @param pStack - Pointer to stack buffer (previously prepared with prepStackForCheck)
-'' @param nStackLongCt - Size of stack in longs
-'' @returns depth - Number of longs used
+'' @param pStack - pointer to the stack buffer
+'' @param nStackLongCt - size of the stack in longs
+'' @returns depth - number of longs used
 ''
 '' *** A RETURN OF nStackLongCt IS A SATURATED READING, NOT A MEASUREMENT. *** It means
 '' the TOPMOST long is no longer a sentinel -- the scan stops there, so it says the stack
 '' reached its last long and cannot say how far past it the cog would have gone. That
-'' happens in TWO cases this object cannot tell apart, because both leave the same memory
-'' behind:
+'' happens in THREE cases this method cannot tell apart:
 ''    1. the stack overflowed -- every sentinel was consumed;
 ''    2. prepStackForCheck() was never called -- the buffer holds zeros, and zero is not
-''       NOT_WRITTEN_MARK, so every long counts as used.
+''       NOT_WRITTEN_MARK, so every long counts as used;
+''    3. the stack filled the buffer exactly and went no further.
 '' Do not report a saturated value as a depth. Pair it with isStackGuardIntact() (which
 '' distinguishes an overflow) and with a caller-owned "have I prepped this stack" flag
 '' (which distinguishes case 2). The object cannot
 '' own that flag: it serves many stacks and holds no per-stack state.
+
+' Local Variables:
+' @local idx - the long being looked at, from the top down
+
     depth := 0
     repeat idx from nStackLongCt - 1 to 0
         if LONG[pStack][idx] <> NOT_WRITTEN_MARK
@@ -113,83 +129,131 @@ PUB getStackDepth(pStack, nStackLongCt) : depth | idx
 
 PUB reportStackUse(pStack, nStackLongCt) | nUsed
 '' Write stack usage to debug()
+''
+'' @param pStack - pointer to the stack buffer
+'' @param nStackLongCt - size of the stack in longs
+
+' Local Variables:
+' @local nUsed - number of longs used
+
     nUsed := getStackDepth(pStack, nStackLongCt)
-    debug("^^^ STACK used ", udec(nUsed), " of ", udec(nStackLongCt))
+    debug("^^^ STACK used ", udec_(nUsed), " of ", udec_(nStackLongCt))
 
 PUB initByteGuard(pGuard, nGuardBytes, guardByte)
 '' Fill a byte-fill guard zone with its sentinel byte.
 ''
 '' @param pGuard - pointer to the first guard byte (immediately after the buffer it protects)
 '' @param nGuardBytes - size of the guard zone in bytes
-'' @param guardByte - the sentinel value to fill with (e.g. $CC)
+'' @param guardByte - the sentinel value (e.g. $CC)
 ''
 '' The byte-fill guard is the SECOND, independent overflow detector in this object -- see the
 '' warning on prepStackForCheck(): its sentinel and this one must never share an address.
+
     bytefill(pGuard, guardByte, nGuardBytes)
 
-PUB firstCorruptOffset(pGuard, nGuardBytes, guardByte) : offset
+PUB firstCorruptOffset(pGuard, nGuardBytes, guardByte) : offset | idx
 '' Return the offset of the first guard byte that is NOT the sentinel, or -1 if all are intact.
 ''
+'' @param pGuard - pointer to the first guard byte (immediately after the buffer it protects)
+'' @param nGuardBytes - size of the guard zone in bytes
+'' @param guardByte - the sentinel value (e.g. $CC)
 '' @returns offset - 0..nGuardBytes-1 of the first corrupted byte, or -1 when the guard is whole
 ''
 '' Returning the OFFSET rather than a bool lets each consumer keep its own message wording
 '' while sharing one scan. Added 2026-08-30: the same loop had been written, identically,
 '' in four separate consumers.
-    repeat offset from 0 to nGuardBytes - 1
-        if BYTE[pGuard][offset] <> guardByte
-            return offset
-    return -1
+
+' Local Variables:
+' @local idx - the guard byte being looked at
+
+    offset := -1
+    repeat idx from 0 to nGuardBytes - 1
+        if BYTE[pGuard][idx] <> guardByte
+            offset := idx
+            quit
 
 PUB isByteGuardIntact(pGuard, nGuardBytes, guardByte) : bIntact
 '' Report whether every byte of a byte-fill guard zone is still the sentinel -- WITHOUT halting.
 ''
+'' @param pGuard - pointer to the first guard byte (immediately after the buffer it protects)
+'' @param nGuardBytes - size of the guard zone in bytes
+'' @param guardByte - the sentinel value (e.g. $CC)
 '' @returns bIntact - TRUE when the guard zone is whole
+
     bIntact := (firstCorruptOffset(pGuard, nGuardBytes, guardByte) == -1)
 
 PUB testReport(pStack, nStackLongCt, pTestId, testStatus) | pResult
 '' Write test pass/fail to debug(), report stack use, check the guard, then HALT this cog if the test failed
+''
+'' @param pStack - pointer to the stack buffer
+'' @param nStackLongCt - size of the stack in longs
+'' @param pTestId - pointer to the test's name, a zero-terminated string
+'' @param testStatus - TST_PASS or TST_FAIL
+
+' Local Variables:
+' @local pResult - pointer to the word printed for the status
+
     pResult := (testStatus == TST_PASS) ? @rsltPass : @rsltFail
     debug("+++ ---------")
     debug("+++ TEST [", zstr_(pTestId), "] - ", zstr_(pResult))
     reportStackUse(pStack, nStackLongCt)
     checkStack(pStack, nStackLongCt)
-    'dumpStack()
 
     if testStatus == TST_FAIL
         lockupForAnly()
 
 PUB dumpStack(pStack, nStackLongCt)
-'' Dump stack memory
-    dbgMemDump(@"TASK Stack", pStack, (nStackLongCt + 1) * 4)
+'' Dump stack memory, the guard long included
+''
+'' @param pStack - pointer to the stack buffer
+'' @param nStackLongCt - size of the stack in longs
+
+    dbgMemDump(@"TASK Stack", pStack, (nStackLongCt + 1) * LONG_BYTES)
 
 PUB dbgMemDump(pMessage, pBytes, lenBytes) | rowCount, pCurrByte, lastRowByteCount, bytesSoFar
 '' Dump rows of hex values with address preceding
+''
+'' @param pMessage - pointer to a heading, a zero-terminated string, or 0 for none
+'' @param pBytes - pointer to the first byte to show
+'' @param lenBytes - number of bytes to show
+
+' Local Variables:
+' @local rowCount - number of full rows
+' @local pCurrByte - pointer to the first byte of the next row
+' @local lastRowByteCount - number of bytes in the short row at the end
+' @local bytesSoFar - number of bytes shown
 
     if pMessage
         debug("** ", zstr_(pMessage), ":")
 
-    rowCount := lenBytes / 16
-    lastRowByteCount := lenBytes - (rowCount * 16)
+    rowCount := lenBytes / DUMP_ROW_BYTES
+    lastRowByteCount := lenBytes - (rowCount * DUMP_ROW_BYTES)
     pCurrByte := pBytes
     bytesSoFar := 0
 
     ' emit full lines
     if rowCount > 0
         repeat rowCount
-            dbgMemDumpRow(pCurrByte, 16)
-            pCurrByte += 16
-            bytesSoFar += 16
+            dbgMemDumpRow(pCurrByte, DUMP_ROW_BYTES)
+            pCurrByte += DUMP_ROW_BYTES
+            bytesSoFar += DUMP_ROW_BYTES
 
-    if  bytesSoFar < lenBytes
+    if bytesSoFar < lenBytes
         ' emit last line
         dbgMemDumpRow(pCurrByte, lastRowByteCount)
 
 PRI dbgMemDumpRow(pBytes, lenBytes)
 ' emit address followed by bytes
+'
+' @param pBytes - pointer to the first byte to show
+' @param lenBytes - number of bytes to show
+
     debug(" ", uhex_long_(pBytes), ": ", uhex_byte_array_(pBytes, lenBytes))
 
 PRI lockupForAnly()
 ' tell that we are halting then halt (effectively)
+'
+
     debug("---- FAIL - stopping here for Analysis of above ^^^")
     repeat      ' hold here for now
 

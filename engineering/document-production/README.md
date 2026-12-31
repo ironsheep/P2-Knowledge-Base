@@ -36,7 +36,7 @@ prose), with all per-publication detail in the roster.*
 | P2AN003 — DAC & Signal Generation | app-note | 1.0.4 | 21 | ✅ |
 | P2AN004 — Freq / Rotation / RC-Timing | app-note | 1.0.5 | 18 | ✅ |
 | P2AN005 — Cooperative Multitasking / TASK | app-note | 1.0.3 | 14 | ✅ |
-| P2AN006 — Sizing Cog & Task Stacks | app-note | 1.0.2 | 14 | ✅ |
+| P2AN006 — Sizing Cog & Task Stacks | app-note | 1.0.3 | 16 | ✅ |
 | P2AN007 — Data Structures (STRUCT, cross-cog) | app-note | 1.0.4 | 16 | ✅ |
 | AI Privacy Guide | guide | 2.0.0 | 12 | ✅ |
 | Single-Step Debugger | manual | 1.0.3 | 46 | ✅ |

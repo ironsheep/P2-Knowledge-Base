@@ -656,6 +656,8 @@ links went 600 → 601 (the one added PLOT paragraph's page); no mislink seen on
 notes:** the ch14 `DEBUG_TIMESTAMP` chip renders on p136 (rendered and read); one note, so no index.
 
 ²⁹ **P2AN006 — all four proven on the released v1.0.2 PDF, 2026-10-12** (23:09 build, 14pp; prior 13).
+Held on v1.0.3, 2026-12-31 (15:46 build, 16pp; cover "December 2026", "Version 1.0.3"; the same gates green,
+all four captions read on pp7, 9, 11 and 12; ZIP currency 6/6).
 - **Metadata single-source + rights:** the cover reads `\DocDate` / `\DocVersion` (page 1: "October
   2026", "Version 1.0.2"). `audit-pdf-metadata.py --require-rights --request` verified Title, Subject,
   Author, Keywords (copyright + licence) and page 1's date and version: CLEAN. With `--prior 1.0.1`

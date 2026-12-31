@@ -1,5 +1,34 @@
 # P2AN006 Changelog: Sizing Cog & Task Stacks
 
+## v1.0.3 (2026-12-28)
+
+**Estimate a stack from its layout before you measure it, and know what each recipe should print.**
+
+### Added
+
+- **Stack layout table** (How to Size a Stack): the longs each call costs, so you can estimate from your deepest chain
+- **Room for a deliberate overflow** (all recipes): a spare buffer, so a test overflow harms nothing
+- **Confirm that the guard held** (How to Size a Stack): a new step before you read the high-water mark
+- **Predicted results** (every Verify): what to expect, and the setting that makes the guard fire
+- **A check needs stack too** (Recipe R3): how much, and what goes wrong without it
+
+### Changed
+
+- **128 longs is a starting size**, not a safe one: enlarge the buffer and measure again if the guard is broken
+- **Recipe R1** stops the overflowing worker before it reports, because `checkStack` holds only the cog that calls it
+- **Recipe R2** checks the guard before it reports a depth
+- **Recipe R3** names each step, and one setting makes a step overflow
+- **Recipe R4** polls a deadline between reports, so the measured task keeps running
+- **A task stack** needs what a cog's stack needs for the same code, plus 8 longs where the code yields
+- **Sentinel placement** (Pitfalls & Notes): the utility overwrites whatever variable sits just past the buffer
+- **Shipping the guard**: use `isStackGuardIntact` in a build without DEBUG, where `checkStack` would stop in silence
+- **Compiling the guard out** covers the sentinel and the utility's `OBJ` line, so none of it stays in the binary
+- **A reading equal to the buffer size** (Pitfalls & Notes) has a third cause: the stack filled the buffer exactly
+- **The subtitle** promises the stack each cog needs, and an overflow caught soon after it happens
+- **The stack-check utility** prints plain figures (`STACK used 77 of 128`), without its own variable names
+- **The example programs and the utility** name their constants and document every method
+- **Reference 2** cites the Spin2 Interpreter, v55, for the stack layout
+
 ## v1.0.2 (2026-10-12)
 
 **The stack-check utility at its current version: several cogs can check at once, with two new pitfalls.**

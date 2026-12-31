@@ -18,13 +18,13 @@ document never drift.
 physically abuts the buffer — the technique depends on it.
 
 **Version gate.** R1–R3 are ordinary Spin2 and need no directive. R4 uses
-`TASKSPIN`, so it opens with `{Spin2_v47}`.
+`TASKSPIN`, so it has `{Spin2_v47}` ahead of its code.
 
 **Verification.** Every file compiles clean under `pnut-ts -d` (v1.55, `_clkfreq =
 200_000_000`); the recipes each `OBJ`-include `isp_stack_check.spin2` from this
 folder. Build with DEBUG enabled (`-d`) — the utility reports through `debug()`.
-Watching the overflow halt actually fire (shrink a stack below what its code
-needs) is a bench step on a P2 board.
+The note's Verify sections give the setting that makes each guard fire and the
+depth to expect on your board.
 
 **Packaging.** At release these files are published as `P2AN006-src.zip`
 beside the PDF in `deliverables/documents/DOCs/`, with a download link in the

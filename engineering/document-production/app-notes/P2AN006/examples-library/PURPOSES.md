@@ -15,4 +15,4 @@ Files the corpus ships that are not examples: no generated header, no printed bl
 required. Both `sync-manual-examples.py` and `verify-example-corpus-identity.py` read
 this section.
 
-- `isp_stack_check.spin2` — the stack-check utility object (Stephen M. Moraco, MIT), shipped verbatim with its own header
+- `isp_stack_check.spin2` — the stack-check utility object (Stephen M. Moraco, MIT), shipped with its own header

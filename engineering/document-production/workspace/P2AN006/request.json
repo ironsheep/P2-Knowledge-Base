@@ -18,10 +18,10 @@
       ],
       "metadata": {
         "title": "Sizing Cog \\& Task Stacks",
-        "subtitle": "Application Note P2AN006 — Size Every Stack, Catch Every Overflow",
+        "subtitle": "Application Note P2AN006: Give every cog and task the stack it needs — and catch an overflow soon after it happens",
         "author": "Iron Sheep Productions, LLC",
-        "version": "1.0.2",
-        "date": "October 2026",
+        "version": "1.0.3",
+        "date": "December 2026",
         "copyright": "Copyright 2026 Iron Sheep Productions, LLC and Parallax Inc.",
         "license": "CC BY-SA 4.0"
       }

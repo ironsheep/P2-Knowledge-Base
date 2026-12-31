@@ -4,12 +4,12 @@
 ''   Purpose....  Measure how deep a worker cog's stack really got, then
 ''                right-size the buffer to about 1.5 times that depth
 ''   Manual.....  Sizing Cog & Task Stacks
-''   Version....  v1.0.2 (2026-10-12)
+''   Version....  v1.0.3 (2026-12-28)
 ''   Appears in.  Recipe R2 - Find the High-Water Mark, then Right-Size
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jul 2026
-''   Updated....  Jul 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -18,43 +18,63 @@
 '' ===========================================================================
 
 CON
-  _clkfreq = 200_000_000
-  ' START GENEROUS; shrink after you read the high-water mark
-  STACK_LONGS = 128
+  _clkfreq    = 200_000_000
+  STACK_LONGS = 128                ' START GENEROUS; shrink after you read N
+  SPARE_LONGS = 32                 ' room for an overflow
+  DEPTH       = 6                  ' levels of nested calls to exercise
+  SETTLE_MS   = 1_000              ' ample time for the deepest path to run
+  CHECK_MS    = 500                ' time between two checks
 
 OBJ
   stk : "isp_stack_check"
 
 DAT
   workerStack   LONG 0[STACK_LONGS]
-  endStackMark  LONG stk.DO_NOT_WRITE_MARK
+  endStackMark  LONG stk.DO_NOT_WRITE_MARK  ' sentinel MUST abut buffer
+  overflowRoom  LONG 0[SPARE_LONGS]         ' an overflow lands here
 
 PUB main()
+'' Measure how deep a worker cog's stack gets, then keep guarding it.
+''
+
   stk.prepStackForCheck(@workerStack, STACK_LONGS)
   cogspin(NEWCOG, worker(), @workerStack)
 
   ' Give the worker time to run its worst-case path once, THEN measure.
-  waitms(1000)
-  ' prints: "^^^ STACK used N of 128"
-  stk.reportStackUse(@workerStack, STACK_LONGS)
+  waitms(SETTLE_MS)
+  stk.checkStack(@workerStack, STACK_LONGS)      ' overflowed: no reading
+  stk.reportStackUse(@workerStack, STACK_LONGS)  ' prints N, the mark
 
-  ' From here: set STACK_LONGS to ~1.5 x N; re-run, keep the guard.
+  ' From here: set STACK_LONGS to about 1.5 x N; re-run, keep the guard.
   repeat
     stk.checkStack(@workerStack, STACK_LONGS)
-    waitms(500)
+    waitms(CHECK_MS)
 
-PRI worker() | r
-  ' High-water mark reflects only paths that ran; exercise the deepest.
-  r := deepChain(6)
+PRI worker() | total
+' Run the deepest path once, then idle.
+'
+
+' Local Variables:
+' @local total - result of the deepest path
+
+  ' The mark reflects only paths that ran, so exercise the deepest.
+  total := deepChain(DEPTH)
   repeat
-    waitms(10)
+    waitms(CHECK_MS)
 
-PRI deepChain(n) : r | localWork
-  ' Recursion drives stack depth (each call frames its parameter + local).
-  localWork := n * 3
-  if n <= 0
-    return localWork
-  r := deepChain(n - 1) + localWork
+PRI deepChain(level) : total | square
+' Use stack: each level frames its parameter, result and local.
+'
+' @param level - how many more levels to go
+' @returns total - sum of the squares from 0 to level
+
+' Local Variables:
+' @local square - this level's share of the total
+
+  square := level * level
+  total := square
+  if level > 0
+    total += deepChain(level - 1)
 
 {{
  ---------------------------------------------------------------------------

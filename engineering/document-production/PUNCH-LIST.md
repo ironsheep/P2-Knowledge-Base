@@ -747,8 +747,7 @@ code box.
 **Scheduling.** It stands alone now. This item previously read *"Do it with «#250»,
 not before"*, pairing it with the fancyvrb `breaklines` work — a task that had already
 been rejected when that text was written. **Corrected 2026-08-19.** Its natural
-partners in one `forge-test` sweep are F-300 (PDF Title/Author metadata) and, as
-polish, F-299 (6-column table overhang).
+partner in one `forge-test` sweep is, as polish, F-299 (6-column table overhang).
 
 **Verify when done:** `audit-pdf-margin-overflow.py` reports zero spans on the XBYTE
 PDF, and the §C.1 and §C.8 URLs both sit inside the text block with their breaks at

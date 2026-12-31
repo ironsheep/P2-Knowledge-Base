@@ -82,6 +82,7 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 - closed 2026-12-31 at the P2AN002 v1.0.6 release (F-813, F-833) → `correction-sweeps/2026-12-31-p2an002-v1.0.6-P2KB-CORRECTION-FINDINGS-archive.md`
 - closed 2026-12-31 at the P2AN003 v1.0.4 release (F-814) → `correction-sweeps/2026-12-31-p2an003-v1.0.4-P2KB-CORRECTION-FINDINGS-archive.md`
 - closed 2026-12-31 at the P2AN004 v1.0.5 release (F-815) → `correction-sweeps/2026-12-31-p2an004-v1.0.5-P2KB-CORRECTION-FINDINGS-archive.md`
+- closed 2026-12-31 at the P2AN006 v1.0.3 release (F-280, F-300, F-301) → `correction-sweeps/2026-12-31-p2an006-v1.0.3-P2KB-CORRECTION-FINDINGS-archive.md`
 
 ---
 
@@ -141,9 +142,9 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 
 ### F-841 — the P2AN006 companion explains a gap before the sentinel wrongly, and its verify line does not fit the v1.0.3 programs — `CONFIRMED` (found 2026-12-27, «#601»)
 > **KB decision:** pending: ship with the P2AN006 v1.0.3 release, not before
-**Where:** `application-notes/p2an006-sizing-cog-task-stacks.yaml`, under `gotchas`: the sentinel pitfall ("or the check reads the wrong long") and the `verify` entry ("R1/R3/R4: silent guard = pass").
+**Where:** `application-notes/p2an006-sizing-cog-task-stacks.yaml`, under `gotchas`: the sentinel pitfall ("or the check reads the wrong long") and the `verify` entry ("R1/R3/R4: silent guard = pass"). Also, found 2026-12-31: `subtitle` ("exactly the stack it needs", "catch an overflow before it corrupts memory"), where the note's cover now reads "the stack it needs — and catch an overflow soon after it happens"; the `gotchas` pitfall on a reading equal to the buffer size, which gives two causes where the note now gives three (the third: the stack filled the buffer exactly); and `size` in `language/spin2/methods/cogspin.yaml`, which leaves out what `REPEAT` and `CASE` hold on the stack.
 **Evidence:** `isp_stack_check.spin2`: `prepStackForCheck`, `isStackGuardIntact` and `checkStack` all compute the same address, the long just past the buffer. The programs as updated 2026-12-27.
-**Fix:** if that long belongs to another variable, `prepStackForCheck` overwrites it and its next write reads as an overflow. R3 prints three step names, then "all steps done"; R4 prints a depth line once a second; only R1 is silent.
+**Fix:** if that long belongs to another variable, `prepStackForCheck` overwrites it and its next write reads as an overflow. R3 prints three step names, then "all steps done"; R4 prints a depth line once a second; only R1 is silent. In `cogspin.yaml` add 1 to 4 longs for each `CASE`, or `REPEAT` with a count or a range, that the code is inside (v55 interpreter: `djnz` 1, `repvarl` 4, `casev` 2, `casefdh` 1).
 
 ### F-842 — the P2AN007 companion describes the mailbox recipe of v1.0.4, whose writer waits — `CONFIRMED` (found 2026-12-27, «#602»)
 > **KB decision:** pending: ship with the P2AN007 v1.0.5 release, not before
@@ -236,11 +237,11 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 
 The application notes' `.yaml` companions were corrected in v1.27.0. These entries are the published documents and the example programs shipped with them. Paths are under `engineering/document-production/app-notes/<note>/`: `opus-master/` for the document, `examples-library/` for programs.
 
-### F-817 — P2AN006 and P2AN007 each state one rule too widely: "128 longs can't overflow", and swap "works at any size" — `CONFIRMED` (found 2026-12-23)
-> **KB decision:** not KB: the two app notes; the YAML half shipped in v1.27.0
-**Where:** `P2AN006.md:83, 192, 316`; `P2AN007.md:57`. Fixed in `application-notes/p2an006-sizing-cog-task-stacks.yaml` and `p2an007-data-structures-new-facilities.yaml`.
-**Evidence:** `Spin2_interpreter.spin2` (v55) `:683-691, 713-717` (each call adds its frame, so depth has no fixed bound); pnut-ts 1.55.13 refuses `:=:` on a nameless structure ("Variable needs an operator").
-**Fix:** "128 longs is a starting size; if the reading equals the buffer, enlarge it and measure again"; "swap works at any size, except on a nameless structure: write `a, b := b, a`".
+### F-817 — P2AN007 states one rule too widely: swap "works at any size" — `PARTIAL` (found 2026-12-23; the P2AN006 half, "128 longs can't overflow", closed at its v1.0.3)
+> **KB decision:** not KB: the app note; the YAML half shipped in v1.27.0
+**Where:** `P2AN007.md:57`. Fixed in `application-notes/p2an007-data-structures-new-facilities.yaml`.
+**Evidence:** pnut-ts 1.55.13 refuses `:=:` on a nameless structure ("Variable needs an operator").
+**Fix:** "swap works at any size, except on a nameless structure: write `a, b := b, a`".
 
 ---
 
@@ -258,35 +259,20 @@ The application notes' `.yaml` companions were corrected in v1.27.0. These entri
 
 Per-document adoption state is `engineering/document-production/PLATFORM-FEATURE-ADOPTION.md`, which `prepare-manual` reads. The counts below are the last measurements, with their dates.
 
-### F-280 — published documents name the compiler `pnut_ts`, a command that does not exist — `PARTIAL` (found 2026-08-17; every master corrected 2026-08-25, «#301»)
-> **KB decision:** not KB: publication only
-**Where:** the published PNut-Term-TS Guide, P2AN006 and P2AN007, until each is released again. Also three pages beside the PDFs, in `deliverables/documents/` (found 2026-12-30): `README.md:17`, `HOW-THESE-MANUALS-ARE-MADE.md:53`, `WHY-YOU-CAN-TRUST-THESE-MANUALS.md:59-68`, `:137`.
-**Fix:** none in the masters. Close each when its released PDF reads `pnut-ts`. The three pages: write `pnut-ts`.
-
 ### F-316 — published PDFs carry no copyright or licence in their metadata — `PARTIAL` (found 2026-08-21; the mechanism proven 2026-08-22)
 > **KB decision:** not KB: PDF metadata
-**Where:** 13 of 15 published PDFs on 2026-08-25 («#302»).
+**Where:** the XMP part only. All 18 published PDFs carry the copyright and the licence in Keywords (read 2026-12-31).
 **Fix:** each document's `request.json` gives `copyright` and `license`, per document: the PNut-Term-TS Guide is Iron Sheep Productions only, so this is never a platform constant. XMP `dc:rights` waits on whether the Forge has `hyperxmp`; do not load it speculatively in a production build.
 
 ### F-317 — seven app notes' `request.json` subtitles contradict their printed covers, and that string becomes the PDF Subject at adoption — `PARTIAL` (found 2026-08-22; 2 of 9 resolved, re-verified 2026-10-05, «#386»)
 > **KB decision:** not KB: PDF metadata
-**Where:** P2AN006 and P2AN007, `request.json` `metadata.subtitle` (P2AN005 closed at v1.0.3, P2AN001 at v1.0.7, P2AN002 at v1.0.6, P2AN003 at v1.0.4, P2AN004 at v1.0.5).
+**Where:** P2AN007, `request.json` `metadata.subtitle` (P2AN005 closed at v1.0.3, P2AN001 at v1.0.7, P2AN002 at v1.0.6, P2AN003 at v1.0.4, P2AN004 at v1.0.5, P2AN006 at v1.0.3).
 **Fix:** the cover wins («#283»). Correct it before staging the document. Decide per note whether the cover's descriptive line or the catalog tagline is the subtitle; do not sweep one reading across all seven.
-
-### F-301 — the cross-reference filter's adopt-at-next-release rule was passed over about a dozen times — `PARTIAL` (found 2026-08-19; re-verified 2026-10-05, «#386»)
-> **KB decision:** not KB: document production
-**Where:** P2AN006 lacked `p2kb-platform-crossref` in `request.json` on 2026-10-05 (P2AN005 and P2AN003 adopted, each at its v1.0.3).
-**Fix:** add it between `figures` and `tables` (after `tables`, references inside tables stay dead), then read the returned PDF for wrong links.
-
-### F-300 — published PDFs have empty Title and Author properties — `PARTIAL` (found 2026-08-19; 10 of 17 adopted, 2026-09-21, «#344»)
-> **KB decision:** not KB: PDF metadata
-**Where:** empty on 2026-09-21: P2AN006, P2AN007 (P2AN005 and P2AN003 adopted, each at its v1.0.3, XBYTE at v1.1.1).
-**Fix:** the identity strings live once, in `request.json`, through the `\Doc*` macros. Each document adopts at its next render; re-measure with `pdfinfo` on the released files. Reconcile F-317 first.
 
 ### F-299 — wide 6-column tables extend 5 to 6pt past the text edge — `CONFIRMED` (found 2026-08-19; polish, inside the 20pt margin tolerance)
 > **KB decision:** not KB: `p2kb-platform-tables.lua`
 **Where:** Streamer Guide §6.2 and §8 tables, 6.1pt and 5.3pt. `audit-pdf-margin-overflow.py` reads CLEAN.
-**Fix:** in the platform filter, when no manual is mid-render, in one sweep with F-300. Blocks nothing, and no document re-renders for it.
+**Fix:** in the platform filter, when no manual is mid-render. Blocks nothing, and no document re-renders for it.
 
 ### F-418 — the layout torture test uses 44 constant names that exist in no Parallax source — `CONFIRMED` (found 2026-09-10; a scope decision is owed)
 > **KB decision:** not KB: an internal test instrument, never published
@@ -346,7 +332,7 @@ v1.27.0 changed 832 YAML files, in every part of the KB, so it reaches the decla
 | P2AN003 | drained: released against KB v1.27.2 as v1.0.4, 2026-12-31 | — |
 | P2AN004 | drained: released against KB v1.27.2 as v1.0.5, 2026-12-31 | — |
 | P2AN005 | drained: released against KB v1.27.2 as v1.0.3, 2026-12-31 | — |
-| P2AN006 | this row | `P2AN006.md:83`, `:333` cite the KB's `cogspin` guidance for stack sizes it does not state; `:333` "not detected in hardware" is stronger than the KB; F-817 |
+| P2AN006 | drained: released against KB v1.27.2 as v1.0.3, 2026-12-31 | — |
 | P2AN007 | this row | `P2AN007.md:281` points to lock-ordering advice the KB no longer gives; F-817 |
 | AI Privacy Guide | no impact: no P2 technical content | — |
 

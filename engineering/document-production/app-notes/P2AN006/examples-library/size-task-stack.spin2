@@ -4,12 +4,12 @@
 ''   Purpose....  Size a cooperative TASKSPIN task's stack with the same
 ''                technique a cog stack uses
 ''   Manual.....  Sizing Cog & Task Stacks
-''   Version....  v1.0.2 (2026-10-12)
+''   Version....  v1.0.3 (2026-12-28)
 ''   Appears in.  Recipe R4 - Size a Task Stack
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jul 2026
-''   Updated....  Jul 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -19,39 +19,63 @@
 
 {Spin2_v47}
 CON
-  _clkfreq = 200_000_000
-  TASK_STACK_LONGS = 64  ' the cooperative task's stack (longs)
+  _clkfreq         = 200_000_000
+  TASK_STACK_LONGS = 128           ' START GENEROUS; shrink after you read N
+  SPARE_LONGS      = 32            ' room for a deliberate overflow
+  DEPTH            = 4             ' levels of nested calls in the task
+  REPORT_MS        = 1_000         ' time between two reports
+  MS_PER_SEC       = 1_000
 
 OBJ
   stk : "isp_stack_check"
 
 DAT
   taskStack     LONG 0[TASK_STACK_LONGS]
-  endStackMark  LONG stk.DO_NOT_WRITE_MARK
+  endStackMark  LONG stk.DO_NOT_WRITE_MARK  ' sentinel MUST abut buffer
+  overflowRoom  LONG 0[SPARE_LONGS]         ' a test overflow lands here
 
-PUB main() | reports
+PUB main() | nextReport
+'' Start a cooperative task, guard its stack and report its depth.
+''
+
+' Local Variables:
+' @local nextReport - system counter value at which to report next
+
   stk.prepStackForCheck(@taskStack, TASK_STACK_LONGS)
-  taskspin(NEWTASK, worker(), @taskStack)  ' cooperative task, not a new cog
+  taskspin(NEWTASK, worker(), @taskStack)   ' a task, not a new cog
 
-  reports := 0
+  nextReport := getct()
   repeat
-    stk.checkStack(@taskStack, TASK_STACK_LONGS)  ' guard: halts on overflow
-    if reports++ // 20 == 0
-      ' periodic high-water read
+    stk.checkStack(@taskStack, TASK_STACK_LONGS)  ' overflow: stays here
+    if getct() - nextReport >= 0
+      nextReport += REPORT_MS * (clkfreq / MS_PER_SEC)
       stk.reportStackUse(@taskStack, TASK_STACK_LONGS)
-    waitms(50)
-    tasknext()
+    tasknext()                              ' yield on every pass
 
-PRI worker() | r
+PRI worker() | total
+' Do one unit of work per turn.
+'
+
+' Local Variables:
+' @local total - result of the last unit of work
+
   repeat
-    r := taskWork(4)
+    total := taskWork(DEPTH)
     tasknext()
 
-PRI taskWork(n) : r | localWork
-  localWork := n + 1
-  if n <= 0
-    return localWork
-  r := taskWork(n - 1) + localWork
+PRI taskWork(level) : total | square
+' Use stack: each level frames its parameter, result and local.
+'
+' @param level - how many more levels to go
+' @returns total - sum of the squares from 0 to level
+
+' Local Variables:
+' @local square - this level's share of the total
+
+  square := level * level
+  total := square
+  if level > 0
+    total += taskWork(level - 1)
 
 {{
  ---------------------------------------------------------------------------

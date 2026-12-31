@@ -102,7 +102,7 @@ One folder each, beside this file: `<slug>/` with `<slug>-side-by-side.pdf`, the
 | P2AN003 | v1.0.3, 20 pages | v1.0.4, 21 pages | 23 | `P2AN003/` | 2026-12-27 |
 | P2AN004 | v1.0.4, 16 pages | v1.0.5, 18 pages | 23 | `P2AN004/` | 2026-12-27 |
 | P2AN005 | v1.0.2, 12 pages | v1.0.3, 14 pages | 19 | `P2AN005/` | 2026-12-27 |
-| P2AN006 | v1.0.2, 14 pages | v1.0.3, 16 pages | 20 | `P2AN006/` | 2026-12-28, with the updated utility |
+| P2AN006 | v1.0.2, 14 pages | v1.0.3, 16 pages | 24 | `P2AN006/` | 2026-12-28, with the updated utility |
 | P2AN007 | v1.0.4, 16 pages | v1.0.5, 19 pages | 19 | `P2AN007/` | 2026-12-27 |
 | Getting Started Guide | v1.0.4, 25 pages | v1.0.5, 25 pages | 20 | `p2-getting-started-guide/` | 2026-12-27 |
 | Single-Step Debugger Manual | v1.0.2, 47 pages | v1.0.3, 47 pages | 18 | `p2-single-step-debugger-manual/` | 2026-12-27 |
@@ -123,7 +123,7 @@ Stephen approves each document's content here. The release still waits for his p
 - P2AN005 v1.0.3: approved 2026-12-28, no corrections. **Released 2026-12-31.**
 - P2AN004 v1.0.5: approved 2026-12-28, with one cut Stephen agreed to: the repeated `P_LOW_FLOAT` pitfall in
   Pitfalls & Notes. **Released 2026-12-31**, 18 pages.
-- P2AN006 v1.0.3: approved 2026-12-28, no corrections.
+- P2AN006 v1.0.3: approved 2026-12-28, no corrections. **Released 2026-12-31**, 16 pages, after a second build.
 - P2AN002 v1.0.6: approved 2026-12-28, no corrections. Stephen checked the result spacing against EF-178 (reads 8 clocks
   apart, 4 queued). A timing run with 7 queued was offered; not answered yet. **Released 2026-12-31**, 17 pages.
 - P2AN007 v1.0.5: approved 2026-12-28, with two additions he asked for: atomic access for bytes and words with

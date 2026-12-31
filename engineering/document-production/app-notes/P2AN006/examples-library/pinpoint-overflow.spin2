@@ -4,12 +4,12 @@
 ''   Purpose....  Find which routine overran a stack by checking the
 ''                sentinel after each step of the worker
 ''   Manual.....  Sizing Cog & Task Stacks
-''   Version....  v1.0.2 (2026-10-12)
+''   Version....  v1.0.3 (2026-12-28)
 ''   Appears in.  Recipe R3 - Pinpoint the Overflowing Routine
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jul 2026
-''   Updated....  Jul 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -18,41 +18,78 @@
 '' ===========================================================================
 
 CON
-  _clkfreq = 200_000_000
-  STACK_LONGS = 64
+  _clkfreq    = 200_000_000
+  STACK_LONGS = 64                 ' the check alone needs more than 25
+  SPARE_LONGS = 64                 ' room for a deliberate overflow
+  LINK_DEPTH  = 2                  ' set to 8 to make initComms overflow
+  IDLE_MS     = 1_000
 
 OBJ
   stk : "isp_stack_check"
 
 DAT
   workerStack   LONG 0[STACK_LONGS]
-  endStackMark  LONG stk.DO_NOT_WRITE_MARK
+  endStackMark  LONG stk.DO_NOT_WRITE_MARK  ' sentinel MUST abut buffer
+  overflowRoom  LONG 0[SPARE_LONGS]         ' a test overflow lands here
 
 PUB main()
+'' Start a worker that checks its own stack after each step.
+''
+
   stk.prepStackForCheck(@workerStack, STACK_LONGS)
   cogspin(NEWCOG, worker(), @workerStack)
   repeat
-    waitms(1000)
+    waitms(IDLE_MS)
 
 PRI worker()
-  ' Granular checks: whichever halts names the routine that overran it.
+' Run three start-up steps with a check after each. The last step
+' named before an overflow message is the one that overran.
+'
+
+  debug("step: initSensors")
   initSensors()
-  stk.checkStack(@workerStack, STACK_LONGS)     ' clean after sensors?
+  stk.checkStack(@workerStack, STACK_LONGS)
+  debug("step: initComms")
   initComms()
-  stk.checkStack(@workerStack, STACK_LONGS)     ' HERE: initComms overran
+  stk.checkStack(@workerStack, STACK_LONGS)
+  debug("step: initControl")
   initControl()
-  stk.checkStack(@workerStack, STACK_LONGS)     ' clean after control?
+  stk.checkStack(@workerStack, STACK_LONGS)
+  debug("all steps done")
   repeat
-    waitms(10)
+    waitms(IDLE_MS)
 
-PRI initSensors() | a
-  a := getct()
+PRI initSensors() | stamp
+' Stand in for a step that needs little stack.
+'
 
-PRI initComms() | b
-  b := getct()
+' Local Variables:
+' @local stamp - system counter value
 
-PRI initControl() | c
-  c := getct()
+  stamp := getct()
+
+PRI initComms()
+' Stand in for a step with a deep chain of calls.
+'
+
+  openLink(LINK_DEPTH)
+
+PRI openLink(level)
+' Use stack: each level nests one more call.
+'
+' @param level - how many more levels to go
+
+  if level > 0
+    openLink(level - 1)
+
+PRI initControl() | stamp
+' Stand in for a step that needs little stack.
+'
+
+' Local Variables:
+' @local stamp - system counter value
+
+  stamp := getct()
 
 {{
  ---------------------------------------------------------------------------

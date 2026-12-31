@@ -5,12 +5,12 @@
 ''                pattern and sentinel before launch, then check the
 ''                sentinel while the cog runs
 ''   Manual.....  Sizing Cog & Task Stacks
-''   Version....  v1.0.2 (2026-10-12)
+''   Version....  v1.0.3 (2026-12-28)
 ''   Appears in.  Recipe R1 - Instrument a New-Cog Stack
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jul 2026
-''   Updated....  Jul 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -19,8 +19,11 @@
 '' ===========================================================================
 
 CON
-  _clkfreq = 200_000_000
+  _clkfreq    = 200_000_000
   STACK_LONGS = 64                          ' the worker cog's stack (longs)
+  SPARE_LONGS = 32                          ' room for a deliberate overflow
+  CHECK_MS    = 500                         ' time between two checks
+  WORK_MS     = 10                          ' time between two units of work
 
 OBJ
   stk : "isp_stack_check"
@@ -28,25 +31,43 @@ OBJ
 DAT
   workerStack   LONG 0[STACK_LONGS]
   endStackMark  LONG stk.DO_NOT_WRITE_MARK  ' sentinel MUST abut buffer
+  overflowRoom  LONG 0[SPARE_LONGS]         ' a test overflow lands here
 
-PUB main()
-  ' Phase 1+2: fill buffer with pattern, drop sentinel, THEN launch.
+PUB main() | workerCog
+'' Start a worker cog and guard its stack.
+''
+
+' Local Variables:
+' @local workerCog - id of the cog the worker runs in
+
+  ' Phases 1 and 2: fill the buffer, drop the sentinel, THEN launch.
   stk.prepStackForCheck(@workerStack, STACK_LONGS)
-  cogspin(NEWCOG, worker(), @workerStack)
+  workerCog := cogspin(NEWCOG, worker(), @workerStack)
 
-  ' Phase 3: watch the sentinel. checkStack halts the program
-  ' if the worker overran STACK_LONGS.
+  ' Phase 3: watch the sentinel.
   repeat
-    stk.checkStack(@workerStack, STACK_LONGS)
-    waitms(500)
+    ifnot stk.isStackGuardIntact(@workerStack, STACK_LONGS)
+      cogstop(workerCog)                    ' stop the damage first
+      stk.checkStack(@workerStack, STACK_LONGS)  ' reports and stays here
+    waitms(CHECK_MS)
 
-PRI worker() | scratch
+PRI worker() | reading
+' Do one unit of work after another.
+'
+
+' Local Variables:
+' @local reading - what the last unit of work returned
+
   repeat
-    scratch := doUnitOfWork()               ' the cog's real work goes here
-    waitms(10)
+    reading := doUnitOfWork()               ' the cog's real work goes here
+    waitms(WORK_MS)
 
-PRI doUnitOfWork() : result
-  result := getct()
+PRI doUnitOfWork() : stamp
+' Stand in for real work.
+'
+' @returns stamp - system counter value
+
+  stamp := getct()
 
 {{
  ---------------------------------------------------------------------------
