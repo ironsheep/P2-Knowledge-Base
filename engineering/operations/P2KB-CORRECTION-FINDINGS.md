@@ -75,6 +75,7 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 - closed 2026-12-26 at the v1.27.1 release and its live read (F-566, F-819 `WONTFIX`, F-820 … F-832) → `correction-sweeps/2026-12-26-v1.27.1-P2KB-CORRECTION-FINDINGS-archive.md`
 - closed 2026-12-26 at the v1.27.2 release and its live read (F-834) → `correction-sweeps/2026-12-26-v1.27.2-P2KB-CORRECTION-FINDINGS-archive.md`
 - closed 2026-12-30 at the Assembly Reference v3.1.13 release (F-642) → `correction-sweeps/2026-12-30-p2-assembly-language-manual-v3.1.13-P2KB-CORRECTION-FINDINGS-archive.md`
+- closed 2026-12-30 at the I/O & Smart Pins v1.0.13 release (F-424) → `correction-sweeps/2026-12-30-p2-io-and-smart-pins-user-guide-v1.0.13-P2KB-CORRECTION-FINDINGS-archive.md`
 
 ---
 
@@ -286,12 +287,6 @@ The application notes' `.yaml` companions were corrected in v1.27.0. These entri
 **Evidence:** the figures of Chapters 5 (sprite), 6, 8, 9 and 10 were captured from other programs than the listings beside them (v1.1.6 packet, `CHANGES.md`, "Found and not changed"). No v1.1.6 program was run on hardware for that edition; 5 of the 34 compile to a different binary than in v1.1.5.
 **Fix:** say that the pictures are real captures from programs running on a P2, and drop "the exact program printed on the page". Or recapture the figures from the printed programs.
 
-### F-424 — I/O & Smart Pins §2.5 gives `~1.65V` as an ADC comparator threshold without the supply caveat the manual carries elsewhere — `CONFIRMED` (found 2026-09-11)
-> **KB decision:** not KB: the I/O & Smart Pins master
-**Where:** `P2-IO-and-Smart-Pins-User-Guide.pdf` p59, §2.5 ADC modes, the `WRPIN(adc_pin, P_ADC_1X)` example.
-**Evidence:** the manual's own p184: thresholds are fractions of `Vxxyy`, which is specified 3.15 to 3.45 V.
-**Fix:** state the trip point as mid-supply and 1.65 V as its value at a nominal 3.3 V. Re-read every site in the manual that gives an input threshold in volts.
-
 ---
 
 ## Platform and PDF properties — per document, at its next render
@@ -376,7 +371,7 @@ v1.27.0 changed 832 YAML files, in every part of the KB, so it reaches the decla
 | Streamer Guide | its `workspace/<slug>/PUNCH-LIST.md` | reach file |
 | Debug Window | drained: released against KB v1.27.2 as v1.1.6, 2026-12-30 | — |
 | Getting Started | drained: released against KB v1.27.2 as v1.0.5, 2026-12-30 | — |
-| I/O & Smart Pins | this row | reach file, ~32 sites; F-424 |
+| I/O & Smart Pins | drained: released against KB v1.27.2 as v1.0.13, 2026-12-30 | — |
 | deSilva Tutorial | this row | reach file, ~13 sites |
 | Interpreters & Emulators (XBYTE) | this row | reach file, ~13 sites |
 | Single-Step Debugger | this row | — |
@@ -395,7 +390,7 @@ P2 Errata (in progress, not live) takes the reach file's one row with its own bu
 |---|---|
 | Assembly Reference | drained at v3.1.13 |
 | Streamer Guide | its `PUNCH-LIST.md` |
-| I/O & Smart Pins | none new; `appendix-b-p-constants.md:239-240` and `chapter-02-enhanced-direct-io.md:378-379` give the TT values the DAC-mode ADC rule changed (EF-448) |
+| I/O & Smart Pins | drained at v1.0.13 |
 | P2AN002 | F-833 |
 | P2 Errata (not live) | E6: TT = `%10` and `%11` are now run (EF-448); `e6-dac-mode-adc-enable.md:19`, `verification/e6-sources.md:109` |
 | Debug Window · PNut-Term-TS · AI Privacy | no impact from this release |

@@ -4,13 +4,13 @@
 ''   Purpose....  Measuring a reference against the system clock to find
 ''                the error in parts per million
 ''   Manual.....  P2 I/O & Smart Pins User Guide
-''   Version....  v1.0.12 (2026-11-05)
+''   Version....  v1.0.13 (2026-12-30)
 ''   Appears in.  Chapter 15: Frequency Measurement - Periods, Duty &
 ''                Reciprocal Counting -- 15.6 Application Examples
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jun 2026
-''   Updated....  Jul 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -20,38 +20,36 @@
 
 CON
   _clkfreq = 200_000_000
-  REF_PIN = 20                                ' Reference signal input
-  TARGET_FREQ = 10_000_000                    ' 10 MHz target
+  REF_PIN = 20                        ' Reference signal, at 3.3 V
+  TARGET_HZ = 10_000_000              ' What the reference should be
+  NUM_PERIODS = 1_000_000             ' 0.1 s at 10 MHz
 
-PUB oscillator_calibration() | measured, error_ppm, periods
-  ' Use many periods for high precision
-  periods := 10000
-  PINSTART(REF_PIN, P_PERIODS_TICKS, periods, %00)
+  RISE_TO_RISE = %00                  ' Y: how one period is marked
+  TIME_MASK = $7FFF_FFFF              ' RDPIN() puts C in bit 31
+  PPM_SCALE = 1_000_000
+
+PUB main() | clocks, measured_hz, error_hz, error_ppm
+  PINSTART(REF_PIN, P_PERIODS_TICKS, NUM_PERIODS, RISE_TO_RISE)
 
   DEBUG("Oscillator Calibration")
-  DEBUG("Target: ", UDEC_(TARGET_FREQ), " Hz")
+  DEBUG("Target: ", UDEC_(TARGET_HZ), " Hz")
 
-  REPEAT
-    REPEAT UNTIL PINREAD(REF_PIN)
+  repeat
+    repeat until PINREAD(REF_PIN)     ' Waits while no signal arrives
+    clocks := RDPIN(REF_PIN) & TIME_MASK
 
-    measured := RDPIN(REF_PIN)
+    if clocks == 0                    ' Reached the counter's limit
+      DEBUG("Reference too slow to measure")
+      next
 
-    ' Expected clocks for TARGET_FREQ over periods cycles
-    ' expected = periods * (sysclk / TARGET_FREQ)
-    ' error_ppm = ((measured - expected) * 1_000_000) / expected
+    measured_hz := MULDIV64(NUM_PERIODS, _clkfreq, clocks)
+    error_hz := ABS(measured_hz - TARGET_HZ)
+    error_ppm := MULDIV64(error_hz, PPM_SCALE, TARGET_HZ)
+    if measured_hz < TARGET_HZ
+      error_ppm := -error_ppm
 
-    ' Simplified: calculate measured frequency
-    measured := MULDIV64(periods, _clkfreq, measured)
-
-    ' Calculate error in ppm
-    if measured >= TARGET_FREQ
-      error_ppm := ((measured - TARGET_FREQ) * 1_000_000) / TARGET_FREQ
-      DEBUG("Measured: ", UDEC_(measured), ...
-            " Hz (+", UDEC_(error_ppm), " ppm)")
-    else
-      error_ppm := ((TARGET_FREQ - measured) * 1_000_000) / TARGET_FREQ
-      DEBUG("Measured: ", UDEC_(measured), ...
-            " Hz (-", UDEC_(error_ppm), " ppm)")
+    DEBUG("Measured: ", UDEC_(measured_hz), " Hz")
+    DEBUG("Error: ", SDEC_(error_ppm), " ppm")
 
 {{
  ---------------------------------------------------------------------------

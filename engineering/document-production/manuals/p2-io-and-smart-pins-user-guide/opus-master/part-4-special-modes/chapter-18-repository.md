@@ -1,6 +1,6 @@
 # Chapter 18: Repository — Inter-Cog Data Sharing {#ch18}
 
-This chapter covers the repository modes (%00001-%00011) that serve dual purposes: inter-cog data sharing via the long repository function, and DAC output — pseudo-random noise (%00001) or 16-bit dithered output (%00010/%00011). Reads from the repository are conflict-free — any number of cogs may RQPIN concurrently without bus conflict — while writes are last-writer-wins with no hardware arbitration, so a single writer is assumed.
+This chapter covers the repository modes (%00001-%00011) that serve dual purposes: inter-cog data sharing via the long repository function, and DAC output — pseudo-random noise (%00001) or 16-bit dithered output (%00010/%00011). Any number of cogs may read the repository with RQPIN at the same moment. Instructions that write to or acknowledge the pin have no hardware arbitration, so cogs must not issue them on one pin at the same time.
 
 
 ## 18.1 Repository Concept
@@ -37,7 +37,9 @@ This enables lock-free data sharing between cogs through dedicated pin hardware.
 
 ### Purpose
 
-The repository provides a shared 32-bit communication register between cogs. Unlike hub RAM which may require locks for atomic access, each repository read and write is an atomic 32-bit operation. Concurrent reads never conflict — any number of cogs may RQPIN at once — but writes are not arbitrated: a later WXPIN simply overwrites the long (last-writer-wins), so a single writer is assumed.
+The repository provides a shared 32-bit communication register between cogs. Each repository read and write is an atomic 32-bit operation, as a read or write of a single aligned long in hub RAM also is. What the repository adds is the IN flag, raised on every write.
+
+Concurrent reads with RQPIN never conflict. WRPIN, WXPIN, WYPIN, RDPIN and AKPIN are different: cogs that execute any of these on the same smart pin must do so at different times, because their bus data would otherwise be combined. The simplest arrangement is one cog that writes, and readers that use only RQPIN.
 
 ### Operation
 
@@ -49,9 +51,10 @@ The repository provides a shared 32-bit communication register between cogs. Unl
 
 ```spin2
 CON
-  REPO_PIN = 48
+  REPO_PIN = 24
 
 PUB setup_repository()
+  PINFLOAT(REPO_PIN)                            ' Reset
   WRPIN(REPO_PIN, P_REPOSITORY)                 ' Mode %00001
   PINH(REPO_PIN)                                ' Enable
 
@@ -59,8 +62,10 @@ PUB write_value(value)
   WXPIN(REPO_PIN, value)                        ' Store 32-bit value
 
 PUB read_value() : value
-  value := RQPIN(REPO_PIN)                     ' Read without clearing IN
+  value := RQPIN(REPO_PIN)                      ' Read without clearing IN
 ```
+
+The pin has to be enabled before the first write: while DIR is low, WXPIN is ignored. The repository then holds whatever was last stored, and disabling the pin does not reliably clear it. A reader that must not act on an old value waits for IN to rise once after the enable.
 
 ### PASM2 Repository Access
 
@@ -100,8 +105,8 @@ PUB display_cog()
   REPEAT
     ' RQPIN never acknowledges, so it never clears IN — PINREAD would
     ' stay high after the first write and cannot flag "new" data here.
-    ' Just read the latest value each pass (RDPIN would edge-detect but
-    ' clears IN for every reader, defeating multi-cog reads).
+    ' Just read the latest value each pass. RDPIN would clear IN for
+    ' every reader, and could clash with the writer's WXPIN.
     display_value(RQPIN(REPO_PIN))
     WAITMS(100)
 
@@ -175,7 +180,7 @@ Provides 16-bit DAC resolution using pseudo-random dithering of the 8-bit DAC. T
 
 ### Operation
 
-- Y[15:0] sets the desired 16-bit output value
+- Y[15:0] sets the desired 16-bit output value, from 0 to $FF00; larger values are clipped to $FF00
 - Hardware randomly dithers between adjacent 8-bit levels
 - Averaging over time yields 16-bit effective resolution
 
@@ -194,7 +199,7 @@ PUB setup_dither_dac() | mode
   PINH(DAC_PIN)
 
 PUB set_voltage(value_16bit)
-  WYPIN(DAC_PIN, value_16bit)                   ' 16-bit value
+  WYPIN(DAC_PIN, value_16bit)                   ' 0 to $FF00
 ```
 
 ### X Register: Sample Period
@@ -220,6 +225,8 @@ For P_DAC_124R_3V:
 ```formula
 voltage = (Y[15:0] / 65536) × 3.3V
 ```
+
+Y[15:0] stops at $FF00, the largest value the mode accepts.
 
 ### Example: 16-bit Audio DAC
 
@@ -260,7 +267,7 @@ Provides 16-bit DAC resolution using PWM dithering. PWM dithering is more determ
 
 ### Operation
 
-- Y[15:0] sets the desired 16-bit output value
+- Y[15:0] sets the desired 16-bit output value, from 0 to $FF00; larger values are clipped to $FF00
 - Hardware PWM-dithers between adjacent 8-bit levels
 - Sample period must be multiple of 256 for proper operation
 
@@ -310,9 +317,8 @@ PUB setup_pwm_dither_dac() | mode, period
 CON
   _clkfreq = 200_000_000
   DAC_PIN = 20
-  SAMPLE_RATE = 48000
 
-PUB hq_audio_dac() | period, samples_per_period
+PUB hq_audio_dac() | period
   ' Calculate period as multiple of 256
   ' At 48 kHz: period = 200_000_000 / 48000 = 4166.67
   ' Nearest 256 multiple: 4096 = 256 × 16
@@ -342,8 +348,8 @@ PRI get_next_sample() : sample
 | Aspect | Hub RAM | Repository |
 |--------|---------|------------|
 | Capacity | 512 KB | 32 bits per pin |
-| Access | May need LOCK | Atomic |
-| Speed | 9-16 clocks/access | 1 instruction |
+| Access | One aligned long is atomic; larger data needs a LOCK | Atomic |
+| Speed | 9-16 clocks to read a long, 3-10 to write one | 1 instruction |
 | Flexibility | High | Limited |
 | Best for | Large data | Flags, status |
 
@@ -359,7 +365,7 @@ PRI get_next_sample() : sample
 ### Repository Advantages
 
 1. **Conflict-free reads**: Any number of cogs may RQPIN concurrently, no lock waits
-2. **Atomic updates**: Guaranteed 32-bit coherence
+2. **Atomic updates**: Each write replaces all 32 bits at once
 3. **Flag included**: IN indicates new data
 4. **Non-blocking reads**: RQPIN doesn't clear IN
 
@@ -378,50 +384,51 @@ PRI get_next_sample() : sample
 ```{.spin2 caption="ch18-repository-multicog.spin2"}
 CON
   _clkfreq = 200_000_000
-  REPO_PIN = 48
-  TEMP_SENSOR = 20
+  REPO_PIN = 24                       ' Any unused pin
+  READ_MS = 100                       ' Sensor cog's interval
+  SHOW_MS = 500                       ' This cog's interval
+  STACK_LONGS = 64
+
+  BASE_TENTHS = 200                   ' Made-up readings, 20.0 to
+  SPAN_TENTHS = 100                   ' 29.9 degrees, in tenths
 
 VAR
-  long sensor_stack[64]
+  long sensor_stack[STACK_LONGS]
 
 PUB main()
-  ' Start sensor reading Cog
-  COGSPIN(NEWCOG, sensor_cog(), @sensor_stack)
-
-  ' This Cog reads the shared value
-  setup_repository_reader()
-
-  REPEAT
-    display_temperature(RQPIN(REPO_PIN))
-    WAITMS(500)
-
-PRI setup_repository_reader()
-  ' Just need to read - writer sets up the pin
-  ' Repository is already configured by sensor_cog
-
-PRI sensor_cog() | temp
-  ' Configure repository
+  ' Enable the repository first: until then a write is ignored
+  PINFLOAT(REPO_PIN)
   WRPIN(REPO_PIN, P_REPOSITORY)
-  PINH(REPO_PIN)
+  PINHIGH(REPO_PIN)
 
-  REPEAT
-    temp := read_temperature_sensor()
-    WXPIN(REPO_PIN, temp)                       ' Share reading
-    WAITMS(100)
+  if COGSPIN(NEWCOG, sensor_cog(), @sensor_stack) < 0
+    DEBUG("No free cog for the sensor")
+  else
+    show_readings()
 
-PRI display_temperature(t)
-  ' Application-specific: render temperature value t
+PRI show_readings()
+  repeat until PINREAD(REPO_PIN)      ' First reading has been stored
+  repeat
+    DEBUG("Tenths of a degree: ", SDEC_(RQPIN(REPO_PIN)))
+    WAITMS(SHOW_MS)
 
-PRI read_temperature_sensor() : t
-  ' Application-specific: return current temperature reading
-  t := 25
+PRI sensor_cog()
+  repeat
+    WXPIN(REPO_PIN, read_sensor())    ' Share the reading
+    WAITMS(READ_MS)
+
+PRI read_sensor() : tenths
+  ' Stands in for a real sensor: replace with the code that reads it
+  tenths := BASE_TENTHS + GETRND() +// SPAN_TENTHS
 ```
+
+The main cog enables the pin before it starts the sensor cog, and waits for IN once so that it never shows a value from before the first reading. After that it uses only RQPIN, and the sensor cog is the only one that writes, so the two never access the pin's write bus at the same time.
 
 ### Example 2: Multi-Cog Status Flags
 
 ```spin2
 CON
-  STATUS_PIN = 48
+  STATUS_PIN = 24
   FLAG_RUNNING = $0001
   FLAG_ERROR = $0002
   FLAG_COMPLETE = $0004
@@ -436,7 +443,7 @@ PUB test_flag(flag) : set
   set := (RQPIN(STATUS_PIN) & flag) <> 0
 ```
 
-> **Caution — set/clear-flag is a read-modify-write, not an atomic update.** `WXPIN(STATUS_PIN, RQPIN(STATUS_PIN) | flag)` reads, modifies, then writes back. The 32-bit *store* is atomic (§18.6), but the read-modify-write spanning those three steps is not: if two cogs each set a different flag at the same time, one update can be lost. This pattern is safe only when a **single cog owns all writes** to the repository. For multiple writers, guard the update with a lock or give each writer its own repository pin.
+> **Caution — set/clear-flag is a read-modify-write, not an atomic update.** `WXPIN(STATUS_PIN, RQPIN(STATUS_PIN) | flag)` reads, modifies, then writes back. The 32-bit *store* is atomic (§18.6), but the read-modify-write spanning those three steps is not: if two cogs each set a different flag at the same time, one update can be lost, and two WXPINs in the same moment can combine into a value neither cog wrote. This pattern is safe only when a **single cog owns all writes** to the repository. For multiple writers, guard the update with a lock or give each writer its own repository pin.
 
 ### Example 3: Stereo Audio with Dithered DAC
 
@@ -483,13 +490,12 @@ VAR
   word sine_table[256]
 
 PUB function_generator(frequency) | period, phase, increment
-  ' Build sine table (0-65535 range)
+  ' Build sine table ($0002 to $FEFE, inside the DAC's $FF00 limit)
   build_sine_table()
 
-  ' Calculate DDS parameters
-  ' phase accumulator increments per sample
-  period := 4096                                ' PWM dither requirement
-  increment := (frequency * 256 * 65536) / (_clkfreq / period)
+  ' Calculate DDS parameters: a full circle is 2^32 phase steps
+  period := 4096                                ' Must be 256 x N
+  increment := frequency FRAC (_clkfreq / period)
 
   WRPIN(DAC_PIN, P_DAC_DITHER_PWM | P_DAC_124R_3V | P_OE)
   WXPIN(DAC_PIN, period)
@@ -498,13 +504,13 @@ PUB function_generator(frequency) | period, phase, increment
   phase := 0
   REPEAT
     REPEAT UNTIL PINREAD(DAC_PIN)
-    WYPIN(DAC_PIN, sine_table[phase >> 8])      ' Output current phase
-    phase += increment                          ' Advance phase
+    WYPIN(DAC_PIN, sine_table[phase >> 24])     ' Top 8 bits index it
+    phase += increment                          ' Wraps each cycle
 
 PRI build_sine_table() | i
-  ' Fill sine_table[0..255] with sine values 0..65535
+  ' One full sine cycle around $7F80, the middle of 0 to $FF00
   REPEAT i FROM 0 TO 255
-    sine_table[i] := $8000 + QSIN(32767, i << 24, 0)
+    sine_table[i] := $7F80 + QSIN($7F7E, i << 24, 0)
 ```
 
 
@@ -540,12 +546,13 @@ Add to WRPIN value: `P_DAC_xxxR_yV | P_OE`
 | Register | Function |
 |----------|----------|
 | X[15:0] | Sample period (PWM must be ×256) |
-| Y[15:0] | 16-bit DAC value |
+| Y[15:0] | 16-bit DAC value, 0 to $FF00 |
 | Z | ADC readback (if OUT=1, TT bit 0 set) |
 
 ### Key Points
 
 - **Repository**: WXPIN writes, RQPIN reads without clearing IN
+- **Sharing**: any number of cogs may RQPIN at once; writes and acknowledges on one pin must come at different times
 - **DAC Noise**: Random 8-bit values every clock
 - **PRNG Dither**: Random toggle between adjacent levels
 - **PWM Dither**: Deterministic dither, period must be ×256

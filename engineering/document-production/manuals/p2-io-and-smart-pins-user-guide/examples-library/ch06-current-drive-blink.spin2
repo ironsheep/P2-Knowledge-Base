@@ -4,12 +4,12 @@
 ''   Purpose....  The same blink, but choosing the drive strength the pin
 ''                uses to get there
 ''   Manual.....  P2 I/O & Smart Pins User Guide
-''   Version....  v1.0.12 (2026-11-05)
+''   Version....  v1.0.13 (2026-12-30)
 ''   Appears in.  Chapter 6: Digital Output -- 6.5 Worked Examples
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jun 2026
-''   Updated....  Jun 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -19,13 +19,13 @@
 
 CON
   _clkfreq = 200_000_000
-  LED_PIN = 56
+  LED_PIN = 16                        ' External LED, pin to ground
   BLINK_MS = 500
 
 PUB main()
-  ' Current-source for consistent brightness
+  ' Current source: brightness set by the pin, not by a resistor
   WRPIN(LED_PIN, P_HIGH_1MA | P_LOW_FAST)
-  
+
   repeat
     PINHIGH(LED_PIN)
     WAITMS(BLINK_MS)

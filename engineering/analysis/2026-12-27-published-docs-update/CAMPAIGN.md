@@ -153,7 +153,7 @@ Stephen approves each document's content here. The release still waits for his p
   Page 16's "the P2 Eval board I'm writing against" stays as released (Stephen, 2026-12-29: not changed for now).
 - Debug Window Manual v1.1.6: approved 2026-12-29 "after all the edits": `_xinfreq` out of every program, page 18
   reworded. **Released 2026-12-30.**
-- I/O & Smart Pins User Guide v1.0.13: approved 2026-12-29 ("smart pins good").
+- I/O & Smart Pins User Guide v1.0.13: approved 2026-12-29 ("smart pins good"). **Released 2026-12-30.**
 - Assembly Language Reference Manual v3.1.13: approved 2026-12-29, with §1.4.1 and the `ALIGNL` notes giving the
   alignment rule by size (row 97). All 18 are approved. **Released 2026-12-30.**
 - After approval, on his word (2026-12-29): the shared filter no longer prints ordinary words ("or", "debug", "call")

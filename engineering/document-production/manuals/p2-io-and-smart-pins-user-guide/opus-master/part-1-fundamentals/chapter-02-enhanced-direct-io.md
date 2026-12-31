@@ -30,7 +30,7 @@ WRPIN(pin, P_constant1 | P_constant2 | ...)
 
 ### The P_ Constant Architecture
 
-P_ constants are 32-bit values where specific bit fields control different aspects of pin behavior. The three fields most relevant to this section are lit below; the A/B input-routing fields in bits [31:21] and the always-0 bit 0 are shown muted only to keep the focus here. The A/B input-routing fields are themselves low-level Enhanced Direct I/O settings—they select the input source and A/B logic used by the input, comparator, and level modes (§2.3–2.4, §2.7), and the resultant A drives the IN signal in non-smart-pin modes. The full field map appears in §4.2.
+P_ constants are 32-bit values where specific bit fields control different aspects of pin behavior. The three fields most relevant to this section are lit below; the A/B input-routing fields in bits [31:21] and the always-0 bit 0 are shown muted only to keep the focus here. The A/B input-routing fields are themselves low-level Enhanced Direct I/O settings—they select which pins' states become the A and B inputs and how the two are combined (§2.4), and the resultant A drives the IN signal in non-smart-pin modes. The full field map appears in §4.2.
 
 ```{=latex}
 \DiagPConstRulerEDIO
@@ -120,9 +120,9 @@ WRPIN(pin, P_HIGH_1K5 | P_LOW_1K5)       ' ~2mA max in either direction
 - Linear charging of capacitive loads
 - More predictable timing
 
-**Example - LED without external resistor:**
+**Example - External LED without a resistor:**
 ```spin2
-' 1mA current source - suitable for indicator LED
+' 1mA current source - suitable for an LED wired pin to ground
 WRPIN(led_pin, P_HIGH_1MA | P_LOW_FAST)
 PINHIGH(led_pin)                          ' LED on at 1mA
 ```
@@ -162,8 +162,9 @@ Schmitt trigger input provides hysteresis, making the input more resistant to no
 
 **Example - Schmitt trigger for button:**
 ```spin2
-WRPIN(button_pin, P_SCHMITT_A)           ' Schmitt trigger input
-PINFLOAT(button_pin)                      ' Make it an input
+' Button from the pin to ground
+WRPIN(button_pin, P_SCHMITT_A | P_HIGH_15K)
+PINHIGH(button_pin)                       ' 15kΩ pull-up now live
 ```
 
 ### Comparator Modes
@@ -177,16 +178,19 @@ Pin-to-pin comparison for analog signal detection.
 
 **Use case:** Compare two analog voltages without ADC.
 
+**Which pin is B:** In the modes above that name B, and in the B forms of the level comparison modes (§2.7), B is the pin's odd/even partner. The pin circuit connects to its own pin and to that one neighbor: P10 and P11 are partners, as are P12 and P13. The input selectors of §2.4 do not choose it, so P11 cannot be compared with P12 this way.
+
 **Example - Voltage comparator:**
 ```spin2
-' Compare pin 10 (A input) to pin 11 (B input)
+' Compare pin 10 (A) to its partner, pin 11 (B)
 ' IN=1 when pin 10 > pin 11
-WRPIN(10, P_COMPARE_AB | P_PLUS1_B)       ' A=local (10), B=pin+1 (11)
+WRPIN(10, P_COMPARE_AB)
+PINFLOAT(11..10)                          ' Neither pin is driven
 ```
 
 ## 2.4 Input Source Selection
 
-The A and B inputs can be sourced from the local pin or adjacent pins.
+The A and B inputs can be sourced from the local pin or from a pin up to three away. The selectors pass on the other pin's digital read state.
 
 ### A Input Selection
 
@@ -196,7 +200,7 @@ The A and B inputs can be sourced from the local pin or adjacent pins.
 | `P_PLUS1_A` | Pin + 1 |
 | `P_PLUS2_A` | Pin + 2 |
 | `P_PLUS3_A` | Pin + 3 |
-| `P_OUTBIT_A` | OUT bit (internal) |
+| `P_OUTBIT_A` | OUT bit (internal), read only while the pin's DIR is high |
 | `P_MINUS3_A` | Pin - 3 |
 | `P_MINUS2_A` | Pin - 2 |
 | `P_MINUS1_A` | Pin - 1 |
@@ -209,10 +213,12 @@ The A and B inputs can be sourced from the local pin or adjacent pins.
 | `P_PLUS1_B` | Pin + 1 |
 | `P_PLUS2_B` | Pin + 2 |
 | `P_PLUS3_B` | Pin + 3 |
-| `P_OUTBIT_B` | OUT bit (internal) |
+| `P_OUTBIT_B` | OUT bit (internal), read only while the pin's DIR is high |
 | `P_MINUS3_B` | Pin - 3 |
 | `P_MINUS2_B` | Pin - 2 |
 | `P_MINUS1_B` | Pin - 1 |
+
+For `P_OUTBIT_A` and `P_OUTBIT_B`, the same cog sets both DIR and OUT.
 
 ### Input Polarity
 
@@ -233,14 +239,14 @@ Combine A and B inputs logically before use.
 | `P_AND_AB` | A AND B, B |
 | `P_OR_AB` | A OR B, B |
 | `P_XOR_AB` | A XOR B, B |
-| `P_FILT0_AB` | FILT0 filter settings |
-| `P_FILT1_AB` | FILT1 filter settings |
-| `P_FILT2_AB` | FILT2 filter settings |
-| `P_FILT3_AB` | FILT3 filter settings |
+| `P_FILT0_AB` | A and B, both through global filter 0 |
+| `P_FILT1_AB` | A and B, both through global filter 1 |
+| `P_FILT2_AB` | A and B, both through global filter 2 |
+| `P_FILT3_AB` | A and B, both through global filter 3 |
 
 ## 2.5 ADC Input Modes (Basic)
 
-Basic ADC modes provide analog-to-digital conversion without smart pin modes. The result appears in the IN bit based on comparison.
+Basic ADC modes run the pin's delta-sigma converter without a smart pin mode. IN carries the converter's raw output: a stream of single bits whose proportion of ones follows the input voltage.
 
 | Constant | Gain | Description |
 |----------|------|-------------|
@@ -253,13 +259,12 @@ Basic ADC modes provide analog-to-digital conversion without smart pin modes. Th
 | `P_ADC_30X` | 31.6× | Higher gain |
 | `P_ADC_100X` | 100× | Maximum gain |
 
-**Note:** These modes provide single-bit output (comparator-style). For multi-bit ADC conversion, use smart pin ADC modes (Chapter 16).
+**Note:** One read of IN is one bit of that stream, not a measurement and not a threshold result. For multi-bit conversion, use the smart pin ADC modes (Chapter 16). To detect a voltage crossing a threshold, use a level comparison mode (§2.7).
 
-**Example - Simple threshold detection:**
+**Example - Raw bitstream on IN:**
 ```spin2
-' Detect when analog input exceeds ~1.65V (mid-scale)
-WRPIN(adc_pin, P_ADC_1X)
-PINFLOAT(adc_pin)
+WRPIN(adc_pin, P_ADC_1X)                  ' Bits for the streamer or
+PINFLOAT(adc_pin)                         ' for code that counts ones
 ```
 
 ## 2.6 DAC Output Modes (Basic)
@@ -282,8 +287,10 @@ The 8-bit DAC value is encoded in bits [15:8] of the WRPIN configuration:
 ' dac_value: 0-255 (0V to peak voltage)
 dac_config := P_DAC_990R_3V | (dac_value << 8)
 WRPIN(pin, dac_config)
-PINH(pin)                                 ' Enable output
+PINL(pin)                                 ' DIR=1 enables the DAC
 ```
+
+In a DAC mode, DIR enables the DAC output and OUT enables the pin's ADC. `PINL` turns the DAC on and leaves the ADC off; `PINH` turns both on.
 
 **Selecting DAC Mode:**
 
@@ -297,13 +304,14 @@ PINH(pin)                                 ' Enable output
 **Example - Static analog voltage:**
 ```spin2
 CON
-  DAC_PIN = 40
+  DAC_PIN = 20
   DAC_MIDPOINT = 128                      ' Half of 256
 
 PUB main()
   ' Output ~1.65V (half of 3.3V)
   WRPIN(DAC_PIN, P_DAC_990R_3V | (DAC_MIDPOINT << 8))
-  PINH(DAC_PIN)                           ' Enable DAC output
+  PINL(DAC_PIN)                           ' DIR=1 enables the DAC
+  repeat                                  ' Keep the pin driven
 ```
 
 **Note:** For dynamic DAC output with waveform generation, use smart pin DAC modes (Chapter 10).
@@ -330,6 +338,13 @@ level_config := P_LEVEL_A | (level << 8)
 WRPIN(pin, level_config)
 ```
 
+**Example - Simple threshold detection:**
+```spin2
+' IN=1 when the input exceeds about 1.65V (half of VIO)
+WRPIN(sense_pin, P_LEVEL_A | (128 << 8))
+PINFLOAT(sense_pin)
+```
+
 **Note:** When DIR=1, output drive is 1.5kΩ.
 
 **Feedback Modes:**
@@ -341,10 +356,10 @@ WRPIN(pin, level_config)
 
 | Constant | Effect |
 |----------|--------|
-| `P_ASYNC_IO` (default) | Asynchronous I/O (inputs sampled continuously) |
-| `P_SYNC_IO` | Synchronous I/O (inputs sampled on clock edge) |
+| `P_ASYNC_IO` (default) | Live I/O, not registered in the pin circuit |
+| `P_SYNC_IO` | I/O registered on the system clock |
 
-Synchronous mode is used for clocked interfaces where input sampling must be synchronized to a clock signal.
+With `P_SYNC_IO`, the output is registered on the system clock before the driver and the input is registered before IN. Every output edge comes one clock later; DIR is not registered. The clock is always the system clock, not a clock signal on another pin. For data clocked by an external signal, use the synchronous serial modes (Chapters 11 and 17).
 
 ## 2.9 Polarity Control
 
@@ -371,26 +386,48 @@ PINHIGH(led_pin)                          ' Actually drives low, LED on
 
 ## 2.10 DIR/OUT Control
 
-| Constant | TT Bits | Effect |
-|----------|---------|--------|
-| `P_TT_00` (default) | %00 | Normal operation |
-| `P_TT_01` / `P_OE` | %01 | Output enable (for Smart Pin output) |
-| `P_TT_10` / `P_BITDAC` | %10 | BITDAC enable |
-| `P_TT_11` | %11 | Combined |
-| `P_CHANNEL` | %01 | DAC channel enable (alias for P_OE) |
+The TT bits mean different things in different modes. With the smart pin off, DIR enables the output:
 
-**P_OE** is required when using smart pin modes that produce output. For P_NORMAL mode, it is not needed as DIR controls output directly.
+| Constant | TT Bits | Digital pin modes | DAC pin modes |
+|----------|---------|-------------------|---------------|
+| `P_TT_00` (default) | %00 | OUT drives the pin | Bits [15:8] set the level; OUT enables the ADC |
+| `P_CHANNEL` | %01 | OUT drives the pin | Bits [11:8] select a cog DAC channel; OUT enables the ADC |
+| `P_TT_10` / `P_BITDAC` | %10 | OTHER drives the pin | OUT switches the DAC between two levels |
+| `P_TT_11` | %11 | OTHER drives the pin | OTHER switches the DAC between two levels |
+
+With a smart pin mode active, the low TT bit enables the output, whatever DIR is:
+
+| Constant | TT Bits | Non-DAC smart pin modes | DAC smart pin modes |
+|----------|---------|-------------------------|---------------------|
+| `P_TT_00` (default) | %00 | Output off | Output off, ADC off |
+| `P_TT_01` / `P_OE` | %01 | Output on, smart pin drives | Output on, OUT enables the ADC |
+| `P_TT_10` | %10 | Output off | Output off, ADC off |
+| `P_TT_11` | %11 | Output on; OTHER takes the place of OUT | Output on, OTHER enables the ADC |
+
+**OTHER** is, on an odd pin, the inverse of its even partner's output; on an even pin it is a pseudo-random bit. The first gives a differential pair, the second a noise source. `P_OE`, `P_CHANNEL`, and `P_TT_01` are the same value.
+
+**P_OE** is required when using smart pin modes that produce output. In P_NORMAL mode it is left out, since DIR controls the output directly. On a level-driven DAC it does harm: `P_OE` is also `P_CHANNEL`, so the pin follows a cog DAC channel and ignores the level in the mode word.
 
 ## 2.11 Combining Constants
 
-P_ constants are combined using the OR operator. Constants from different categories can be freely combined; constants from the same category (marked "pick one") are mutually exclusive.
+P_ constants are combined using the OR operator. Constants from the same category (marked "pick one") are mutually exclusive. The pin mode decides which other categories apply, because some modes use the same bits for something else:
+
+| Pin mode | Drive strength | Output polarity | IN polarity | `P_SYNC_IO` |
+|----------|----------------|-----------------|-------------|-------------|
+| Logic, Schmitt, comparator | Yes | Yes | Yes | Yes |
+| ADC | Yes | Yes | No | No |
+| Level comparison | No | No | No | Yes |
+| DAC | No | No | No | No |
+
+A constant marked No changes the mode or the level and gives no error. In the DAC and level modes, bits [15:8] hold the 8-bit level, and a drive or polarity constant alters it. In the ADC and DAC modes the sync bit is part of the mode number: `P_DAC_600R_2V` is the same value as `P_DAC_990R_3V | P_SYNC_IO`, and `P_ADC_VIO` the same as `P_ADC_GIO | P_INVERT_IN`. The A/B input selectors and the TT constants have bits of their own in every mode.
 
 ### Combination Rules
 
 1. **Pick one from each category** - Only one drive-high, one drive-low, one input mode, etc.
 2. **OR them together** - Use `|` operator in Spin2 or PASM2
 3. **Order doesn't matter** - Constants can be combined in any order
-4. **Defaults apply if omitted** - P_HIGH_FAST, P_LOW_FAST, P_LOGIC_A, etc. are defaults
+4. **Check the table above** - Drive, polarity, and sync constants belong only with the modes marked Yes
+5. **Defaults apply if omitted** - P_HIGH_FAST, P_LOW_FAST, P_LOGIC_A, etc. are defaults
 
 ### Examples
 
@@ -410,12 +447,14 @@ PINHIGH(pin)                             ' DIR=1, OUT=1: pull now live
 WRPIN(pin, P_HIGH_1K5 | P_LOW_1K5 | P_INVERT_OUT)
 ```
 
-**Comparator using adjacent pin:**
+**Comparator against the odd/even partner pin:**
 ```spin2
-WRPIN(pin, P_COMPARE_AB | P_PLUS1_B)
+WRPIN(pin, P_COMPARE_AB | P_INVERT_IN)   ' IN=1 when pin <= partner
 ```
 
 ## 2.12 Worked Configuration Examples
+
+The Spin2 listings here are methods for a program to call. The pins keep their state for as long as the calling cog runs.
 
 ### I²C Open-Drain Configuration
 
@@ -425,7 +464,7 @@ CON
   SCL_PIN = 1
 
 PUB setup_i2c()
-  ' Open-drain (most I²C setups use external pull-ups instead)
+  ' Open-drain; the bus needs external pull-ups
   WRPIN(SDA_PIN, P_HIGH_FLOAT | P_LOW_FAST | P_SCHMITT_A)
   WRPIN(SCL_PIN, P_HIGH_FLOAT | P_LOW_FAST | P_SCHMITT_A)
   
@@ -450,9 +489,11 @@ PUB setup_button()
 
 ### LED Current Source
 
+This drives an external LED wired from the pin to ground. The LEDs on the Parallax boards sit behind a buffer, so drive strength does not change their brightness.
+
 ```spin2
 CON
-  LED_PIN = 56
+  LED_PIN = 16                            ' External LED to ground
 
 PUB setup_led()
   ' 1mA current source - no external resistor needed
@@ -466,13 +507,13 @@ PUB setup_led()
 
 ```spin2
 CON
-  DAC_PIN = 40
-  
+  DAC_PIN = 20
+
 PUB set_voltage(level) | config
   ' Output analog voltage proportional to level (0-255)
   config := P_DAC_990R_3V | (level << 8)
   WRPIN(DAC_PIN, config)
-  PINH(DAC_PIN)                           ' Enable output
+  PINL(DAC_PIN)                           ' DIR=1 enables the DAC
 ```
 
 ### PASM2 Configuration Examples
@@ -490,14 +531,14 @@ PUB set_voltage(level) | config
               wrpin     ##(P_HIGH_1MA | P_LOW_FAST), led_pin
               drvh      led_pin                ' LED on at 1mA
 
-' DAC output (1.65V = 128 at 3.3V range)
+' DAC output (level 128 is about 1.65V at a 3.3V supply)
               wrpin     ##(P_DAC_990R_3V | (128 << 8)), dac_pin
-              dirh      dac_pin                ' Enable DAC
+              drvl      dac_pin                ' DIR=1 enables the DAC
 ```
 
 ## 2.13 Resetting to Default
 
-`PINCLEAR(pin)` sets `DIR=0` and then writes `WRPIN=0`, clearing all enhanced configuration and smart pin modes *and* lowering the pin's DIR bit, returning the pin to basic Direct I/O operation. `WRPIN(pin, 0)` clears only the mode word and leaves `DIR` unchanged—so the two are not fully equivalent: a pin left with `DIR=1` keeps driving after `WRPIN(pin, 0)`, whereas `PINCLEAR` also releases it. See §4.14 for the full reset-to-normal reference, including the fact that `WRPIN #0` takes effect even while a smart pin is running.
+`PINCLEAR(pin)` sets `DIR=0` and `OUT=0` and then writes `WRPIN=0`, clearing all enhanced configuration and smart pin modes *and* lowering the pin's DIR and OUT bits, returning the pin to basic Direct I/O operation. `WRPIN(pin, 0)` clears only the mode word and leaves `DIR` unchanged—so the two are not fully equivalent: a pin left with `DIR=1` keeps driving after `WRPIN(pin, 0)`, whereas `PINCLEAR` also releases it. See §4.14 for the full reset-to-normal reference, including the fact that `WRPIN #0` takes effect even while a smart pin is running.
 
 ## 2.14 Quick Reference
 
@@ -519,8 +560,8 @@ PUB set_voltage(level) | config
 |------|------------|----------|
 | P_LOGIC_A | None | Fast digital signals |
 | P_SCHMITT_A | Yes | Slow/noisy signals, buttons |
-| P_COMPARE_AB | None | Analog comparison |
-| P_ADC_* | None | Analog threshold detection |
+| P_COMPARE_AB | None | Analog comparison with the partner pin |
+| P_ADC_* | None | Raw delta-sigma bitstream |
 | P_LEVEL_* | Optional | Programmable threshold |
 
 

@@ -25,7 +25,7 @@ Alphabetical index of terms, constants, and concepts in this guide.
 - **B-input routing** - P_PLUS1_B, P_MINUS1_B, etc., Ch. 3, App. B
 - **Base period** - X[15:0] in PWM and other modes, Ch. 9
 - **Baud rate** - Serial timing calculation, Ch. 11, App. C
-- **Baud rate error** - Calculation and tolerance, Ch. 11, App. E
+- **Baud rate error** - Calculation and tolerance, Ch. 11, App. C
 - **Bit period** - Serial bit timing, Ch. 11, 17
 - **BITDAC** - Single-bit DAC mode, Ch. 10
 - **Bitstream** - Raw ADC output (X[5:4]=%11), Ch. 16
@@ -37,7 +37,7 @@ Alphabetical index of terms, constants, and concepts in this guide.
 - **Clock generation** - P_TRANSITION, P_NCO_FREQ, Ch. 7, 8
 - **Clock routing** - B-input for sync serial, Ch. 11, 17
 - **Cog** - Processor core, inter-cog sharing Ch. 18
-- **Comparator input** - P_COMPARE_AB, Ch. 12
+- **Comparator input** - P_COMPARE_AB, Ch. 2
 - **Continuous mode** - X=0 for counting, Ch. 14
 - **Counter modes** - %01100-%01111, Ch. 14
 - **Counting** - Event and period counting, Ch. 14
@@ -50,25 +50,25 @@ Alphabetical index of terms, constants, and concepts in this guide.
 - **DAC noise** - P_DAC_NOISE (%00001), Ch. 18
 - **DAC resistor modes** - P_DAC_990R_3V, etc., Ch. 10
 - **Data bits** - Serial frame size, Ch. 11, 17
-- **DIR** - Pin direction control, Ch. 3, 6
-- **DIRH** - Set pin as output (PASM2), Ch. 4, 6
-- **DIRL** - Set pin as input (PASM2), Ch. 4, 6
-- **Dithering** - DAC resolution enhancement, Ch. 18
+- **DIR** - Pin direction control, Ch. 1, 3, 6
+- **DIRH** - Set pin as output (PASM2), Ch. 1, 4, 6
+- **DIRL** - Set pin as input (PASM2), Ch. 1, 4, 6
+- **Dithering** - DAC resolution enhancement, Ch. 10, 18
 - **Drive strength** - P_HIGH_FAST, P_LOW_FAST, etc., Ch. 6, App. B
-- **DRVH** - Drive pin high (PASM2), Ch. 4, 6
-- **DRVL** - Drive pin low (PASM2), Ch. 4, 6
+- **DRVH** - Drive pin high (PASM2), Ch. 1, 4, 6
+- **DRVL** - Drive pin low (PASM2), Ch. 1, 4, 6
 - **Duty cycle** - PWM ratio, Ch. 9; measurement Ch. 13, 15
 
 ### E
 
-- **Edge counting** - P_COUNT_RISES, P_COUNT_HIGHS, Ch. 14
+- **Edge counting** - P_COUNT_RISES, Ch. 14
 - **Encoder** - see Quadrature encoder
 - **ENOB** - Effective number of bits (ADC), Ch. 16
 - **Event timing** - P_EVENTS_TICKS, Ch. 13
 
 ### F
 
-- **Filtering, input** - P_FILT0_AB through P_FILT3_AB, Ch. 12
+- **Filtering, input** - P_FILT0_AB through P_FILT3_AB, Ch. 2, 4
 - **Float** - see PINFLOAT
 - **FPGA board differences** - USB resistors, clock, hub RAM, App. G
 - **Fractional baud** - X[15:10] precision, Ch. 11
@@ -92,21 +92,21 @@ Alphabetical index of terms, constants, and concepts in this guide.
 
 ### I
 
-- **I2C** - Implementation notes, App. A
+- **I2C** - Open-drain configuration, Ch. 2, 6
 - **IN flag** - Smart pin status, Ch. 3, 4
-- **INA/INB** - Input registers, Ch. 12
-- **Input conditioning** - Schmitt, filter, compare, Ch. 12
+- **INA/INB** - Input registers, Ch. 1, 12
+- **Input conditioning** - Schmitt, filter, compare, Ch. 2, 12
 - **Input routing** - A/B input selection, Ch. 3
 - **Inter-cog** - Data sharing via Repository, Ch. 18
-- **Inversion** - P_INVERT_A, P_INVERT_B, P_INVERT_OUTPUT, App. B
+- **Inversion** - P_INVERT_A, P_INVERT_B, P_INVERT_OUTPUT, Ch. 2, App. B
 
 ### L
 
 - **Latency** - Pin I/O timing, Ch. 5
 - **LED dimming** - PWM application, Ch. 9
-- **Level comparison** - P_LEVEL_A modes, Ch. 12
+- **Level comparison** - P_LEVEL_A modes, Ch. 2, 12
 - **LOCK bits** - vs. Repository, Ch. 18
-- **Logic input** - P_LOGIC_A, Ch. 12
+- **Logic input** - P_LOGIC_A, Ch. 2, 12
 - **Low Speed USB** - 1.5 Mbps, Ch. 19
 - **LSB first** - Serial bit order, Ch. 11, 17
 
@@ -126,9 +126,9 @@ Alphabetical index of terms, constants, and concepts in this guide.
 ### O
 
 - **Open-drain** - P_HIGH_FLOAT configuration, Ch. 6
-- **OUT** - Pin output state, Ch. 3, 6
-- **OUTA/OUTB** - Output registers, Ch. 6
-- **Output enable** - P_OE (TT bits), Ch. 3, App. B
+- **OUT** - Pin output state, Ch. 1, 3, 6
+- **OUTA/OUTB** - Output registers, Ch. 1, 6
+- **Output enable** - P_OE (TT bits), Ch. 2, 3, App. B
 
 ### P
 
@@ -139,15 +139,15 @@ Alphabetical index of terms, constants, and concepts in this guide.
 - **P_ADC_30X** - 31.6x gain ADC, Ch. 16
 - **P_ADC_3X** - 3.16x gain ADC, Ch. 16
 - **P_ADC_EXT** - ADC external clock (%11001), Ch. 16, App. F
-- **P_ADC_FLOAT** - Floating ADC input, Ch. 16
-- **P_ADC_GIO** - Ground-referenced ADC, Ch. 16
+- **P_ADC_FLOAT** - ADC bias-point reading, Ch. 16
+- **P_ADC_GIO** - Internal ground reference (calibration), Ch. 16
 - **P_ADC_SCOPE** - Triggered scope (%11010), Ch. 16, App. F
-- **P_ADC_VIO** - VIO-referenced ADC, Ch. 16
+- **P_ADC_VIO** - Internal supply reference (calibration), Ch. 16
 - **P_ASYNC_RX** - Async serial receive (%11111), Ch. 17, App. F
 - **P_ASYNC_TX** - Async serial transmit (%11110), Ch. 11, App. F
 - **P_BITDAC** - Bit DAC enable, Ch. 10
 - **P_CHANNEL** - DAC channel enable, Ch. 2, App. B
-- **P_COMPARE_AB** - A>B comparator, Ch. 12
+- **P_COMPARE_AB** - A>B comparator, Ch. 2
 - **P_COUNT_HIGHS** - Count high states (%01111), Ch. 14, App. F
 - **P_COUNT_RISES** - Count rising edges (%01110), Ch. 14, App. F
 - **P_COUNTER_HIGHS** - High time in window (%10110), Ch. 15, App. F
@@ -157,30 +157,30 @@ Alphabetical index of terms, constants, and concepts in this guide.
 - **P_DAC_600R_2V** - 600 Ω, 2.0V DAC, Ch. 10
 - **P_DAC_75R_2V** - 75 Ω, 2.0V DAC, Ch. 10
 - **P_DAC_990R_3V** - 990 Ω, 3.3V DAC, Ch. 10
-- **P_DAC_DITHER_PWM** - PWM dithered DAC (%00011), Ch. 18, App. F
-- **P_DAC_DITHER_RND** - PRNG dithered DAC (%00010), Ch. 18, App. F
+- **P_DAC_DITHER_PWM** - PWM dithered DAC (%00011), Ch. 10, 18, App. F
+- **P_DAC_DITHER_RND** - PRNG dithered DAC (%00010), Ch. 10, 18, App. F
 - **P_DAC_NOISE** - DAC noise output (%00001), Ch. 18, App. F
 - **P_EVENTS_TICKS** - Event timing (%10010), Ch. 13, App. F
-- **P_FILT0_AB** through **P_FILT3_AB** - Input filtering, Ch. 12
+- **P_FILT0_AB** through **P_FILT3_AB** - Input filtering, Ch. 2, 4
 - **P_HIGH_FAST** - Fast high drive, Ch. 6
 - **P_HIGH_FLOAT** - Float high (open-drain), Ch. 6
 - **P_HIGH_TICKS** - Measure high time (%10001), Ch. 13, App. F
-- **P_INVERT_A** - Invert A-input, App. B
-- **P_INVERT_B** - Invert B-input, App. B
-- **P_INVERT_IN** - Invert IN bit, App. B
-- **P_INVERT_OUTPUT** - Invert output, App. B
-- **P_LEVEL_A** - Level comparison modes, Ch. 12
+- **P_INVERT_A** - Invert A-input, Ch. 2, App. B
+- **P_INVERT_B** - Invert B-input, Ch. 2, App. B
+- **P_INVERT_IN** - Invert IN bit, Ch. 2, App. B
+- **P_INVERT_OUTPUT** - Invert output, Ch. 2, App. B
+- **P_LEVEL_A** - Level comparison modes, Ch. 2, 12
 - **P_LOCAL_A** - Select local pin for A, App. B
 - **P_LOCAL_B** - Select local pin for B, App. B
-- **P_LOGIC_A** - Logic level input, Ch. 12
+- **P_LOGIC_A** - Logic level input, Ch. 2, 12
 - **P_LOW_FAST** - Fast low drive, Ch. 6
 - **P_LOW_FLOAT** - Float low (high-Z), Ch. 6
 - **P_MINUS1_A** through **P_MINUS3_A** - A-input from pin-N, App. B
 - **P_MINUS1_B** through **P_MINUS3_B** - B-input from pin-N, App. B
 - **P_NCO_DUTY** - NCO variable duty (%00111), Ch. 8, App. F
 - **P_NCO_FREQ** - NCO 50% duty (%00110), Ch. 8, App. F
-- **P_NORMAL** - Normal I/O mode (%00000), Ch. 6, App. F
-- **P_OE** - Output enable (TT=%01), Ch. 3, App. B
+- **P_NORMAL** - Normal I/O mode (%00000), Ch. 2, 6, App. F
+- **P_OE** - Output enable (TT=%01), Ch. 2, 3, App. B
 - **P_OUTBIT_A** - OUT bit to A-input, App. B
 - **P_OUTBIT_B** - OUT bit to B-input, App. B
 - **P_PERIODS_HIGHS** - High time for periods (%10100), Ch. 15, App. F
@@ -195,9 +195,9 @@ Alphabetical index of terms, constants, and concepts in this guide.
 - **P_REG_UP** - Gated increment (%01100), Ch. 14, App. F
 - **P_REG_UP_DOWN** - Up/down counter (%01101), Ch. 14, App. F
 - **P_REPOSITORY** - Inter-cog data (%00001), Ch. 18, App. F
-- **P_SCHMITT_A** - Schmitt trigger A, Ch. 12
+- **P_SCHMITT_A** - Schmitt trigger A, Ch. 2, 12
 - **P_STATE_TICKS** - Time both states (%10000), Ch. 13, App. F
-- **P_SYNC_IO** - Synchronous I/O, App. B
+- **P_SYNC_IO** - Synchronous I/O, Ch. 2, App. B
 - **P_SYNC_RX** - Sync serial receive (%11101), Ch. 17, App. F
 - **P_SYNC_TX** - Sync serial transmit (%11100), Ch. 11, App. F
 - **P_TRANSITION** - Transition output (%00101), Ch. 7, App. F
@@ -210,19 +210,19 @@ Alphabetical index of terms, constants, and concepts in this guide.
 - **Periodic mode** - X>0 for counting, Ch. 14
 - **Phase accumulator** - NCO Z register, Ch. 8
 - **Phase synchronization** - NCO X[31:16], Ch. 8
-- **PINFLOAT** - Float pin (Spin2), Ch. 4, 6
-- **PINHIGH** - Drive pin high (Spin2), Ch. 4, 6
-- **PINLOW** - Drive pin low (Spin2), Ch. 4, 6
+- **PINFLOAT** - Float pin (Spin2), Ch. 1, 4, 6
+- **PINHIGH** - Drive pin high (Spin2), Ch. 1, 4, 6
+- **PINLOW** - Drive pin low (Spin2), Ch. 1, 4, 6
 - **PINTOGGLE** - Toggle pin (Spin2), Ch. 1
-- **PINREAD** - Read IN flag (Spin2), Ch. 4
-- **PINSTART** - Configure and start (Spin2), Ch. 4
-- **PINWRITE** - Write pin value (Spin2), Ch. 4, 6
-- **PRNG dithering** - Random DAC dither, Ch. 18
+- **PINREAD** - Read pin or IN flag (Spin2), Ch. 1, 4, 5, 12
+- **PINSTART** - Configure and start (Spin2), Ch. 5
+- **PINWRITE** - Write pin value (Spin2), Ch. 1, 6
+- **PRNG dithering** - Random DAC dither, Ch. 10, 18
 - **Pull-up/pull-down** - drive-strength rungs, not resistors: P_HIGH_15K, P_LOW_15K, etc., Ch. 2, 6
 - **Pulse measurement** - P_HIGH_TICKS, Ch. 13
 - **Pulse output** - P_PULSE mode, Ch. 7
 - **PWM** - Pulse Width Modulation, Ch. 9
-- **PWM dithering** - Deterministic DAC dither, Ch. 18
+- **PWM dithering** - Deterministic DAC dither, Ch. 10, 18
 
 ### Q
 
@@ -234,7 +234,7 @@ Alphabetical index of terms, constants, and concepts in this guide.
 - **RDPIN** - Read Z, clear IN (PASM2), Ch. 4
 - **Repository** - P_REPOSITORY (%00001), Ch. 18
 - **Resolution** - ADC bits Ch. 16, PWM bits Ch. 9
-- **RPM measurement** - Period counting, Ch. 15
+- **RPM measurement** - Pulse counting Ch. 14, period timing Ch. 15
 - **RQPIN** - Read Z, keep IN (PASM2), Ch. 4
 - **RS-232** - Inverted serial, Ch. 11, 17
 
@@ -243,8 +243,8 @@ Alphabetical index of terms, constants, and concepts in this guide.
 - **Sample period** - ADC X register, Ch. 16
 - **Sample rate** - ADC calculation, Ch. 16, App. C
 - **Sawtooth PWM** - P_PWM_SAWTOOTH, Ch. 9
-- **Schmitt trigger** - P_SCHMITT_A, Ch. 12
-- **Servo control** - Pulse output, Ch. 7, 9
+- **Schmitt trigger** - P_SCHMITT_A, Ch. 2, 12
+- **Servo control** - PWM at 50 Hz, Ch. 9
 - **SINC2 filter** - ADC filter mode, Ch. 16
 - **SINC3 filter** - ADC filter mode, Ch. 16
 - **Smart pin** - Hardware-autonomous I/O, Ch. 1, 3
@@ -255,18 +255,18 @@ Alphabetical index of terms, constants, and concepts in this guide.
 - **State timing** - P_STATE_TICKS, Ch. 13
 - **Stop bit** - Async serial framing, Ch. 11, 17
 - **Synchronous serial** - SPI modes, Ch. 11, 17
-- **sysclk** - System clock frequency, Ch. 2
+- **sysclk** - System clock frequency, Ch. 1
 
 ### T
 
-- **TESTP** - Test IN flag (PASM2), Ch. 4
+- **TESTP** - Test pin or IN flag (PASM2), Ch. 1, 4, 12
 - **Three-phase** - NCO phase synchronization, Ch. 8
 - **Timeout detection** - P_EVENTS_TICKS, Ch. 13
 - **Timing measurement** - Modes %10000-%10010, Ch. 13
 - **Transition output** - P_TRANSITION, Ch. 7
 - **Triangle PWM** - P_PWM_TRIANGLE, Ch. 9
 - **Trigger, hysteretic** - ADC scope, Ch. 16
-- **TT bits** - DIR/OUT control, Ch. 3, App. B
+- **TT bits** - DIR/OUT control, Ch. 2, 3, App. B
 
 ### U
 
@@ -299,4 +299,4 @@ Alphabetical index of terms, constants, and concepts in this guide.
 - **Z register** - Smart pin accumulator/result, Ch. 3, 4
 
 
-*Page numbers refer to chapter numbers in this digital document.*
+*References are to chapter numbers and appendices.*

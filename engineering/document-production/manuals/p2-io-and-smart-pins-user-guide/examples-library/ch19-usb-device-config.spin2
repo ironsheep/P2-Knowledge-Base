@@ -1,16 +1,16 @@
 '' ===========================================================================
 ''
 ''   File.......  ch19-usb-device-config.spin2
-''   Purpose....  The pin pair and clock a USB device configuration
+''   Purpose....  The pin pair and bit rate a USB device configuration
 ''                requires before any transfer happens
 ''   Manual.....  P2 I/O & Smart Pins User Guide
-''   Version....  v1.0.12 (2026-11-05)
+''   Version....  v1.0.13 (2026-12-30)
 ''   Appears in.  Chapter 19: USB Host/Device -- 19.7 Basic USB
 ''                Configuration Example
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jun 2026
-''   Updated....  Aug 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -20,25 +20,29 @@
 
 CON
   _clkfreq = 200_000_000
-  USB_DM = 8
-  USB_DP = 9
+  USB_DM = 8                          ' D-: an even pin
+  USB_BOTH = USB_DM ADDPINS 1         ' D- and D+, the next pin up
+
+  FULL_SPEED_HZ = 12_000_000
+  FULL_SPEED_DEVICE = $4000           ' X: bit 15 = 0, device;
+                                      ' bit 14 = 1, full speed
+  STATUS_MASK = $FFFF                 ' The status word is 16 bits
+
+PUB main()
+  configure_usb()
+  repeat
+    if PINREAD(USB_DM)                ' The status has changed
+      DEBUG("USB status: ", UHEX_(RDPIN(USB_DM) & STATUS_MASK))
 
 PUB configure_usb() | baud
-  ' Reset both pins
-  PINFLOAT(USB_DM)
-  PINFLOAT(USB_DP)
+  PINFLOAT(USB_BOTH)                  ' Reset both pins
+  WRPIN(USB_BOTH, P_USB_PAIR | P_OE)
 
-  ' Configure both pins of the pair with identical WRPIN D data
-  WRPIN(USB_DM, P_USB_PAIR | P_OE)
-  WRPIN(USB_DP, P_USB_PAIR | P_OE)
-
-  ' Set USB mode + baud on lower pin (D[15]=0 device, D[14]=1 full-speed)
-  baud := 12_000_000 / (clkfreq / $10000)
-  WXPIN(USB_DM, $4000 | baud)
-
-  ' Enable the USB pair
-  PINHIGH(USB_DM)
-  PINHIGH(USB_DP)
+  ' Mode and baud go to the lower pin only. The baud is a 16-bit
+  ' fraction of the system clock.
+  baud := (FULL_SPEED_HZ FRAC clkfreq) >> 16
+  WXPIN(USB_DM, FULL_SPEED_DEVICE | baud)
+  PINHIGH(USB_BOTH)                   ' Enable the pair
 
 {{
  ---------------------------------------------------------------------------

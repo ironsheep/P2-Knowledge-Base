@@ -1,6 +1,6 @@
 # Appendix C: Formulas Reference
 
-This appendix collects all mathematical formulas from the P2 I/O & Smart Pins User Guide in a single quick-reference location.
+This appendix collects the mathematical formulas from the P2 I/O & Smart Pins User Guide in a single quick-reference location.
 
 
 ## NCO Frequency Generation
@@ -29,7 +29,7 @@ frequency = (Y × sysclk) / 2^32
 frequency = 1000 Hz
 sysclk = 200,000,000 Hz
 Y = (1000 × 4,294,967,296) / 200,000,000
-Y = 21,475
+Y = 21,475 (nearest whole number; FRAC gives 21,474)
 ```
 
 **Note:** Frequency resolution is sysclk / 2^32^ (~0.047 Hz at 200 MHz).
@@ -65,12 +65,12 @@ PWM_frequency = sysclk / (2 × X[31:16] × X[15:0])
 
 **Variables:**
 
-- `X[31:16]`: Frame period (counter range)
-- `X[15:0]`: Base period (clocks per counter update)
+- `X[31:16]`: Frame period (counter range), 16 bits: 65,535 or less
+- `X[15:0]`: Base period (clocks per counter update), also 16 bits
 
-**Worked Example (1 kHz PWM at 200 MHz):**
+**Worked Example (1 kHz PWM at 200 MHz):** a base period of 1 would need a frame of 100,000, which does not fit 16 bits. A base period of 2 brings it to 50,000:
 ```formula
-PWM_frequency = 200,000,000 / (2 × 100,000 × 1) = 1000 Hz
+PWM_frequency = 200,000,000 / (2 × 50,000 × 2) = 1000 Hz
 ```
 
 
@@ -128,13 +128,13 @@ X[31:16] = sysclk / baud_rate
 
 **Formula (With Fractional Precision):**
 ```formula
-X = ((sysclk × 65536 / baud_rate) & $FFFFFC00) | data_bits
+X = ((sysclk × 65536 / baud_rate) & $FFFFFC00) | (data_bits - 1)
 ```
 
 **Variables:**
 
 - `X[31:16]`: Integer bit period in clocks
-- `X[15:10]`: Fractional adjustment (1/64 clock)
+- `X[15:10]`: Fractional adjustment (1/64 clock), used only when X[31:26] = 0, that is, for bit periods under 1024 clocks
 - `X[4:0]`: Data-bit count, encoded as N−1 (write 0–31 to select 1–32 bits; e.g. write 7 for an 8-bit word)
 - `baud_rate`: Desired baud rate in bits/second
 
@@ -188,22 +188,21 @@ sample_rate = 200,000,000 / 128 = 1,562,500 Hz
 
 **Formula:**
 ```formula
-voltage_mv = (sample × 3300) / full_scale
+voltage_mv = (sample - GIO) × VIO_mv / (VIO - GIO)
 ```
 
 **Variables:**
 
-- `sample`: Raw ADC reading
-- `full_scale`: Maximum ADC value (depends on resolution)
-- For 8-bit: full_scale = 255
-- For 14-bit: full_scale = 16383
+- `sample`: Reading with P_ADC_1X
+- `GIO`, `VIO`: Readings of the same pin with P_ADC_GIO and P_ADC_VIO, at the same mode and sample period
+- `VIO_mv`: Actual voltage of the pin group's VIO supply, in millivolts
 
-Use `full_scale = 2^bits - 1` for the resolution actually configured. See Chapter 16 for how mode and sample period set the bit depth.
-
-**Worked Example (8-bit ADC reading 128):**
+**Worked Example (8-bit readings: GIO 46, VIO 215, pin 130; VIO supply 3,300 mV):**
 ```formula
-voltage_mv = (128 × 3300) / 255 = 1656 mV
+voltage_mv = (130 - 46) × 3300 / (215 - 46) = 1640 mV
 ```
+
+**Rough estimate without calibration:** `(sample * 3300) / full_scale`, with full_scale = 2^bits^ − 1. Ground does not read 0 and VIO does not read full scale, so this can be off by hundreds of millivolts near either end. See Chapter 16, §16.3.
 
 
 ### ADC with Gain
@@ -218,6 +217,10 @@ Gain modes measure a window **centered on the ADC's mid-supply bias point (~VIO/
 | P_ADC_30X | 31.6 | ~1.57-1.71 V |
 | P_ADC_100X | 100 | ~1.61-1.66 V |
 
+
+```{=latex}
+\needspace{12\baselineskip}
+```
 
 ## DAC (Analog Output)
 
@@ -241,6 +244,8 @@ voltage = (128 / 256) × 3.3V = 1.65V
 voltage = (DAC_value / 65536) × V_full_scale
 ```
 
+The largest value the dithered modes accept is $FF00; anything above it is clipped to $FF00.
+
 **Resolution:**
 
 - 3.3V range: 3.3V / 65536 = 50.4 µV/LSB
@@ -251,19 +256,19 @@ voltage = (DAC_value / 65536) × V_full_scale
 voltage = (32768 / 65536) × 3.3V = 1.65V
 ```
 
-> **The 16-bit DAC is nominal — a temporal-averaging figure, not absolute accuracy.** The hardware DAC is 8-bit (256 levels ≈ 12.9 mV/step at 3.3 V); the dithered modes reach 16-bit *averaged over time*, so the µV/LSB values above are the ideal step size, not guaranteed accuracy. Real effective bits depend on output low-pass filtering and load (see §18.4).
+> **The 16-bit DAC is nominal — a temporal-averaging figure, not absolute accuracy.** The hardware DAC is 8-bit (256 levels ≈ 12.9 mV/step at 3.3 V); the dithered modes reach 16-bit *averaged over time*, so the µV/LSB values above are the ideal step size, not guaranteed accuracy. Real effective bits depend on output low-pass filtering and load (see §10.4).
 
 
 ### Voltage to DAC Value
 
 **8-bit:**
 ```spin2
-dac8 := (millivolts * 256) / 3300
+dac8 := (millivolts * 256 / 3300) <# 255
 ```
 
 **16-bit:**
 ```spin2
-dac16 := (millivolts * 65536) / 3300
+dac16 := (millivolts * 65536 / 3300) <# $FF00
 ```
 
 
@@ -308,6 +313,10 @@ duty_percent = (3000 × 100) / (3000 + 7000) = 30%
 ```
 
 
+```{=latex}
+\needspace{12\baselineskip}
+```
+
 ## Period/Frequency Measurement
 
 ### Frequency from Period Ticks
@@ -332,13 +341,15 @@ frequency = (100 × 200,000,000) / 2,000,000 = 10,000 Hz
 
 **Formula (P_COUNTER_PERIODS with 1-second window):**
 ```formula
-frequency = rdpin_value  (direct Hz reading)
+frequency ≈ rdpin_value
 ```
 
 **General Formula:**
 ```formula
-frequency = (rdpin_value × sysclk) / window_clocks
+frequency ≈ (rdpin_value × sysclk) / window_clocks
 ```
+
+Both are approximate, because the window runs on to finish the last period. Dividing by a concurrent P_COUNTER_TICKS result in place of `window_clocks` gives the exact ratio (Chapter 15, §15.4).
 
 
 ### Duty Cycle from Period Modes
@@ -353,6 +364,10 @@ Where:
 - `high_time` = RDPIN from P_PERIODS_HIGHS
 - `total_time` = RDPIN from P_PERIODS_TICKS
 
+
+```{=latex}
+\needspace{12\baselineskip}
+```
 
 ## Quadrature Encoder
 
@@ -390,9 +405,11 @@ rpm = (500 × 60 × 10) / 4000 = 75 RPM
 
 ## Common sysclk Values
 
+The last column of each PWM table is the sawtooth frame length in clocks: base period times frame period. Each of the two is a 16-bit field, so a length above 65,535 is split between them. For example, 2,000,000 clocks is a base period of 40 with a frame period of 50,000.
+
 ### Pre-Calculated Values at 200 MHz
 
-| Frequency | NCO Y Value | PWM Frame (Sawtooth) |
+| Frequency | NCO Y Value | Sawtooth Base × Frame |
 |-----------|-------------|---------------------|
 | 100 Hz | 2,147 | 2,000,000 |
 | 1 kHz | 21,475 | 200,000 |
@@ -422,7 +439,7 @@ in one place).
 
 ### Pre-Calculated Values at 250 MHz
 
-| Frequency | NCO Y Value | PWM Frame (Sawtooth) |
+| Frequency | NCO Y Value | Sawtooth Base × Frame |
 |-----------|-------------|---------------------|
 | 100 Hz | 1,718 | 2,500,000 |
 | 1 kHz | 17,180 | 250,000 |
@@ -447,7 +464,7 @@ in one place).
 
 ### Pre-Calculated Values at 300 MHz
 
-| Frequency | NCO Y Value | PWM Frame (Sawtooth) |
+| Frequency | NCO Y Value | Sawtooth Base × Frame |
 |-----------|-------------|---------------------|
 | 100 Hz | 1,432 | 3,000,000 |
 | 1 kHz | 14,317 | 300,000 |
@@ -471,7 +488,7 @@ in one place).
 
 ### Pre-Calculated Values at 350 MHz
 
-| Frequency | NCO Y Value | PWM Frame (Sawtooth) |
+| Frequency | NCO Y Value | Sawtooth Base × Frame |
 |-----------|-------------|---------------------|
 | 100 Hz | 1,227 | 3,500,000 |
 | 1 kHz | 12,271 | 350,000 |
@@ -511,7 +528,7 @@ in one place).
 ### UART Baud
 
 - Error should be <3% for reliable communication
-- Fractional timing (X[15:10]) provides <0.01% error
+- Fractional timing (X[15:10]) provides <0.01% error, and acts only for bit periods under 1024 clocks
 - Both transmitter and receiver errors accumulate
 
 ### ADC
@@ -527,4 +544,4 @@ in one place).
 - Output accuracy depends on power supply and loading
 
 
-*This appendix provides formula reference. For P_ constants, see Appendix B. For application examples, see Appendix D.*
+*This appendix provides formula reference. For P_ constants, see Appendix B. For mode comparisons, see Appendix D.*

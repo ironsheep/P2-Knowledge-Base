@@ -4,12 +4,12 @@
 ''   Purpose....  Pulse-width measurement turning an echo into a distance,
 ''                timed by the pin and not by a loop
 ''   Manual.....  P2 I/O & Smart Pins User Guide
-''   Version....  v1.0.12 (2026-11-05)
+''   Version....  v1.0.13 (2026-12-30)
 ''   Appears in.  Chapter 13: Timing Measurement -- 13.7 Worked Examples
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jun 2026
-''   Updated....  Aug 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -19,27 +19,45 @@
 
 CON
   _clkfreq = 200_000_000
-  TRIG_PIN = 20
-  ECHO_PIN = 21
+  TRIG_PIN = 20                       ' To the sensor's trigger input
+  ECHO_PIN = 21                       ' From its echo output, at 3.3 V
 
-PUB measure_distance_cm() : distance | echo_us
-  ' Configure echo pin for pulse timing
+  TRIGGER_US = 10                     ' Length of the trigger pulse
+  US_PER_CM = 58                      ' Sound: 29 us per cm, each way
+  ECHO_LIMIT_MS = 50                  ' Stop waiting after this long
+  REPEAT_MS = 100                     ' Pause between measurements
+  NO_ECHO = -1                        ' Result when no pulse arrived
+
+  CLKS_PER_US = _clkfreq / 1_000_000
+  COUNT_MASK = $7FFF_FFFF             ' RDPIN() puts C in bit 31
+
+PUB main() | distance
+  PINLOW(TRIG_PIN)
+  repeat
+    distance := measure_distance_cm()
+    if distance == NO_ECHO
+      DEBUG("No echo")
+    else
+      DEBUG("Distance: ", UDEC_(distance), " cm")
+    WAITMS(REPEAT_MS)
+
+PRI measure_distance_cm() : distance | started, echo_clks
+' Trigger the sensor, and return the distance in cm or NO_ECHO.
   PINFLOAT(ECHO_PIN)
   WRPIN(ECHO_PIN, P_HIGH_TICKS | P_SCHMITT_A)
   PINLOW(ECHO_PIN)
 
-  ' Send 10us trigger pulse
   PINHIGH(TRIG_PIN)
-  WAITUS(10)
+  WAITUS(TRIGGER_US)
   PINLOW(TRIG_PIN)
 
-  ' Wait for echo pulse to complete
-  repeat until PINREAD(ECHO_PIN)
-
-  echo_us := (RDPIN(ECHO_PIN) & $7FFF_FFFF) / (_clkfreq / 1_000_000)
-
-  ' Distance = (echo_time / 2) / 29.1 us/cm
-  distance := echo_us / 58
+  distance := NO_ECHO
+  started := GETMS()
+  repeat while GETMS() - started < ECHO_LIMIT_MS
+    if PINREAD(ECHO_PIN)              ' IN rises when the pulse ends
+      echo_clks := RDPIN(ECHO_PIN) & COUNT_MASK
+      distance := echo_clks / CLKS_PER_US / US_PER_CM
+      quit
 
 {{
  ---------------------------------------------------------------------------

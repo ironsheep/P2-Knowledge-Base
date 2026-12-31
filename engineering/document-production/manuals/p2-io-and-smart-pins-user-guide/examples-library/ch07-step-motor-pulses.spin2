@@ -1,16 +1,16 @@
 '' ===========================================================================
 ''
 ''   File.......  ch07-step-motor-pulses.spin2
-''   Purpose....  Transition mode issuing a precise pulse train, with the
-''                period and the low time set independently
+''   Purpose....  Pulse mode sending a counted train of step pulses, with
+''                the period and the high time set independently
 ''   Manual.....  P2 I/O & Smart Pins User Guide
-''   Version....  v1.0.12 (2026-11-05)
+''   Version....  v1.0.13 (2026-12-30)
 ''   Appears in.  Chapter 7: Pulse & Transition - Signal Generation -- 7.7
 ''                Worked Examples
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jun 2026
-''   Updated....  Aug 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -20,22 +20,29 @@
 
 CON
   _clkfreq = 200_000_000
-  STEP_PIN = 10
-  STEP_PERIOD = 400                       ' 2 us period
-  STEP_LOW = 200                          ' X[31:16] compare = 1 us low time
-  ' (high time = 400-200 = 200 = 1 us, 50% duty)
+  STEP_PIN = 10                       ' STEP input of the motor driver
+  STEPS = 200                         ' Pulses to send
+  STEP_PERIOD = 60_000                ' 300 us: 3,333 steps a second
+  STEP_HIGH = 2_000                   ' 10 us high time
+  STEP_LOW = STEP_PERIOD - STEP_HIGH  ' X[31:16] is the low time
+  STEP_X = STEP_LOW << 16 | STEP_PERIOD
 
-PUB step_motor(steps) | ack
-  PINFLOAT(STEP_PIN)
-  WRPIN(STEP_PIN, P_PULSE | P_OE)
-  WXPIN(STEP_PIN, STEP_PERIOD | (STEP_LOW << 16))
-  PINLOW(STEP_PIN)
-  
-  WYPIN(STEP_PIN, steps)                  ' Generate step pulses
-  
-  ' Wait for completion
-  repeat until PINREAD(STEP_PIN) == 1
-  ack := RDPIN(STEP_PIN)                  ' Acknowledge (discard value)
+PUB main()
+  step_motor(STEPS)
+  repeat                              ' Keep the pin driven low
+
+PRI step_motor(count)
+' Send count step pulses and return when the last one is complete.
+  if count > 0                        ' A count of 0 raises no IN
+    PINFLOAT(STEP_PIN)
+    WRPIN(STEP_PIN, P_PULSE | P_OE)
+    WXPIN(STEP_PIN, STEP_X)
+    PINLOW(STEP_PIN)
+
+    WYPIN(STEP_PIN, count)            ' Start the pulses
+
+    repeat until PINREAD(STEP_PIN)    ' IN rises when all are sent
+    AKPIN(STEP_PIN)                   ' Lower IN again
 
 {{
  ---------------------------------------------------------------------------

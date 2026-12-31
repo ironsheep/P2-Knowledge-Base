@@ -392,8 +392,7 @@ document's list if one is created. For the next documentation pass (documentatio
   Chip Gracey epigraph has no source (PL-13).
 - **I/O & Smart Pins** (`chapter-09-pwm-output.md:37-52`, `CHANGELOG.md:69`): "a complementary pair is
   always two Smart Pins … dead-band in software" — the Silicon Doc lists no complementary mode, nothing
-  states the rest (PL-5; the served side is F-724); `chapter-16-adc.md:493` — the microphone-needs-no-bias
-  claim goes beyond `silicon-doc-text.txt:115` and EF-024 (PL-7).
+  states the rest (PL-5; the served side is F-724).
 - **XBYTE guide** (`xbyte-body.md:992`, `:1062`, `:1110`, `:2389`, `:2562`): "genuine don't-care" /
   "ignored in 256 mode" for the mode operand's bit 1 is in no document or bench result; the Silicon Doc's
   table shows it as `x` (undefined) (PL-6).

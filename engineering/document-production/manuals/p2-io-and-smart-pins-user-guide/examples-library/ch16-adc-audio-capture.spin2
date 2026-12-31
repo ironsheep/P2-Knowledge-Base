@@ -1,16 +1,16 @@
 '' ===========================================================================
 ''
 ''   File.......  ch16-adc-audio-capture.spin2
-''   Purpose....  A pin sampling as an ADC into a buffer, at the same rate
-''                the DAC example plays back
+''   Purpose....  A pin sampling as an ADC into a buffer at an audio rate,
+''                with the smart pin keeping the time
 ''   Manual.....  P2 I/O & Smart Pins User Guide
-''   Version....  v1.0.12 (2026-11-05)
+''   Version....  v1.0.13 (2026-12-30)
 ''   Appears in.  Chapter 16: ADC (Analog Input) -- 16.7 Practical
 ''                Examples
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jun 2026
-''   Updated....  Jul 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -20,40 +20,54 @@
 
 CON
   _clkfreq = 200_000_000
-  AUDIO_PIN = 46
-  SAMPLE_RATE = 44100
-  BUFFER_SIZE = 1024
+  AUDIO_PIN = 24                      ' Audio, biased to mid-supply
+  SAMPLE_RATE = 44_100
+  BUFFER_SIZE = 1_024
+
+  SAMPLE_CLKS = _clkfreq / SAMPLE_RATE
+  SINC2_FILTER = %01_1100             ' X: SINC2 filtering; Y then
+                                      ' replaces the sample period
+  ACC_MASK = $7FF_FFFF                ' Accumulators are 27 bits
+  UNSETTLED = 2                       ' Accurate from the third one
 
 VAR
   long audio_buffer[BUFFER_SIZE]
-  long buffer_index
 
-PUB main() | sample_period
-  ' Calculate sample period for 44.1 kHz
-  sample_period := _clkfreq / SAMPLE_RATE     ' ~4535 clocks
-
-  ' Configure ADC with SINC2 sampling
-  ' Use period override for exact rate
-  WRPIN(AUDIO_PIN, P_ADC_FLOAT | P_ADC)
-  WXPIN(AUDIO_PIN, %01_1100)                  ' SINC2 filter, base period
-  WYPIN(AUDIO_PIN, sample_period)             ' Override period
-  PINH(AUDIO_PIN)
-
-  REPEAT
+PUB main()
+  start_adc()
+  repeat
     capture_buffer()
-    process_audio()
+    report_level()
 
-PRI capture_buffer() | i, last_acc, acc
+PRI start_adc() | discard
+  PINFLOAT(AUDIO_PIN)
+  WRPIN(AUDIO_PIN, P_ADC_1X | P_ADC)
+  WXPIN(AUDIO_PIN, SINC2_FILTER)
+  WYPIN(AUDIO_PIN, SAMPLE_CLKS)
+  PINHIGH(AUDIO_PIN)
+
+  repeat UNSETTLED
+    repeat until PINREAD(AUDIO_PIN)
+    discard := RDPIN(AUDIO_PIN)
+
+PRI capture_buffer() | index, last_acc, acc
   last_acc := RDPIN(AUDIO_PIN)
 
-  REPEAT i FROM 0 TO BUFFER_SIZE-1
-    REPEAT UNTIL PINREAD(AUDIO_PIN)
+  repeat index from 0 to BUFFER_SIZE - 1
+    repeat until PINREAD(AUDIO_PIN)
     acc := RDPIN(AUDIO_PIN)
-    audio_buffer[i] := acc - last_acc         ' SINC2 difference
+    ' The difference runs up to SAMPLE_CLKS squared, so dividing by
+    ' SAMPLE_CLKS leaves a sample of 0 to SAMPLE_CLKS
+    audio_buffer[index] := ((acc - last_acc) & ACC_MASK) / SAMPLE_CLKS
     last_acc := acc
 
-PRI process_audio()
-  ' Application-specific audio processing of audio_buffer[]
+PRI report_level() | index, lowest, highest
+  lowest := audio_buffer[0]
+  highest := lowest
+  repeat index from 1 to BUFFER_SIZE - 1
+    lowest := lowest <# audio_buffer[index]
+    highest := highest #> audio_buffer[index]
+  DEBUG("Peak to peak: ", UDEC_(highest - lowest))
 
 {{
  ---------------------------------------------------------------------------

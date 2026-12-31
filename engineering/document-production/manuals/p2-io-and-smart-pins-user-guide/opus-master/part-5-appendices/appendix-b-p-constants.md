@@ -23,9 +23,9 @@ WRPIN(pin, mode)
 
 | Constant | Value | Mode | Description | Chapter |
 |----------|-------|------|-------------|---------|
-| P_NORMAL | %00000 | Default | Normal mode (not smart pin) | 3 |
+| P_NORMAL | %00000 | Default | Normal mode (not smart pin) | 2 |
 | P_REPOSITORY | %00001 | Non-DAC | Long repository | 18 |
-| P_DAC_NOISE | %00001 | DAC | DAC noise output | 10 |
+| P_DAC_NOISE | %00001 | DAC | DAC noise output | 18 |
 | P_DAC_DITHER_RND | %00010 | DAC | 16-bit random dither DAC | 10 |
 | P_DAC_DITHER_PWM | %00011 | DAC | 16-bit PWM dither DAC | 10 |
 | P_PULSE | %00100 | - | Pulse/cycle output | 7 |
@@ -37,7 +37,7 @@ WRPIN(pin, mode)
 | P_PWM_SMPS | %01010 | - | PWM SMPS I/O | 9 |
 | P_QUADRATURE | %01011 | - | Quadrature encoder | 14 |
 | P_REG_UP | %01100 | - | Inc on A-rise when B-high | 14 |
-| P_REG_UP_DOWN | %01101 | - | Inc/dec gated counter | 14 |
+| P_REG_UP_DOWN | %01101 | - | Inc/dec counter | 14 |
 | P_COUNT_RISES | %01110 | - | Count A-rises | 14 |
 | P_COUNT_HIGHS | %01111 | - | Count A-highs | 14 |
 | P_STATE_TICKS | %10000 | - | Time A-low and A-high | 13 |
@@ -132,19 +132,19 @@ Two independent fields in bits [27:24]: the polarity bit (bit 27) combines with 
 | P_LOGIC_A_FB | Logic level A to IN, output feedback | 12 |
 | P_LOGIC_B_FB | Logic level B to IN, output feedback | 12 |
 | P_SCHMITT_A | Schmitt trigger A to IN, output OUT | 12 |
-| P_SCHMITT_A_FB | Schmitt trigger A to IN, output feedback | 12 |
-| P_SCHMITT_B_FB | Schmitt trigger B to IN, output feedback | 12 |
-| P_COMPARE_AB | A > B to IN, output OUT | 12 |
-| P_COMPARE_AB_FB | A > B to IN, output feedback | 12 |
+| P_SCHMITT_A_FB | Schmitt trigger A to IN, output feedback | 2 |
+| P_SCHMITT_B_FB | Schmitt trigger B to IN, output feedback | 2 |
+| P_COMPARE_AB | A > B to IN, output OUT | 2 |
+| P_COMPARE_AB_FB | A > B to IN, output feedback | 2 |
 
 ### Level Comparison Modes
 
 | Constant | Description | Chapter |
 |----------|-------------|---------|
 | P_LEVEL_A | A > Level to IN, output OUT | 12 |
-| P_LEVEL_A_FBN | A > Level to IN, negative feedback | 12 |
-| P_LEVEL_B_FBP | B > Level to IN, positive feedback | 12 |
-| P_LEVEL_B_FBN | B > Level to IN, negative feedback | 12 |
+| P_LEVEL_A_FBN | A > Level to IN, negative feedback | 2 |
+| P_LEVEL_B_FBP | B > Level to IN, positive feedback | 2 |
+| P_LEVEL_B_FBN | B > Level to IN, negative feedback | 2 |
 
 
 ## ADC Input Modes (pick one)
@@ -153,14 +153,14 @@ Two independent fields in bits [27:24]: the polarity bit (bit 27) combines with 
 |----------|------|-------------|-------------|
 | P_ADC_GIO | - | - | Internal ground reference (calibration source) |
 | P_ADC_VIO | - | - | Internal supply reference (calibration source) |
-| P_ADC_FLOAT | - | - | Floating input (self-biases to ~mid-supply) |
+| P_ADC_FLOAT | - | - | ADC input floating: reads the ADC's bias point, not the pin |
 | P_ADC_1X | 1x | 0-3.3V | Unity gain, full rail |
 | P_ADC_3X | 3.16x | ~0.9-2.4V | Gain, centered on ~VIO/2 (measured) |
 | P_ADC_10X | 10x | ~1.4-1.9V | Gain, centered on ~VIO/2 (measured) |
 | P_ADC_30X | 31.6x | ~1.57-1.71V | Gain, centered on ~VIO/2 (measured) |
 | P_ADC_100X | 100x | ~1.61-1.66V | Gain, centered on ~VIO/2 (measured) |
 
-> Gain-mode windows are **centered on ~VIO/2 (mid-supply)** — measured on P2 hardware (representative single sample; vary part-to-part and with VIO/temperature). GIO/VIO are calibration references, not signal inputs. See Chapter 16, §16.2.
+> Gain-mode windows are **centered on ~VIO/2 (mid-supply)** — measured on P2 hardware (representative single sample; vary part-to-part and with VIO/temperature). GIO/VIO are calibration references and FLOAT is a bias-point reading; none of the three is a signal input. See Chapter 16, §16.2.
 
 
 ## DAC Output Modes (pick one)
@@ -202,7 +202,7 @@ Two independent fields in bits [27:24]: the polarity bit (bit 27) combines with 
 
 ## Drive Strength - High (pick one)
 
-These are drive strengths, not switchable resistors: each acts only while `DIR = 1`, and the pull-up rungs additionally need `OUT = 1` to select the high side. See Chapter 2, *Drive Strength Configuration*.
+These are drive strengths, not switchable resistors: each acts only while `DIR = 1`, and the pull-up rungs additionally need `OUT = 1` to select the high side. See Chapter 2, *Drive Strength*.
 
 | Constant | Drive | Description |
 |----------|-------|-------------|
@@ -254,12 +254,12 @@ P_ASYNC_TX | P_OE | P_INVERT_OUT               ' RS-232 TX (inverted)
 ### UART Receive
 ```spin2
 P_ASYNC_RX                                     ' Basic UART RX
-P_ASYNC_RX | P_INVERT_IN                       ' RS-232 RX (inverted)
+P_ASYNC_RX | P_INVERT_A                        ' RS-232 RX (inverted)
 ```
 
 ### SPI Master TX
 ```spin2
-P_SYNC_TX | P_OE                               ' SPI data out
+P_SYNC_TX | P_OE | P_PLUS1_B           ' SPI data out, clock on next pin
 ```
 
 ### SPI Slave RX
@@ -276,13 +276,16 @@ P_PWM_TRIANGLE | P_OE                          ' Triangle PWM
 ### DAC Output
 ```spin2
 P_DAC_DITHER_RND | P_DAC_124R_3V | P_OE        ' 16-bit dithered DAC
-P_DAC_990R_3V | P_OE                           ' Basic 8-bit DAC
+P_DAC_990R_3V | level << 8                     ' Basic 8-bit DAC, 0 to 255
+' then PINLOW(pin): DIR=1 enables the output. No P_OE here: with the
+' smart pin off, that bit selects a cog DAC channel instead of the level
 ```
 
 ### ADC Input
 ```spin2
-P_ADC_GIO | P_ADC                              ' Ground-referenced ADC
+P_ADC_1X | P_ADC                               ' Pin voltage, 0 V to VIO
 P_ADC_10X | P_ADC                              ' 10x gain ADC
+P_ADC_GIO | P_ADC                              ' Ground calibration reading
 ```
 
 ### Button Input with Pull-up

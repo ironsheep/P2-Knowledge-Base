@@ -4,12 +4,12 @@
 ''   Purpose....  A DAC pin fed at an audio sample rate, driven by the
 ''                smart pin rather than by the cog
 ''   Manual.....  P2 I/O & Smart Pins User Guide
-''   Version....  v1.0.12 (2026-11-05)
+''   Version....  v1.0.13 (2026-12-30)
 ''   Appears in.  Chapter 10: DAC Output -- 10.8 Worked Examples
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jun 2026
-''   Updated....  Aug 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -19,46 +19,35 @@
 
 CON
   _clkfreq = 200_000_000
-  AUDIO_PIN = 48
-  SAMPLE_RATE = 44100
+  AUDIO_PIN = 20                      ' To an amplifier input
+  TONE_HZ = 440
 
-VAR
-  long phase
-  long phase_inc
+  ' PWM dither needs a period that is a multiple of 256 clocks, so
+  ' 44.1 kHz is rounded to the nearest rate above it: 4352 clocks
+  ' at 200 MHz, about 46 kHz. The tone is figured from that real rate.
+  WANTED_RATE = 44_100
+  DITHER_CLKS = 256
+  SAMPLE_CLKS = _clkfreq / WANTED_RATE / DITHER_CLKS * DITHER_CLKS
+  SAMPLE_RATE = _clkfreq / SAMPLE_CLKS
 
-PUB audio_init()
-  ' Initialize audio DAC. The PWM-dither sample period must be a multiple
-  ' of 256 clocks, so 44.1 kHz is not exactly achievable: truncating the
-  ' period to 4352 clocks yields ~46 kHz (200 MHz / 4352).
+  DAC_MID = $7F80                     ' Middle of $0000 to $FF00
+  SINE_PEAK = $7F7E                   ' Largest swing that fits
+  FULL_CIRCLE = 0                     ' QSIN: 2^32 steps in a circle
+
+PUB main() | phase, phase_step, sample
   PINFLOAT(AUDIO_PIN)
   WRPIN(AUDIO_PIN, P_DAC_DITHER_PWM | P_DAC_600R_2V | P_OE)
-  ' Period, rounded down to a 256-clock multiple
-  WXPIN(AUDIO_PIN, _clkfreq / SAMPLE_RATE / 256 * 256)
-  WYPIN(AUDIO_PIN, $8000)                 ' Start at mid-scale
+  WXPIN(AUDIO_PIN, SAMPLE_CLKS)
+  WYPIN(AUDIO_PIN, DAC_MID)
   PINLOW(AUDIO_PIN)
 
   phase := 0
-
-PUB set_frequency(hz)
-  ' Set sine wave frequency
-  phase_inc := hz FRAC SAMPLE_RATE
-
-PUB audio_sample() : sample | sine_val
-  ' Generate next audio sample
-  phase += phase_inc
-
-  ' Get sine value (-32767 to +32767) using CORDIC
-  ' (length, step, stepsInCircle). stepsInCircle=0 selects a full
-  ' $1_0000_0000-step circle, so phase is a step count
-  sine_val := QSIN(32767, phase, 0)
-
-  ' Convert to 16-bit unsigned (0 to 65535)
-  sample := sine_val + $8000
-
-PUB audio_output()
-  ' Output audio sample
-  repeat until PINREAD(AUDIO_PIN)
-  WYPIN(AUDIO_PIN, audio_sample())
+  phase_step := TONE_HZ FRAC SAMPLE_RATE
+  repeat
+    phase += phase_step               ' Wraps after one full circle
+    sample := DAC_MID + QSIN(SINE_PEAK, phase, FULL_CIRCLE)
+    repeat until PINREAD(AUDIO_PIN)   ' Last sample has been taken
+    WYPIN(AUDIO_PIN, sample)
 
 {{
  ---------------------------------------------------------------------------

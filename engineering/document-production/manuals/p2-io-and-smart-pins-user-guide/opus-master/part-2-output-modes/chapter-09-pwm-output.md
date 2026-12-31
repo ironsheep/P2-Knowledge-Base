@@ -38,18 +38,39 @@ All three PWM modes share a common architecture:
 
 Each smart pin drives **one** physical pin, so a single PWM smart pin produces **one** output. There is no single-pin "complementary output" mode and no built-in dead-band. A complementary pair — for example the high-side and low-side gates of a half-bridge — is **always two smart pins**, one per side, enabled together and coordinated carefully.
 
-The two pins share one frame period; the low-side pin inverts its output (`P_INVERT_OUTPUT`) so the pair switches complementarily. The **dead-band** — the brief interval where *both* outputs are off, which prevents shoot-through in a half-bridge — is produced in **software**, by offsetting the two duty values so their active intervals never overlap:
+The two pins share one frame period; the low-side pin inverts its output (`P_INVERT_OUTPUT`) so the pair switches complementarily. The **dead-band** — the brief interval where *both* outputs are off, which prevents shoot-through in a half-bridge — is produced in **software**, by offsetting the two duty values so their active intervals never overlap. This needs triangle PWM. With sawtooth PWM, the frame wrap leaves one of the two switching edges without a dead-band:
 
 ```spin2
-' Two Smart Pins per half-bridge: high side true, low side inverted
-WRPIN(pin_pwm_h, P_PWM_SAWTOOTH | P_OE)                   ' high side
-WRPIN(pin_pwm_l, P_PWM_SAWTOOTH | P_OE | P_INVERT_OUTPUT) ' low side
-' Same frame period on both; enable both together, then:
-high_duty := base_duty - dead_gap   ' high side switches on later
-low_duty  := base_duty + dead_gap   ' low side switches off earlier
+CON
+  PWM_H = 16                          ' High-side gate
+  PWM_L = 17                          ' Low-side gate, the next pin
+  BOTH = PWM_H ADDPINS 1
+  FRAME = 2_000                       ' Counted down and back up
+  DEAD_GAP = 25                       ' 2 x 25 clocks = 250 ns at 200 MHz
+
+PUB half_bridge_init()
+  PINFLOAT(BOTH)
+  WRPIN(PWM_H, P_PWM_TRIANGLE | P_OE)
+  WRPIN(PWM_L, P_PWM_TRIANGLE | P_OE | P_INVERT_OUTPUT)
+  WXPIN(BOTH, FRAME << 16 | 1)        ' Same frame on both pins
+  WYPIN(PWM_H, 0)                     ' These two values hold
+  WYPIN(PWM_L, FRAME)                 ' both sides off
+  PINLOW(BOTH)                        ' One write starts both together
+
+PUB set_half_bridge(duty) | high_duty, low_duty
+  high_duty := (duty - DEAD_GAP) #> 0 <# (FRAME - 2 * DEAD_GAP)
+  low_duty := (duty + DEAD_GAP) <# FRAME
+  AKPIN(PWM_H)
+  repeat until PINREAD(PWM_H)         ' Wait for a new PWM period, so
+  WYPIN(PWM_H, high_duty)             ' both values take effect at the
+  WYPIN(PWM_L, low_duty)              ' start of the next one
 ```
 
+The high side conducts while the counter is at or below its duty value, the low side while the counter is above its own. The upper limit on `high_duty` keeps the dead-band where one PWM period meets the next.
+
 There is no dead-band-width register: the width is whatever timing offset the two pins are given, and the right value depends on the switches and the load.
+
+**Keep the gate driver disabled while DIR is low.** The low-side pin is inverted and has `P_OE`, so in reset it drives **high**: from its WRPIN until DIR rises, and again after DIR falls or the cog stops. A half-bridge needs a gate driver with an enable input that a pull-down on the board holds off, and the program raises that enable only once both pins are running.
 
 ## 9.2 P_PWM_TRIANGLE Mode (%01000)
 
@@ -84,6 +105,8 @@ At each base period:
 | X[31:16] | Frame period | Counter range (1-65536; a field value of 0 selects 65536) |
 | Y[15:0] | Duty value | 0 (always low) to frame period (always high) |
 
+The two ends of the duty range need a frame period of 65,535 or less. With a frame field of 0 (65,536), Y = 0 still gives short pulses, and no 16-bit Y reaches always high.
+
 ### Timing Formulas
 
 ```formula
@@ -102,7 +125,7 @@ Duty cycle = Y[15:0] / X[31:16] × 100%
 Target: 1 kHz PWM, 50% duty
 PWM period = 1/1000 = 1 ms = 200,000 clocks
 
-Frame must fit the 16-bit X[31:16] field (max 65,535). The
+Frame goes in the 16-bit X[31:16] field (max 65,535). The
 period needs frame × base = 100,000, so split it across the two:
 
 Choose: Base period = 2, Frame period = 50,000
@@ -153,7 +176,7 @@ For frame period = 8, duty value = 6:
 \DiagPwmTriangle
 ```
 
-The symmetric counting creates equal rise and fall times.
+The symmetric counting centers the high pulse in the PWM period.
 
 
 ## 9.3 P_PWM_SAWTOOTH Mode (%01001)
@@ -188,7 +211,7 @@ PWM Period = Frame Period × Base Period
 |----------|-------|---------|
 | X[15:0] | Base period | Clock cycles per counter update |
 | X[31:16] | Frame period | Counter range (1-65536; a field value of 0 selects 65536) |
-| Y[15:0] | Duty value | 0 (always low) to frame period (always high) |
+| Y[15:0] | Duty value | 0 (always low) to frame period (always high), for a frame period of 65,535 or less |
 
 ### Timing Formulas
 
@@ -308,6 +331,8 @@ Use mode field bits to select A and B input sources:
 
 ### Typical SMPS Circuit
 
+The PWM pin drives the gate of the switching FET. When the FET turns off, the inductor on its drain shoots high, and the diode passes that pulse into the capacitor that holds the output voltage.
+
 ```{=latex}
 \DiagSmpsCircuit
 ```
@@ -318,21 +343,18 @@ Use mode field bits to select A and B input sources:
 ```spin2
 CON
   _clkfreq = 200_000_000
-  SMPS_PIN = 20       ' FET gate
-  V_SENSE = 21        ' Voltage feedback (A-input)
-  I_SENSE = 19        ' Current sense (B-input)
+  SMPS_PIN = 20                             ' FET gate
+  V_SENSE = 21                              ' Voltage feedback (A-input)
+  I_SENSE = 19                              ' Current sense (B-input)
 
-PUB smps_controller(duty_percent, voltage_threshold, current_limit) ...
+PUB smps_controller(duty_percent, volt_level, current_level) ...
     | mode, frame, y_val
-  ' Configure voltage comparator
-  WRPIN(V_SENSE, P_COMPARE_AB)
-  WXPIN(V_SENSE, voltage_threshold)
-  PINH(V_SENSE)
-
-  ' Configure current comparator
-  WRPIN(I_SENSE, P_COMPARE_AB)
-  WXPIN(I_SENSE, current_limit)
-  PINH(I_SENSE)
+  ' Each sense pin reads high while its input is above its level.
+  ' The levels are 8-bit: 0 to 255 across the pin's 3.3 V supply.
+  PINFLOAT(V_SENSE)
+  WRPIN(V_SENSE, P_LEVEL_A | volt_level << 8)
+  PINFLOAT(I_SENSE)
+  WRPIN(I_SENSE, P_LEVEL_A | current_level << 8)
 
   ' Configure SMPS controller
   frame := 256                              ' 256 steps
@@ -371,7 +393,13 @@ P_PWM_SMPS is designed for autonomous operation. After initial configuration wit
 
 ### Updating Y Register
 
-Triangle and sawtooth PWM modes capture Y[15:0] at the start of each frame. (SMPS mode is event-driven: it captures Y[15:0] after the frame period completes *and* the A-input goes low — not at a fixed clock boundary.) To change duty cycle:
+Triangle and sawtooth PWM modes capture Y[15:0] at the start of each PWM period: every frame period in sawtooth mode, every two frame periods in triangle mode. (SMPS mode is event-driven: it captures Y[15:0] after the frame period completes *and* the A-input goes low — not at a fixed clock boundary.)
+
+```{=latex}
+\needspace{8\baselineskip}
+```
+
+To change duty cycle:
 
 **Spin2:**
 ```spin2
@@ -383,14 +411,14 @@ WYPIN(PWM_PIN, new_duty_value)
               wypin     new_duty, #PWM_PIN
 ```
 
-The new value takes effect at the next frame boundary, preventing glitches.
+The new value takes effect at the start of the next PWM period, preventing glitches.
 
 ### Glitch-Free Updates
 
 The Y capture mechanism ensures:
 
 - Mid-cycle writes do not affect current cycle
-- New duty applies at next frame start
+- New duty applies at the start of the next PWM period
 - No partial pulses or timing artifacts
 
 ### Update Timing
@@ -430,11 +458,12 @@ Actual resolution = log2(5,000) ≈ 12.3 bits
 Y range: 0 to 5,000
 ```
 
-**For LED dimming (500 Hz, 12-bit resolution):**
+**For LED dimming (500 Hz, sawtooth mode):**
 ```formula
-Frame period = 200_000_000 / 500 = 400,000
+PWM period = 200_000_000 / 500 = 400,000 clocks
 Must limit to 65535 max, use base period
 Base = 7, Frame = 57,143
+Actual resolution = log2(57,143) ≈ 15.8 bits
 Y range: 0 to 57,143
 ```
 
@@ -446,62 +475,67 @@ Y range: 0 to 57,143
 ```{.spin2 caption="ch09-pwm-led-fade.spin2"}
 CON
   _clkfreq = 200_000_000
-  LED_PIN = 56
-  PWM_FREQ = 500                            ' 500 Hz (no flicker)
-  ' 500 Hz sawtooth: period = 200 MHz / 500 = 400,000 clocks. That exceeds
-  ' the 16-bit frame field, so split it across base and frame:
-  ' base x frame = period.
-  BASE_PERIOD = 8
-  FRAME_PERIOD = 50000                      ' 8 x 50,000 = 400,000 -> 500 Hz
+  LED_PIN = 56                        ' P2 Edge LED; use 38 on the 32MB Edge
+  PWM_FREQ = 500                      ' 500 Hz (no flicker)
 
-PUB led_control() | brightness
+  ' One PWM period is 200 MHz / 500 = 400,000 clocks. That is too big
+  ' for the 16-bit frame field, so it is split: base x frame = period.
+  FRAME_PERIOD = 50_000
+  BASE_PERIOD = _clkfreq / PWM_FREQ / FRAME_PERIOD
+  PWM_X = FRAME_PERIOD << 16 | BASE_PERIOD
+
+  FADE_STEP = FRAME_PERIOD / 100      ' 1% of full brightness
+  STEP_MS = 20                        ' 2 seconds for each fade
+
+PUB main() | brightness
   PINFLOAT(LED_PIN)
   WRPIN(LED_PIN, P_PWM_SAWTOOTH | P_OE)
-  WXPIN(LED_PIN, BASE_PERIOD | (FRAME_PERIOD << 16))
-  WYPIN(LED_PIN, 0)                         ' Start at 0%
+  WXPIN(LED_PIN, PWM_X)
+  WYPIN(LED_PIN, 0)                   ' Start at 0%
   PINLOW(LED_PIN)
 
-  ' Fade up
-  repeat brightness from 0 to FRAME_PERIOD step FRAME_PERIOD/100
-    WYPIN(LED_PIN, brightness)
-    WAITMS(20)
-
-  ' Fade down
-  repeat brightness from FRAME_PERIOD to 0 step FRAME_PERIOD/100
-    WYPIN(LED_PIN, brightness)
-    WAITMS(20)
+  repeat
+    repeat brightness from 0 to FRAME_PERIOD step FADE_STEP
+      WYPIN(LED_PIN, brightness)      ' Fade up
+      WAITMS(STEP_MS)
+    repeat brightness from FRAME_PERIOD to 0 step FADE_STEP
+      WYPIN(LED_PIN, brightness)      ' Fade down
+      WAITMS(STEP_MS)
 ```
 
 ### Example 2: Servo Motor Control
 
-Standard hobby servos expect 50 Hz PWM with 1-2 ms pulse width:
+A standard hobby servo takes one pulse every 20 ms (50 Hz), and the pulse width sets its position. A 1.5 ms pulse is the center. For a servo with 180° of travel, the nominal range is 0.5 to 2.5 ms; 0.7 to 2.2 ms is safer on Parallax standard servos. This example uses 1 to 2 ms, which turns such a servo over the middle part of its travel. With a base period of 1 µs, Y is the pulse width in microseconds:
 
 ```spin2
 CON
   _clkfreq = 200_000_000
   SERVO_PIN = 20
+  BASE_PERIOD = _clkfreq / 1_000_000        ' 1 µs
+  FRAME_PERIOD = 20_000                     ' 20,000 µs = 50 Hz
+  SERVO_MIN = 1_000                         ' Shortest pulse, in µs
+  SERVO_MAX = 2_000                         ' Longest pulse, in µs
 
-  ' 50 Hz PWM = 20 ms period = 4,000,000 clocks
-  ' Use base=64 to fit in 16-bit frame
-  BASE_PERIOD = 64
-  FRAME_PERIOD = 62500                      ' 64 × 62500 = 4,000,000
+PUB main()
+  servo_init()
+  repeat                                    ' From end to end and back
+    set_servo_position(0)
+    WAITMS(1_000)
+    set_servo_position(100)
+    WAITMS(1_000)
 
-  ' Servo pulse: 1 ms = 200,000 clocks = 3125 frame units
-  '              2 ms = 400,000 clocks = 6250 frame units
-  SERVO_MIN = 3125                          ' 0° position
-  SERVO_MAX = 6250                          ' 180° position
-
-PUB servo_control()
+PUB servo_init()
   PINFLOAT(SERVO_PIN)
   WRPIN(SERVO_PIN, P_PWM_SAWTOOTH | P_OE)
   WXPIN(SERVO_PIN, BASE_PERIOD | (FRAME_PERIOD << 16))
   WYPIN(SERVO_PIN, (SERVO_MIN + SERVO_MAX) / 2)  ' Center
   PINLOW(SERVO_PIN)
 
-PUB set_servo_angle(degrees) | pulse
-  ' Map 0-180° to SERVO_MIN-SERVO_MAX
-  pulse := SERVO_MIN + (SERVO_MAX - SERVO_MIN) * degrees / 180
-  WYPIN(SERVO_PIN, pulse)
+PUB set_servo_position(percent) | span
+  ' 0 to 100% of the range SERVO_MIN to SERVO_MAX
+  percent := 0 #> percent <# 100
+  span := SERVO_MAX - SERVO_MIN
+  WYPIN(SERVO_PIN, SERVO_MIN + span * percent / 100)
 ```
 
 ### Example 3: Motor Speed Control with Acceleration
@@ -516,6 +550,13 @@ VAR
   long current_speed
   long target_speed
   long frame_period
+
+PUB main()
+  motor_init()
+  set_motor_speed(50)                       ' Run up to 50%
+  repeat
+    motor_update()                          ' One step every 10 ms
+    WAITMS(10)
 
 PUB motor_init()
   frame_period := _clkfreq / (2 * PWM_FREQ) ' triangle period = 2 x frame
@@ -546,13 +587,15 @@ PUB motor_update() | delta
 
 ### Example 4: PASM2 High-Frequency PWM
 
+This code runs in a cog of its own. Spin2 starts it with `COGINIT(COGEXEC_NEW, @entry, @duty)`, which puts the hub address of the long `duty` in PTRA. Any cog can then change the duty by writing that long.
+
 ```pasm2
 CON
   _clkfreq = 200_000_000
   PWM_PIN  = 20                    ' CON symbol → #PWM_PIN is the value 20
 
 DAT           org
-
+entry
 ' 100 kHz PWM with ~11-bit resolution (log2(2000) ≈ 11)
               dirl      #PWM_PIN
               wrpin     ##(P_PWM_SAWTOOTH | P_OE), #PWM_PIN
@@ -562,12 +605,11 @@ DAT           org
 
 ' Update duty in real-time
 pwm_loop
-              rdlong    new_duty, duty_ptr
+              rdlong    new_duty, ptra    ' 0 to 2000
               wypin     new_duty, #PWM_PIN
               waitx     delay
               jmp       #pwm_loop
 
-duty_ptr      long      0                          ' Hub address for duty
 new_duty      long      0
 delay         long      20_000                      ' Update rate
 ```
@@ -619,12 +661,16 @@ delay         long      20_000                      ' Update rate
 | P_PLUS1_B | - | B from pin+1 |
 | P_MINUS1_B | - | B from pin-1 |
 
+```{=latex}
+\needspace{9\baselineskip}
+```
+
 ### Reset State (DIR=0)
 
 All PWM modes:
 
 - IN = low
-- Output = low
+- Output = low; with `P_INVERT_OUTPUT` and `P_OE`, the pin is driven high
 - Y[15:0] = captured (ready for DIR=1)
 
 

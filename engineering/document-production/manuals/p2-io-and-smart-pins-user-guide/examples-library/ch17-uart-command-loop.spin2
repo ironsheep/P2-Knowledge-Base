@@ -1,15 +1,15 @@
 '' ===========================================================================
 ''
 ''   File.......  ch17-uart-command-loop.spin2
-''   Purpose....  Asynchronous serial receive as a smart pin, so the cog
-''                reads characters instead of bit-banging them
+''   Purpose....  Asynchronous serial in both directions on two smart
+''                pins, so the cog handles characters instead of bits
 ''   Manual.....  P2 I/O & Smart Pins User Guide
-''   Version....  v1.0.12 (2026-11-05)
+''   Version....  v1.0.13 (2026-12-30)
 ''   Appears in.  Chapter 17: Serial Receive -- 17.9 Application Examples
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jun 2026
-''   Updated....  Jun 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -19,44 +19,67 @@
 
 CON
   _clkfreq = 200_000_000
+  TX_PIN = 20
   RX_PIN = 21
   BAUD = 115_200
 
-VAR
-  byte cmd_buffer[64]
-  long cmd_len
+  ' X for both pins: bit period in clocks, then 8 data bits (N - 1)
+  UART_8_BITS = (_clkfreq / BAUD) << 16 | 7
+  BYTE_SHIFT = 24                     ' A byte arrives in bits 31..24
 
-PUB command_loop() | ch
-  PINSTART(RX_PIN, P_ASYNC_RX, ((_clkfreq / BAUD) << 16) | 7, 0)
+  CMD_SIZE = 64
+  CMD_MAX = CMD_SIZE - 1              ' Leaves room for the ending 0
+  KEY_BACKSPACE = 8
+  KEY_LINEFEED = 10
+  KEY_ENTER = 13
+  KEY_DELETE = 127
+
+VAR
+  long cmd_len
+  byte cmd_buffer[CMD_SIZE]
+
+PUB main() | char
+  PINSTART(TX_PIN, P_ASYNC_TX | P_OE, UART_8_BITS, 0)
+  PINSTART(RX_PIN, P_ASYNC_RX, UART_8_BITS, 0)
   cmd_len := 0
 
-  REPEAT
-    IF PINREAD(RX_PIN)
-      ch := RDPIN(RX_PIN) >> 24                 ' LSB-justify 8-bit byte
+  repeat
+    char := receive_char()
+    case char
+      KEY_ENTER:
+        cmd_buffer[cmd_len] := 0
+        execute_command(@cmd_buffer)
+        cmd_len := 0
 
-      CASE ch
-        13:                                     ' Enter
-          cmd_buffer[cmd_len] := 0
-          execute_command(@cmd_buffer)
-          cmd_len := 0
+      KEY_BACKSPACE, KEY_DELETE:
+        if cmd_len > 0
+          cmd_len--
 
-        8, 127:                                 ' Backspace/Delete
-          IF cmd_len > 0
-            cmd_len--
+      " ".."~":                       ' Printable
+        if cmd_len < CMD_MAX
+          cmd_buffer[cmd_len++] := char
 
-        32..126:                                ' Printable
-          IF cmd_len < 63
-            cmd_buffer[cmd_len++] := ch
+PRI execute_command(text_ptr)
+  if STRCOMP(text_ptr, STRING("help"))
+    send_line(STRING("Commands: help, status"))
+  elseif STRCOMP(text_ptr, STRING("status"))
+    send_line(STRING("System OK"))
+  else
+    send_line(STRING("Unknown command; try help"))
 
-PRI execute_command(ptr)
-  IF STRCOMP(ptr, STRING("help"))
-    send_string(STRING("Commands: help, status, reset"))
-  ELSEIF STRCOMP(ptr, STRING("status"))
-    send_string(STRING("System OK"))
-  ' ... more commands
+PRI receive_char() : char
+  repeat until PINREAD(RX_PIN)
+  char := RDPIN(RX_PIN) >> BYTE_SHIFT
 
-PRI send_string(ptr)
-  ' Application-specific: TX null-terminated string at ptr
+PRI send_line(text_ptr) | char
+  repeat while char := byte[text_ptr++]
+    send_char(char)
+  send_char(KEY_ENTER)
+  send_char(KEY_LINEFEED)
+
+PRI send_char(char)
+  WYPIN(TX_PIN, char)
+  repeat while RDPIN(TX_PIN) < 0      ' Bit 31 is the busy flag
 
 {{
  ---------------------------------------------------------------------------

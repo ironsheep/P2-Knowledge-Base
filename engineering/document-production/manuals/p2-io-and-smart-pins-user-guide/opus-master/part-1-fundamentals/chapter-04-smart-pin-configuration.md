@@ -68,7 +68,7 @@ The D operand is a 32-bit value divided into the fields below. Each field select
 
 1. DIRL to reset smart pin
 2. WRPIN to configure
-3. WXPIN/WYPIN as needed
+3. WXPIN/WYPIN as needed (four modes take one of these after step 4; see §4.8)
 4. DRVL/DRVH to enable
 
 **Reset to normal mode:** To return a pin to Direct I/O mode:
@@ -116,10 +116,10 @@ WXPIN(PinField, Xvalue)
 | Mode Category | X[15:0] | X[31:16] |
 |---------------|---------|----------|
 | Timing output modes | Base period (clocks) | Frame period or phase |
-| Counter modes | Measurement window | - |
-| Serial TX | Bit period | Data format |
-| Serial RX | Bit period | Data format |
-| ADC modes | Sample period/mode | - |
+| Counter modes | Measurement window, low half | Measurement window, high half |
+| Async serial TX/RX | X[4:0] = bits minus 1; X[15:10] = bit period fraction | Bit period (clocks) |
+| Sync serial TX/RX | X[4:0] = bits minus 1; X[5] = option | - |
+| ADC modes | X[5:4] = sample mode; X[3:0] = period | - |
 
 ### Timing
 
@@ -229,7 +229,7 @@ result := RDPIN(Pin)
 | Counter modes | Event count |
 | ADC modes | Conversion result |
 | Serial RX | Received data |
-| NCO modes | Phase accumulator |
+| NCO modes | Phase value held at the last IN rise, not the running accumulator |
 
 ### When to Use RDPIN
 
@@ -312,7 +312,7 @@ Spin2 provides `AKPIN(PinField)`, the direct equivalent of the PASM2 AKPIN instr
 AKPIN(pin)                         ' Acknowledge without reading
 ```
 
-A discarded `RDPIN` also acknowledges, where the value is already in hand:
+A discarded `RDPIN` also acknowledges, when the value is not needed:
 ```spin2
 ack := RDPIN(pin)                  ' Read (discard result) to acknowledge
 ```
@@ -394,6 +394,8 @@ PINHIGH(pin)                             ' DIR=1, start Smart Pin
 
 **Trigger modes take Y after the enable.** In `P_PULSE`, `P_TRANSITION` and `P_ASYNC_TX` the WYPIN is what starts the output, and one issued while DIR is still low is lost: do Step 5 before Step 4. Value modes keep a Y written in reset, and `P_SYNC_TX` sends it as its first word.
 
+**The long repository takes X after the enable.** `P_REPOSITORY` ignores a WXPIN while DIR is low, so its stored value is written after Step 5 (Chapter 18).
+
 ### Worked Example - NCO Frequency
 
 **Spin2:**
@@ -403,21 +405,22 @@ CON
   OUT_PIN = 10
   TARGET_FREQ = 1000                      ' 1 kHz output
 
-PUB setup_nco() | y_value
+PUB main() | y_value
   ' Calculate Y for target frequency
   ' frequency = (Y × sysclk) / 2^32
   ' Y = (frequency × 2^32) / sysclk
   y_value := TARGET_FREQ FRAC _clkfreq
-  
+
   ' Configuration sequence
   PINFLOAT(OUT_PIN)                       ' Step 1: Reset
   WRPIN(OUT_PIN, P_NCO_FREQ | P_OE)       ' Step 2: Mode
   WXPIN(OUT_PIN, 1)                       ' Step 3: Base period = 1 clock
   WYPIN(OUT_PIN, y_value)                 ' Step 4: Frequency value
   PINLOW(OUT_PIN)                         ' Step 5: Enable
+  repeat                                  ' Keep the pin enabled
 ```
 
-The `FRAC` operator computes `(operand1 * 2^32) / operand2` with a 64-bit intermediate (no overflow) — here it scales `TARGET_FREQ` into the NCO frequency word.
+The `FRAC` operator computes `(operand1 * 2^32) / operand2` with a 64-bit intermediate (no overflow) and drops the fraction — here it scales `TARGET_FREQ` into the NCO frequency word. The first operand must be smaller than the second.
 
 **PASM2:**
 ```pasm2
@@ -475,6 +478,10 @@ Smart pins draw their A and B inputs using the same input-routing constants intr
 
 When a pin is **not** in a smart pin mode, the A result produced here (after this logic and any filtering) is what drives the pin's IN signal. So these combinations — and the `P_FILTx_AB` options — also shape the value an ordinary `TESTP`/IN read sees on a plain direct-I/O pin, not just the input to a smart pin.
 
+```{=latex}
+\needspace{14\baselineskip}
+```
+
 ### Example - Quadrature Encoder
 
 Quadrature encoder uses two input channels (A and B):
@@ -507,21 +514,30 @@ The write/acknowledge smart pin instructions — WRPIN, WXPIN, WYPIN, and AKPIN 
 ### Spin2 Pin Ranges
 
 ```spin2
-WRPIN(0..7, P_NCO_FREQ | P_OE)            ' Configure pins 0-7
-WXPIN(0..7, period)                       ' Set X for pins 0-7
+WRPIN(7..0, P_NCO_FREQ | P_OE)            ' Configure pins 0-7
+WXPIN(7..0, period)                       ' Set X for pins 0-7
 ```
+
+The higher pin number is written first (§1.8).
 
 
 ## 4.12 Reading the C Flag
 
 RDPIN and RQPIN set the C flag based on mode-specific information:
 
-| Mode Category | C Flag Meaning |
-|---------------|----------------|
-| NCO modes | Z[31] (phase MSB) |
-| Measurement modes | State indicator |
-| Counter modes | Overflow indicator |
-| Serial RX | MSB of received Z value |
+| Mode | C Flag Meaning |
+|------|----------------|
+| Long repository | Z[31] |
+| Quadrature (%01011), Reg Up/Down (%01101) | Z[31], the sign of the count |
+| Count Rises (%01110) with Y[0]=1 | Z[31], the sign of the count |
+| State Ticks (%10000) | The state just measured: 1 = high, 0 = low |
+| ADC Scope (%11010) | Trigger armed |
+| USB (%11011) | Receiver error |
+| Sync serial RX (%11101) with X[5]=0 | Z[31] |
+| Async serial TX (%11110) | Transmitter busy |
+| Async serial RX (%11111) | Z[31] |
+
+In PASM2, RDPIN and RQPIN return all 32 bits of Z in D, whatever C is. In Spin2, `RDPIN()` and `RQPIN()` return C in bit 31 of their result. In the modes where C is Z[31], that is the whole 32-bit value. In the other modes C has taken the place of Z[31], so the method gives only bits 30 to 0 of the result: mask bit 31 off with `& $7FFF_FFFF`. A result that can use bit 31, such as a continuous total, a signed `P_COUNT_HIGHS` count, or an ADC bitstream, is read with an inline PASM2 `rdpin` or `rqpin` instead (§14.1).
 
 ### Checking C After Read
 
@@ -536,6 +552,10 @@ if result & $8000_0000                    ' Check bit 31 (mode-dependent)
   ' Handle condition
 ```
 
+
+```{=latex}
+\needspace{14\baselineskip}
+```
 
 ## 4.13 The 2-Clock Acknowledge Delay
 
@@ -579,6 +599,8 @@ WYPIN(pin, y_value)
 PINLOW(pin)
 ```
 
+In `P_PULSE`, `P_TRANSITION`, and `P_ASYNC_TX`, the last two lines change places, here and in the next listing: PINLOW first, then WYPIN.
+
 ### Reconfiguration (Change Mode)
 
 ```spin2
@@ -594,6 +616,7 @@ PINLOW(pin)                               ' Re-enable
 ```spin2
 PINFLOAT(pin)                             ' Reset
 PINLOW(pin)                               ' Re-enable (same config)
+' P_PULSE, P_TRANSITION, P_ASYNC_TX: WYPIN again to start
 ```
 
 ### Return to Direct I/O

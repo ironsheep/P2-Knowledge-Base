@@ -34,7 +34,7 @@ This chapter covers hardware-generated pulses and transitions using two smart pi
 
 - Precise edge generation
 - RS-485 direction control timing
-- Delayed signal assertion
+- Delayed signal change, with the base period restarted first (§7.7, Example 2)
 - Clock bursts with known edge count
 
 
@@ -81,7 +81,7 @@ Duty cycle = (X[15:0] - X[31:16]) / X[15:0]
 
 **Special cases:**
 
-- X[31:16] = 0: Output stays high for entire period (100% duty)
+- X[31:16] = 0: Output stays high for the entire period (100% duty), so the Y cycles merge into one long high of Y × X[15:0] clocks
 - X[31:16] = X[15:0]: Output stays low (0% duty)
 
 ### Configuration Sequence
@@ -150,6 +150,8 @@ When Y is written with a non-zero value:
 3. When Y reaches 0, toggling stops
 4. IN is raised
 5. Output remains at its final state
+
+The base period counter runs freely from the moment DIR rises. The first toggle comes at the next boundary, which is 1 to X[15:0] clocks after the WYPIN; the toggles after it are X[15:0] clocks apart. Where the first delay must be known, restart the counter by taking DIR low and high just before the WYPIN.
 
 ### Timing Diagram
 
@@ -277,7 +279,7 @@ Edge period = 1000 / 200MHz = 5 µs
 |-------------|-----|
 | Fixed number of pulses | P_PULSE |
 | Specific duty cycle | P_PULSE |
-| Single delayed edge | P_TRANSITION with Y=1 |
+| Single delayed edge | P_TRANSITION with Y=1, base period restarted first |
 | Clock burst with edge count | P_TRANSITION |
 | Asymmetric high/low times | P_PULSE |
 | Equal high/low times | Either (P_TRANSITION simpler) |
@@ -300,27 +302,36 @@ Edge period = 1000 / 200MHz = 5 µs
 ```{.spin2 caption="ch07-step-motor-pulses.spin2"}
 CON
   _clkfreq = 200_000_000
-  STEP_PIN = 10
-  STEP_PERIOD = 400                       ' 2 us period
-  STEP_LOW = 200                          ' X[31:16] compare = 1 us low time
-  ' (high time = 400-200 = 200 = 1 us, 50% duty)
+  STEP_PIN = 10                       ' STEP input of the motor driver
+  STEPS = 200                         ' Pulses to send
+  STEP_PERIOD = 60_000                ' 300 us: 3,333 steps a second
+  STEP_HIGH = 2_000                   ' 10 us high time
+  STEP_LOW = STEP_PERIOD - STEP_HIGH  ' X[31:16] is the low time
+  STEP_X = STEP_LOW << 16 | STEP_PERIOD
 
-PUB step_motor(steps) | ack
-  PINFLOAT(STEP_PIN)
-  WRPIN(STEP_PIN, P_PULSE | P_OE)
-  WXPIN(STEP_PIN, STEP_PERIOD | (STEP_LOW << 16))
-  PINLOW(STEP_PIN)
-  
-  WYPIN(STEP_PIN, steps)                  ' Generate step pulses
-  
-  ' Wait for completion
-  repeat until PINREAD(STEP_PIN) == 1
-  ack := RDPIN(STEP_PIN)                  ' Acknowledge (discard value)
+PUB main()
+  step_motor(STEPS)
+  repeat                              ' Keep the pin driven low
+
+PRI step_motor(count)
+' Send count step pulses and return when the last one is complete.
+  if count > 0                        ' A count of 0 raises no IN
+    PINFLOAT(STEP_PIN)
+    WRPIN(STEP_PIN, P_PULSE | P_OE)
+    WXPIN(STEP_PIN, STEP_X)
+    PINLOW(STEP_PIN)
+
+    WYPIN(STEP_PIN, count)            ' Start the pulses
+
+    repeat until PINREAD(STEP_PIN)    ' IN rises when all are sent
+    AKPIN(STEP_PIN)                   ' Lower IN again
 ```
+
+The longest base period is 65,535 clocks, 328 µs at 200 MHz. A motor that needs slower steps, or a ramp up to speed, takes its pulses one at a time from the program.
 
 ### Example 2: RS-485 Transmit Disable Delay
 
-After transmitting, delay before releasing the line:
+After transmitting, delay before releasing the line. Taking DIR low and high restarts the base period, so the delay is measured from that moment. DE does not glitch: the smart pin's reset output is low, which the inversion turns into high.
 
 ```spin2
 CON
@@ -332,15 +343,20 @@ PUB setup_de()
   PINFLOAT(DE_PIN)
   WRPIN(DE_PIN, P_TRANSITION | P_OE | P_INVERT_OUTPUT)
   WXPIN(DE_PIN, DISABLE_DELAY)
-  ' DE is high (enabled) after setup due to output inversion
+  tx_begin()
+
+PUB tx_begin()
+  ' Reset output is low, inverted to high: driver enabled
+  PINFLOAT(DE_PIN)
   PINLOW(DE_PIN)
 
 PUB tx_complete()
-  ' After transmission, trigger delayed disable
-  ' DE is currently high (enabled) due to inversion
-  WYPIN(DE_PIN, 1)                        ' Single transition: high → low
-  ' After DISABLE_DELAY clocks, DE goes low (driver disabled)
+  tx_begin()                              ' Restart the base period
+  WYPIN(DE_PIN, 1)                        ' One transition: high → low
+  ' DE goes low DISABLE_DELAY clocks after the restart
 ```
+
+`tx_begin()` also enables the driver before each new transmission.
 
 ### Example 3: Trigger Pulse Burst
 
@@ -362,14 +378,14 @@ PUB trigger_burst() | ack
   ack := RDPIN(TRIG_PIN)                  ' Acknowledge (discard value)
 ```
 
-### Example 4: PASM2 Continuous Step Generation
+### Example 4: PASM2 Step Burst
 
 ```pasm2
 CON
   _clkfreq = 200_000_000
   STEP_PIN = 10
-  STEP_PERIOD = 400
-  STEP_LOW = 200                       ' X[31:16] compare = low-time clocks
+  STEP_PERIOD = 60_000                 ' 300 us
+  STEP_LOW = 58_000                    ' X[31:16] compare = low-time clocks
 
 DAT           org
 
@@ -379,23 +395,14 @@ DAT           org
               wxpin     ##(STEP_PERIOD | (STEP_LOW << 16)), #STEP_PIN
               drvl      #STEP_PIN
 
-' Generate steps as needed
-step_loop
-              wypin     steps_needed, #STEP_PIN
-              
-.wait         testp     #STEP_PIN wc
-        if_nc jmp       #.wait
-              rdpin     result, #STEP_PIN
-              
-              ' Check for more steps
-              cmp       more_steps, #0 wz
-        if_nz jmp       #step_loop
-              
-              jmp       #$                ' Done
+' Send one burst of steps
+              wypin     #200, #STEP_PIN
 
-steps_needed  long      100
-more_steps    long      0
-result        long      0
+.wait         testp     #STEP_PIN wc      ' IN rises after the last pulse
+        if_nc jmp       #.wait
+              akpin     #STEP_PIN         ' Another WYPIN sends more
+
+              jmp       #$                ' Done
 ```
 
 
@@ -406,7 +413,7 @@ result        long      0
 | Parameter | Register | Range | Notes |
 |-----------|----------|-------|-------|
 | Base period | X[15:0] | 1-65535 | Clocks per cycle |
-| Compare value | X[31:16] | 0-65535 | Output HIGH when counter > this (low-time clocks) |
+| Compare value | X[31:16] | 0-65535 | Output HIGH when counter > this (low-time clocks); 0 merges the cycles into one high |
 | Cycle count | Y[31:0] | 1 to 2³²-1 | Pulses to generate (0 = idle) |
 
 ### P_TRANSITION Configuration

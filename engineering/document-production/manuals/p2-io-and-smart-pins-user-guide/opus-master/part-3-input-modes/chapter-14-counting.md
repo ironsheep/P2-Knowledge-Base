@@ -39,8 +39,22 @@ All counting modes share these characteristics:
 - Counts for X clock cycles
 - Result placed in Z at period end
 - IN flag raised at each period
-- Counter continues with residual value
+- A new count starts at once; an event on the boundary is counted in the new period
 - Suitable for rate/velocity measurement
+
+### Reading the Count in Spin2
+
+The Spin2 RDPIN() and RQPIN() methods return the C flag in bit 31, not bit 31 of the count. What that means depends on the mode:
+
+- **P_QUADRATURE, P_REG_UP_DOWN, and P_COUNT_RISES with Y[0]=1:** C is the sign bit of the count, so the result is the whole signed count. Do not mask it.
+- **P_REG_UP, P_COUNT_HIGHS, and P_COUNT_RISES with Y[0]=0:** a periodic count shorter than $8000_0000 clocks never reaches bit 31, so mask the result with `& $7FFF_FFFF`. A continuous total, or the signed result of P_COUNT_HIGHS with Y[0]=1, needs all 32 bits. Read it with inline PASM2:
+
+```spin2
+PUB read_all_32_bits(pin) : count
+  org
+              rdpin     count, pin
+  end
+```
 
 
 ## 14.2 P_QUADRATURE Mode (%01011)
@@ -97,7 +111,7 @@ PUB zero_position()
 .read         rdpin     position, #ENC_A    ' Get position
 ```
 
-> **The raw count is 4× the detent count.** A quadrature encoder produces four transitions per detent (two on A, two on B), and this mode counts all of them — so the signed Z value advances by ±4 per click. Reading Z directly (as `read_position()` does) gives the full 4×-resolution count, which is what fine positioning requires. When *detents* are needed, divide by four while preserving the sign with an arithmetic shift right by 2 — `RDPIN(ENC_A) ~> 2` in Spin2, or `sar position, #2` in PASM2 — not a plain unsigned shift, which would corrupt negative (reverse) counts.
+> **One A/B cycle is four counts.** Each full cycle of the A and B signals has four transitions (two on A, two on B), and this mode counts all of them. Reading Z directly (as `read_position()` does) gives the full 4×-resolution count, which is what fine positioning requires. How many counts make one *detent* is a property of the encoder: take it from the encoder's data sheet. For an encoder with one cycle per detent, divide by four while preserving the sign with an arithmetic shift right by 2 — `RDPIN(ENC_A) SAR 2` in Spin2, or `sar position, #2` in PASM2 — not a plain unsigned shift, which would corrupt negative (reverse) counts.
 
 ### Velocity Measurement (Periodic Mode)
 
@@ -132,12 +146,14 @@ CON
 
 PUB dual_encoder_init()
   ' Position on pin 20 (continuous)
+  PINFLOAT(POS_PIN)
   WRPIN(POS_PIN, P_QUADRATURE | P_PLUS1_B)
   WXPIN(POS_PIN, 0)
   PINLOW(POS_PIN)
 
   ' Velocity on pin 22 (periodic, same encoder signals)
   ' A routed from pin 20 (P_MINUS2_A), B from pin 21 (P_MINUS1_B)
+  PINFLOAT(VEL_PIN)
   WRPIN(VEL_PIN, P_QUADRATURE | P_MINUS2_A | P_MINUS1_B)
   WXPIN(VEL_PIN, _clkfreq / 10)            ' 100ms period
   PINLOW(VEL_PIN)
@@ -176,37 +192,39 @@ CON
 PUB frequency_counter() : freq_hz | period_clocks
   period_clocks := (_clkfreq / 1000) * GATE_TIME_MS
 
+  ' Software gate: drive pin 21 high before the period starts.
+  ' For a hardware gate, leave this line out and connect the
+  ' gate signal to pin 21.
+  PINHIGH(GATE_PIN)
+
   ' Configure gated counter
   PINFLOAT(SIGNAL_PIN)
   WRPIN(SIGNAL_PIN, P_REG_UP | P_PLUS1_B)
   WXPIN(SIGNAL_PIN, period_clocks)
   PINLOW(SIGNAL_PIN)
 
-  ' Gate is controlled by B-input (pin 21)
-  ' For hardware gate: connect gate signal to pin 21
-  ' For software gate: drive pin 21 high to enable counting
-
-  PINHIGH(GATE_PIN)                        ' Enable counting
-
   repeat until PINREAD(SIGNAL_PIN)         ' Wait for period
-  freq_hz := RDPIN(SIGNAL_PIN)             ' Edges in gate period
+  freq_hz := RDPIN(SIGNAL_PIN) & $7FFF_FFFF  ' Edges in gate period
 ```
 
 ### Software-Controlled Gate
 
 ```spin2
-PUB gated_count_between(enable_pin, signal_pin) : count
-  ' Count events while enable_pin is high
+PUB gated_count(signal_pin) : count | gate_pin
+  ' Count events for 1 second, with the next pin as the gate
+  gate_pin := signal_pin + 1
+  PINLOW(gate_pin)                         ' Gate closed
+
   PINFLOAT(signal_pin)
   WRPIN(signal_pin, P_REG_UP | P_PLUS1_B)
   WXPIN(signal_pin, 0)                     ' Continuous
   PINLOW(signal_pin)
 
-  PINHIGH(enable_pin)                      ' Start counting
+  PINHIGH(gate_pin)                        ' Start counting
   WAITMS(1000)                             ' Count for 1 second
-  PINLOW(enable_pin)                       ' Stop counting
+  PINLOW(gate_pin)                         ' Stop counting
 
-  count := RDPIN(signal_pin)
+  count := read_all_32_bits(signal_pin)    ' See section 14.1
 ```
 
 
@@ -263,6 +281,10 @@ P_COUNT_RISES has two sub-modes controlled by Y[0]:
 - Y[0]=0: Count A-input positive edges only
 - Y[0]=1: Increment on A-input edge, decrement on B-input edge
 
+```{=latex}
+\needspace{16\baselineskip}
+```
+
 ### Single-Input Mode (Y[0]=0)
 
 Simple edge counter on A-input:
@@ -279,7 +301,7 @@ PUB edge_counter_init()
   PINLOW(PULSE_PIN)
 
 PUB read_edge_count() : count
-  count := RDPIN(PULSE_PIN)
+  count := read_all_32_bits(PULSE_PIN)     ' See section 14.1
 ```
 
 ### Dual-Input Mode (Y[0]=1)
@@ -320,7 +342,7 @@ PUB event_rate() : events_per_period | period
   PINLOW(EVENT_PIN)
 
   repeat until PINREAD(EVENT_PIN)
-  events_per_period := RDPIN(EVENT_PIN)
+  events_per_period := RDPIN(EVENT_PIN) & $7FFF_FFFF
 ```
 
 
@@ -351,7 +373,7 @@ PUB measure_duty_cycle() : duty_percent | high_clocks, period_clocks
   PINLOW(PWM_PIN)
 
   repeat until PINREAD(PWM_PIN)
-  high_clocks := RDPIN(PWM_PIN)
+  high_clocks := RDPIN(PWM_PIN) & $7FFF_FFFF
 
   duty_percent := MULDIV64(high_clocks, 100, period_clocks)
 ```
@@ -376,7 +398,7 @@ PUB differential_high_time() : net_clocks | period
   PINLOW(SIGNAL_A)
 
   repeat until PINREAD(SIGNAL_A)
-  net_clocks := RDPIN(SIGNAL_A)            ' Signed difference
+  net_clocks := read_all_32_bits(SIGNAL_A) ' Signed difference
 ```
 
 
@@ -399,6 +421,10 @@ For modes using two inputs (A and B):
 
 `P_OUTBIT_B` (and the matching `P_OUTBIT_A`) routes the input from the pin's **OUT register bit** rather than a physical pin — so a cog can gate or step the counter purely in software, by writing OUT, with no external signal and no adjacent pin tied up. Useful for a software-controlled gate (e.g. enabling P_REG_UP counting for a measured interval) or for self-test.
 
+```{=latex}
+\needspace{15\baselineskip}
+```
+
 ### Input Conditioning
 
 Add conditioning for reliable counting:
@@ -410,8 +436,8 @@ WRPIN(pin, P_COUNT_RISES | P_SCHMITT_A)
 ' Filter to reduce glitches
 WRPIN(pin, P_QUADRATURE | P_FILT1_AB | P_PLUS1_B)
 
-' Invert input polarity
-WRPIN(pin, P_REG_UP | P_INVERT_A)
+' Invert input polarity: count falls while the next pin is high
+WRPIN(pin, P_REG_UP | P_INVERT_A | P_PLUS1_B)
 ```
 
 
@@ -435,18 +461,18 @@ Signed:   $7FFFFFFF + 1 → $80000000
 
 ### Detecting Overflow
 
-For high-count applications:
+For high-count applications, a second long extends the count to 64 bits. A new reading below the last one means the counter has wrapped, so call this method at least once per wrap:
 
 ```spin2
 VAR
-  long total_count
-  long last_reading
+  long total_low                           ' The last reading
+  long total_high                          ' Number of wraps
 
-PUB update_extended_count() | current, delta
-  current := RDPIN(COUNT_PIN)
-  delta := current - last_reading          ' Handles wrap
-  total_count += delta
-  last_reading := current
+PUB update_extended_count() | current
+  current := read_all_32_bits(COUNT_PIN)   ' See section 14.1
+  if current +< total_low                  ' Unsigned compare
+    total_high++
+  total_low := current
 ```
 
 
@@ -486,32 +512,43 @@ PUB frequency_counter() : freq | period, count
 
   repeat
     repeat until PINREAD(FREQ_PIN)
-    count := RDPIN(FREQ_PIN)
-    freq := count * (1000 / GATE_MS)       ' Scale to Hz
+    count := RDPIN(FREQ_PIN) & $7FFF_FFFF
+    freq := MULDIV64(count, 1000, GATE_MS) ' Scale to Hz
 
     DEBUG("Frequency: ", UDEC_(freq), " Hz")
 ```
 
 ### Example 2: Motor Position Control
 
+The control loop never returns, so it runs in a cog of its own. The motor driver has an enable input and a direction input:
+
 ```spin2
 CON
   _clkfreq = 200_000_000
   ENC_A = 20
   ENC_B = 21
-  MOTOR_PWM = 30
+  MOTOR_ON = 30                            ' High = motor runs
+  MOTOR_DIR = 31                           ' High = forward
 
 VAR
   long target_position
   long current_position
+  long stack[64]
+
+PUB main()
+  COGSPIN(NEWCOG, motor_control(), @stack)
+  repeat                                   ' Move there and back
+    goto_position(1_000)
+    WAITMS(5_000)
+    goto_position(0)
+    WAITMS(5_000)
 
 PUB motor_control()
   ' Initialize encoder
+  PINFLOAT(ENC_A)
   WRPIN(ENC_A, P_QUADRATURE | P_PLUS1_B | P_SCHMITT_A)
   WXPIN(ENC_A, 0)
   PINLOW(ENC_A)
-
-  target_position := 0
 
   repeat
     current_position := RDPIN(ENC_A)
@@ -522,7 +559,7 @@ PUB goto_position(pos)
   target_position := pos
 
 PRI adjust_motor(error)
-  ' Simple proportional control
+  ' On/off control: full drive until within 10 counts
   if error > 10
     motor_forward()
   elseif error < -10
@@ -531,19 +568,20 @@ PRI adjust_motor(error)
     motor_stop()
 
 PRI motor_forward()
-  ' Application-specific: drive PWM/H-bridge high for forward direction
-  PINH(MOTOR_PWM)
+  PINHIGH(MOTOR_DIR)
+  PINHIGH(MOTOR_ON)
 
 PRI motor_reverse()
-  ' Application-specific: drive PWM/H-bridge for reverse direction
-  PINL(MOTOR_PWM)
+  PINLOW(MOTOR_DIR)
+  PINHIGH(MOTOR_ON)
 
 PRI motor_stop()
-  ' Application-specific: stop motor (PWM=0 or coast)
-  PINL(MOTOR_PWM)
+  PINLOW(MOTOR_ON)
 ```
 
 ### Example 3: PASM2 Event Counter
+
+This code runs in its own cog. Spin2 starts it with `COGINIT(COGEXEC_NEW, @entry, @event_count)`, which puts the hub address of the long `event_count` in PTRA. The other cogs read the count from that long.
 
 ```pasm2
 CON
@@ -551,7 +589,7 @@ CON
   EVENT_PIN = 20
 
 DAT           org
-
+entry
 ' Initialize edge counter
               dirl      #EVENT_PIN
               wrpin     ##P_COUNT_RISES, #EVENT_PIN
@@ -562,13 +600,12 @@ DAT           org
 ' Count loop
 count_loop
               rdpin     count, #EVENT_PIN   ' Read current count
-              wrlong    count, #count_hub   ' Store for main cog
+              wrlong    count, ptra         ' Store for main cog
 
               waitx     ##200_000           ' 1ms update rate
               jmp       #count_loop
 
 count         long      0
-count_hub     long      0
 ```
 
 ### Example 4: RPM Measurement
@@ -576,26 +613,26 @@ count_hub     long      0
 ```{.spin2 caption="ch14-tachometer-rpm.spin2"}
 CON
   _clkfreq = 200_000_000
-  TACH_PIN = 20
-  PULSES_PER_REV = 1                       ' Hall sensor
-  SAMPLE_MS = 100
+  TACH_PIN = 20                       ' Sensor output, at 3.3 V
+  PULSES_PER_REV = 1                  ' One magnet, one Hall sensor
+  SAMPLE_MS = 1_000                   ' 1 pulse counted = 60 RPM
 
-PUB measure_rpm() : rpm | period, pulses
-  period := (_clkfreq / 1000) * SAMPLE_MS
+  MS_PER_MIN = 60_000
+  SAMPLE_CLKS = _clkfreq / 1_000 * SAMPLE_MS
+  COUNT_A_ONLY = 0                    ' Y: count rises on this pin
+  COUNT_MASK = $7FFF_FFFF             ' RDPIN() puts C in bit 31
 
+PUB main() | pulses, rpm
   PINFLOAT(TACH_PIN)
   WRPIN(TACH_PIN, P_COUNT_RISES | P_SCHMITT_A)
-  WXPIN(TACH_PIN, period)
-  WYPIN(TACH_PIN, 0)
+  WXPIN(TACH_PIN, SAMPLE_CLKS)
+  WYPIN(TACH_PIN, COUNT_A_ONLY)
   PINLOW(TACH_PIN)
 
   repeat
-    repeat until PINREAD(TACH_PIN)
-    pulses := RDPIN(TACH_PIN)
-
-    ' RPM = (pulses / pulses_per_rev) * (60000 / sample_ms)
-    rpm := (pulses * 60000) / (PULSES_PER_REV * SAMPLE_MS)
-
+    repeat until PINREAD(TACH_PIN)    ' IN rises after each sample time
+    pulses := RDPIN(TACH_PIN) & COUNT_MASK
+    rpm := MULDIV64(pulses, MS_PER_MIN, PULSES_PER_REV * SAMPLE_MS)
     DEBUG("RPM: ", UDEC_(rpm))
 ```
 

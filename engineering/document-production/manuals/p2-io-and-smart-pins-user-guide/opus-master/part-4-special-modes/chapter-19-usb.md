@@ -10,7 +10,8 @@ This chapter covers the USB smart pin mode P_USB_PAIR (%11011). The P2 provides 
 The USB mode handles the physical layer:
 
 - Differential signaling (D+/D-)
-- USB line state detection (J, K, SE0, SE1)
+- USB line state detection (J, K, SE0), with SE1 reported as an error
+- The 1.5 kΩ and 15 kΩ resistors that USB signaling requires
 - Bit-level timing for USB 1.1 speeds
 - Output driver control
 
@@ -53,18 +54,18 @@ Valid pairs: 0/1, 2/3, 4/5, ..., 56/57, 58/59, 60/61, 62/63
 CON
   USB_DM = 8                                    ' D- on even pin
   USB_DP = 9                                    ' D+ on odd pin (DM+1)
+  USB_BOTH = USB_DM ADDPINS 1
 
 PUB configure_usb_pins() | baud
   ' Configure BOTH pins of the pair with identical WRPIN D data
-  WRPIN(USB_DM, P_USB_PAIR | P_OE)
-  WRPIN(USB_DP, P_USB_PAIR | P_OE)
+  PINFLOAT(USB_BOTH)
+  WRPIN(USB_BOTH, P_USB_PAIR | P_OE)
   ' WXPIN on the LOWER pin sets USB mode + baud:
   '   D[15]=1 host / 0 device, D[14]=1 full-speed / 0 low-speed
   '   D[13:0]=baud fraction
-  baud := 12_000_000 / (clkfreq / $10000)  ' full-speed 12 Mbps
-  WXPIN(USB_DM, $4000 | baud)                      ' device, full-speed
-  PINHIGH(USB_DM)
-  PINHIGH(USB_DP)
+  baud := (12_000_000 FRAC clkfreq) >> 16       ' full-speed 12 Mbps
+  WXPIN(USB_DM, $4000 | baud)                   ' device, full-speed
+  PINHIGH(USB_BOTH)
 ```
 
 ### Output Control
@@ -85,10 +86,12 @@ USB uses differential signaling with specific line states:
 
 | State | D+ | D- | Meaning |
 |-------|----|----|---------|
-| J | High | Low | Idle (Full Speed), Data 0 |
-| K | Low | High | Data 1 (Full Speed) |
+| J | High | Low | Idle level (Full Speed) |
+| K | Low | High | Opposite of J (Full Speed) |
 | SE0 | Low | Low | End of Packet, Reset, Disconnect |
 | SE1 | High | High | Invalid (error condition) |
+
+J and K do not stand for 1 and 0. USB carries data as changes between them (NRZI coding), and the smart pin does the coding in both directions.
 
 **Note:** J and K meanings swap for Low Speed vs Full Speed, because USB uses complementary (mirrored) line signaling. (This is a signaling-polarity difference tied to the speed setting, not a way to reassign the physical DP/DM pins.)
 
@@ -112,10 +115,10 @@ The USB mode uses the smart pin registers for configuration and data:
 | Register | Function |
 |----------|----------|
 | X | USB configuration, set via WXPIN on the lower (even) pin: D[15]=1 host / 0 device, D[14]=1 full-speed / 0 low-speed, D[13:0]=baud rate as a 16-bit fraction of sysclk (target_Hz / clkfreq × $10000) |
-| Y | Line-state and packet output, set via WYPIN on the lower pin (see table below) |
+| Y | Line-state and packet output, set via WYPIN to both pins (see table below) |
 | Z | Receiver data + 16-bit status word, read via RDPIN/RQPIN on the lower pin (see bit layout below) |
 
-**All smart pin access happens on the lower (even/DM) pin** — WXPIN, WYPIN, and RDPIN/RQPIN are all issued there. The upper (odd/DP) pin takes no WXPIN/WYPIN; software only reads its IN flag (with TESTP). WXPIN **must** be issued on the lower pin to establish host/device, speed, and baud rate *before* raising DIR. (Source: *Parallax Propeller 2 Documentation v35 - Rev B/C*, USB host/device mode.)
+**The lower (even/DM) pin does the work** — it takes the WXPIN and WYPIN values and returns the status word to RDPIN/RQPIN. The upper (odd/DP) pin contributes its IN flag, which paces transmission. It ignores the value of a WYPIN but is acknowledged by it, so **each WYPIN goes to both pins at once**: the lower pin takes the byte and the upper pin's IN is lowered. WXPIN **must** be issued on the lower pin to establish host/device, speed, and baud rate *before* raising DIR. (Source: *Parallax Propeller 2 Documentation v35 - Rev B/C*, USB host/device mode.)
 
 #### Baud Rate — Worked Example
 
@@ -137,11 +140,11 @@ The arithmetic is the same at any clock: divide the target bit rate by `clkfreq`
 
 #### Y Register — Line States and Packet Output (WYPIN)
 
-Write these with WYPIN on the lower pin to drive a line state or start a packet:
+Write these with WYPIN to both pins to drive a line state or start a packet:
 
 | WYPIN D | Action |
 |---------|--------|
-| 0 | Output IDLE (float, except an optional resistor to 3.3 V / GND) |
+| 0 | Output IDLE (host: a 15 kΩ pull-down on each pin; device: a 1.5 kΩ pull-up on one pin, the other floating) |
 | 1 | Output SE0 (drive both DP and DM low) |
 | 2 | Output K (drive the K state) |
 | 3 | Output J (J state — like IDLE, but actively driven) |
@@ -157,9 +160,9 @@ RDPIN/RQPIN on the lower pin returns a 16-bit status word (with `RDPIN ... WC`, 
 | [15:8] | Last byte received |
 | [7] | Byte toggle — cleared on SOP, toggles on each byte received (use it to detect a *new* byte) |
 | [6] | Error — cleared on SOP; set on bit-unstuff error, EOP with SE0 > 3 bits, or SE1 |
-| [5] | EOP received |
-| [4] | SOP received |
-| [3] | SE1 in (illegal) |
+| [5] | EOP received — cleared on SOP, or after 7 bit periods of J or K |
+| [4] | SOP received — cleared on EOP, or after 7 bit periods of J or K |
+| [3] | Steady state — set after 7 bit periods of no change on J, K or SE0; cleared on any change. Normal on an idle bus, not an error |
 | [2] | SE0 in (RESET) |
 | [1] | K in (RESUME) |
 | [0] | J in (IDLE) |
@@ -168,25 +171,46 @@ RDPIN/RQPIN on the lower pin returns a 16-bit status word (with `RDPIN ... WC`, 
 
 The two pins carry **different** IN meanings:
 
-- **Upper (odd / DP) pin** — IN rises whenever the **output buffer empties**, signalling that the next output byte may be written (via WYPIN to the lower pin). Read it with TESTP.
+- **Upper (odd / DP) pin** — IN is low from the enable until the first write. After that it rises whenever the **two-level output buffer has room for another byte**. Read it with TESTP or PINREAD; a WYPIN to both pins lowers it again.
 - **Lower (even / DM) pin** — IN rises on any **change in receiver status**; read the 16-bit status word with RDPIN/RQPIN.
 
 After a lower-pin status change, IN will not rise again until acknowledged with one of WRPIN/WXPIN/WYPIN/RDPIN/AKPIN — so always acknowledge before waiting for the next event, or the event is missed.
 
 ### Sending a Packet
 
-1. `WYPIN #$80` on the lower pin to emit SOP.
-2. After each **IN rise on the upper pin**, `WYPIN byte` on the lower pin to buffer the next byte.
+1. `WYPIN #$80` to both pins to emit SOP. Issue it without waiting for IN: IN is still low if this is the first write after the enable, and after an earlier packet has ended the buffer is empty.
+2. Wait for the **upper pin's IN to be high**, then `WYPIN byte` to both pins to buffer the next byte. Repeat for each byte.
 3. Stop sending bytes and the transmitter appends EOP automatically.
+4. The packet is over when bit 2 (SE0 in) of the lower pin's status word goes high. The next WYPIN after that starts a new packet.
 
-Always confirm the upper pin's IN rose after each WYPIN before issuing the next one — even for a state change — because all output is paced by the baud generator and the buffer only empties at the next bit period.
+```spin2
+PUB send_packet(data_ptr, count)
+  ' SOP needs no wait: nothing written yet, or last packet over
+  WYPIN(USB_BOTH, $80)                          ' SOP
+  REPEAT count
+    usb_write(BYTE[data_ptr++])
+  ORG                                           ' EOP has begun when
+.wait         rqpin     pr0, #USB_DM            ' status bit 2, SE0 in,
+              testb     pr0, #2         wc      ' goes high
+        if_nc jmp       #.wait
+  END
+
+PRI usb_write(value)
+  REPEAT UNTIL PINREAD(USB_DP)                  ' Buffer has room
+  WYPIN(USB_BOTH, value)                        ' Lower pin takes it,
+                                                ' upper pin's IN drops
+```
+
+Writing only the lower pin breaks this pacing. The upper pin's IN would stay high from the first byte on, and every later wait would pass at once whether or not there was room.
+
+After the first write, the wait applies to state changes as well as bytes, because all output is paced by the baud generator and a new state takes effect at the next bit period. The listing shows the order of operations. At full speed a byte lasts 8 bit periods, 133 clocks at 200 MHz, so a working driver does all of this in PASM2. The last wait is already in PASM2 because SE0 lasts only two bit periods, 33 clocks, and a slower loop could miss it and never end.
 
 ### Transmitter and Receiver Are Independent
 
 TX and RX have separate state machines; only the baud generator is shared. Note that the **receiver also sees all local transmit output** — the pin's own transmitted bytes appear in the RX status stream, so software must account for that loopback.
 
 ::: caution
-**On an FPGA-emulated P2 the USB signaling resistors must be fitted externally** — the built-in resistors this mode relies on exist only on the ASIC. See Appendix G (FPGA Board Differences) for the specifics.
+**The P2 chip has the USB signaling resistors built in; an FPGA-emulated P2 does not.** Only on an FPGA board are they fitted externally. See Appendix G (FPGA Board Differences) for the specifics.
 :::
 
 ::: caution
@@ -271,26 +295,32 @@ PUB main()
 ```{.spin2 caption="ch19-usb-device-config.spin2"}
 CON
   _clkfreq = 200_000_000
-  USB_DM = 8
-  USB_DP = 9
+  USB_DM = 8                          ' D-: an even pin
+  USB_BOTH = USB_DM ADDPINS 1         ' D- and D+, the next pin up
+
+  FULL_SPEED_HZ = 12_000_000
+  FULL_SPEED_DEVICE = $4000           ' X: bit 15 = 0, device;
+                                      ' bit 14 = 1, full speed
+  STATUS_MASK = $FFFF                 ' The status word is 16 bits
+
+PUB main()
+  configure_usb()
+  repeat
+    if PINREAD(USB_DM)                ' The status has changed
+      DEBUG("USB status: ", UHEX_(RDPIN(USB_DM) & STATUS_MASK))
 
 PUB configure_usb() | baud
-  ' Reset both pins
-  PINFLOAT(USB_DM)
-  PINFLOAT(USB_DP)
+  PINFLOAT(USB_BOTH)                  ' Reset both pins
+  WRPIN(USB_BOTH, P_USB_PAIR | P_OE)
 
-  ' Configure both pins of the pair with identical WRPIN D data
-  WRPIN(USB_DM, P_USB_PAIR | P_OE)
-  WRPIN(USB_DP, P_USB_PAIR | P_OE)
-
-  ' Set USB mode + baud on lower pin (D[15]=0 device, D[14]=1 full-speed)
-  baud := 12_000_000 / (clkfreq / $10000)
-  WXPIN(USB_DM, $4000 | baud)
-
-  ' Enable the USB pair
-  PINHIGH(USB_DM)
-  PINHIGH(USB_DP)
+  ' Mode and baud go to the lower pin only. The baud is a 16-bit
+  ' fraction of the system clock.
+  baud := (FULL_SPEED_HZ FRAC clkfreq) >> 16
+  WXPIN(USB_DM, FULL_SPEED_DEVICE | baud)
+  PINHIGH(USB_BOTH)                   ' Enable the pair
 ```
+
+Once the pair is enabled in device mode, its built-in 1.5 kΩ pull-up tells a host that a device is attached, and the status words show the host's activity. The program answers nothing, so the host will not enumerate it. DEBUG output is far slower than the bus, and many status changes pass unseen between two reports.
 
 ### PASM2 Configuration
 
@@ -337,7 +367,8 @@ USB host mode requires:
 
 - 5V power supply for VBUS
 - Current limiting for protection
-- Pull-up/pull-down resistors for speed identification
+
+The 15 kΩ pull-downs a host needs on D+ and D- are built into the smart pins and act in host IDLE. No external ones are fitted.
 
 **Where the 5V comes from on a P2 Edge board.** The Edge breakout boards do carry 5V to the I/O headers, which is worth being precise about because it is easy to read as the P2 supplying it. It is not: each 8-pin accessory header provides two grounds, a Vxx pin carrying 3.3V from that group's LDO regulator, and *optionally* 5V passed **straight through from the board's power jack**. Two consequences for a host design:
 
@@ -346,10 +377,10 @@ USB host mode requires:
 
 *(P2 Edge Mini Breakout Board #64019, P2 Edge Breakout Board #64029, and P2 Edge Module Breadboard #64020 product guides. On the Breadboard the header 5V is additionally gated by the ACC ON/OFF shunt.)*
 
-USB device mode requires:
+USB device mode requires neither resistors nor level shifting on D+/D-:
 
-- Pull-up resistor on D+ (Full Speed) or D- (Low Speed)
-- No level shifting needed on D+/D-: the P2's I/O is 3.3V, which matches USB low/full-speed signaling (only VBUS is 5V)
+- The 1.5 kΩ pull-up on D+ (Full Speed) or D- (Low Speed) is built in, and D[14] of the WXPIN value selects which pin gets it
+- The P2's I/O is 3.3V, which matches USB low/full-speed signaling (only VBUS is 5V)
 
 ### Pin Selection
 
@@ -402,12 +433,12 @@ Implementing USB requires:
 ### Configuration Pattern
 
 ```spin2
-WRPIN(even_pin, P_USB_PAIR | P_OE)        ' Configure DM (identical D data)
-WRPIN(even_pin+1, P_USB_PAIR | P_OE)      ' Configure DP (identical D data)
-' full-speed, lower pin only
-WXPIN(even_pin, $4000 | (12_000_000 / (clkfreq / $10000)))
-PINHIGH(even_pin)                         ' Enable DM
-PINHIGH(even_pin+1)                       ' Enable DP
+both := even_pin ADDPINS 1                ' DM and DP
+PINFLOAT(both)
+WRPIN(both, P_USB_PAIR | P_OE)            ' Identical D data
+' Device, full-speed: lower pin only
+WXPIN(even_pin, $4000 | ((12_000_000 FRAC clkfreq) >> 16))
+PINHIGH(both)                             ' Enable DM and DP
 ```
 
 ### Key Points
@@ -415,10 +446,16 @@ PINHIGH(even_pin+1)                       ' Enable DP
 - Smart pin handles physical layer signaling
 - Software must implement full USB protocol stack
 - Use existing libraries when possible
+- WXPIN goes to the lower pin, WYPIN to both pins
+- The USB signaling resistors are built in
 - Supports USB 1.1 Full Speed and Low Speed only
 - Bit rate must stay below `clkfreq`/4 — full speed needs a clock above 48 MHz (§19.4)
 - OUT signals are overridden by USB mode
 - Limited official documentation - community resources essential
+
+```{=latex}
+\enlargethispage{3\baselineskip}
+```
 
 ### Resources
 

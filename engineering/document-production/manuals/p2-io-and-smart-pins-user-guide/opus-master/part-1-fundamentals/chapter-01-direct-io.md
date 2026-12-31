@@ -33,16 +33,31 @@ Every pin operates according to three independent states:
 Multiple cogs can control the same pin. The P2 uses OR logic to combine control signals:
 
 - **DIR**: If any cog sets DIR=1 for a pin, the pin becomes an output
-- **OUT**: The output state is the OR of all cogs' OUT bits
+- **OUT**: Each cog's OUT bit counts only while that same cog's DIR bit is high. The pin is driven high if any cog has both DIR=1 and OUT=1
 
 This means:
 
 - Any cog can "claim" a pin by setting its DIR bit
 - When multiple cogs drive the same pin, the output is high if any cog drives high
+- A cog with OUT=1 and DIR=0 has no effect on a pin that another cog drives low
 
 ### Pin Output Driver
 
 When DIR=1, the pin's output driver connects to the pad. The driver strength is configurable via WRPIN (see Chapter 2). The default is "fast" drive providing approximately 30mA source/sink capability.
+
+With no smart pin mode set, a pin is driven only while a cog holds its DIR bit high. When a cog stops, its DIR and OUT bits are released, so a Spin2 program that must keep a pin driven ends its first method in a `REPEAT` loop.
+
+### Pin Numbers in the Examples {#example-pins}
+
+Pin numbers in this guide are examples; each is set for the board in use. Three boards differ where it matters most:
+
+| Board | LED pins | LED lights when the pin is | Pins to avoid |
+|-------|----------|----------------------------|---------------|
+| P2 Edge (P2-EC) | P56, P57 | High | P58–P63 (boot memory, serial) |
+| P2 Edge 32MB (P2-EC32MB) | P38, P39 | High | P40–P57 (PSRAM), P58–P63 |
+| P2 Eval Board | P56–P63 | Low | P58–P63 (boot memory, serial) |
+
+The on-board LED examples use P56 and are written for the P2 Edge, where a high pin lights the LED. The LED DIP switch on the module must be ON. On the P2 Eval Board, "on" and "off" are reversed.
 
 
 ## 1.2 Timing
@@ -108,7 +123,7 @@ Drives pin high by setting DIR=1 and OUT=1.
 
 1. Set DIR bit for pin D to 1 (output mode)
 2. Set OUT bit for pin D to 1 (high state)
-3. If WC/WZ is specified, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
+3. With WCZ, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
 
 **Timing:** 2 clock cycles; pin begins driving 3 clocks after instruction completes
 
@@ -117,10 +132,11 @@ Drives pin high by setting DIR=1 and OUT=1.
 **Example - Spin2:**
 ```spin2
 CON
-  LED_PIN = 56                    ' Onboard LED on P2 Eval board
+  LED_PIN = 56                    ' P2 Edge LED, on when high
 
 PUB main()
   PINHIGH(LED_PIN)                ' Drive LED pin high (LED on)
+  repeat                          ' Keep the cog, and the pin, running
 ```
 
 **Example - PASM2:**
@@ -143,7 +159,7 @@ Drives pin low by setting DIR=1 and OUT=0.
 
 1. Set DIR bit for pin D to 1 (output mode)
 2. Set OUT bit for pin D to 0 (low state)
-3. If WC/WZ is specified, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
+3. With WCZ, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
 
 **Timing:** 2 clock cycles; pin begins driving 3 clocks after instruction completes
 
@@ -156,6 +172,7 @@ CON
 
 PUB main()
   PINLOW(LED_PIN)                 ' Drive LED pin low (LED off)
+  repeat                          ' Keep the cog, and the pin, running
 ```
 
 **Example - PASM2:**
@@ -178,7 +195,7 @@ Toggles the output state while keeping the pin as an output.
 
 1. Set DIR bit for pin D to 1 (output mode)
 2. Toggle OUT bit for pin D (0→1 or 1→0)
-3. If WC/WZ is specified, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
+3. With WCZ, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
 
 **Timing:** 2 clock cycles
 
@@ -329,7 +346,7 @@ Drives pin to a random state.
 
 1. Set DIR bit for pin D to 1 (output mode)
 2. Set OUT bit for pin D to a random value (0 or 1)
-3. If WC/WZ is specified, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
+3. With WCZ, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
 
 **Timing:** 2 clock cycles
 
@@ -365,7 +382,7 @@ Sets the output state to high without changing direction.
 **Operation:**
 
 1. Set OUT bit for pin D to 1
-2. If WC/WZ is specified, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
+2. With WCZ, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
 3. DIR is unchanged
 
 **Timing:** 2 clock cycles
@@ -394,7 +411,7 @@ Sets the output state to low without changing direction.
 **Operation:**
 
 1. Set OUT bit for pin D to 0
-2. If WC/WZ is specified, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
+2. With WCZ, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
 3. DIR is unchanged
 
 **Timing:** 2 clock cycles
@@ -420,7 +437,7 @@ Toggles the output state without changing direction.
 **Operation:**
 
 1. Toggle OUT bit for pin D
-2. If WC/WZ is specified, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
+2. With WCZ, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
 3. DIR is unchanged
 
 **Timing:** 2 clock cycles
@@ -522,7 +539,7 @@ Sets output state to a random value without changing direction.
 **Operation:**
 
 1. Set OUT bit for pin D to a random value
-2. If WC/WZ is specified, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
+2. With WCZ, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
 3. DIR is unchanged
 
 **Timing:** 2 clock cycles
@@ -551,7 +568,7 @@ Sets the pin to output mode.
 **Operation:**
 
 1. Set DIR bit for pin D to 1 (output mode)
-2. If WC/WZ is specified, set C and Z to the pin's prior DIR bit (otherwise leave flags unchanged)
+2. With WCZ, set C and Z to the pin's prior DIR bit (otherwise leave flags unchanged)
 3. OUT is unchanged; pin drives current OUT value
 
 **Timing:** 2 clock cycles
@@ -578,18 +595,12 @@ Sets the pin to input mode (floating).
 **Operation:**
 
 1. Set DIR bit for pin D to 0 (input mode, pin floats)
-2. If WC/WZ is specified, set C and Z to the pin's prior DIR bit (otherwise leave flags unchanged)
+2. With WCZ, set C and Z to the pin's prior DIR bit (otherwise leave flags unchanged)
 3. OUT is unchanged
 
 **Timing:** 2 clock cycles
 
-**Spin2 Equivalent:** `PINFLOAT(pin)`
-
-**Example - Spin2:**
-```spin2
-PUB main()
-  PINFLOAT(10)                    ' Float pin 10 (high impedance)
-```
+**Spin2 Equivalent:** None directly. `PINFLOAT(pin)` floats the pin but also clears its OUT bit; it is the equivalent of FLTL (§1.6).
 
 **Example - PASM2:**
 ```pasm2
@@ -610,7 +621,7 @@ Toggles the direction between input and output.
 **Operation:**
 
 1. Toggle DIR bit for pin D
-2. If WC/WZ is specified, set C and Z to the pin's prior DIR bit (otherwise leave flags unchanged)
+2. With WCZ, set C and Z to the pin's prior DIR bit (otherwise leave flags unchanged)
 
 **Timing:** 2 clock cycles
 
@@ -705,7 +716,7 @@ Sets direction to a random value.
 **Operation:**
 
 1. Set DIR bit for pin D to a random value
-2. If WC/WZ is specified, set C and Z to the pin's prior DIR bit (otherwise leave flags unchanged)
+2. With WCZ, set C and Z to the pin's prior DIR bit (otherwise leave flags unchanged)
 
 **Timing:** 2 clock cycles
 
@@ -735,7 +746,7 @@ Floats pin and pre-sets output register high.
 
 1. Set DIR bit for pin D to 0 (float)
 2. Set OUT bit for pin D to 1 (high)
-3. If WC/WZ is specified, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
+3. With WCZ, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
 
 **Timing:** 2 clock cycles
 
@@ -763,11 +774,11 @@ Floats pin and pre-sets output register low.
 
 1. Set DIR bit for pin D to 0 (float)
 2. Set OUT bit for pin D to 0 (low)
-3. If WC/WZ is specified, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
+3. With WCZ, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
 
 **Timing:** 2 clock cycles
 
-**Spin2 Equivalent:** `PINFLOAT(pin)` is approximately equivalent (floats pin)
+**Spin2 Equivalent:** `PINFLOAT(pin)`
 
 **Example - PASM2:**
 ```pasm2
@@ -789,7 +800,7 @@ Floats pin and toggles the output register.
 
 1. Set DIR bit for pin D to 0 (float)
 2. Toggle OUT bit for pin D
-3. If WC/WZ is specified, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
+3. With WCZ, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
 
 **Timing:** 2 clock cycles
 
@@ -884,7 +895,7 @@ Floats pin and sets output register to random value.
 
 1. Set DIR bit for pin D to 0 (float)
 2. Set OUT bit for pin D to random value
-3. If WC/WZ is specified, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
+3. With WCZ, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
 
 **Timing:** 2 clock cycles
 
@@ -931,16 +942,22 @@ Reads the physical pin state and affects C or Z flags.
 **Example - Spin2:**
 ```spin2
 CON
-  BUTTON_PIN = 10
+  BUTTON_PIN = 10                 ' Button from this pin to ground
+  LED_PIN = 56                    ' P2 Edge LED, on when high
 
 PUB main() | state
+  WRPIN(BUTTON_PIN, P_HIGH_15K)   ' 15k drive high, as a pull-up
+  PINHIGH(BUTTON_PIN)             ' DIR=1, OUT=1: pull-up live
+  WAITMS(1)                       ' Let the pin rise
   repeat
     state := PINREAD(BUTTON_PIN)  ' Read button state
     if state == 0                 ' Button pressed (active low)
-      PINHIGH(56)                 ' Turn on LED
+      PINHIGH(LED_PIN)            ' Turn on LED
     else
-      PINLOW(56)                  ' Turn off LED
+      PINLOW(LED_PIN)             ' Turn off LED
 ```
+
+A button to ground needs a pull-up, or the pin floats while the button is open. Here the pin itself supplies it through its 15 kΩ drive setting (§2.2).
 
 **Example - PASM2:**
 ```pasm2
@@ -994,14 +1011,16 @@ Drives pin(s) high.
 
 **Equivalent PASM2:** DRVH instruction
 
-**Parameter:** PinField - Single pin number (0-63), range (Bottom..Top), or ADDPINS expression
+**Parameter:** PinField - Single pin number (0-63), range written high to low (Top..Bottom), or ADDPINS expression
 
 **Example:**
 ```spin2
 PINHIGH(56)                       ' Drive pin 56 high
-PINHIGH(0..7)                     ' Drive pins 0-7 all high
-PINHIGH(16 ADDPINS 3)           ' Drive pins 16-19 high
+PINHIGH(7..0)                     ' Drive pins 0-7 all high
+PINHIGH(16 ADDPINS 3)             ' Drive pins 16-19 high
 ```
+
+**Range order:** The higher pin number comes first. Written the other way round, a range wraps through the rest of its 32-pin port: `0..7` starts at P7 and covers P7 through P31 and then P0, which is 26 pins.
 
 
 ### PINLOW(PinField)
@@ -1036,9 +1055,9 @@ PINTOGGLE(56)                     ' Toggle pin 56
 
 Floats pin(s) (sets to input mode).
 
-**Function:** Sets DIR=0 for specified pins
+**Function:** Sets DIR=0 and OUT=0 for specified pins
 
-**Equivalent PASM2:** DIRL instruction
+**Equivalent PASM2:** FLTL instruction
 
 **Example:**
 ```spin2
@@ -1063,7 +1082,7 @@ Writes value to pin(s).
 ```spin2
 PINWRITE(56, 1)                   ' Same as PINHIGH(56)
 PINWRITE(56, 0)                   ' Same as PINLOW(56)
-PINWRITE(0..7, %10101010)         ' Write pattern to pins 0-7
+PINWRITE(7..0, %1010_1010)        ' Write pattern to pins 0-7
 ```
 
 
@@ -1079,14 +1098,11 @@ Reads pin input state.
 
 **Example:**
 ```spin2
-VAR
-  long button_state
-
-PUB main()
+PUB main() | button_state, port_byte
   button_state := PINREAD(10)     ' Read single pin
-  
+
   ' For pin range, returns value with LSB = lowest pin
-  byte_val := PINREAD(0..7)       ' Read 8 pins as byte
+  port_byte := PINREAD(7..0)      ' Read 8 pins as byte
 ```
 
 
@@ -1096,7 +1112,7 @@ Clears smart pin configuration.
 
 **Function:** Resets pin to normal mode (P_NORMAL)
 
-**Equivalent PASM2:** `DIRL pin` followed by `WRPIN #0, pin` (PINCLEAR sets DIR=0, then clears the smart-pin mode register)
+**Equivalent PASM2:** `FLTL pin` followed by `WRPIN #0, pin` (PINCLEAR sets DIR=0 and OUT=0, then clears the smart-pin mode register)
 
 **Example:**
 ```spin2
@@ -1130,6 +1146,12 @@ Bit 5 of the base-pin field is what selects the target port: a base pin in 0–3
 
 ```pasm2
               drvh      #10 ADDPINS 7   ' P10..P17 high (base 10 + 7)
+```
+
+A `#` literal is nine bits wide, which leaves room for at most 7 additional pins. A wider span takes `##`, a register, or SETQ:
+
+```pasm2
+              drvh      ##0 ADDPINS 15  ' P0..P15 high: needs ##
 ```
 
 As with every span operation, an `ADDPINS` range cannot cross a 32-pin port boundary.
@@ -1178,7 +1200,7 @@ Span operations wrap within the same 32-pin port. Pins 0-31 (Port A) and 32-63 (
 | **TESTP** | Test pin | - | - | C/Z=pin |
 | **TESTPN** | Test pin negated | - | - | C/Z=!pin |
 
-**Legend:** "-" = unchanged, "toggle" = inverts current value, "rnd" = random. **Flag effects (with the optional WCZ effect):** DRV/OUT/FLT set **both C and Z** to the pin's prior OUT-bit state, and DIR sets **both C and Z** to the pin's prior DIR-bit state — i.e. the output/direction level *before* the instruction executes. TESTP/TESTPN write the pin's input state to C (with WC) or Z (with WZ) — one flag per instruction (WC/WZ are mutually exclusive; there is no WCZ form). Without WC/WZ, no flag is written. The single value shown in the Flags column above is the value delivered to whichever flag(s) that instruction writes. (Source: *P2 Assembly Language Reference*.)
+**Legend:** "-" = unchanged, "toggle" = inverts current value, "rnd" = random. **Flag effects (with the optional WCZ effect):** DRV/OUT/FLT set **both C and Z** to the pin's prior OUT-bit state, and DIR sets **both C and Z** to the pin's prior DIR-bit state — i.e. the output/direction level *before* the instruction executes. TESTP writes the pin's input state, and TESTPN its inverse, to C (with WC) or Z (with WZ) — one flag per instruction (WC/WZ are mutually exclusive; there is no WCZ form). DRV/OUT/DIR/FLT without WCZ write no flag. The single value shown in the Flags column above is the value delivered to whichever flag(s) that instruction writes. (Source: *P2 Assembly Language Reference Manual*.)
 
 
 ## 1.11 Common Patterns
@@ -1215,13 +1237,18 @@ delay         long      100_000_000     ' 0.5 seconds at 200 MHz
 
 ### Button-Controlled LED (Spin2)
 
+The button connects `BUTTON_PIN` to ground. The pin's own 15 kΩ drive holds it high while the button is open.
+
 ```{.spin2 caption="ch01-button-led.spin2"}
 CON
   _clkfreq = 200_000_000
-  BUTTON_PIN = 10
-  LED_PIN = 56
+  BUTTON_PIN = 10                     ' Button from here to ground
+  LED_PIN = 56                        ' P2 Edge LED; use 38 on the 32MB Edge
 
 PUB main()
+  WRPIN(BUTTON_PIN, P_HIGH_15K)       ' 15k drive high: a pull-up
+  PINHIGH(BUTTON_PIN)                 ' DIR=1, OUT=1: pull-up live
+  WAITMS(1)                           ' Let the pin rise
   repeat
     if PINREAD(BUTTON_PIN) == 0       ' Active-low button
       PINHIGH(LED_PIN)
@@ -1237,6 +1264,11 @@ CON
 
 DAT           org
 
+              fltl      #10             ' Mode is set with DIR low
+              wrpin     ##P_HIGH_15K, #10   ' 15k drive high: a pull-up
+              drvh      #10             ' DIR=1, OUT=1: pull-up live
+              waitx     ##200_000       ' 1 ms: let the pin rise
+
 .loop         testp     #10 wc          ' Read button into C
         if_nc drvh      #56             ' Button pressed: LED on
         if_c  drvl      #56             ' Button released: LED off
@@ -1248,7 +1280,7 @@ DAT           org
 ```pasm2
               flth      #motor          ' Prepare output high, but float
               ' ... other setup ...
-              dirh      #motor         ' Enable output - immediately high
+              dirh      #motor          ' Enable output - immediately high
 ```
 
 

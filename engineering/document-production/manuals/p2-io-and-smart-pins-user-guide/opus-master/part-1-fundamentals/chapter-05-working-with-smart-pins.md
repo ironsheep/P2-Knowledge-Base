@@ -55,7 +55,9 @@ Every pattern above keeps the cog **executing** — the poll-spin loops on `TEST
 **Blocking wait via the event system (the true stall).** A selectable event (SE1–SE4, four per cog) can watch a pin's IN flag. `SETSE1` arms it for the rising edge of IN; `WAITSE1` then halts the cog — no instructions execute — until that edge occurs:
 
 ```pasm2
+              ' Smart pin configured, DIR still low
               setse1    #%001<<6 + pin    ' Arm SE1 on IN rising edge
+              dirh      #pin              ' Start the smart pin
 .wait
               waitse1                     ' Cog halts until IN rises
               rdpin     result, #pin      ' Read + ack (lowers IN)
@@ -64,18 +66,26 @@ Every pattern above keeps the cog **executing** — the poll-spin loops on `TEST
 
 `WAITSE1` auto-clears the SE1 flag as it releases, so the next `WAITSE1` waits for the next edge. An acknowledging read (`RDPIN`) is still required to retrieve the result and lower IN. The four slots are independent, letting one cog track up to four sources — but each `WAITSE` waits on exactly one.
 
+**Arm the edge before the pin starts.** The rising-edge event needs a new edge after `SETSE1`. If IN is already high and not yet acknowledged when the event is set up, no edge follows and `WAITSE1` never returns. For a single wait on a pin that is already running, use the level form `#%110<<6 + pin`, which is true whenever IN is high. The two bounded waits below use it.
+
+```{=latex}
+\needspace{10\baselineskip}
+```
+
 **Wait with a timeout (never hang).** `WAITSE1` stalls *indefinitely* — if the smart pin never completes, the cog never wakes. To bound the wait, arm a system-counter deadline for the wait *itself*: a `SETQ` holding a future CT target, placed immediately before `WAITSE1`, makes that one stalling instruction release on **whichever comes first** — the pin event or the deadline — and report which in a flag. The cog still truly stalls; no cycles or power are spent waiting:
 
 ```pasm2
               getct     deadline          ' Now
               add       deadline, ##timeout   ' Deadline = now + wait
-              setse1    #%001<<6 + pin    ' Arm SE1 on IN rising edge
+              setse1    #%110<<6 + pin    ' SE1 whenever IN is high
               setq      deadline          ' Arm CT timeout (next instr)
               waitse1   wc                ' Stall for event OR timeout
         if_c  jmp       #.timedout        ' C=1 timeout, C=0 event
               rdpin     result, #pin      ' Event won: read + ack
+              jmp       #.done
 .timedout
               ' Handle the timeout
+.done
 ```
 
 The `SETQ` arms the timeout for the single instruction that follows it; `WAITSE1 WC` then sets `C` if the deadline arrived first, or clears it if the pin event did. (`WCZ` writes the timeout result to both `C` and `Z`; with `WC` only `C` is written.) This keeps the zero-cost stall of a plain `WAITSE1` while guaranteeing the cog can never hang. The same `SETQ`-then-wait timeout works for every event wait — `WAITSE1`–`WAITSE4`, `WAITCT1`–`WAITCT3`, `WAITPAT`, `WAITATN`, and the rest.
@@ -85,7 +95,7 @@ The `SETQ` arms the timeout for the single instruction that follows it; `WAITSE1
 ```pasm2
               getct     deadline          ' Read current time
               addct1    deadline, ##timeout   ' Deadline = now + wait
-              setse1    #%001<<6 + pin    ' Arm SE1 on IN rising edge
+              setse1    #%110<<6 + pin    ' SE1 whenever IN is high
 .race
               pollse1   wc                ' Pin ready?
         if_c  jmp       #.ready           ' Yes - go read it
@@ -94,8 +104,10 @@ The `SETQ` arms the timeout for the single instruction that follows it; `WAITSE1
               jmp       #.timedout        ' Timed out
 .ready
               rdpin     result, #pin      ' Pin won the race
+              jmp       #.done
 .timedout
               ' Handle the timeout
+.done
 ```
 
 `ADDCT1` sets counter-comparator 1 to a deadline; `POLLCT1 WC` reports (and clears) whether that deadline has passed, exactly as `POLLSE1 WC` does for the pin event. This costs a few instructions per pass and keeps the cog running — use it where the cog has real work to do between checks; otherwise prefer the `SETQ`-armed stall above. For background servicing, that same SE1 event can instead drive an interrupt (via `SETINT1`), freeing the cog to run other code between events.
@@ -139,7 +151,8 @@ These modes run indefinitely once enabled, producing periodic output or ongoing 
 | Mode | Behavior |
 |------|----------|
 | NCO Frequency/Duty | Runs continuously, IN raised on overflow |
-| PWM Triangle/Sawtooth | Runs continuously, IN raised each frame |
+| PWM Sawtooth | Runs continuously, IN raised each frame |
+| PWM Triangle | Runs continuously, IN raised every two frames (once per up-and-down cycle) |
 | Quadrature Encoder | Runs continuously (or periodically with X>0) |
 | Counter modes (X=0) | Totalizer mode, counts indefinitely |
 | ADC modes | Samples continuously at configured rate |
@@ -164,7 +177,7 @@ These modes repeat automatically but generate periodic events:
 **Using periodic modes:**
 
 - Each period, IN is raised
-- RDPIN retrieves period result and starts next period
+- RDPIN retrieves the last completed period's result and lowers IN; the next period is already running
 - Missing reads can cause data loss (results overwritten)
 
 ### One-Shot Modes
@@ -175,6 +188,10 @@ These modes complete a defined action then stop:
 |------|----------|
 | Pulse/Cycle Output | Outputs Y pulses, then stops |
 | Transition Output | Outputs Y transitions, then stops |
+
+```{=latex}
+\enlargethispage{2\baselineskip}
+```
 
 **Using one-shot modes:**
 
@@ -201,9 +218,10 @@ WYPIN(pin, new_count)                     ' New Y value triggers restart
 Use pin ranges for identical configuration:
 ```spin2
 ' Configure pins 0-7 for PWM
-WRPIN(0..7, P_PWM_TRIANGLE | P_OE)
-WXPIN(0..7, base_period | (frame << 16))
-PINLOW(0..7)
+PINFLOAT(7..0)                            ' DIR=0: hold in reset
+WRPIN(7..0, P_PWM_TRIANGLE | P_OE)
+WXPIN(7..0, base_period | (frame << 16))
+PINLOW(7..0)                              ' Enable all 8
 
 ' Set individual duty cycles
 WYPIN(0, duty_0)
@@ -211,13 +229,16 @@ WYPIN(1, duty_1)
 ' ...
 ```
 
+```{=latex}
+\needspace{9\baselineskip}
+```
+
 ```pasm2
-              setq      #7                ' 8 pins
-              wrpin     ##(P_PWM_TRIANGLE | P_OE), #0
-              setq      #7
-              wxpin     x_value, #0
-              setq      #7
-              drvl      #0                ' Enable all 8
+' Pins 0-7 in one operand: base 0 and 7 more
+              fltl      #0 ADDPINS 7      ' DIR=0: hold in reset
+              wrpin     ##(P_PWM_TRIANGLE | P_OE), #0 ADDPINS 7
+              wxpin     x_value, #0 ADDPINS 7
+              drvl      #0 ADDPINS 7      ' Enable all 8
 ```
 
 ### Relative Pin Addressing
@@ -234,9 +255,10 @@ WRPIN(encoder_pin, P_QUADRATURE | P_PLUS1_B)
 WRPIN(data_pin, P_SYNC_RX | P_PLUS1_B)
 ```
 
-**Comparator (compare pin N to pin N+1):**
+The comparator is different. It always compares the pin with its odd/even partner, with no routing constant (§2.3):
+
 ```spin2
-WRPIN(comp_pin, P_COMPARE_AB | P_PLUS1_B)
+WRPIN(comp_pin, P_COMPARE_AB)             ' P10 with P11, P12 with P13
 ```
 
 ### Synchronized Multi-Pin Output
@@ -248,7 +270,8 @@ For phase-synchronized outputs (audio, motor control):
 3. Enable all simultaneously
 
 ```spin2
-' Three-phase motor control
+' Three phase outputs on consecutive pins, phase_a the lowest
+PINFLOAT(phase_c..phase_a)                ' DIR=0: hold in reset
 WRPIN(phase_a, P_NCO_FREQ | P_OE)
 WRPIN(phase_b, P_NCO_FREQ | P_OE)
 WRPIN(phase_c, P_NCO_FREQ | P_OE)
@@ -263,8 +286,8 @@ WYPIN(phase_a, freq_value)
 WYPIN(phase_b, freq_value)
 WYPIN(phase_c, freq_value)
 
-' Drive all pins low simultaneously for coordinated startup
-PINLOW(phase_a..phase_c)
+' Enable all three at once for a coordinated start
+PINLOW(phase_c..phase_a)
 ```
 
 ### Multi-Cog Access
@@ -288,7 +311,11 @@ The owner controls the timing; observers passively read.
 
 ### PINSTART - One-Call Configuration
 
-PINSTART combines WRPIN, WXPIN, WYPIN, and enable into one call. It writes Y before it raises DIR, so in `P_PULSE`, `P_TRANSITION` and `P_ASYNC_TX` its Yval is lost: pass 0 and issue the starting WYPIN after PINSTART (§4.8).
+PINSTART combines WRPIN, WXPIN, WYPIN, and enable into one call. It writes Y before it raises DIR, which matters in three kinds of mode (§4.8; for the ADC, Chapter 16):
+
+- **`P_PULSE`, `P_TRANSITION`, `P_ASYNC_TX`:** Yval is lost. Pass 0 and issue the starting WYPIN after PINSTART.
+- **`P_REPOSITORY`:** Xval is lost, because WXPIN is ignored while DIR is low. Pass 0 and issue WXPIN after PINSTART.
+- **ADC filter and bitstream modes (X[5:4] above %00):** Yval replaces the period set by X[3:0]. Pass the period as Yval: in clocks for `P_ADC`, in B-input rises for `P_ADC_EXT`, and at most 512 for bitstream capture.
 
 ```spin-syntax
 PINSTART(Pin, Mode, Xval, Yval)
@@ -325,20 +352,27 @@ PINSTART(pin, P_NCO_FREQ | P_OE, 1, freq)
 `PINCLEAR(pin)` disables smart pin mode and returns the pin to Direct I/O — equivalent to `PINFLOAT(pin)` followed by `WRPIN(pin, 0)`. See §4.14 for the complete reset-to-normal reference.
 
 
+```{=latex}
+\needspace{16\baselineskip}
+```
+
 ## 5.5 Debugging Smart Pins
 
 ### Verifying Configuration
 
 **Check that mode is active:**
 ```spin2
-' After configuration, wait for first IN
-repeat 1000                               ' Timeout after many loops
-  if PINREAD(pin) == 1
-    result := RDPIN(pin)
-    DEBUG("Smart Pin active, first result: ", UDEC_(result))
-    quit
-DEBUG("Smart Pin not responding")
+' After configuration, wait up to 100 ms for the first IN
+start := GETMS()
+repeat until PINREAD(pin) == 1 or (GETMS() - start) > 100
+if PINREAD(pin) == 1
+  result := RDPIN(pin)
+  DEBUG("Smart Pin active, first result: ", UHEX_(result))
+else
+  DEBUG("Smart Pin not responding")
 ```
+
+The time limit must be longer than one full period of the mode under test.
 
 **Inspect Z register:**
 ```spin2
@@ -409,7 +443,7 @@ Full configuration (DIRL + WRPIN + WXPIN + WYPIN + DRVL) = 10 cycles.
 For frequently-reconfigured modes, consider:
 
 - Just updating Y (WYPIN) when only output value changes
-- Using reset (DIRL + DRVL = 4 cycles) instead of full reconfig
+- Using reset (DIRL + DRVL = 4 cycles) instead of full reconfig; the pulse, transition, and asynchronous transmit modes then need Y written again
 
 ### Read Overhead
 
@@ -470,6 +504,7 @@ For high-frequency events:
 | Measurement window | X register sets window for counter modes |
 | Sample period | Check ADC sample rate setting |
 | Base period | NCO/PWM timing derived from base period |
+| Same event counted twice | Wait 2 clocks after acknowledge before polling |
 
 ### "IN Never Goes High"
 
@@ -478,7 +513,7 @@ For high-frequency events:
 | Mode enabled | DIR must be 1 |
 | Input present | For input modes, verify signal at pin |
 | X = 0 issue | Some modes need X > 0 to generate events |
-| Acknowledge timing | Wait 2 clocks after acknowledge before polling |
+| Missed edge | Arm a rising-edge event before the pin starts (§5.1) |
 
 ### "Data Corrupted/Wrong"
 
@@ -505,14 +540,14 @@ For high-frequency events:
 1. Always configure while DIR=0 (reset state)
 2. Include P_OE for output modes
 3. Verify calculations for X and Y values
-4. Enable after WRPIN/WXPIN (DRVL/DRVH); WYPIN before or after, except in trigger modes, where it comes after (§4.8)
+4. Enable after WRPIN/WXPIN (DRVL/DRVH); WYPIN before or after, except in trigger modes, where it comes after, as does WXPIN in the long repository (§4.8)
 
 ### Operation
 
 1. Poll IN before reading (avoid unnecessary reads)
 2. Use RQPIN for observers, RDPIN for owner
 3. Update Y for new output values (don't reconfigure)
-4. Reset (DIRL + DRVL) is faster than reconfigure
+4. Reset (DIRL + DRVL) is faster than reconfigure; trigger modes then need a new Y
 
 ### Multi-Pin
 

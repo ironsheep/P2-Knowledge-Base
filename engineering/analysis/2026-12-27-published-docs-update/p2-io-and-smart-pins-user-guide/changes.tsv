@@ -1,0 +1,238 @@
+1	1	Version 1.0.13, December 2026
+2	19	When _clkfreq alone is enough
+3	24	A pin is held only while its cog runs, so programs end in a repeat
+3	27	A pin is held only while its cog runs, so programs end in a repeat
+3	67	A pin is held only while its cog runs, so programs end in a repeat
+3	91	A pin is held only while its cog runs, so programs end in a repeat
+3	130	A pin is held only while its cog runs, so programs end in a repeat
+3	171	A pin is held only while its cog runs, so programs end in a repeat
+4	25	New table: LED pins and pins to avoid on each board
+5	27	WCZ returns the pin's earlier OUT or DIR bit
+5	28	WCZ returns the pin's earlier OUT or DIR bit
+5	31	WCZ returns the pin's earlier OUT or DIR bit
+5	32	WCZ returns the pin's earlier OUT or DIR bit
+5	33	WCZ returns the pin's earlier OUT or DIR bit
+5	35	WCZ returns the pin's earlier OUT or DIR bit
+5	36	WCZ returns the pin's earlier OUT or DIR bit
+5	37	WCZ returns the pin's earlier OUT or DIR bit
+5	39	WCZ returns the pin's earlier OUT or DIR bit
+5	40	WCZ returns the pin's earlier OUT or DIR bit
+5	41	WCZ returns the pin's earlier OUT or DIR bit
+5	43	WCZ returns the pin's earlier OUT or DIR bit
+6	37	PINFLOAT also clears OUT
+6	47	PINFLOAT also clears OUT
+6	48	PINFLOAT also clears OUT
+6	69	PINFLOAT also clears OUT
+6	116	PINFLOAT also clears OUT
+7	46	Pin ranges are written high to low, 7..0
+7	47	Pin ranges are written high to low, 7..0
+7	48	Pin ranges are written high to low, 7..0
+7	93	Pin ranges are written high to low, 7..0
+7	102	Pin ranges are written high to low, 7..0
+8	49	A span of more than 8 pins needs ##
+9	44	Button examples turn on the 15 kΩ pull-up and give it 1 ms
+9	52	Button examples turn on the 15 kΩ pull-up and give it 1 ms
+9	59	Button examples turn on the 15 kΩ pull-up and give it 1 ms
+9	204	Button examples turn on the 15 kΩ pull-up and give it 1 ms
+10	59	A comparator's second pin is always the odd/even partner
+10	67	A comparator's second pin is always the odd/even partner
+10	103	A comparator's second pin is always the odd/even partner
+11	60	The OUT-bit input source reads high only while DIR is high
+11	77	The OUT-bit input source reads high only while DIR is high
+12	61	Without a smart pin mode the ADC gives raw bits, not a reading
+12	62	Without a smart pin mode the ADC gives raw bits, not a reading
+13	62	A static DAC level needs DIR high and no P_OE
+13	63	A static DAC level needs DIR high and no P_OE
+13	68	A static DAC level needs DIR high and no P_OE
+13	162	A static DAC level needs DIR high and no P_OE
+13	164	A static DAC level needs DIR high and no P_OE
+13	336	A static DAC level needs DIR high and no P_OE
+14	65	What each TT value does in each kind of mode, and which settings each pin mode accepts
+14	66	What each TT value does in each kind of mode, and which settings each pin mode accepts
+14	165	What each TT value does in each kind of mode, and which settings each pin mode accepts
+15	74	Pulse, transition and async transmit take Y after the enable
+15	76	Pulse, transition and async transmit take Y after the enable
+15	82	Pulse, transition and async transmit take Y after the enable
+15	90	Pulse, transition and async transmit take Y after the enable
+15	95	Pulse, transition and async transmit take Y after the enable
+15	104	Pulse, transition and async transmit take Y after the enable
+16	94	What C means in each mode
+16	210	What C means in each mode
+16	227	What C means in each mode
+16	243	What C means in each mode
+16	372	What C means in each mode
+16	373	What C means in each mode
+17	98	Arm the edge before the pin starts
+17	99	Arm the edge before the pin starts
+17	106	Arm the edge before the pin starts
+18	101	A triangle PWM raises IN every two frames
+19	58	Drive-strength examples use an external LED
+19	68	Drive-strength examples use an external LED
+19	113	Drive-strength examples use an external LED
+19	119	Drive-strength examples use an external LED
+20	116	The bit-banged UART times every edge from one start
+20	117	The bit-banged UART times every edge from one start
+21	121	Stepper programs run as printed
+21	130	Stepper programs run as printed
+21	132	Stepper programs run as printed
+22	123	Redrawn: each cycle goes high first, then low
+23	126	A transition's first delay is known only after a restart
+23	129	A transition's first delay is known only after a restart
+23	131	A transition's first delay is known only after a restart
+24	133	P_NCO_DUTY is pulse density, not fixed-period PWM
+24	136	P_NCO_DUTY is pulse density, not fixed-period PWM
+24	137	P_NCO_DUTY is pulse density, not fixed-period PWM
+25	138	New three-phase program with all pins started together
+26	134	FRAC drops the fraction, so 1 kHz gives 21,474
+26	140	FRAC drops the fraction, so 1 kHz gives 21,474
+26	337	FRAC drops the fraction, so 1 kHz gives 21,474
+26	346	FRAC drops the fraction, so 1 kHz gives 21,474
+27	145	New half-bridge example with dead time
+28	152	Figure 9.5 shows a boost circuit driven by the pin
+28	153	Figure 9.5 shows a boost circuit driven by the pin
+29	156	The LED fade splits its period so the frame fits 16 bits
+30	156	Servos run at 50 Hz with 1.5 ms as the center
+30	215	Servos run at 50 Hz with 1.5 ms as the center
+30	324	Servos run at 50 Hz with 1.5 ms as the center
+30	353	Servos run at 50 Hz with 1.5 ms as the center
+31	166	The largest 16-bit DAC value is $FF00
+31	167	The largest 16-bit DAC value is $FF00
+31	171	The largest 16-bit DAC value is $FF00
+31	300	The largest 16-bit DAC value is $FF00
+31	302	The largest 16-bit DAC value is $FF00
+31	308	The largest 16-bit DAC value is $FF00
+31	309	The largest 16-bit DAC value is $FF00
+31	342	The largest 16-bit DAC value is $FF00
+31	379	The largest 16-bit DAC value is $FF00
+31	380	The largest 16-bit DAC value is $FF00
+32	170	Reading a DAC's loading needs a full period
+33	172	The tone is figured from the real sample rate
+34	179	Async transmit writes first, then waits for the busy flag
+34	180	Async transmit writes first, then waits for the busy flag
+34	187	Async transmit writes first, then waits for the busy flag
+34	189	Async transmit writes first, then waits for the busy flag
+34	286	Async transmit writes first, then waits for the busy flag
+35	180	Parity is sent as a ninth data bit
+35	181	Parity is sent as a ninth data bit
+36	182	The clock pin is set up first
+36	183	The clock pin is set up first
+36	184	The clock pin is set up first
+37	186	Table of the four SPI modes and how long the data is held
+38	188	SPI master program rewritten as a register write
+39	193	Redrawn: input path with both read delays
+40	197	No threshold makes a pin 5 V tolerant
+41	199	Pull-ups need time
+41	200	Pull-ups need time
+42	202	Debounce examples complete, for any number of buttons
+42	203	Debounce examples complete, for any number of buttons
+42	204	Debounce examples complete, for any number of buttons
+43	210	Redrawn: one report per state
+44	211	The first report can be partial and is discarded
+44	212	The first report can be partial and is discarded
+44	213	The first report can be partial and is discarded
+44	215	The first report can be partial and is discarded
+44	217	The first report can be partial and is discarded
+44	221	The first report can be partial and is discarded
+44	393	The first report can be partial and is discarded
+44	394	The first report can be partial and is discarded
+44	395	The first report can be partial and is discarded
+45	216	Frequency by timing 100 edges, in 64-bit arithmetic
+45	220	Frequency by timing 100 edges, in 64-bit arithmetic
+46	222	Ultrasonic program reports a missing echo
+47	224	The line monitor tells a recovered line from a dead one
+48	228	Four counts per encoder cycle
+48	230	Four counts per encoder cycle
+48	231	Four counts per encoder cycle
+49	236	A count extended to 64 bits
+50	238	Motor loop runs in its own cog
+50	239	Motor loop runs in its own cog
+51	246	Pins that measure one signal are aimed at it and started together
+51	249	Pins that measure one signal are aimed at it and started together
+51	250	Pins that measure one signal are aimed at it and started together
+51	254	Pins that measure one signal are aimed at it and started together
+52	247	A window runs on to finish its last period, so the count alone is approximate
+52	252	A window runs on to finish its last period, so the count alone is approximate
+52	253	A window runs on to finish its last period, so the count alone is approximate
+52	258	A window runs on to finish its last period, so the count alone is approximate
+52	398	A window runs on to finish its last period, so the count alone is approximate
+52	400	A window runs on to finish its last period, so the count alone is approximate
+53	253	RPM times one whole turn
+53	355	RPM times one whole turn
+54	255	Calibration program reports the error in ppm
+55	260	GIO, VIO and FLOAT do not read the pin
+55	261	GIO, VIO and FLOAT do not read the pin
+55	266	GIO, VIO and FLOAT do not read the pin
+55	277	GIO, VIO and FLOAT do not read the pin
+55	332	GIO, VIO and FLOAT do not read the pin
+55	357	GIO, VIO and FLOAT do not read the pin
+55	368	GIO, VIO and FLOAT do not read the pin
+56	263	Early samples are discarded
+56	264	Early samples are discarded
+56	265	Early samples are discarded
+56	401	Early samples are discarded
+57	266	Volts come from ground and supply readings of the same pin
+57	267	Volts come from ground and supply readings of the same pin
+57	274	Volts come from ground and supply readings of the same pin
+57	276	Volts come from ground and supply readings of the same pin
+57	341	Volts come from ground and supply readings of the same pin
+58	268	The external ADC's period counts its own clock
+58	402	The external ADC's period counts its own clock
+59	269	Any pin can be a scope channel
+59	270	Any pin can be a scope channel
+59	403	Any pin can be a scope channel
+60	272	Audio capture program reports its level
+60	273	Audio capture program reports its level
+61	282	Timeouts compare elapsed time
+61	287	Timeouts compare elapsed time
+61	295	Timeouts compare elapsed time
+62	284	The receiver restarts at each chip select
+62	292	The receiver restarts at each chip select
+63	287	Half duplex waits for the last stop bit
+63	288	Half duplex waits for the last stop bit
+64	289	Framing, overrun and break checks rewritten
+64	290	Framing, overrun and break checks rewritten
+65	290	RS-232 receive inverts with P_INVERT_A, and only if the converter did not
+65	324	RS-232 receive inverts with P_INVERT_A, and only if the converter did not
+65	335	RS-232 receive inverts with P_INVERT_A, and only if the converter did not
+65	367	RS-232 receive inverts with P_INVERT_A, and only if the converter did not
+65	408	RS-232 receive inverts with P_INVERT_A, and only if the converter did not
+66	293	The command loop replies on a TX pin
+66	294	The command loop replies on a TX pin
+67	296	Cogs must not write or acknowledge one pin at the same time
+67	297	Cogs must not write or acknowledge one pin at the same time
+67	298	Cogs must not write or acknowledge one pin at the same time
+67	299	Cogs must not write or acknowledge one pin at the same time
+67	307	Cogs must not write or acknowledge one pin at the same time
+68	305	Repository program shows its shared reading
+68	306	Repository program shows its shared reading
+69	310	The USB resistors are built in
+69	314	The USB resistors are built in
+69	319	The USB resistors are built in
+69	320	The USB resistors are built in
+70	311	WXPIN to the lower pin, WYPIN to both
+70	313	WXPIN to the lower pin, WYPIN to both
+70	315	WXPIN to the lower pin, WYPIN to both
+70	321	WXPIN to the lower pin, WYPIN to both
+70	404	WXPIN to the lower pin, WYPIN to both
+71	318	USB program reports each status change
+72	338	PWM examples and ranges fit the 16-bit frame field
+72	345	PWM examples and ranges fit the 16-bit frame field
+72	351	PWM examples and ranges fit the 16-bit frame field
+72	385	PWM examples and ranges fit the 16-bit frame field
+73	339	The baud fraction acts only for bit periods under 1024 clocks
+73	349	The baud fraction acts only for bit periods under 1024 clocks
+73	407	The baud fraction acts only for bit periods under 1024 clocks
+73	408	The baud fraction acts only for bit periods under 1024 clocks
+74	361	Pin state is read in the cog that set it
+74	370	Pin state is read in the cog that set it
+74	371	Pin state is read in the cog that set it
+75	413	Entries for the ADC references, RPM and servo
+75	415	Entries for the ADC references, RPM and servo
+77	52	The LED pin for the 32MB Edge
+77	155	The LED pin for the 32MB Edge
+77	204	The LED pin for the 32MB Edge
+77	405	Example on pins 24 and 25, free on every board
+78	262	No resolution promised for long integrations
+78	267	The drift the three readings share cancels out
+78	324	"Fine" analog levels, not "precise"
+78	351	"Fine levels", not "precision"

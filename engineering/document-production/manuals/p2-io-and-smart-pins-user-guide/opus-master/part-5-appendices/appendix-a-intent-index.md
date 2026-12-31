@@ -32,7 +32,7 @@ This appendix provides task-oriented navigation. Find the task to accomplish, th
 | Measure time between events | [Ch 13](#ch13) | `P_EVENTS_TICKS` (%10010) | timeout detection |
 | Count events | [Ch 14](#ch14) | `P_COUNT_RISES` / `P_COUNT_HIGHS` | `P_QUADRATURE` (bidirectional) |
 | Measure analog voltage (ADC) | [Ch 16](#ch16) | `P_ADC` (%11000), SINC2 | gain `P_ADC_1X`…`P_ADC_100X` |
-| Receive serial — UART | [Ch 17](#ch17) | `P_ASYNC_RX` (%11111) | `P_INVERT_IN` (RS-232) |
+| Receive serial — UART | [Ch 17](#ch17) | `P_ASYNC_RX` (%11111) | `P_INVERT_A` (RS-232 still inverted) |
 | Receive serial — SPI | [Ch 17](#ch17) | `P_SYNC_RX` (%11101) | clock routing `P_PLUS1_B` |
 
 ## Control Outputs
@@ -44,8 +44,8 @@ This appendix provides task-oriented navigation. Find the task to accomplish, th
 | Turn a pin on or off | [Ch 6](#ch6) | `PINHIGH` / `PINLOW` / `PINTOGGLE` | `PINWRITE` (value-based) |
 | Control LED brightness | [Ch 9](#ch9) | `P_PWM_TRIANGLE` | `P_NCO_DUTY` |
 | Control motor speed | [Ch 9](#ch9) | `P_PWM_SAWTOOTH` | `P_PWM_SMPS` (H-bridge) |
-| Control servo position | [Ch 7](#ch7) | `P_PULSE` (1–2 ms) | PWM at 50 Hz |
-| Output precise analog levels | [Ch 10](#ch10) | `P_DAC_DITHER_PWM` | external DAC |
+| Control servo position | [Ch 9](#ch9) | `P_PWM_SAWTOOTH` at 50 Hz | pulses timed by a cog |
+| Output fine analog levels | [Ch 10](#ch10) | `P_DAC_DITHER_PWM` | external DAC |
 
 ## Read Inputs
 
@@ -65,10 +65,10 @@ This appendix provides task-oriented navigation. Find the task to accomplish, th
 
 | I want to… | Go to | Primary mode | Also consider |
 |---|---|---|---|
-| UART / RS-232 | [Ch 11](#ch11) & [Ch 17](#ch17) | `P_ASYNC_TX` + `P_ASYNC_RX` | `P_INVERT_IN` / `P_INVERT_OUT` |
+| UART / RS-232 | [Ch 11](#ch11) & [Ch 17](#ch17) | `P_ASYNC_TX` + `P_ASYNC_RX` | `P_INVERT_A` / `P_INVERT_OUT` |
 | Be an SPI master | [Ch 11](#ch11) & [Ch 17](#ch17) | `P_SYNC_TX` + separate clock pin | NCO for clock generation |
-| Be an SPI slave | [Ch 17](#ch17) | `P_SYNC_RX` (%11101) + clock routing | left-justified data |
-| Implement I²C | [Ch 6](#ch6) | open-drain + clock stretching | existing I²C library |
+| Be an SPI slave | [Ch 17](#ch17) | `P_SYNC_RX` (%11101) + clock routing | receiver restart at each chip select |
+| Implement I²C | [Ch 6](#ch6) | open-drain | existing I²C library |
 | Use USB | [Ch 19](#ch19) | `P_USB_PAIR` (%11011), even/odd pair | existing USB library (recommended) |
 
 ## Coordinate and Synchronize
@@ -77,7 +77,7 @@ This appendix provides task-oriented navigation. Find the task to accomplish, th
 
 | I want to… | Go to | Primary mode | Also consider |
 |---|---|---|---|
-| Synchronize multiple pin outputs | [Ch 7](#ch7) | `SETSE1` / `WAITSE1` events | shared X base period |
+| Synchronize multiple pin outputs | [Ch 5](#ch5) | multi-pin patterns (§5.3) | `SETSE1` / `WAITSE1` events (§5.1) |
 | Share data between Cogs | [Ch 18](#ch18) | `P_REPOSITORY` (%00001, non-DAC) | `RQPIN` for non-blocking reads |
 | Precise timing control | [Ch 1](#ch1) | 3-clock output/input latency (§1.2) | `TESTP` for 2-clock input path |
 | Generate synchronized waveforms | [Ch 8](#ch8) | multiple NCO pins, related freqs | common base period for phase |
@@ -97,7 +97,10 @@ This appendix provides task-oriented navigation. Find the task to accomplish, th
 | %01001 | P_PWM_SAWTOOTH | Sawtooth PWM |
 | %01010 | P_PWM_SMPS | SMPS PWM |
 | %01011 | P_QUADRATURE | Quadrature encoder |
-| %01100-%01111 | P_COUNT_* | Counting modes |
+| %01100 | P_REG_UP | Count A-rises while B is high |
+| %01101 | P_REG_UP_DOWN | Count A-rises up or down by B |
+| %01110 | P_COUNT_RISES | Count A-rises |
+| %01111 | P_COUNT_HIGHS | Count A-high clocks |
 | %10000 | P_STATE_TICKS | Measure both states |
 | %10001 | P_HIGH_TICKS | Measure high time |
 | %10010 | P_EVENTS_TICKS | Event timing/timeout |

@@ -46,7 +46,7 @@ See sibling files:
 | Part II: Output Modes | **COMPLETE** | Chapters 6-11 |
 | Part III: Input Modes | **COMPLETE** | Chapters 12-17 |
 | Part IV: Special Modes | **COMPLETE** | Chapters 18-19 (Repository, USB) |
-| Part V: Appendices | **COMPLETE** | Appendices A-F plus Index |
+| Part V: Appendices | **COMPLETE** | Appendices A-G plus Index |
 
 ## Appendices Content
 
@@ -58,6 +58,7 @@ See sibling files:
 | D | appendix-d-mode-comparison-charts.md | Mode selection matrices |
 | E | appendix-e-troubleshooting.md | Problem/solution guide |
 | F | appendix-f-mode-reference.md | Quick reference for all 32 modes |
+| G | appendix-g-fpga-differences.md | FPGA board differences |
 | Index | index.md | Comprehensive alphabetical index |
 
 ---

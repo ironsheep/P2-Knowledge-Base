@@ -4,13 +4,13 @@
 ''   Purpose....  A pin used as shared storage between cogs - no hub
 ''                variable, no lock
 ''   Manual.....  P2 I/O & Smart Pins User Guide
-''   Version....  v1.0.12 (2026-11-05)
+''   Version....  v1.0.13 (2026-12-30)
 ''   Appears in.  Chapter 18: Repository - Inter-Cog Data Sharing -- 18.7
 ''                Application Examples
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jun 2026
-''   Updated....  Jul 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -20,43 +20,42 @@
 
 CON
   _clkfreq = 200_000_000
-  REPO_PIN = 48
-  TEMP_SENSOR = 20
+  REPO_PIN = 24                       ' Any unused pin
+  READ_MS = 100                       ' Sensor cog's interval
+  SHOW_MS = 500                       ' This cog's interval
+  STACK_LONGS = 64
+
+  BASE_TENTHS = 200                   ' Made-up readings, 20.0 to
+  SPAN_TENTHS = 100                   ' 29.9 degrees, in tenths
 
 VAR
-  long sensor_stack[64]
+  long sensor_stack[STACK_LONGS]
 
 PUB main()
-  ' Start sensor reading Cog
-  COGSPIN(NEWCOG, sensor_cog(), @sensor_stack)
-
-  ' This Cog reads the shared value
-  setup_repository_reader()
-
-  REPEAT
-    display_temperature(RQPIN(REPO_PIN))
-    WAITMS(500)
-
-PRI setup_repository_reader()
-  ' Just need to read - writer sets up the pin
-  ' Repository is already configured by sensor_cog
-
-PRI sensor_cog() | temp
-  ' Configure repository
+  ' Enable the repository first: until then a write is ignored
+  PINFLOAT(REPO_PIN)
   WRPIN(REPO_PIN, P_REPOSITORY)
-  PINH(REPO_PIN)
+  PINHIGH(REPO_PIN)
 
-  REPEAT
-    temp := read_temperature_sensor()
-    WXPIN(REPO_PIN, temp)                       ' Share reading
-    WAITMS(100)
+  if COGSPIN(NEWCOG, sensor_cog(), @sensor_stack) < 0
+    DEBUG("No free cog for the sensor")
+  else
+    show_readings()
 
-PRI display_temperature(t)
-  ' Application-specific: render temperature value t
+PRI show_readings()
+  repeat until PINREAD(REPO_PIN)      ' First reading has been stored
+  repeat
+    DEBUG("Tenths of a degree: ", SDEC_(RQPIN(REPO_PIN)))
+    WAITMS(SHOW_MS)
 
-PRI read_temperature_sensor() : t
-  ' Application-specific: return current temperature reading
-  t := 25
+PRI sensor_cog()
+  repeat
+    WXPIN(REPO_PIN, read_sensor())    ' Share the reading
+    WAITMS(READ_MS)
+
+PRI read_sensor() : tenths
+  ' Stands in for a real sensor: replace with the code that reads it
+  tenths := BASE_TENTHS + GETRND() +// SPAN_TENTHS
 
 {{
  ---------------------------------------------------------------------------

@@ -1,13 +1,13 @@
 # Chapter 8: Frequency Generation (NCO) {#ch8}
 
-This chapter covers the two Numerically Controlled Oscillator (NCO) modes: **P_NCO_FREQ** (%00110) for precise frequency generation with 50% duty cycle, and **P_NCO_DUTY** (%00111) for frequency generation with variable duty cycle.
+This chapter covers the two Numerically Controlled Oscillator (NCO) modes: **P_NCO_FREQ** (%00110) for precise frequency generation with a 50% average duty cycle, and **P_NCO_DUTY** (%00111) for output whose density of high time is set by one number.
 
 
 ## 8.1 NCO Concept
 
 ### What is an NCO?
 
-A Numerically Controlled Oscillator generates precise frequencies by accumulating a phase value. On each clock (or base period), a frequency control word is added to a phase accumulator. When the accumulator overflows (or crosses a threshold), the output toggles.
+A Numerically Controlled Oscillator generates precise frequencies by accumulating a phase value. On each clock (or base period), a frequency control word is added to a phase accumulator. When the accumulator overflows (or crosses a threshold), the output changes.
 
 ### P2 NCO Architecture
 
@@ -26,7 +26,7 @@ A Numerically Controlled Oscillator generates precise frequencies by accumulatin
 
 ### Function
 
-P_NCO_FREQ generates a square wave at a precise frequency. The output reflects the MSB of the phase accumulator (Z[31]), creating a 50% duty cycle output.
+P_NCO_FREQ generates a square wave at a precise frequency. The output reflects the MSB of the phase accumulator (Z[31]), which is high for half of the time on average. Edges fall only on base-period boundaries, so a single cycle can be one base period longer high than low, or the reverse.
 
 ### Configuration
 
@@ -55,6 +55,8 @@ Writing **Y = 0** produces no output: with nothing added to Z each period, Z[31]
 frequency = (Y × sysclk) / (X[15:0] × 2³²)
 ```
 
+The formula holds for Y up to $7FFF_FFFF.
+
 For X[15:0] = 1 (maximum update rate):
 ```formula
 frequency = (Y × sysclk) / 2³²
@@ -71,7 +73,7 @@ Y = (frequency × 2³²) / sysclk
 ```formula
 Y = (1000 × 4,294,967,296) / 200,000,000
 Y = 4,294,967,296,000 / 200,000,000
-Y = 21,475
+Y = 21,474 (21,474.8, fraction dropped)
 ```
 
 **Example 2: 44.1 kHz (audio sample rate) at 200 MHz**
@@ -89,7 +91,7 @@ Y = 21,474,836
 
 ### Configuration Sequence
 
-`FRAC` computes `(operand1 * 2^32) / operand2` using a 64-bit intermediate (so it never overflows) — here it scales the desired frequency into the NCO's Y word.
+`FRAC` computes `(operand1 * 2^32) / operand2` using a 64-bit intermediate and drops the fraction — here it scales the desired frequency into the NCO's Y word. The Y values in this chapter are the ones `FRAC` gives.
 
 **Spin2:**
 ```spin2
@@ -97,10 +99,14 @@ CON
   _clkfreq = 200_000_000
   NCO_PIN = 10
 
+PUB main()
+  nco_frequency(1_000)                    ' 1 kHz
+  repeat                                  ' Keep the pin enabled
+
 PUB nco_frequency(freq_hz) | y_value
   ' Calculate Y for desired frequency
   y_value := freq_hz FRAC _clkfreq
-  
+
   PINFLOAT(NCO_PIN)
   WRPIN(NCO_PIN, P_NCO_FREQ | P_OE)
   WXPIN(NCO_PIN, 1)                       ' Base period = 1 clock
@@ -134,14 +140,14 @@ For most applications, X[15:0] = 1 is the right choice — it gives the widest o
 
 ### Function
 
-P_NCO_DUTY generates a frequency with variable duty cycle. The output reflects the phase accumulator overflow state, allowing duty cycle control.
+P_NCO_DUTY sets the density of an output's high time. The output reflects the phase accumulator overflow state: one base period high for each overflow. This is pulse density, not fixed-period PWM. Y sets the duty and the pulse rate together, and neither can be chosen without the other. For a fixed period with adjustable duty, use the PWM modes (Chapter 9).
 
 ### Key Difference from P_NCO_FREQ
 
 | Mode | Output Based On | Duty Cycle |
 |------|-----------------|------------|
-| P_NCO_FREQ | Z[31] | Always 50% |
-| P_NCO_DUTY | Z overflow | Variable |
+| P_NCO_FREQ | Z[31] | 50% on average |
+| P_NCO_DUTY | Z overflow | Y / 2³², as pulse density |
 
 ### Duty Cycle Control
 
@@ -149,11 +155,6 @@ In P_NCO_DUTY, Y sets the duty cycle directly — the accumulator (Z) is increme
 
 - Larger Y values → Higher duty cycle
 - Smaller Y values → Lower duty cycle
-
-The duty cycle is approximately:
-```formula
-duty_cycle ≈ Y / 2³²
-```
 
 **Example:**
 ```formula
@@ -170,7 +171,12 @@ CON
   _clkfreq = 200_000_000
   NCO_PIN = 10
 
+PUB main()
+  nco_duty(25)                            ' High 25% of the time
+  repeat                                  ' Keep the pin enabled
+
 PUB nco_duty(duty_percent) | y_value
+  ' duty_percent is 0 to 99: 100 FRAC 100 does not fit in 32 bits.
   ' In NCO_DUTY, Y sets the duty cycle directly: duty = Y / 2^32.
   ' (Base period is 1 clock, so Z accumulates Y every clock.)
   y_value := duty_percent FRAC 100        ' 50->$8000_0000, 25->$4000_0000
@@ -197,6 +203,10 @@ Y = 2³² × t_pulse / t_period = 2³² × 1 / 18   = 238,609,294 ($0E38_E38E)
 ```
 
 
+```{=latex}
+\needspace{13\baselineskip}
+```
+
 ## 8.4 Phase Synchronization
 
 ### Setting Initial Phase
@@ -211,43 +221,36 @@ WXPIN(pin, 1 | (phase_offset << 16))
 
 ### Multi-Pin Phase Lock
 
-For phase-locked outputs (e.g., three-phase motor control):
+For phase-locked outputs, such as three square waves a third of a cycle apart:
 
 ```{.spin2 caption="ch08-three-phase-nco.spin2"}
 CON
   _clkfreq = 200_000_000
-  PHASE_A = 10
+  PHASE_A = 10                        ' Three pins in a row
   PHASE_B = 11
   PHASE_C = 12
+  ALL_PHASES = PHASE_A ADDPINS 2      ' PHASE_A and the next two
   FREQ_HZ = 1000
 
-PUB three_phase_nco() | y_val, phase_120, phase_240
+  BASE_PERIOD = 1                     ' X[15:0]: add Y every clock
+  FULL_CYCLE = 65_536                 ' X[31:16] units in 360 deg
+  X_0_DEG = BASE_PERIOD
+  X_120_DEG = (FULL_CYCLE / 3) << 16 | BASE_PERIOD
+  X_240_DEG = (FULL_CYCLE * 2 / 3) << 16 | BASE_PERIOD
+
+PUB main() | y_val
   y_val := FREQ_HZ FRAC _clkfreq
-  
-  ' Phase offsets: 0 deg, 120 deg, 240 deg
-  phase_120 := 65536 / 3                  ' 21845
-  phase_240 := 65536 * 2 / 3              ' 43690
-  
-  ' Configure all three
-  PINFLOAT(PHASE_A)
-  PINFLOAT(PHASE_B)
-  PINFLOAT(PHASE_C)
-  
-  WRPIN(PHASE_A, P_NCO_FREQ | P_OE)
-  WRPIN(PHASE_B, P_NCO_FREQ | P_OE)
-  WRPIN(PHASE_C, P_NCO_FREQ | P_OE)
-  
-  WXPIN(PHASE_A, 1 | (0 << 16))           ' 0 deg phase
-  WXPIN(PHASE_B, 1 | (phase_120 << 16))   ' 120 deg phase
-  WXPIN(PHASE_C, 1 | (phase_240 << 16))   ' 240 deg phase
-  
-  ' Same frequency for all
-  WYPIN(PHASE_A, y_val)
-  WYPIN(PHASE_B, y_val)
-  WYPIN(PHASE_C, y_val)
-  
-  ' Enable all simultaneously
-  PINLOW(PHASE_C..PHASE_A)
+
+  PINFLOAT(ALL_PHASES)                ' Hold all three in reset
+  WRPIN(ALL_PHASES, P_NCO_FREQ | P_OE)
+
+  WXPIN(PHASE_A, X_0_DEG)
+  WXPIN(PHASE_B, X_120_DEG)
+  WXPIN(PHASE_C, X_240_DEG)
+
+  WYPIN(ALL_PHASES, y_val)            ' Same frequency for all
+  PINLOW(ALL_PHASES)                  ' Enable all three at once
+  repeat                              ' Keep the pins enabled
 ```
 
 ### Phase Coherence
@@ -263,7 +266,7 @@ When multiple NCOs use the same Y value and are enabled simultaneously:
 
 ### NCO + DAC for Sine Wave Approximation
 
-An NCO can drive the resistor DAC directly (with an external RC filter) for filtered-sine output — see §10.5.
+An NCO can switch the resistor DAC between two levels (with an external RC filter) for filtered-sine output — see §10.5.
 
 ### Direct DAC Control
 
@@ -274,10 +277,9 @@ For true analog waveform generation, use the DAC modes with software updates (se
 
 ### Maximum Frequency
 
-Maximum output frequency is sysclk / 2 (Nyquist limit):
+Output frequency approaches sysclk / 2 (the Nyquist limit) as Y nears $7FFF_FFFF, with X[15:0] = 1:
 ```formula
-At 200 MHz: max frequency = 100 MHz
-Achieved with Y = $8000_0000
+At 200 MHz: max frequency ≈ 100 MHz
 ```
 
 ### Minimum Frequency
@@ -293,20 +295,22 @@ At 200 MHz: min_freq ≈ 0.047 Hz
 Frequency error depends on the fractional part of Y:
 
 ```formula
-Actual frequency = round(Y) × sysclk / 2³²
+Actual frequency = (whole part of Y) × sysclk / 2³²
 Error = |target - actual| / target × 100%
 ```
 
 **Example: 1 kHz target at 200 MHz**
 ```formula
 Y_exact = 21474.83648
-Y_rounded = 21475
-Actual freq = 21475 × 200,000,000 / 4,294,967,296 = 1000.0076 Hz
-Error = 0.00076%
+Y from FRAC = 21474
+Actual freq = 21474 × 200,000,000 / 4,294,967,296 = 999.961 Hz
+Error = 0.0039%
 ```
 
+The nearest whole Y, 21,475, would give 1000.0076 Hz, an error of 0.00076%.
+
 ::: caution
-**The average frequency is exact; individual periods are not.** Rounding Y bounds only the long-term *average* — the integer accumulator still quantizes each cycle to a whole number of base periods, and the leftover fraction accumulates and occasionally lengthens (or shortens) one period by a single base period. For the fixed-pulse example in §8.3 (Y = 2³²/18, true value 238,609,294.222), the average period is 18 µs, but the dropped .222 surfaces as a rare ~19 µs period roughly every 1,073 s. Invisible for most timing; for jitter-sensitive work (precise pulse trains, sampling clocks) budget for it, or choose X/Y so the fraction is zero.
+**The average frequency is exact for the Y in use; individual periods are not.** Dropping the fraction of Y affects only the long-term *average* — the integer accumulator still quantizes each cycle to a whole number of base periods, and the leftover fraction accumulates and occasionally lengthens (or shortens) one period by a single base period. For the fixed-pulse example in §8.3 (Y = 2³²/18, true value 238,609,294.222), the average period is 18 µs, but the dropped .222 surfaces as a rare ~19 µs period roughly every 1,073 s. Invisible for most timing; for jitter-sensitive work (precise pulse trains, sampling clocks) budget for it, or choose X/Y so the fraction is zero.
 :::
 
 ### Frequency Resolution Table
@@ -326,19 +330,22 @@ Error = 0.00076%
 ```spin2
 CON
   _clkfreq = 200_000_000
-  SPEAKER_PIN = 56
+  SPEAKER_PIN = 18                        ' To an amplifier input
+
+PUB main()
+  play_scale()
 
 PUB play_tone(frequency, duration_ms) | y_val
   y_val := frequency FRAC _clkfreq
-  
+
   PINFLOAT(SPEAKER_PIN)
   WRPIN(SPEAKER_PIN, P_NCO_FREQ | P_OE)
   WXPIN(SPEAKER_PIN, 1)
   WYPIN(SPEAKER_PIN, y_val)
   PINLOW(SPEAKER_PIN)
-  
+
   WAITMS(duration_ms)
-  
+
   PINFLOAT(SPEAKER_PIN)                   ' Stop tone
 
 PUB play_scale()
@@ -359,21 +366,21 @@ CON
   _clkfreq = 200_000_000
   CLK_PIN = 20
 
-VAR
-  long current_y
+PUB main()
+  setup_clock(1_000_000)                  ' Start at 1 MHz
+  WAITMS(1_000)
+  set_frequency(2_000_000)                ' Change to 2 MHz
+  repeat                                  ' Keep the pin enabled
 
 PUB setup_clock(initial_freq)
-  current_y := initial_freq FRAC _clkfreq
-  
   PINFLOAT(CLK_PIN)
   WRPIN(CLK_PIN, P_NCO_FREQ | P_OE)
   WXPIN(CLK_PIN, 1)
-  WYPIN(CLK_PIN, current_y)
+  set_frequency(initial_freq)
   PINLOW(CLK_PIN)
 
 PUB set_frequency(new_freq)
-  current_y := new_freq FRAC _clkfreq
-  WYPIN(CLK_PIN, current_y)               ' Update on the fly
+  WYPIN(CLK_PIN, new_freq FRAC _clkfreq)  ' Works on the fly
 ```
 
 ### Example 3: PASM2 Frequency Sweep
@@ -381,6 +388,7 @@ PUB set_frequency(new_freq)
 ```pasm2
 CON
   _clkfreq = 200_000_000
+  NCO_PIN = 10
 
 DAT           org
 
@@ -402,8 +410,7 @@ sweep_loop
               
               jmp       #$
 
-NCO_PIN       long      10
-y_start       long      21475             ' 1 kHz
+y_start       long      21474             ' 1 kHz
 y_end         long      214748            ' 10 kHz
 y_step        long      215               ' ~10 Hz step
 y_current     long      0
@@ -427,18 +434,18 @@ sweep_delay   long      2_000_000         ' 10 ms between steps
 |-----------|----------|---------|
 | Base period | X[15:0] | 1 for widest range & update rate |
 | Initial phase | X[31:16] | 0-65535 (0°-360°) |
-| Freq × duty | Y | Varies by desired duty |
+| Duty (pulse density) | Y | duty × 2³² |
 
 ### Common Y Values at 200 MHz
 
 | Frequency | Y Value |
 |-----------|---------|
 | 100 Hz | 2,147 |
-| 1 kHz | 21,475 |
+| 1 kHz | 21,474 |
 | 10 kHz | 214,748 |
-| 100 kHz | 2,147,484 |
+| 100 kHz | 2,147,483 |
 | 1 MHz | 21,474,836 |
-| 10 MHz | 214,748,365 |
+| 10 MHz | 214,748,364 |
 
 ### Reset State
 
@@ -446,7 +453,9 @@ Both modes when DIR=0:
 
 - IN = low
 - Output = low
-- Z = 0
+- Z[15:0] = 0; Z[31:16] keeps its value
+
+To restart at a known phase, write X[31:16] with WXPIN before raising DIR.
 
 
 *This chapter covered NCO-based frequency generation. For PWM output with variable duty cycle, see Chapter 9. For DAC analog output, see Chapter 10.*

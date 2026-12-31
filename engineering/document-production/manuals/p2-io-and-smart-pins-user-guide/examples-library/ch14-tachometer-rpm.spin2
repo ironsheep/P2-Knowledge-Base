@@ -4,12 +4,12 @@
 ''   Purpose....  Counting edges over a fixed window to get RPM, where the
 ''                window is what sets the resolution
 ''   Manual.....  P2 I/O & Smart Pins User Guide
-''   Version....  v1.0.12 (2026-11-05)
+''   Version....  v1.0.13 (2026-12-30)
 ''   Appears in.  Chapter 14: Counting Modes -- 14.10 Worked Examples
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jun 2026
-''   Updated....  Jun 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -19,26 +19,26 @@
 
 CON
   _clkfreq = 200_000_000
-  TACH_PIN = 20
-  PULSES_PER_REV = 1                       ' Hall sensor
-  SAMPLE_MS = 100
+  TACH_PIN = 20                       ' Sensor output, at 3.3 V
+  PULSES_PER_REV = 1                  ' One magnet, one Hall sensor
+  SAMPLE_MS = 1_000                   ' 1 pulse counted = 60 RPM
 
-PUB measure_rpm() : rpm | period, pulses
-  period := (_clkfreq / 1000) * SAMPLE_MS
+  MS_PER_MIN = 60_000
+  SAMPLE_CLKS = _clkfreq / 1_000 * SAMPLE_MS
+  COUNT_A_ONLY = 0                    ' Y: count rises on this pin
+  COUNT_MASK = $7FFF_FFFF             ' RDPIN() puts C in bit 31
 
+PUB main() | pulses, rpm
   PINFLOAT(TACH_PIN)
   WRPIN(TACH_PIN, P_COUNT_RISES | P_SCHMITT_A)
-  WXPIN(TACH_PIN, period)
-  WYPIN(TACH_PIN, 0)
+  WXPIN(TACH_PIN, SAMPLE_CLKS)
+  WYPIN(TACH_PIN, COUNT_A_ONLY)
   PINLOW(TACH_PIN)
 
   repeat
-    repeat until PINREAD(TACH_PIN)
-    pulses := RDPIN(TACH_PIN)
-
-    ' RPM = (pulses / pulses_per_rev) * (60000 / sample_ms)
-    rpm := (pulses * 60000) / (PULSES_PER_REV * SAMPLE_MS)
-
+    repeat until PINREAD(TACH_PIN)    ' IN rises after each sample time
+    pulses := RDPIN(TACH_PIN) & COUNT_MASK
+    rpm := MULDIV64(pulses, MS_PER_MIN, PULSES_PER_REV * SAMPLE_MS)
     DEBUG("RPM: ", UDEC_(rpm))
 
 {{

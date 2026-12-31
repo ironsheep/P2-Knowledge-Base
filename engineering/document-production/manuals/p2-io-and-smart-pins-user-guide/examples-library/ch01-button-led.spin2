@@ -4,13 +4,13 @@
 ''   Purpose....  A pin read and a pin driven, with no smart pin involved
 ''                - the baseline everything later is measured against
 ''   Manual.....  P2 I/O & Smart Pins User Guide
-''   Version....  v1.0.12 (2026-11-05)
+''   Version....  v1.0.13 (2026-12-30)
 ''   Appears in.  Chapter 1: Direct I/O - The Foundation -- 1.11 Common
 ''                Patterns
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jun 2026
-''   Updated....  Jun 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -20,10 +20,13 @@
 
 CON
   _clkfreq = 200_000_000
-  BUTTON_PIN = 10
-  LED_PIN = 56
+  BUTTON_PIN = 10                     ' Button from here to ground
+  LED_PIN = 56                        ' P2 Edge LED; use 38 on the 32MB Edge
 
 PUB main()
+  WRPIN(BUTTON_PIN, P_HIGH_15K)       ' 15k drive high: a pull-up
+  PINHIGH(BUTTON_PIN)                 ' DIR=1, OUT=1: pull-up live
+  WAITMS(1)                           ' Let the pin rise
   repeat
     if PINREAD(BUTTON_PIN) == 0       ' Active-low button
       PINHIGH(LED_PIN)

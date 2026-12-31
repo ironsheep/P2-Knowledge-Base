@@ -48,7 +48,7 @@ value := PINR(pin)
 ```spin2
 value := INA                               ' All 32 bits of P0-P31
 value := INB                               ' All 32 bits of P32-P63
-bit := (INA >> pin) & 1                    ' Single bit extraction
+bit := (INA >> pin) & 1                    ' One bit, P0-P31 only
 ```
 
 ### PASM2 Instructions
@@ -97,10 +97,10 @@ TESTP reaches the pin a clock sooner than the INA/INB register path (the latenci
 
 ### P_LOGIC_A, P_LOGIC_A_FB, and P_LOGIC_B_FB
 
-All three present the pin as a standard CMOS logic input, at the supply-referenced threshold of §12.1. They are not interchangeable spellings of one mode — they differ along **two independent routing axes**:
+All three present the pin as a standard CMOS logic input, at the supply-referenced threshold of §12.1. They are not interchangeable spellings of one mode — they differ in **two ways**:
 
-- **Which input reaches IN.** Every smart pin has two independently-selectable input taps, **A** and **B**; each tap can read this pin, a ±1/±2/±3 neighbor, or the pin's own OUT bit (Appendix B, *A/B Input Selection*). `P_LOGIC_A` sends the **A** tap to IN; `P_LOGIC_B_FB` sends the **B** tap instead.
-- **What drives the pin's output.** Either the cog's **OUT** bit (the normal path) or the pin's own logic level **fed back** to the output. The `_FB` suffix selects that feedback path.
+- **Which pin reaches IN.** The pin circuit connects to two pins: **A** is this pin, and **B** is its odd/even partner (P10 and P11 are partners; see §2.3). `P_LOGIC_A` sends **A** to IN; `P_LOGIC_B_FB` sends **B** instead. The input selectors of §2.4 do not choose this B.
+- **What drives the pin's output.** Either the cog's **OUT** bit (the normal path) or the logic level being read, **fed back** to the output. The `_FB` suffix selects that feedback path.
 
 | Constant | Input → IN | Output driven by |
 |----------|:----------:|:----------------:|
@@ -110,11 +110,11 @@ All three present the pin as a standard CMOS logic input, at the supply-referenc
 
 ```spin2
 WRPIN(pin, P_LOGIC_A)         ' A → IN; pin output = cog OUT bit (default)
-WRPIN(pin, P_LOGIC_A_FB)      ' A → IN; output = own logic level (feedback)
-WRPIN(pin, P_LOGIC_B_FB)      ' B → IN; feedback out (tap AND path differ)
+WRPIN(pin, P_LOGIC_A_FB)      ' A → IN; output = level of A (feedback)
+WRPIN(pin, P_LOGIC_B_FB)      ' B → IN; feedback out (pin AND path differ)
 ```
 
-`P_LOGIC_B_FB` therefore differs from the `P_LOGIC_A` default on *both* axes — it is not "the same input, routed differently."
+`P_LOGIC_B_FB` therefore differs from the `P_LOGIC_A` default in *both* ways — it is not "the same input, routed differently."
 
 ### P_SCHMITT_A
 
@@ -145,6 +145,8 @@ PINFLOAT(pin)
 - Legacy 5V logic with reduced swing
 - Signals that don't reach full CMOS levels
 
+**No threshold setting makes a pin 5 V tolerant.** The absolute maximum on an I/O pin is `Vxxyy + 0.3 V`. A signal that goes higher needs a level shifter, or a series resistor that keeps the current through the pin's protection diode within ±10 mA.
+
 ### P_LEVEL_A
 
 Programmable level comparator input:
@@ -170,7 +172,7 @@ The voltages below assume the nominal `Vxxyy` of 3.3 V. On a board running the I
 | 64 | 0.83V |
 | 128 | 1.65V |
 | 192 | 2.48V |
-| 255 | 3.28V |
+| 255 | 3.29V |
 
 **Use when:**
 
@@ -215,6 +217,8 @@ WRPIN(pin, P_SCHMITT_A | P_HIGH_15K)
 PINHIGH(pin)                               ' DIR=1, OUT=1 → 15kΩ drive high
 ```
 
+**Give the pull time to act.** A weak drive takes a moment to move the pin and its wiring, so wait about 1 ms after turning it on before the first read. A pin read too early can show a button press that never happened.
+
 ### Choosing Resistance
 
 | Resistance | Advantages | Disadvantages |
@@ -248,17 +252,21 @@ When an input pin has no connection and nothing pulling it:
 
 ### Detecting Floating Inputs
 
-Floating inputs exhibit rapid state changes:
+A floating input follows even a weak drive. Drive the pin weakly high, then weakly low: if it follows both, nothing stronger than the 150 kΩ drive is connected to it:
 
 ```spin2
-PUB detect_float(pin) : is_floating | count, i
-  ' Count transitions in short period
-  count := 0
-  repeat i from 0 to 1000
-    if PINREAD(pin) <> PINREAD(pin)
-      count++
+PUB detect_float(pin) : is_floating | high_read, low_read
+  WRPIN(pin, P_HIGH_150K | P_LOW_150K)
+  PINHIGH(pin)                             ' Weak drive high
+  WAITMS(1)
+  high_read := PINREAD(pin)
+  PINLOW(pin)                              ' Weak drive low
+  WAITMS(1)
+  low_read := PINREAD(pin)
 
-  is_floating := (count > 100)
+  PINFLOAT(pin)                            ' Back to a plain input
+  WRPIN(pin, 0)
+  is_floating := high_read == 1 AND low_read == 0
 ```
 
 ### Preventing Float
@@ -278,6 +286,10 @@ PINHIGH(unused_pin)                        ' DIR=1, OUT=1 → 150kΩ drive high
 ```
 
 
+```{=latex}
+\needspace{14\baselineskip}
+```
+
 ## 12.6 Multi-Pin Input Patterns
 
 ### Reading Pin Groups
@@ -287,13 +299,13 @@ PINHIGH(unused_pin)                        ' DIR=1, OUT=1 → 150kΩ drive high
 ' Read 8 pins starting at base_pin
 pins_value := PINREAD(base_pin ADDPINS 7)
 
-' Read specific pin range
+' Read specific pin range (all within P0-P31)
 value := INA.[base_pin + 7..base_pin]
 ```
 
 **PASM2:**
 ```pasm2
-              ' Read bits from INA
+              ' Read bits from INA (all within P0-P31)
               mov       value, ina
               shr       value, #base_pin
               and       value, #$FF         ' Mask to 8 bits
@@ -301,12 +313,11 @@ value := INA.[base_pin + 7..base_pin]
 
 ### Atomic Multi-Pin Read
 
-INA/INB provide atomic snapshot of all 32 pins:
+Each of INA and INB is an atomic snapshot of its 32 pins. The two are read one after the other, so P0-P31 and P32-P63 are not sampled at the same instant:
 
 ```spin2
-' All pins read at same instant
-snapshot_a := INA
-snapshot_b := INB
+snapshot_a := INA                          ' P0-P31, one instant
+snapshot_b := INB                          ' P32-P63, a little later
 
 ' Extract fields
 lower_byte := snapshot_a & $FF
@@ -334,23 +345,33 @@ Mechanical switches and buttons bounce for 1-50ms after contact, causing multipl
 ### Simple Delay Debounce
 
 ```spin2
-PUB read_button_debounced(pin) : state
-  ' Wait for stable state
+PUB read_button_debounced(pin) : state | previous
+  ' Read until two readings 20 ms apart agree
   state := PINREAD(pin)
-  WAITMS(20)                               ' Typical bounce period
-  return PINREAD(pin)
+  repeat
+    previous := state
+    WAITMS(20)
+    state := PINREAD(pin)
+  until state == previous
 ```
 
 ### Integration Debounce
 
-```spin2
-VAR
-  long button_acc[8]                       ' Accumulator per button
+Each button has a counter that rises while its pin reads low and falls while it reads high. Run `update_buttons()` at a steady rate, every few milliseconds:
 
-PUB update_buttons() | i, sample
-  repeat i from 0 to 7
-    sample := PINREAD(button_pins[i])
-    if sample
+```spin2
+CON
+  BUTTONS = 4
+
+VAR
+  long button_acc[BUTTONS]                 ' Accumulator per button
+
+DAT
+  button_pins   byte  20, 21, 22, 23       ' Active-low, with pull-ups
+
+PUB update_buttons() | i
+  repeat i from 0 to BUTTONS - 1
+    if PINREAD(button_pins[i]) == 0        ' Low = pressed
       button_acc[i] := (button_acc[i] + 1) <# 10  ' Saturate at 10
     else
       button_acc[i] := (button_acc[i] - 1) #> 0   ' Floor at 0
@@ -364,17 +385,27 @@ PUB is_button_pressed(idx) : pressed
 ```spin2
 CON
   DEBOUNCE_MS = 50
+  BUTTON_BASE = 20                         ' First of the button pins
+  BUTTONS = 4
 
 VAR
-  long last_state
-  long last_change_ms
+  long steady[BUTTONS]                     ' Accepted level
+  long latest[BUTTONS]                     ' Level last seen
+  long since_ms[BUTTONS]                   ' When that level began
 
-PUB debounced_read(pin) : stable_state
-  if PINREAD(pin) <> last_state
-    if (GETMS() - last_change_ms) > DEBOUNCE_MS
-      last_state := PINREAD(pin)
-      last_change_ms := GETMS()
-  stable_state := last_state
+PUB debounce_init()
+  LONGFILL(@steady, 1, BUTTONS)            ' Released = high
+  LONGFILL(@latest, 1, BUTTONS)
+
+PUB debounced_read(index) : state | sample
+  ' Call often. A level is accepted once it has held for DEBOUNCE_MS
+  sample := PINREAD(BUTTON_BASE + index)
+  if sample <> latest[index]
+    latest[index] := sample
+    since_ms[index] := GETMS()
+  elseif GETMS() - since_ms[index] >= DEBOUNCE_MS
+    steady[index] := sample
+  state := steady[index]
 ```
 
 
@@ -415,27 +446,38 @@ PASM2 TESTPN provides inverted read:
 
 ### Example 1: Button with LED
 
+The Schmitt trigger gives clean edges, but it does not remove contact bounce: the contacts really open and close. The program waits out the bounce in software.
+
 ```{.spin2 caption="ch12-button-schmitt-led.spin2"}
 CON
   _clkfreq = 200_000_000
-  LED_PIN = 56
-  BUTTON_PIN = 57
+  LED_PIN = 56                        ' P2 Edge LED; use 38 on the 32MB Edge
+  BUTTON_PIN = 10                     ' Button from this pin to ground
+  RELEASED = 1                        ' The pull-up holds the pin high
+  SETTLE_MS = 1                       ' Time for the pull-up to act
+  BOUNCE_MS = 20                      ' Readings this far apart must
+                                      ' agree
 
-PUB main()
-  ' Configure LED as output
-  PINLOW(LED_PIN)
+PUB main() | level
+  PINLOW(LED_PIN)                     ' LED off
 
-  ' Configure button with pull-up and Schmitt trigger
+  ' DIR=1 and OUT=1 make the 15 kohm drive a pull-up
   WRPIN(BUTTON_PIN, P_SCHMITT_A | P_HIGH_15K)
-  ' DIR=1, OUT=1 -> 15kohm drive-high pull-up
   PINHIGH(BUTTON_PIN)
+  WAITMS(SETTLE_MS)
 
-  ' Main loop
   repeat
-    if NOT PINREAD(BUTTON_PIN)             ' Button pressed (active low)
-      PINHIGH(LED_PIN)
-    else
-      PINLOW(LED_PIN)
+    level := read_steady_level()
+    PINWRITE(LED_PIN, level ^ RELEASED)  ' Pressed (low) lights the LED
+
+PRI read_steady_level() : level | previous
+' Read the button until two readings BOUNCE_MS apart agree.
+  level := PINREAD(BUTTON_PIN)
+  repeat
+    previous := level
+    WAITMS(BOUNCE_MS)
+    level := PINREAD(BUTTON_PIN)
+  until level == previous
 ```
 
 ### Example 2: Multiple Button Input
@@ -450,12 +492,13 @@ PUB main() | buttons, last_buttons, i
   repeat i from 0 to 3
     WRPIN(BUTTON_BASE + i, P_SCHMITT_A | P_HIGH_15K)
     PINHIGH(BUTTON_BASE + i)      ' DIR=1, OUT=1 → 15kΩ drive-high pull-up
+  WAITMS(1)                                ' Let the pull-ups act
 
   last_buttons := 0
 
   repeat
     buttons := PINREAD(BUTTON_BASE ADDPINS 3)
-    buttons := buttons XOR $F               ' Invert for active-low
+    buttons := buttons ^ $F                ' Invert for active-low
 
     if buttons <> last_buttons
       process_buttons(buttons, last_buttons)
@@ -469,9 +512,9 @@ PUB process_buttons(current, previous) | i, pressed, released
     released := NOT (current.[i]) AND (previous.[i])
 
     if pressed
-      DEBUG("Button ", i, " pressed")
+      DEBUG("Button ", UDEC_(i), " pressed")
     if released
-      DEBUG("Button ", i, " released")
+      DEBUG("Button ", UDEC_(i), " released")
 ```
 
 ### Example 3: PASM2 Pin Polling
@@ -479,6 +522,7 @@ PUB process_buttons(current, previous) | i, pressed, released
 ```pasm2
 CON
   _clkfreq = 200_000_000
+  CLKS_PER_MS = _clkfreq / 1_000
 
 DAT           org
 
@@ -486,16 +530,19 @@ DAT           org
               mov       pin, BUTTON_PIN     ' Load pin 20 (DAT long value)
               wrpin     ##P_SCHMITT_A | P_HIGH_15K, pin
               drvh      pin                 ' DIR=1, OUT=1 → 15kΩ pull-up
+              waitx     ##CLKS_PER_MS       ' Let the pull-up act
 
 ' Wait for button press
 wait_press
               testpn    pin wc              ' C=1 if pin low (pressed)
         if_nc jmp       #wait_press
+              waitx     ##CLKS_PER_MS * 20  ' Wait out the bounce
 
 ' Wait for release
 wait_release
               testp     pin wc              ' C=1 if pin high (released)
         if_nc jmp       #wait_release
+              waitx     ##CLKS_PER_MS * 20  ' Wait out the bounce
 
               jmp       #wait_press         ' Wait for next press
 
@@ -510,15 +557,20 @@ CON
   _clkfreq = 200_000_000
   ANALOG_PIN = 10
 
-PUB detect_voltage_ranges() : range | level, threshold
+PUB main()
+  repeat
+    DEBUG("Range: ", UDEC_(detect_voltage_ranges()))
+    WAITMS(500)
+
+PUB detect_voltage_ranges() : range | threshold
   ' Configure level comparator
   ' Test against multiple thresholds
   ' Levels below assume Vxxyy = 3.3V; scale them to your I/O supply
 
   ' Test for >2.5V
   threshold := (250 * 256) / 330           ' 193
-  WRPIN(ANALOG_PIN, P_LEVEL_A | (threshold << 8))
   PINFLOAT(ANALOG_PIN)
+  WRPIN(ANALOG_PIN, P_LEVEL_A | (threshold << 8))
   WAITUS(10)
   if PINREAD(ANALOG_PIN)
     return 3                               ' Above 2.5V
@@ -566,10 +618,7 @@ For high-speed sampling:
 
 ### Maximum Input Frequency
 
-Theoretical maximum depends on sampling method:
-
-- With 2-clock TESTP path: Up to sysclk/4 (50 MHz at 200 MHz)
-- Practical limit with noise margin: sysclk/8 to sysclk/10
+The limit is how often the program samples. A level shorter than the time between two samples can be missed. For signals faster than a polling loop, use a smart pin timing or counting mode (Chapters 13 and 14): the smart pin watches its input continuously.
 
 
 ## 12.11 Quick Reference

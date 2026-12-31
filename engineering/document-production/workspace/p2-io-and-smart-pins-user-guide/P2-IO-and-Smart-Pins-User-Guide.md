@@ -160,12 +160,12 @@ After completing Part I, proceed to specific mode chapters in Parts II-IV as nee
 
 ## Path 2: Task-Oriented Path (Know What to Accomplish)
 
-Readers who know what they want to accomplish but not which mode to use should start with **Appendix A: Intent Index**. The Intent Index provides entries in the form:
+Readers who know what they want to accomplish but not which mode to use should start with **Appendix A: Intent Index**. The Intent Index is a set of tables with these columns:
 
-> **I want to... [task]**  
-> → Chapter N: [chapter name]  
-> → Specifically: [mode or technique]  
-> → Also consider: [alternatives]
+- **I want to...** the task
+- **Go to** the chapter
+- **Primary mode** the mode or technique to use
+- **Also consider** the alternatives
 
 The Intent Index covers common tasks including:
 
@@ -175,6 +175,10 @@ The Intent Index covers common tasks including:
 - Reading inputs (digital, ADC)
 - Communication protocols (SPI, I²C, UART, USB)
 
+```{=latex}
+\needspace{9\baselineskip}
+```
+
 ## Path 3: Reference Path (Know the Mode)
 
 Readers who know which mode or feature they need can navigate directly:
@@ -183,7 +187,7 @@ Readers who know which mode or feature they need can navigate directly:
 - **Appendix F: Complete Mode Reference** - Condensed reference for all modes
 - **Chapter index** - Direct chapter access by topic
 
-Each mode chapter stands alone with complete configuration details, all applicable P_ constants, working examples in both Spin2 and PASM2, and decision guidance.
+Each mode chapter stands alone with complete configuration details, all applicable P_ constants, examples in Spin2, PASM2, or both, and decision guidance.
 
 
 # Document Conventions
@@ -193,7 +197,7 @@ Each mode chapter stands alone with complete configuration details, all applicab
 | Element | Convention | Example |
 |---------|------------|---------|
 | PASM2 instructions | Bold uppercase | **DRVH**, **WRPIN**, **RDPIN** |
-| Spin2 methods | Bold mixed case | **PINHIGH**, **PINREAD**, **WRPIN** |
+| Spin2 methods | Bold uppercase | **PINHIGH**, **PINREAD**, **WRPIN** |
 | P_ constants | Monospace | `P_NCO_FREQ`, `P_HIGH_15K`, `P_OE` |
 | Register references | Name with bit range | X[15:0], Z[31] |
 | Mode values | Binary with percent prefix | %00110, %11110 |
@@ -213,7 +217,7 @@ Bit ranges use the notation X[high:low], where X[31:0] indicates all 32 bits and
 
 ## Code Examples
 
-All code examples appear in both Spin2 and PASM2:
+Many code examples appear in both Spin2 and PASM2:
 
 **Spin2 Example:**
 ```spin2
@@ -231,6 +235,10 @@ PINL(PIN)                 ' Enable Smart Pin
               drvl      pin                 ' Enable Smart Pin
 ```
 
+**Clock setup:** Complete programs set the clock with `_clkfreq` alone. The compiler then assumes a 20 MHz clock source, which is what the P2 Edge modules and the P2 Eval Board carry. For a crystal of another frequency, add `_xtlfreq`; for an external clock signal of another frequency, add `_xinfreq`.
+
+**Pin numbers:** Every pin number is an example. §1.1 lists the LED pins of each Parallax board and the pins to avoid.
+
 ## Terminology
 
 | Term | Definition |
@@ -247,9 +255,9 @@ PINL(PIN)                 ' Enable Smart Pin
 
 Cross-references use the format:
 
-- "See Chapter N: Title" for chapter references
-- "See Appendix X" for appendix references
-- "See MODE_NAME (%XXXXX)" for mode references
+- "Chapter N" for chapter references
+- "§N.N" for section references
+- "Appendix X" for appendix references
 
 
 # Quick Mode Selection Matrix
@@ -261,7 +269,7 @@ The following matrix provides a one-page overview of all 32 smart pin modes orga
 | Mode | P_ Constant | Mode Bits | Chapter | Description |
 |------|-------------|-----------|---------|-------------|
 | Normal | `P_NORMAL` | %00000 | Ch 2 | Direct I/O, no Smart Pin (Enhanced Direct I/O) |
-| Repository/DAC Noise | `P_REPOSITORY` / `P_DAC_NOISE` | %00001 | Ch 18, Ch 10 | Long repository or DAC noise output |
+| Repository/DAC Noise | `P_REPOSITORY` / `P_DAC_NOISE` | %00001 | Ch 18 | Long repository or DAC noise output |
 | DAC Dither RND | `P_DAC_DITHER_RND` | %00010 | Ch 10 | DAC 16-bit random dither |
 | DAC Dither PWM | `P_DAC_DITHER_PWM` | %00011 | Ch 10 | DAC 16-bit PWM dither |
 | Pulse/Cycle | `P_PULSE` | %00100 | Ch 7 | Pulse or cycle output |
@@ -285,7 +293,7 @@ The following matrix provides a one-page overview of all 32 smart pin modes orga
 | Count Highs | `P_COUNT_HIGHS` | %01111 | Ch 14 | Count A-high ticks, optionally subtract B-high |
 | State Ticks | `P_STATE_TICKS` | %10000 | Ch 13 | Measure A-low and A-high durations |
 | High Ticks | `P_HIGH_TICKS` | %10001 | Ch 13 | Measure A-high duration |
-| Events/Timeout | `P_EVENTS_TICKS` | %10010 | Ch 13 | Count events or timeout detection |
+| Events/Timeout | `P_EVENTS_TICKS` | %10010 | Ch 13 | Time X events, or detect a timeout |
 | Periods Ticks | `P_PERIODS_TICKS` | %10011 | Ch 15 | For X periods, count ticks |
 | Periods Highs | `P_PERIODS_HIGHS` | %10100 | Ch 15 | For X periods, count highs |
 | Counter Ticks | `P_COUNTER_TICKS` | %10101 | Ch 15 | For periods in X+ ticks, count ticks |
@@ -310,7 +318,7 @@ The following matrix provides a one-page overview of all 32 smart pin modes orga
 | **Digital Output** | Pulse, Transition | Ch 7 |
 | **Frequency Generation** | NCO Freq, NCO Duty | Ch 8 |
 | **PWM Output** | Triangle, Sawtooth, SMPS | Ch 9 |
-| **DAC Output** | Repository/Noise, Dither RND, Dither PWM | Ch 10 |
+| **DAC Output** | Dither RND, Dither PWM; DAC Noise | Ch 10; Ch 18 |
 | **Serial Transmit** | Sync TX, Async TX | Ch 11 |
 | **Timing Measurement** | State Ticks, High Ticks, Events/Timeout | Ch 13 |
 | **Counting** | Reg Up, Reg Up/Down, Count Rises, Count Highs | Ch 14 |
@@ -362,16 +370,31 @@ Every pin operates according to three independent states:
 Multiple cogs can control the same pin. The P2 uses OR logic to combine control signals:
 
 - **DIR**: If any cog sets DIR=1 for a pin, the pin becomes an output
-- **OUT**: The output state is the OR of all cogs' OUT bits
+- **OUT**: Each cog's OUT bit counts only while that same cog's DIR bit is high. The pin is driven high if any cog has both DIR=1 and OUT=1
 
 This means:
 
 - Any cog can "claim" a pin by setting its DIR bit
 - When multiple cogs drive the same pin, the output is high if any cog drives high
+- A cog with OUT=1 and DIR=0 has no effect on a pin that another cog drives low
 
 ### Pin Output Driver
 
 When DIR=1, the pin's output driver connects to the pad. The driver strength is configurable via WRPIN (see Chapter 2). The default is "fast" drive providing approximately 30mA source/sink capability.
+
+With no smart pin mode set, a pin is driven only while a cog holds its DIR bit high. When a cog stops, its DIR and OUT bits are released, so a Spin2 program that must keep a pin driven ends its first method in a `REPEAT` loop.
+
+### Pin Numbers in the Examples {#example-pins}
+
+Pin numbers in this guide are examples; each is set for the board in use. Three boards differ where it matters most:
+
+| Board | LED pins | LED lights when the pin is | Pins to avoid |
+|-------|----------|----------------------------|---------------|
+| P2 Edge (P2-EC) | P56, P57 | High | P58–P63 (boot memory, serial) |
+| P2 Edge 32MB (P2-EC32MB) | P38, P39 | High | P40–P57 (PSRAM), P58–P63 |
+| P2 Eval Board | P56–P63 | Low | P58–P63 (boot memory, serial) |
+
+The on-board LED examples use P56 and are written for the P2 Edge, where a high pin lights the LED. The LED DIP switch on the module must be ON. On the P2 Eval Board, "on" and "off" are reversed.
 
 
 ## 1.2 Timing
@@ -437,7 +460,7 @@ Drives pin high by setting DIR=1 and OUT=1.
 
 1. Set DIR bit for pin D to 1 (output mode)
 2. Set OUT bit for pin D to 1 (high state)
-3. If WC/WZ is specified, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
+3. With WCZ, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
 
 **Timing:** 2 clock cycles; pin begins driving 3 clocks after instruction completes
 
@@ -446,10 +469,11 @@ Drives pin high by setting DIR=1 and OUT=1.
 **Example - Spin2:**
 ```spin2
 CON
-  LED_PIN = 56                    ' Onboard LED on P2 Eval board
+  LED_PIN = 56                    ' P2 Edge LED, on when high
 
 PUB main()
   PINHIGH(LED_PIN)                ' Drive LED pin high (LED on)
+  repeat                          ' Keep the cog, and the pin, running
 ```
 
 **Example - PASM2:**
@@ -472,7 +496,7 @@ Drives pin low by setting DIR=1 and OUT=0.
 
 1. Set DIR bit for pin D to 1 (output mode)
 2. Set OUT bit for pin D to 0 (low state)
-3. If WC/WZ is specified, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
+3. With WCZ, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
 
 **Timing:** 2 clock cycles; pin begins driving 3 clocks after instruction completes
 
@@ -485,6 +509,7 @@ CON
 
 PUB main()
   PINLOW(LED_PIN)                 ' Drive LED pin low (LED off)
+  repeat                          ' Keep the cog, and the pin, running
 ```
 
 **Example - PASM2:**
@@ -507,7 +532,7 @@ Toggles the output state while keeping the pin as an output.
 
 1. Set DIR bit for pin D to 1 (output mode)
 2. Toggle OUT bit for pin D (0→1 or 1→0)
-3. If WC/WZ is specified, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
+3. With WCZ, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
 
 **Timing:** 2 clock cycles
 
@@ -658,7 +683,7 @@ Drives pin to a random state.
 
 1. Set DIR bit for pin D to 1 (output mode)
 2. Set OUT bit for pin D to a random value (0 or 1)
-3. If WC/WZ is specified, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
+3. With WCZ, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
 
 **Timing:** 2 clock cycles
 
@@ -694,7 +719,7 @@ Sets the output state to high without changing direction.
 **Operation:**
 
 1. Set OUT bit for pin D to 1
-2. If WC/WZ is specified, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
+2. With WCZ, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
 3. DIR is unchanged
 
 **Timing:** 2 clock cycles
@@ -723,7 +748,7 @@ Sets the output state to low without changing direction.
 **Operation:**
 
 1. Set OUT bit for pin D to 0
-2. If WC/WZ is specified, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
+2. With WCZ, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
 3. DIR is unchanged
 
 **Timing:** 2 clock cycles
@@ -749,7 +774,7 @@ Toggles the output state without changing direction.
 **Operation:**
 
 1. Toggle OUT bit for pin D
-2. If WC/WZ is specified, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
+2. With WCZ, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
 3. DIR is unchanged
 
 **Timing:** 2 clock cycles
@@ -851,7 +876,7 @@ Sets output state to a random value without changing direction.
 **Operation:**
 
 1. Set OUT bit for pin D to a random value
-2. If WC/WZ is specified, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
+2. With WCZ, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
 3. DIR is unchanged
 
 **Timing:** 2 clock cycles
@@ -880,7 +905,7 @@ Sets the pin to output mode.
 **Operation:**
 
 1. Set DIR bit for pin D to 1 (output mode)
-2. If WC/WZ is specified, set C and Z to the pin's prior DIR bit (otherwise leave flags unchanged)
+2. With WCZ, set C and Z to the pin's prior DIR bit (otherwise leave flags unchanged)
 3. OUT is unchanged; pin drives current OUT value
 
 **Timing:** 2 clock cycles
@@ -907,18 +932,12 @@ Sets the pin to input mode (floating).
 **Operation:**
 
 1. Set DIR bit for pin D to 0 (input mode, pin floats)
-2. If WC/WZ is specified, set C and Z to the pin's prior DIR bit (otherwise leave flags unchanged)
+2. With WCZ, set C and Z to the pin's prior DIR bit (otherwise leave flags unchanged)
 3. OUT is unchanged
 
 **Timing:** 2 clock cycles
 
-**Spin2 Equivalent:** `PINFLOAT(pin)`
-
-**Example - Spin2:**
-```spin2
-PUB main()
-  PINFLOAT(10)                    ' Float pin 10 (high impedance)
-```
+**Spin2 Equivalent:** None directly. `PINFLOAT(pin)` floats the pin but also clears its OUT bit; it is the equivalent of FLTL (§1.6).
 
 **Example - PASM2:**
 ```pasm2
@@ -939,7 +958,7 @@ Toggles the direction between input and output.
 **Operation:**
 
 1. Toggle DIR bit for pin D
-2. If WC/WZ is specified, set C and Z to the pin's prior DIR bit (otherwise leave flags unchanged)
+2. With WCZ, set C and Z to the pin's prior DIR bit (otherwise leave flags unchanged)
 
 **Timing:** 2 clock cycles
 
@@ -1034,7 +1053,7 @@ Sets direction to a random value.
 **Operation:**
 
 1. Set DIR bit for pin D to a random value
-2. If WC/WZ is specified, set C and Z to the pin's prior DIR bit (otherwise leave flags unchanged)
+2. With WCZ, set C and Z to the pin's prior DIR bit (otherwise leave flags unchanged)
 
 **Timing:** 2 clock cycles
 
@@ -1064,7 +1083,7 @@ Floats pin and pre-sets output register high.
 
 1. Set DIR bit for pin D to 0 (float)
 2. Set OUT bit for pin D to 1 (high)
-3. If WC/WZ is specified, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
+3. With WCZ, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
 
 **Timing:** 2 clock cycles
 
@@ -1092,11 +1111,11 @@ Floats pin and pre-sets output register low.
 
 1. Set DIR bit for pin D to 0 (float)
 2. Set OUT bit for pin D to 0 (low)
-3. If WC/WZ is specified, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
+3. With WCZ, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
 
 **Timing:** 2 clock cycles
 
-**Spin2 Equivalent:** `PINFLOAT(pin)` is approximately equivalent (floats pin)
+**Spin2 Equivalent:** `PINFLOAT(pin)`
 
 **Example - PASM2:**
 ```pasm2
@@ -1118,7 +1137,7 @@ Floats pin and toggles the output register.
 
 1. Set DIR bit for pin D to 0 (float)
 2. Toggle OUT bit for pin D
-3. If WC/WZ is specified, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
+3. With WCZ, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
 
 **Timing:** 2 clock cycles
 
@@ -1213,7 +1232,7 @@ Floats pin and sets output register to random value.
 
 1. Set DIR bit for pin D to 0 (float)
 2. Set OUT bit for pin D to random value
-3. If WC/WZ is specified, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
+3. With WCZ, set C and Z to the pin's prior OUT bit (otherwise leave flags unchanged)
 
 **Timing:** 2 clock cycles
 
@@ -1260,16 +1279,22 @@ Reads the physical pin state and affects C or Z flags.
 **Example - Spin2:**
 ```spin2
 CON
-  BUTTON_PIN = 10
+  BUTTON_PIN = 10                 ' Button from this pin to ground
+  LED_PIN = 56                    ' P2 Edge LED, on when high
 
 PUB main() | state
+  WRPIN(BUTTON_PIN, P_HIGH_15K)   ' 15k drive high, as a pull-up
+  PINHIGH(BUTTON_PIN)             ' DIR=1, OUT=1: pull-up live
+  WAITMS(1)                       ' Let the pin rise
   repeat
     state := PINREAD(BUTTON_PIN)  ' Read button state
     if state == 0                 ' Button pressed (active low)
-      PINHIGH(56)                 ' Turn on LED
+      PINHIGH(LED_PIN)            ' Turn on LED
     else
-      PINLOW(56)                  ' Turn off LED
+      PINLOW(LED_PIN)             ' Turn off LED
 ```
+
+A button to ground needs a pull-up, or the pin floats while the button is open. Here the pin itself supplies it through its 15 kΩ drive setting (§2.2).
 
 **Example - PASM2:**
 ```pasm2
@@ -1323,14 +1348,16 @@ Drives pin(s) high.
 
 **Equivalent PASM2:** DRVH instruction
 
-**Parameter:** PinField - Single pin number (0-63), range (Bottom..Top), or ADDPINS expression
+**Parameter:** PinField - Single pin number (0-63), range written high to low (Top..Bottom), or ADDPINS expression
 
 **Example:**
 ```spin2
 PINHIGH(56)                       ' Drive pin 56 high
-PINHIGH(0..7)                     ' Drive pins 0-7 all high
-PINHIGH(16 ADDPINS 3)           ' Drive pins 16-19 high
+PINHIGH(7..0)                     ' Drive pins 0-7 all high
+PINHIGH(16 ADDPINS 3)             ' Drive pins 16-19 high
 ```
+
+**Range order:** The higher pin number comes first. Written the other way round, a range wraps through the rest of its 32-pin port: `0..7` starts at P7 and covers P7 through P31 and then P0, which is 26 pins.
 
 
 ### PINLOW(PinField)
@@ -1365,9 +1392,9 @@ PINTOGGLE(56)                     ' Toggle pin 56
 
 Floats pin(s) (sets to input mode).
 
-**Function:** Sets DIR=0 for specified pins
+**Function:** Sets DIR=0 and OUT=0 for specified pins
 
-**Equivalent PASM2:** DIRL instruction
+**Equivalent PASM2:** FLTL instruction
 
 **Example:**
 ```spin2
@@ -1392,7 +1419,7 @@ Writes value to pin(s).
 ```spin2
 PINWRITE(56, 1)                   ' Same as PINHIGH(56)
 PINWRITE(56, 0)                   ' Same as PINLOW(56)
-PINWRITE(0..7, %10101010)         ' Write pattern to pins 0-7
+PINWRITE(7..0, %1010_1010)        ' Write pattern to pins 0-7
 ```
 
 
@@ -1408,14 +1435,11 @@ Reads pin input state.
 
 **Example:**
 ```spin2
-VAR
-  long button_state
-
-PUB main()
+PUB main() | button_state, port_byte
   button_state := PINREAD(10)     ' Read single pin
-  
+
   ' For pin range, returns value with LSB = lowest pin
-  byte_val := PINREAD(0..7)       ' Read 8 pins as byte
+  port_byte := PINREAD(7..0)      ' Read 8 pins as byte
 ```
 
 
@@ -1425,7 +1449,7 @@ Clears smart pin configuration.
 
 **Function:** Resets pin to normal mode (P_NORMAL)
 
-**Equivalent PASM2:** `DIRL pin` followed by `WRPIN #0, pin` (PINCLEAR sets DIR=0, then clears the smart-pin mode register)
+**Equivalent PASM2:** `FLTL pin` followed by `WRPIN #0, pin` (PINCLEAR sets DIR=0 and OUT=0, then clears the smart-pin mode register)
 
 **Example:**
 ```spin2
@@ -1459,6 +1483,12 @@ Bit 5 of the base-pin field is what selects the target port: a base pin in 0–3
 
 ```pasm2
               drvh      #10 ADDPINS 7   ' P10..P17 high (base 10 + 7)
+```
+
+A `#` literal is nine bits wide, which leaves room for at most 7 additional pins. A wider span takes `##`, a register, or SETQ:
+
+```pasm2
+              drvh      ##0 ADDPINS 15  ' P0..P15 high: needs ##
 ```
 
 As with every span operation, an `ADDPINS` range cannot cross a 32-pin port boundary.
@@ -1507,7 +1537,7 @@ Span operations wrap within the same 32-pin port. Pins 0-31 (Port A) and 32-63 (
 | **TESTP** | Test pin | - | - | C/Z=pin |
 | **TESTPN** | Test pin negated | - | - | C/Z=!pin |
 
-**Legend:** "-" = unchanged, "toggle" = inverts current value, "rnd" = random. **Flag effects (with the optional WCZ effect):** DRV/OUT/FLT set **both C and Z** to the pin's prior OUT-bit state, and DIR sets **both C and Z** to the pin's prior DIR-bit state — i.e. the output/direction level *before* the instruction executes. TESTP/TESTPN write the pin's input state to C (with WC) or Z (with WZ) — one flag per instruction (WC/WZ are mutually exclusive; there is no WCZ form). Without WC/WZ, no flag is written. The single value shown in the Flags column above is the value delivered to whichever flag(s) that instruction writes. (Source: *P2 Assembly Language Reference*.)
+**Legend:** "-" = unchanged, "toggle" = inverts current value, "rnd" = random. **Flag effects (with the optional WCZ effect):** DRV/OUT/FLT set **both C and Z** to the pin's prior OUT-bit state, and DIR sets **both C and Z** to the pin's prior DIR-bit state — i.e. the output/direction level *before* the instruction executes. TESTP writes the pin's input state, and TESTPN its inverse, to C (with WC) or Z (with WZ) — one flag per instruction (WC/WZ are mutually exclusive; there is no WCZ form). DRV/OUT/DIR/FLT without WCZ write no flag. The single value shown in the Flags column above is the value delivered to whichever flag(s) that instruction writes. (Source: *P2 Assembly Language Reference Manual*.)
 
 
 ## 1.11 Common Patterns
@@ -1544,13 +1574,18 @@ delay         long      100_000_000     ' 0.5 seconds at 200 MHz
 
 ### Button-Controlled LED (Spin2)
 
+The button connects `BUTTON_PIN` to ground. The pin's own 15 kΩ drive holds it high while the button is open.
+
 ```{.spin2 caption="ch01-button-led.spin2"}
 CON
   _clkfreq = 200_000_000
-  BUTTON_PIN = 10
-  LED_PIN = 56
+  BUTTON_PIN = 10                     ' Button from here to ground
+  LED_PIN = 56                        ' P2 Edge LED; use 38 on the 32MB Edge
 
 PUB main()
+  WRPIN(BUTTON_PIN, P_HIGH_15K)       ' 15k drive high: a pull-up
+  PINHIGH(BUTTON_PIN)                 ' DIR=1, OUT=1: pull-up live
+  WAITMS(1)                           ' Let the pin rise
   repeat
     if PINREAD(BUTTON_PIN) == 0       ' Active-low button
       PINHIGH(LED_PIN)
@@ -1566,6 +1601,11 @@ CON
 
 DAT           org
 
+              fltl      #10             ' Mode is set with DIR low
+              wrpin     ##P_HIGH_15K, #10   ' 15k drive high: a pull-up
+              drvh      #10             ' DIR=1, OUT=1: pull-up live
+              waitx     ##200_000       ' 1 ms: let the pin rise
+
 .loop         testp     #10 wc          ' Read button into C
         if_nc drvh      #56             ' Button pressed: LED on
         if_c  drvl      #56             ' Button released: LED off
@@ -1577,7 +1617,7 @@ DAT           org
 ```pasm2
               flth      #motor          ' Prepare output high, but float
               ' ... other setup ...
-              dirh      #motor         ' Enable output - immediately high
+              dirh      #motor          ' Enable output - immediately high
 ```
 
 
@@ -1615,7 +1655,7 @@ WRPIN(pin, P_constant1 | P_constant2 | ...)
 
 ### The P_ Constant Architecture
 
-P_ constants are 32-bit values where specific bit fields control different aspects of pin behavior. The three fields most relevant to this section are lit below; the A/B input-routing fields in bits [31:21] and the always-0 bit 0 are shown muted only to keep the focus here. The A/B input-routing fields are themselves low-level Enhanced Direct I/O settings—they select the input source and A/B logic used by the input, comparator, and level modes (§2.3–2.4, §2.7), and the resultant A drives the IN signal in non-smart-pin modes. The full field map appears in §4.2.
+P_ constants are 32-bit values where specific bit fields control different aspects of pin behavior. The three fields most relevant to this section are lit below; the A/B input-routing fields in bits [31:21] and the always-0 bit 0 are shown muted only to keep the focus here. The A/B input-routing fields are themselves low-level Enhanced Direct I/O settings—they select which pins' states become the A and B inputs and how the two are combined (§2.4), and the resultant A drives the IN signal in non-smart-pin modes. The full field map appears in §4.2.
 
 ```{=latex}
 \DiagPConstRulerEDIO
@@ -1705,9 +1745,9 @@ WRPIN(pin, P_HIGH_1K5 | P_LOW_1K5)       ' ~2mA max in either direction
 - Linear charging of capacitive loads
 - More predictable timing
 
-**Example - LED without external resistor:**
+**Example - External LED without a resistor:**
 ```spin2
-' 1mA current source - suitable for indicator LED
+' 1mA current source - suitable for an LED wired pin to ground
 WRPIN(led_pin, P_HIGH_1MA | P_LOW_FAST)
 PINHIGH(led_pin)                          ' LED on at 1mA
 ```
@@ -1747,8 +1787,9 @@ Schmitt trigger input provides hysteresis, making the input more resistant to no
 
 **Example - Schmitt trigger for button:**
 ```spin2
-WRPIN(button_pin, P_SCHMITT_A)           ' Schmitt trigger input
-PINFLOAT(button_pin)                      ' Make it an input
+' Button from the pin to ground
+WRPIN(button_pin, P_SCHMITT_A | P_HIGH_15K)
+PINHIGH(button_pin)                       ' 15kΩ pull-up now live
 ```
 
 ### Comparator Modes
@@ -1762,16 +1803,19 @@ Pin-to-pin comparison for analog signal detection.
 
 **Use case:** Compare two analog voltages without ADC.
 
+**Which pin is B:** In the modes above that name B, and in the B forms of the level comparison modes (§2.7), B is the pin's odd/even partner. The pin circuit connects to its own pin and to that one neighbor: P10 and P11 are partners, as are P12 and P13. The input selectors of §2.4 do not choose it, so P11 cannot be compared with P12 this way.
+
 **Example - Voltage comparator:**
 ```spin2
-' Compare pin 10 (A input) to pin 11 (B input)
+' Compare pin 10 (A) to its partner, pin 11 (B)
 ' IN=1 when pin 10 > pin 11
-WRPIN(10, P_COMPARE_AB | P_PLUS1_B)       ' A=local (10), B=pin+1 (11)
+WRPIN(10, P_COMPARE_AB)
+PINFLOAT(11..10)                          ' Neither pin is driven
 ```
 
 ## 2.4 Input Source Selection
 
-The A and B inputs can be sourced from the local pin or adjacent pins.
+The A and B inputs can be sourced from the local pin or from a pin up to three away. The selectors pass on the other pin's digital read state.
 
 ### A Input Selection
 
@@ -1781,7 +1825,7 @@ The A and B inputs can be sourced from the local pin or adjacent pins.
 | `P_PLUS1_A` | Pin + 1 |
 | `P_PLUS2_A` | Pin + 2 |
 | `P_PLUS3_A` | Pin + 3 |
-| `P_OUTBIT_A` | OUT bit (internal) |
+| `P_OUTBIT_A` | OUT bit (internal), read only while the pin's DIR is high |
 | `P_MINUS3_A` | Pin - 3 |
 | `P_MINUS2_A` | Pin - 2 |
 | `P_MINUS1_A` | Pin - 1 |
@@ -1794,10 +1838,12 @@ The A and B inputs can be sourced from the local pin or adjacent pins.
 | `P_PLUS1_B` | Pin + 1 |
 | `P_PLUS2_B` | Pin + 2 |
 | `P_PLUS3_B` | Pin + 3 |
-| `P_OUTBIT_B` | OUT bit (internal) |
+| `P_OUTBIT_B` | OUT bit (internal), read only while the pin's DIR is high |
 | `P_MINUS3_B` | Pin - 3 |
 | `P_MINUS2_B` | Pin - 2 |
 | `P_MINUS1_B` | Pin - 1 |
+
+For `P_OUTBIT_A` and `P_OUTBIT_B`, the same cog sets both DIR and OUT.
 
 ### Input Polarity
 
@@ -1818,14 +1864,14 @@ Combine A and B inputs logically before use.
 | `P_AND_AB` | A AND B, B |
 | `P_OR_AB` | A OR B, B |
 | `P_XOR_AB` | A XOR B, B |
-| `P_FILT0_AB` | FILT0 filter settings |
-| `P_FILT1_AB` | FILT1 filter settings |
-| `P_FILT2_AB` | FILT2 filter settings |
-| `P_FILT3_AB` | FILT3 filter settings |
+| `P_FILT0_AB` | A and B, both through global filter 0 |
+| `P_FILT1_AB` | A and B, both through global filter 1 |
+| `P_FILT2_AB` | A and B, both through global filter 2 |
+| `P_FILT3_AB` | A and B, both through global filter 3 |
 
 ## 2.5 ADC Input Modes (Basic)
 
-Basic ADC modes provide analog-to-digital conversion without smart pin modes. The result appears in the IN bit based on comparison.
+Basic ADC modes run the pin's delta-sigma converter without a smart pin mode. IN carries the converter's raw output: a stream of single bits whose proportion of ones follows the input voltage.
 
 | Constant | Gain | Description |
 |----------|------|-------------|
@@ -1838,13 +1884,12 @@ Basic ADC modes provide analog-to-digital conversion without smart pin modes. Th
 | `P_ADC_30X` | 31.6× | Higher gain |
 | `P_ADC_100X` | 100× | Maximum gain |
 
-**Note:** These modes provide single-bit output (comparator-style). For multi-bit ADC conversion, use smart pin ADC modes (Chapter 16).
+**Note:** One read of IN is one bit of that stream, not a measurement and not a threshold result. For multi-bit conversion, use the smart pin ADC modes (Chapter 16). To detect a voltage crossing a threshold, use a level comparison mode (§2.7).
 
-**Example - Simple threshold detection:**
+**Example - Raw bitstream on IN:**
 ```spin2
-' Detect when analog input exceeds ~1.65V (mid-scale)
-WRPIN(adc_pin, P_ADC_1X)
-PINFLOAT(adc_pin)
+WRPIN(adc_pin, P_ADC_1X)                  ' Bits for the streamer or
+PINFLOAT(adc_pin)                         ' for code that counts ones
 ```
 
 ## 2.6 DAC Output Modes (Basic)
@@ -1867,8 +1912,10 @@ The 8-bit DAC value is encoded in bits [15:8] of the WRPIN configuration:
 ' dac_value: 0-255 (0V to peak voltage)
 dac_config := P_DAC_990R_3V | (dac_value << 8)
 WRPIN(pin, dac_config)
-PINH(pin)                                 ' Enable output
+PINL(pin)                                 ' DIR=1 enables the DAC
 ```
+
+In a DAC mode, DIR enables the DAC output and OUT enables the pin's ADC. `PINL` turns the DAC on and leaves the ADC off; `PINH` turns both on.
 
 **Selecting DAC Mode:**
 
@@ -1882,13 +1929,14 @@ PINH(pin)                                 ' Enable output
 **Example - Static analog voltage:**
 ```spin2
 CON
-  DAC_PIN = 40
+  DAC_PIN = 20
   DAC_MIDPOINT = 128                      ' Half of 256
 
 PUB main()
   ' Output ~1.65V (half of 3.3V)
   WRPIN(DAC_PIN, P_DAC_990R_3V | (DAC_MIDPOINT << 8))
-  PINH(DAC_PIN)                           ' Enable DAC output
+  PINL(DAC_PIN)                           ' DIR=1 enables the DAC
+  repeat                                  ' Keep the pin driven
 ```
 
 **Note:** For dynamic DAC output with waveform generation, use smart pin DAC modes (Chapter 10).
@@ -1915,6 +1963,13 @@ level_config := P_LEVEL_A | (level << 8)
 WRPIN(pin, level_config)
 ```
 
+**Example - Simple threshold detection:**
+```spin2
+' IN=1 when the input exceeds about 1.65V (half of VIO)
+WRPIN(sense_pin, P_LEVEL_A | (128 << 8))
+PINFLOAT(sense_pin)
+```
+
 **Note:** When DIR=1, output drive is 1.5kΩ.
 
 **Feedback Modes:**
@@ -1926,10 +1981,10 @@ WRPIN(pin, level_config)
 
 | Constant | Effect |
 |----------|--------|
-| `P_ASYNC_IO` (default) | Asynchronous I/O (inputs sampled continuously) |
-| `P_SYNC_IO` | Synchronous I/O (inputs sampled on clock edge) |
+| `P_ASYNC_IO` (default) | Live I/O, not registered in the pin circuit |
+| `P_SYNC_IO` | I/O registered on the system clock |
 
-Synchronous mode is used for clocked interfaces where input sampling must be synchronized to a clock signal.
+With `P_SYNC_IO`, the output is registered on the system clock before the driver and the input is registered before IN. Every output edge comes one clock later; DIR is not registered. The clock is always the system clock, not a clock signal on another pin. For data clocked by an external signal, use the synchronous serial modes (Chapters 11 and 17).
 
 ## 2.9 Polarity Control
 
@@ -1956,26 +2011,48 @@ PINHIGH(led_pin)                          ' Actually drives low, LED on
 
 ## 2.10 DIR/OUT Control
 
-| Constant | TT Bits | Effect |
-|----------|---------|--------|
-| `P_TT_00` (default) | %00 | Normal operation |
-| `P_TT_01` / `P_OE` | %01 | Output enable (for Smart Pin output) |
-| `P_TT_10` / `P_BITDAC` | %10 | BITDAC enable |
-| `P_TT_11` | %11 | Combined |
-| `P_CHANNEL` | %01 | DAC channel enable (alias for P_OE) |
+The TT bits mean different things in different modes. With the smart pin off, DIR enables the output:
 
-**P_OE** is required when using smart pin modes that produce output. For P_NORMAL mode, it is not needed as DIR controls output directly.
+| Constant | TT Bits | Digital pin modes | DAC pin modes |
+|----------|---------|-------------------|---------------|
+| `P_TT_00` (default) | %00 | OUT drives the pin | Bits [15:8] set the level; OUT enables the ADC |
+| `P_CHANNEL` | %01 | OUT drives the pin | Bits [11:8] select a cog DAC channel; OUT enables the ADC |
+| `P_TT_10` / `P_BITDAC` | %10 | OTHER drives the pin | OUT switches the DAC between two levels |
+| `P_TT_11` | %11 | OTHER drives the pin | OTHER switches the DAC between two levels |
+
+With a smart pin mode active, the low TT bit enables the output, whatever DIR is:
+
+| Constant | TT Bits | Non-DAC smart pin modes | DAC smart pin modes |
+|----------|---------|-------------------------|---------------------|
+| `P_TT_00` (default) | %00 | Output off | Output off, ADC off |
+| `P_TT_01` / `P_OE` | %01 | Output on, smart pin drives | Output on, OUT enables the ADC |
+| `P_TT_10` | %10 | Output off | Output off, ADC off |
+| `P_TT_11` | %11 | Output on; OTHER takes the place of OUT | Output on, OTHER enables the ADC |
+
+**OTHER** is, on an odd pin, the inverse of its even partner's output; on an even pin it is a pseudo-random bit. The first gives a differential pair, the second a noise source. `P_OE`, `P_CHANNEL`, and `P_TT_01` are the same value.
+
+**P_OE** is required when using smart pin modes that produce output. In P_NORMAL mode it is left out, since DIR controls the output directly. On a level-driven DAC it does harm: `P_OE` is also `P_CHANNEL`, so the pin follows a cog DAC channel and ignores the level in the mode word.
 
 ## 2.11 Combining Constants
 
-P_ constants are combined using the OR operator. Constants from different categories can be freely combined; constants from the same category (marked "pick one") are mutually exclusive.
+P_ constants are combined using the OR operator. Constants from the same category (marked "pick one") are mutually exclusive. The pin mode decides which other categories apply, because some modes use the same bits for something else:
+
+| Pin mode | Drive strength | Output polarity | IN polarity | `P_SYNC_IO` |
+|----------|----------------|-----------------|-------------|-------------|
+| Logic, Schmitt, comparator | Yes | Yes | Yes | Yes |
+| ADC | Yes | Yes | No | No |
+| Level comparison | No | No | No | Yes |
+| DAC | No | No | No | No |
+
+A constant marked No changes the mode or the level and gives no error. In the DAC and level modes, bits [15:8] hold the 8-bit level, and a drive or polarity constant alters it. In the ADC and DAC modes the sync bit is part of the mode number: `P_DAC_600R_2V` is the same value as `P_DAC_990R_3V | P_SYNC_IO`, and `P_ADC_VIO` the same as `P_ADC_GIO | P_INVERT_IN`. The A/B input selectors and the TT constants have bits of their own in every mode.
 
 ### Combination Rules
 
 1. **Pick one from each category** - Only one drive-high, one drive-low, one input mode, etc.
 2. **OR them together** - Use `|` operator in Spin2 or PASM2
 3. **Order doesn't matter** - Constants can be combined in any order
-4. **Defaults apply if omitted** - P_HIGH_FAST, P_LOW_FAST, P_LOGIC_A, etc. are defaults
+4. **Check the table above** - Drive, polarity, and sync constants belong only with the modes marked Yes
+5. **Defaults apply if omitted** - P_HIGH_FAST, P_LOW_FAST, P_LOGIC_A, etc. are defaults
 
 ### Examples
 
@@ -1995,12 +2072,14 @@ PINHIGH(pin)                             ' DIR=1, OUT=1: pull now live
 WRPIN(pin, P_HIGH_1K5 | P_LOW_1K5 | P_INVERT_OUT)
 ```
 
-**Comparator using adjacent pin:**
+**Comparator against the odd/even partner pin:**
 ```spin2
-WRPIN(pin, P_COMPARE_AB | P_PLUS1_B)
+WRPIN(pin, P_COMPARE_AB | P_INVERT_IN)   ' IN=1 when pin <= partner
 ```
 
 ## 2.12 Worked Configuration Examples
+
+The Spin2 listings here are methods for a program to call. The pins keep their state for as long as the calling cog runs.
 
 ### I²C Open-Drain Configuration
 
@@ -2010,7 +2089,7 @@ CON
   SCL_PIN = 1
 
 PUB setup_i2c()
-  ' Open-drain (most I²C setups use external pull-ups instead)
+  ' Open-drain; the bus needs external pull-ups
   WRPIN(SDA_PIN, P_HIGH_FLOAT | P_LOW_FAST | P_SCHMITT_A)
   WRPIN(SCL_PIN, P_HIGH_FLOAT | P_LOW_FAST | P_SCHMITT_A)
   
@@ -2035,9 +2114,11 @@ PUB setup_button()
 
 ### LED Current Source
 
+This drives an external LED wired from the pin to ground. The LEDs on the Parallax boards sit behind a buffer, so drive strength does not change their brightness.
+
 ```spin2
 CON
-  LED_PIN = 56
+  LED_PIN = 16                            ' External LED to ground
 
 PUB setup_led()
   ' 1mA current source - no external resistor needed
@@ -2051,13 +2132,13 @@ PUB setup_led()
 
 ```spin2
 CON
-  DAC_PIN = 40
-  
+  DAC_PIN = 20
+
 PUB set_voltage(level) | config
   ' Output analog voltage proportional to level (0-255)
   config := P_DAC_990R_3V | (level << 8)
   WRPIN(DAC_PIN, config)
-  PINH(DAC_PIN)                           ' Enable output
+  PINL(DAC_PIN)                           ' DIR=1 enables the DAC
 ```
 
 ### PASM2 Configuration Examples
@@ -2075,14 +2156,14 @@ PUB set_voltage(level) | config
               wrpin     ##(P_HIGH_1MA | P_LOW_FAST), led_pin
               drvh      led_pin                ' LED on at 1mA
 
-' DAC output (1.65V = 128 at 3.3V range)
+' DAC output (level 128 is about 1.65V at a 3.3V supply)
               wrpin     ##(P_DAC_990R_3V | (128 << 8)), dac_pin
-              dirh      dac_pin                ' Enable DAC
+              drvl      dac_pin                ' DIR=1 enables the DAC
 ```
 
 ## 2.13 Resetting to Default
 
-`PINCLEAR(pin)` sets `DIR=0` and then writes `WRPIN=0`, clearing all enhanced configuration and smart pin modes *and* lowering the pin's DIR bit, returning the pin to basic Direct I/O operation. `WRPIN(pin, 0)` clears only the mode word and leaves `DIR` unchanged—so the two are not fully equivalent: a pin left with `DIR=1` keeps driving after `WRPIN(pin, 0)`, whereas `PINCLEAR` also releases it. See §4.14 for the full reset-to-normal reference, including the fact that `WRPIN #0` takes effect even while a smart pin is running.
+`PINCLEAR(pin)` sets `DIR=0` and `OUT=0` and then writes `WRPIN=0`, clearing all enhanced configuration and smart pin modes *and* lowering the pin's DIR and OUT bits, returning the pin to basic Direct I/O operation. `WRPIN(pin, 0)` clears only the mode word and leaves `DIR` unchanged—so the two are not fully equivalent: a pin left with `DIR=1` keeps driving after `WRPIN(pin, 0)`, whereas `PINCLEAR` also releases it. See §4.14 for the full reset-to-normal reference, including the fact that `WRPIN #0` takes effect even while a smart pin is running.
 
 ## 2.14 Quick Reference
 
@@ -2104,8 +2185,8 @@ PUB set_voltage(level) | config
 |------|------------|----------|
 | P_LOGIC_A | None | Fast digital signals |
 | P_SCHMITT_A | Yes | Slow/noisy signals, buttons |
-| P_COMPARE_AB | None | Analog comparison |
-| P_ADC_* | None | Analog threshold detection |
+| P_COMPARE_AB | None | Analog comparison with the partner pin |
+| P_ADC_* | None | Raw delta-sigma bitstream |
 | P_LEVEL_* | Optional | Programmable threshold |
 
 
@@ -2221,7 +2302,7 @@ Each mode defines when it raises IN:
 |---------------|----------------------|
 | Output modes | Cycle completes, buffer ready for new data |
 | Measurement modes | Measurement period completes |
-| Serial TX | Ready for next data word |
+| Serial TX | A word has moved from the buffer to the shifter, so the next can be written |
 | Serial RX | Data word received |
 | Counter modes | Measurement window expires |
 
@@ -2276,7 +2357,7 @@ When DIR=0, the smart pin is held in reset:
 - The smart pin state machine is stopped
 - IN is forced low
 - Registers are initialized to mode-specific values
-- Configuration instructions (WRPIN/WXPIN/WYPIN) are accepted
+- Configuration instructions (WRPIN/WXPIN/WYPIN) are accepted, with two exceptions: a WYPIN is lost in the pulse, transition, and asynchronous transmit modes, and a WXPIN is lost in the long repository (§4.8)
 
 **Important:** Always issue WRPIN (mode/routing configuration) while DIR=0 — changing the mode word while the pin is running (DIR=1) can cause unpredictable behavior. WXPIN and WYPIN are different: they are the normal runtime update path and work freely while the smart pin is running (DIR=1).
 
@@ -2326,7 +2407,7 @@ To reset a smart pin without reconfiguring:
 1. Clear DIR (DIRL or FLTL)
 2. Set DIR (DIRH or DRVH/DRVL)
 
-This restarts the smart pin with current configuration. No need to repeat WRPIN/WXPIN/WYPIN.
+This restarts the smart pin with its current WRPIN configuration. The pulse, transition, and asynchronous transmit modes stay idle after the restart until Y is written again. A restart does not always clear the result in Z: in a mode that reports by IN, read a result only after IN has risen.
 
 To completely disable and return to normal mode:
 
@@ -2392,8 +2473,8 @@ These are the same settings documented in Chapter 2 (Enhanced Direct I/O).
 
 Selects input sources:
 
-- A input source: local pin, adjacent pins (-3 to +3), or OUT bit (bits [31:28])
-- B input source: local pin, adjacent pins (-3 to +3), or OUT bit (bits [27:24])
+- A input source: local pin, adjacent pins (-3 to +3), or OUT bit while DIR is high (bits [31:28])
+- B input source: local pin, adjacent pins (-3 to +3), or OUT bit while DIR is high (bits [27:24])
 - Input polarity: true or inverted (high bit of each source selector)
 - Input logic: pass, AND, OR, XOR, or filter (bits [23:21])
 
@@ -2402,9 +2483,9 @@ Selects input sources:
 The TT bits control output behavior:
 
 - P_OE (%01): Output enabled regardless of DIR
-- Without P_OE: DIR controls output enable
+- Without P_OE: a smart pin's output stays disabled, regardless of DIR
 
-For smart pin output modes, P_OE is required.
+For smart pin output modes, P_OE is required. DIR enables the output driver only when no smart pin mode is active. §2.10 lists every TT value.
 
 ### Combining Layers
 
@@ -2494,7 +2575,7 @@ Software cannot directly write the Z register. Z is managed entirely by smart pi
 
 ### Acknowledge Timing
 
-The 2-clock delay after acknowledge means polling loops must account for this latency. Tight loops polling IN immediately after RDPIN will miss the first event.
+The 2-clock delay after acknowledge means polling loops must account for this latency. A loop that polls IN immediately after RDPIN still reads IN high and counts the same event twice.
 
 ### Mode-Specific Behaviors
 
@@ -2593,7 +2674,7 @@ The D operand is a 32-bit value divided into the fields below. Each field select
 
 1. DIRL to reset smart pin
 2. WRPIN to configure
-3. WXPIN/WYPIN as needed
+3. WXPIN/WYPIN as needed (four modes take one of these after step 4; see §4.8)
 4. DRVL/DRVH to enable
 
 **Reset to normal mode:** To return a pin to Direct I/O mode:
@@ -2641,10 +2722,10 @@ WXPIN(PinField, Xvalue)
 | Mode Category | X[15:0] | X[31:16] |
 |---------------|---------|----------|
 | Timing output modes | Base period (clocks) | Frame period or phase |
-| Counter modes | Measurement window | - |
-| Serial TX | Bit period | Data format |
-| Serial RX | Bit period | Data format |
-| ADC modes | Sample period/mode | - |
+| Counter modes | Measurement window, low half | Measurement window, high half |
+| Async serial TX/RX | X[4:0] = bits minus 1; X[15:10] = bit period fraction | Bit period (clocks) |
+| Sync serial TX/RX | X[4:0] = bits minus 1; X[5] = option | - |
+| ADC modes | X[5:4] = sample mode; X[3:0] = period | - |
 
 ### Timing
 
@@ -2754,7 +2835,7 @@ result := RDPIN(Pin)
 | Counter modes | Event count |
 | ADC modes | Conversion result |
 | Serial RX | Received data |
-| NCO modes | Phase accumulator |
+| NCO modes | Phase value held at the last IN rise, not the running accumulator |
 
 ### When to Use RDPIN
 
@@ -2837,7 +2918,7 @@ Spin2 provides `AKPIN(PinField)`, the direct equivalent of the PASM2 AKPIN instr
 AKPIN(pin)                         ' Acknowledge without reading
 ```
 
-A discarded `RDPIN` also acknowledges, where the value is already in hand:
+A discarded `RDPIN` also acknowledges, when the value is not needed:
 ```spin2
 ack := RDPIN(pin)                  ' Read (discard result) to acknowledge
 ```
@@ -2919,6 +3000,8 @@ PINHIGH(pin)                             ' DIR=1, start Smart Pin
 
 **Trigger modes take Y after the enable.** In `P_PULSE`, `P_TRANSITION` and `P_ASYNC_TX` the WYPIN is what starts the output, and one issued while DIR is still low is lost: do Step 5 before Step 4. Value modes keep a Y written in reset, and `P_SYNC_TX` sends it as its first word.
 
+**The long repository takes X after the enable.** `P_REPOSITORY` ignores a WXPIN while DIR is low, so its stored value is written after Step 5 (Chapter 18).
+
 ### Worked Example - NCO Frequency
 
 **Spin2:**
@@ -2928,21 +3011,22 @@ CON
   OUT_PIN = 10
   TARGET_FREQ = 1000                      ' 1 kHz output
 
-PUB setup_nco() | y_value
+PUB main() | y_value
   ' Calculate Y for target frequency
   ' frequency = (Y × sysclk) / 2^32
   ' Y = (frequency × 2^32) / sysclk
   y_value := TARGET_FREQ FRAC _clkfreq
-  
+
   ' Configuration sequence
   PINFLOAT(OUT_PIN)                       ' Step 1: Reset
   WRPIN(OUT_PIN, P_NCO_FREQ | P_OE)       ' Step 2: Mode
   WXPIN(OUT_PIN, 1)                       ' Step 3: Base period = 1 clock
   WYPIN(OUT_PIN, y_value)                 ' Step 4: Frequency value
   PINLOW(OUT_PIN)                         ' Step 5: Enable
+  repeat                                  ' Keep the pin enabled
 ```
 
-The `FRAC` operator computes `(operand1 * 2^32) / operand2` with a 64-bit intermediate (no overflow) — here it scales `TARGET_FREQ` into the NCO frequency word.
+The `FRAC` operator computes `(operand1 * 2^32) / operand2` with a 64-bit intermediate (no overflow) and drops the fraction — here it scales `TARGET_FREQ` into the NCO frequency word. The first operand must be smaller than the second.
 
 **PASM2:**
 ```pasm2
@@ -3000,6 +3084,10 @@ Smart pins draw their A and B inputs using the same input-routing constants intr
 
 When a pin is **not** in a smart pin mode, the A result produced here (after this logic and any filtering) is what drives the pin's IN signal. So these combinations — and the `P_FILTx_AB` options — also shape the value an ordinary `TESTP`/IN read sees on a plain direct-I/O pin, not just the input to a smart pin.
 
+```{=latex}
+\needspace{14\baselineskip}
+```
+
 ### Example - Quadrature Encoder
 
 Quadrature encoder uses two input channels (A and B):
@@ -3032,21 +3120,30 @@ The write/acknowledge smart pin instructions — WRPIN, WXPIN, WYPIN, and AKPIN 
 ### Spin2 Pin Ranges
 
 ```spin2
-WRPIN(0..7, P_NCO_FREQ | P_OE)            ' Configure pins 0-7
-WXPIN(0..7, period)                       ' Set X for pins 0-7
+WRPIN(7..0, P_NCO_FREQ | P_OE)            ' Configure pins 0-7
+WXPIN(7..0, period)                       ' Set X for pins 0-7
 ```
+
+The higher pin number is written first (§1.8).
 
 
 ## 4.12 Reading the C Flag
 
 RDPIN and RQPIN set the C flag based on mode-specific information:
 
-| Mode Category | C Flag Meaning |
-|---------------|----------------|
-| NCO modes | Z[31] (phase MSB) |
-| Measurement modes | State indicator |
-| Counter modes | Overflow indicator |
-| Serial RX | MSB of received Z value |
+| Mode | C Flag Meaning |
+|------|----------------|
+| Long repository | Z[31] |
+| Quadrature (%01011), Reg Up/Down (%01101) | Z[31], the sign of the count |
+| Count Rises (%01110) with Y[0]=1 | Z[31], the sign of the count |
+| State Ticks (%10000) | The state just measured: 1 = high, 0 = low |
+| ADC Scope (%11010) | Trigger armed |
+| USB (%11011) | Receiver error |
+| Sync serial RX (%11101) with X[5]=0 | Z[31] |
+| Async serial TX (%11110) | Transmitter busy |
+| Async serial RX (%11111) | Z[31] |
+
+In PASM2, RDPIN and RQPIN return all 32 bits of Z in D, whatever C is. In Spin2, `RDPIN()` and `RQPIN()` return C in bit 31 of their result. In the modes where C is Z[31], that is the whole 32-bit value. In the other modes C has taken the place of Z[31], so the method gives only bits 30 to 0 of the result: mask bit 31 off with `& $7FFF_FFFF`. A result that can use bit 31, such as a continuous total, a signed `P_COUNT_HIGHS` count, or an ADC bitstream, is read with an inline PASM2 `rdpin` or `rqpin` instead (§14.1).
 
 ### Checking C After Read
 
@@ -3061,6 +3158,10 @@ if result & $8000_0000                    ' Check bit 31 (mode-dependent)
   ' Handle condition
 ```
 
+
+```{=latex}
+\needspace{14\baselineskip}
+```
 
 ## 4.13 The 2-Clock Acknowledge Delay
 
@@ -3104,6 +3205,8 @@ WYPIN(pin, y_value)
 PINLOW(pin)
 ```
 
+In `P_PULSE`, `P_TRANSITION`, and `P_ASYNC_TX`, the last two lines change places, here and in the next listing: PINLOW first, then WYPIN.
+
 ### Reconfiguration (Change Mode)
 
 ```spin2
@@ -3119,6 +3222,7 @@ PINLOW(pin)                               ' Re-enable
 ```spin2
 PINFLOAT(pin)                             ' Reset
 PINLOW(pin)                               ' Re-enable (same config)
+' P_PULSE, P_TRANSITION, P_ASYNC_TX: WYPIN again to start
 ```
 
 ### Return to Direct I/O
@@ -3192,7 +3296,9 @@ Every pattern above keeps the cog **executing** — the poll-spin loops on `TEST
 **Blocking wait via the event system (the true stall).** A selectable event (SE1–SE4, four per cog) can watch a pin's IN flag. `SETSE1` arms it for the rising edge of IN; `WAITSE1` then halts the cog — no instructions execute — until that edge occurs:
 
 ```pasm2
+              ' Smart pin configured, DIR still low
               setse1    #%001<<6 + pin    ' Arm SE1 on IN rising edge
+              dirh      #pin              ' Start the smart pin
 .wait
               waitse1                     ' Cog halts until IN rises
               rdpin     result, #pin      ' Read + ack (lowers IN)
@@ -3201,18 +3307,26 @@ Every pattern above keeps the cog **executing** — the poll-spin loops on `TEST
 
 `WAITSE1` auto-clears the SE1 flag as it releases, so the next `WAITSE1` waits for the next edge. An acknowledging read (`RDPIN`) is still required to retrieve the result and lower IN. The four slots are independent, letting one cog track up to four sources — but each `WAITSE` waits on exactly one.
 
+**Arm the edge before the pin starts.** The rising-edge event needs a new edge after `SETSE1`. If IN is already high and not yet acknowledged when the event is set up, no edge follows and `WAITSE1` never returns. For a single wait on a pin that is already running, use the level form `#%110<<6 + pin`, which is true whenever IN is high. The two bounded waits below use it.
+
+```{=latex}
+\needspace{10\baselineskip}
+```
+
 **Wait with a timeout (never hang).** `WAITSE1` stalls *indefinitely* — if the smart pin never completes, the cog never wakes. To bound the wait, arm a system-counter deadline for the wait *itself*: a `SETQ` holding a future CT target, placed immediately before `WAITSE1`, makes that one stalling instruction release on **whichever comes first** — the pin event or the deadline — and report which in a flag. The cog still truly stalls; no cycles or power are spent waiting:
 
 ```pasm2
               getct     deadline          ' Now
               add       deadline, ##timeout   ' Deadline = now + wait
-              setse1    #%001<<6 + pin    ' Arm SE1 on IN rising edge
+              setse1    #%110<<6 + pin    ' SE1 whenever IN is high
               setq      deadline          ' Arm CT timeout (next instr)
               waitse1   wc                ' Stall for event OR timeout
         if_c  jmp       #.timedout        ' C=1 timeout, C=0 event
               rdpin     result, #pin      ' Event won: read + ack
+              jmp       #.done
 .timedout
               ' Handle the timeout
+.done
 ```
 
 The `SETQ` arms the timeout for the single instruction that follows it; `WAITSE1 WC` then sets `C` if the deadline arrived first, or clears it if the pin event did. (`WCZ` writes the timeout result to both `C` and `Z`; with `WC` only `C` is written.) This keeps the zero-cost stall of a plain `WAITSE1` while guaranteeing the cog can never hang. The same `SETQ`-then-wait timeout works for every event wait — `WAITSE1`–`WAITSE4`, `WAITCT1`–`WAITCT3`, `WAITPAT`, `WAITATN`, and the rest.
@@ -3222,7 +3336,7 @@ The `SETQ` arms the timeout for the single instruction that follows it; `WAITSE1
 ```pasm2
               getct     deadline          ' Read current time
               addct1    deadline, ##timeout   ' Deadline = now + wait
-              setse1    #%001<<6 + pin    ' Arm SE1 on IN rising edge
+              setse1    #%110<<6 + pin    ' SE1 whenever IN is high
 .race
               pollse1   wc                ' Pin ready?
         if_c  jmp       #.ready           ' Yes - go read it
@@ -3231,8 +3345,10 @@ The `SETQ` arms the timeout for the single instruction that follows it; `WAITSE1
               jmp       #.timedout        ' Timed out
 .ready
               rdpin     result, #pin      ' Pin won the race
+              jmp       #.done
 .timedout
               ' Handle the timeout
+.done
 ```
 
 `ADDCT1` sets counter-comparator 1 to a deadline; `POLLCT1 WC` reports (and clears) whether that deadline has passed, exactly as `POLLSE1 WC` does for the pin event. This costs a few instructions per pass and keeps the cog running — use it where the cog has real work to do between checks; otherwise prefer the `SETQ`-armed stall above. For background servicing, that same SE1 event can instead drive an interrupt (via `SETINT1`), freeing the cog to run other code between events.
@@ -3276,7 +3392,8 @@ These modes run indefinitely once enabled, producing periodic output or ongoing 
 | Mode | Behavior |
 |------|----------|
 | NCO Frequency/Duty | Runs continuously, IN raised on overflow |
-| PWM Triangle/Sawtooth | Runs continuously, IN raised each frame |
+| PWM Sawtooth | Runs continuously, IN raised each frame |
+| PWM Triangle | Runs continuously, IN raised every two frames (once per up-and-down cycle) |
 | Quadrature Encoder | Runs continuously (or periodically with X>0) |
 | Counter modes (X=0) | Totalizer mode, counts indefinitely |
 | ADC modes | Samples continuously at configured rate |
@@ -3301,7 +3418,7 @@ These modes repeat automatically but generate periodic events:
 **Using periodic modes:**
 
 - Each period, IN is raised
-- RDPIN retrieves period result and starts next period
+- RDPIN retrieves the last completed period's result and lowers IN; the next period is already running
 - Missing reads can cause data loss (results overwritten)
 
 ### One-Shot Modes
@@ -3312,6 +3429,10 @@ These modes complete a defined action then stop:
 |------|----------|
 | Pulse/Cycle Output | Outputs Y pulses, then stops |
 | Transition Output | Outputs Y transitions, then stops |
+
+```{=latex}
+\enlargethispage{2\baselineskip}
+```
 
 **Using one-shot modes:**
 
@@ -3338,9 +3459,10 @@ WYPIN(pin, new_count)                     ' New Y value triggers restart
 Use pin ranges for identical configuration:
 ```spin2
 ' Configure pins 0-7 for PWM
-WRPIN(0..7, P_PWM_TRIANGLE | P_OE)
-WXPIN(0..7, base_period | (frame << 16))
-PINLOW(0..7)
+PINFLOAT(7..0)                            ' DIR=0: hold in reset
+WRPIN(7..0, P_PWM_TRIANGLE | P_OE)
+WXPIN(7..0, base_period | (frame << 16))
+PINLOW(7..0)                              ' Enable all 8
 
 ' Set individual duty cycles
 WYPIN(0, duty_0)
@@ -3348,13 +3470,16 @@ WYPIN(1, duty_1)
 ' ...
 ```
 
+```{=latex}
+\needspace{9\baselineskip}
+```
+
 ```pasm2
-              setq      #7                ' 8 pins
-              wrpin     ##(P_PWM_TRIANGLE | P_OE), #0
-              setq      #7
-              wxpin     x_value, #0
-              setq      #7
-              drvl      #0                ' Enable all 8
+' Pins 0-7 in one operand: base 0 and 7 more
+              fltl      #0 ADDPINS 7      ' DIR=0: hold in reset
+              wrpin     ##(P_PWM_TRIANGLE | P_OE), #0 ADDPINS 7
+              wxpin     x_value, #0 ADDPINS 7
+              drvl      #0 ADDPINS 7      ' Enable all 8
 ```
 
 ### Relative Pin Addressing
@@ -3371,9 +3496,10 @@ WRPIN(encoder_pin, P_QUADRATURE | P_PLUS1_B)
 WRPIN(data_pin, P_SYNC_RX | P_PLUS1_B)
 ```
 
-**Comparator (compare pin N to pin N+1):**
+The comparator is different. It always compares the pin with its odd/even partner, with no routing constant (§2.3):
+
 ```spin2
-WRPIN(comp_pin, P_COMPARE_AB | P_PLUS1_B)
+WRPIN(comp_pin, P_COMPARE_AB)             ' P10 with P11, P12 with P13
 ```
 
 ### Synchronized Multi-Pin Output
@@ -3385,7 +3511,8 @@ For phase-synchronized outputs (audio, motor control):
 3. Enable all simultaneously
 
 ```spin2
-' Three-phase motor control
+' Three phase outputs on consecutive pins, phase_a the lowest
+PINFLOAT(phase_c..phase_a)                ' DIR=0: hold in reset
 WRPIN(phase_a, P_NCO_FREQ | P_OE)
 WRPIN(phase_b, P_NCO_FREQ | P_OE)
 WRPIN(phase_c, P_NCO_FREQ | P_OE)
@@ -3400,8 +3527,8 @@ WYPIN(phase_a, freq_value)
 WYPIN(phase_b, freq_value)
 WYPIN(phase_c, freq_value)
 
-' Drive all pins low simultaneously for coordinated startup
-PINLOW(phase_a..phase_c)
+' Enable all three at once for a coordinated start
+PINLOW(phase_c..phase_a)
 ```
 
 ### Multi-Cog Access
@@ -3425,7 +3552,11 @@ The owner controls the timing; observers passively read.
 
 ### PINSTART - One-Call Configuration
 
-PINSTART combines WRPIN, WXPIN, WYPIN, and enable into one call. It writes Y before it raises DIR, so in `P_PULSE`, `P_TRANSITION` and `P_ASYNC_TX` its Yval is lost: pass 0 and issue the starting WYPIN after PINSTART (§4.8).
+PINSTART combines WRPIN, WXPIN, WYPIN, and enable into one call. It writes Y before it raises DIR, which matters in three kinds of mode (§4.8; for the ADC, Chapter 16):
+
+- **`P_PULSE`, `P_TRANSITION`, `P_ASYNC_TX`:** Yval is lost. Pass 0 and issue the starting WYPIN after PINSTART.
+- **`P_REPOSITORY`:** Xval is lost, because WXPIN is ignored while DIR is low. Pass 0 and issue WXPIN after PINSTART.
+- **ADC filter and bitstream modes (X[5:4] above %00):** Yval replaces the period set by X[3:0]. Pass the period as Yval: in clocks for `P_ADC`, in B-input rises for `P_ADC_EXT`, and at most 512 for bitstream capture.
 
 ```spin-syntax
 PINSTART(Pin, Mode, Xval, Yval)
@@ -3462,20 +3593,27 @@ PINSTART(pin, P_NCO_FREQ | P_OE, 1, freq)
 `PINCLEAR(pin)` disables smart pin mode and returns the pin to Direct I/O — equivalent to `PINFLOAT(pin)` followed by `WRPIN(pin, 0)`. See §4.14 for the complete reset-to-normal reference.
 
 
+```{=latex}
+\needspace{16\baselineskip}
+```
+
 ## 5.5 Debugging Smart Pins
 
 ### Verifying Configuration
 
 **Check that mode is active:**
 ```spin2
-' After configuration, wait for first IN
-repeat 1000                               ' Timeout after many loops
-  if PINREAD(pin) == 1
-    result := RDPIN(pin)
-    DEBUG("Smart Pin active, first result: ", UDEC_(result))
-    quit
-DEBUG("Smart Pin not responding")
+' After configuration, wait up to 100 ms for the first IN
+start := GETMS()
+repeat until PINREAD(pin) == 1 or (GETMS() - start) > 100
+if PINREAD(pin) == 1
+  result := RDPIN(pin)
+  DEBUG("Smart Pin active, first result: ", UHEX_(result))
+else
+  DEBUG("Smart Pin not responding")
 ```
+
+The time limit must be longer than one full period of the mode under test.
 
 **Inspect Z register:**
 ```spin2
@@ -3546,7 +3684,7 @@ Full configuration (DIRL + WRPIN + WXPIN + WYPIN + DRVL) = 10 cycles.
 For frequently-reconfigured modes, consider:
 
 - Just updating Y (WYPIN) when only output value changes
-- Using reset (DIRL + DRVL = 4 cycles) instead of full reconfig
+- Using reset (DIRL + DRVL = 4 cycles) instead of full reconfig; the pulse, transition, and asynchronous transmit modes then need Y written again
 
 ### Read Overhead
 
@@ -3607,6 +3745,7 @@ For high-frequency events:
 | Measurement window | X register sets window for counter modes |
 | Sample period | Check ADC sample rate setting |
 | Base period | NCO/PWM timing derived from base period |
+| Same event counted twice | Wait 2 clocks after acknowledge before polling |
 
 ### "IN Never Goes High"
 
@@ -3615,7 +3754,7 @@ For high-frequency events:
 | Mode enabled | DIR must be 1 |
 | Input present | For input modes, verify signal at pin |
 | X = 0 issue | Some modes need X > 0 to generate events |
-| Acknowledge timing | Wait 2 clocks after acknowledge before polling |
+| Missed edge | Arm a rising-edge event before the pin starts (§5.1) |
 
 ### "Data Corrupted/Wrong"
 
@@ -3642,14 +3781,14 @@ For high-frequency events:
 1. Always configure while DIR=0 (reset state)
 2. Include P_OE for output modes
 3. Verify calculations for X and Y values
-4. Enable after WRPIN/WXPIN (DRVL/DRVH); WYPIN before or after, except in trigger modes, where it comes after (§4.8)
+4. Enable after WRPIN/WXPIN (DRVL/DRVH); WYPIN before or after, except in trigger modes, where it comes after, as does WXPIN in the long repository (§4.8)
 
 ### Operation
 
 1. Poll IN before reading (avoid unnecessary reads)
 2. Use RQPIN for observers, RDPIN for owner
 3. Update Y for new output values (don't reconfigure)
-4. Reset (DIRL + DRVL) is faster than reconfigure
+4. Reset (DIRL + DRVL) is faster than reconfigure; trigger modes then need a new Y
 
 ### Multi-Pin
 
@@ -3728,11 +3867,17 @@ PINLOW(pin)                               ' Drives low
 | P_HIGH_1K5 | P_LOW_1K5 | Current-limited (~2mA) |
 | P_HIGH_1MA | P_LOW_1MA | Current-source LED drive |
 
-**Example - LED with current limiting:**
+```{=latex}
+\needspace{22\baselineskip}
+```
+
+**Example - External LED with current limiting:**
+
+The LED is wired from the pin to ground. Drive strength does not affect the LEDs on the Parallax boards, which sit behind a buffer.
 
 ```spin2
 CON
-  LED_PIN = 56
+  LED_PIN = 16                            ' External LED to ground
 
 PUB setup()
   ' 1.5kΩ series resistance limits current
@@ -3839,6 +3984,10 @@ Output logic is inverted from the OUT bit.
 WRPIN(pin, P_INVERT_OUTPUT)
 ```
 
+```{=latex}
+\needspace{6\baselineskip}
+```
+
 **Behavior:**
 
 - PINHIGH/DRVH (OUT=1) → Pin drives LOW
@@ -3850,7 +3999,8 @@ WRPIN(pin, P_INVERT_OUTPUT)
 
 ```spin2
 CON
-  LED_PIN = 56                         ' LED connected to VCC, active low
+  LED_PIN = 16                            ' External LED and resistor
+                                          ' to 3.3 V: lights on low
 
 PUB setup()
   WRPIN(LED_PIN, P_INVERT_OUTPUT)
@@ -3872,26 +4022,15 @@ Explicit control of output enable separate from output value.
 ' Output disabled (floating)
 PINFLOAT(pin)
 
-' Output enabled, driving last OUT value
+' Output enabled, driving high (or low)
 PINHIGH(pin)                              ' or PINLOW(pin)
 ```
 
+`PINFLOAT` clears OUT, and `PINHIGH` and `PINLOW` write it, so the value and the enable change together. To enable a pin with its OUT bit unchanged, use DIRH in PASM2.
+
 **Pattern 2: Pre-setting value before enable**
 
-To avoid glitches, pre-set the output value while floating:
-
-```spin2
-' Prepare output value while disabled
-WRPIN(pin, P_HIGH_FAST | P_LOW_FAST)      ' Configure
-PINFLOAT(pin)                             ' Ensure disabled
-
-' Set intended output state
-' (Internal OUT register is set but pin is floating)
-' Use FLT instructions to set OUT while keeping DIR=0
-
-' Then enable
-PINHIGH(pin)                              ' Enable and drive high
-```
+The FLT instructions set OUT while keeping DIR=0, so the level is ready before the pin drives:
 
 ```pasm2
 ' Pre-set output high, pin floating
@@ -3909,32 +4048,37 @@ For non-standard protocols or when smart pin serial modes don't fit:
 
 ```spin2
 CON
+  _clkfreq = 200_000_000
   TX_PIN = 20
-  BIT_TIME = 1000                         ' Clocks per bit
+  BIT_TIME = _clkfreq / 9_600             ' Clocks per bit
 
-PUB send_byte(data) | i
-  ' Start bit (low)
-  PINLOW(TX_PIN)
-  WAITCT(GETCT() + BIT_TIME)
-  
-  ' Data bits (LSB first)
-  repeat i from 0 to 7
-    if data & 1
-      PINHIGH(TX_PIN)
-    else
-      PINLOW(TX_PIN)
-    data >>= 1
-    WAITCT(GETCT() + BIT_TIME)  ' wait one bit time
-  
-  ' Stop bit (high)
-  PINHIGH(TX_PIN)
-  WAITCT(GETCT() + BIT_TIME)
+PUB main()
+  PINHIGH(TX_PIN)                         ' Line idles high
+  WAITMS(2)                               ' Longer than one frame
+  send_byte("P")
+  send_byte("2")
+  repeat                                  ' Keep the line driven
+
+PRI send_byte(char) | edge_time
+  edge_time := GETCT()
+  PINLOW(TX_PIN)                          ' Start bit (low)
+
+  repeat 8                                ' Data bits, LSB first
+    WAITCT(edge_time += BIT_TIME)
+    PINWRITE(TX_PIN, char & 1)
+    char >>= 1
+
+  WAITCT(edge_time += BIT_TIME)
+  PINHIGH(TX_PIN)                         ' Stop bit (high)
+  WAITCT(edge_time += BIT_TIME)
 ```
+
+Every edge is timed from the one start time, so the time the loop itself takes does not add up from bit to bit. The bit time must stay longer than one pass of the loop.
 
 ### Pulse Generation
 
 ```spin2
-PUB pulse(pin, width_us) | start
+PUB pulse(pin, width_us)
   PINHIGH(pin)
   WAITUS(width_us)
   PINLOW(pin)
@@ -3942,7 +4086,7 @@ PUB pulse(pin, width_us) | start
 
 ```pasm2
 pulse         drvh      pin
-              waitx     width             ' Width in clocks
+              waitx     width             ' High for width + 4 clocks
               drvl      pin
               ret
 ```
@@ -3991,7 +4135,7 @@ Period: 2 cycles per toggle = 10 ns → 100M toggles/s at 200 MHz sysclk — i.e
               drvnot    #pin              ' 2 cycles
               jmp       #$-1              ' 4 cycles (taken branch)
 ```
-Period: 6 cycles = 30 ns → ~33 MHz toggle (edge) rate at 200 MHz sysclk — i.e. a ~16.5 MHz square wave — 3× slower than the `REP` form because of the branch overhead.
+Period: 6 cycles = 30 ns → ~33 MHz toggle (edge) rate at 200 MHz sysclk — i.e. a ~16.7 MHz square wave — 3× slower than the `REP` form because of the branch overhead.
 
 The 3-clock output latency shifts *when* edges reach the pad but does not reduce the edge rate; the actual rate is set by the loop's instruction count (the per-transition cost), not by the latency.
 
@@ -4017,16 +4161,18 @@ Smart pin configuration takes ~10 cycles (DIRL + WRPIN + WXPIN + WYPIN + DRVL). 
 
 ### Example 1: Status LED with Blink
 
+An external LED, wired from the pin to ground, takes its current from the pin's 1 mA source and needs no resistor.
+
 ```{.spin2 caption="ch06-current-drive-blink.spin2"}
 CON
   _clkfreq = 200_000_000
-  LED_PIN = 56
+  LED_PIN = 16                        ' External LED, pin to ground
   BLINK_MS = 500
 
 PUB main()
-  ' Current-source for consistent brightness
+  ' Current source: brightness set by the pin, not by a resistor
   WRPIN(LED_PIN, P_HIGH_1MA | P_LOW_FAST)
-  
+
   repeat
     PINHIGH(LED_PIN)
     WAITMS(BLINK_MS)
@@ -4040,11 +4186,11 @@ CON
 
 DAT           org
 
-              wrpin     ##(P_HIGH_1MA | P_LOW_FAST), #56
+              wrpin     ##(P_HIGH_1MA | P_LOW_FAST), #16
 
-.loop         drvh      #56
+.loop         drvh      #16
               waitx     half_sec
-              drvl      #56
+              drvl      #16
               waitx     half_sec
               jmp       #.loop
 
@@ -4087,21 +4233,30 @@ CON
   DIR_PIN = 11
   STEPS_PER_REV = 200
 
-PUB step_forward(steps) | i
-  PINHIGH(DIR_PIN)                        ' Direction: forward
-  repeat i from 1 to steps
-    PINHIGH(STEP_PIN)
-    WAITUS(10)                            ' Pulse width
-    PINLOW(STEP_PIN)
-    WAITUS(1000)                          ' Step delay
+PUB main()
+  step_forward(STEPS_PER_REV)             ' One turn forward
+  WAITMS(500)
+  step_reverse(STEPS_PER_REV)             ' One turn back
 
-PUB step_reverse(steps) | i
+PUB step_forward(steps)
+  PINHIGH(DIR_PIN)                        ' Direction: forward
+  make_steps(steps)
+
+PUB step_reverse(steps)
   PINLOW(DIR_PIN)                         ' Direction: reverse
-  repeat i from 1 to steps
-    PINHIGH(STEP_PIN)
-    WAITUS(10)
-    PINLOW(STEP_PIN)
-    WAITUS(1000)
+  make_steps(steps)
+
+PRI make_steps(steps)
+  if steps > 0
+    repeat steps
+      PINHIGH(STEP_PIN)
+      WAITUS(10)                          ' Pulse width
+      PINLOW(STEP_PIN)
+      WAITUS(1000)                        ' Step delay
+```
+
+```{=latex}
+\enlargethispage{3\baselineskip}
 ```
 
 ## 6.6 Configuration Quick Reference
@@ -4117,7 +4272,7 @@ PUB step_reverse(steps) | i
 | LED current source | `P_HIGH_1MA` \| `P_LOW_FAST` |
 
 
-*This chapter covered software-controlled digital output. For hardware-automated pulse and transition output, see Chapter 7. For continuous waveform generation, see Chapters 8 (NCO) and 9 (PWM).*
+*This chapter covered software-controlled digital output. For hardware-timed pulses, see Chapter 7. For continuous waveforms, see Chapters 8 (NCO) and 9 (PWM).*
 
 # Chapter 7: Pulse & Transition — Signal Generation {#ch7}
 
@@ -4155,7 +4310,7 @@ This chapter covers hardware-generated pulses and transitions using two smart pi
 
 - Precise edge generation
 - RS-485 direction control timing
-- Delayed signal assertion
+- Delayed signal change, with the base period restarted first (§7.7, Example 2)
 - Clock bursts with known edge count
 
 
@@ -4202,7 +4357,7 @@ Duty cycle = (X[15:0] - X[31:16]) / X[15:0]
 
 **Special cases:**
 
-- X[31:16] = 0: Output stays high for entire period (100% duty)
+- X[31:16] = 0: Output stays high for the entire period (100% duty), so the Y cycles merge into one long high of Y × X[15:0] clocks
 - X[31:16] = X[15:0]: Output stays low (0% duty)
 
 ### Configuration Sequence
@@ -4271,6 +4426,8 @@ When Y is written with a non-zero value:
 3. When Y reaches 0, toggling stops
 4. IN is raised
 5. Output remains at its final state
+
+The base period counter runs freely from the moment DIR rises. The first toggle comes at the next boundary, which is 1 to X[15:0] clocks after the WYPIN; the toggles after it are X[15:0] clocks apart. Where the first delay must be known, restart the counter by taking DIR low and high just before the WYPIN.
 
 ### Timing Diagram
 
@@ -4398,7 +4555,7 @@ Edge period = 1000 / 200MHz = 5 µs
 |-------------|-----|
 | Fixed number of pulses | P_PULSE |
 | Specific duty cycle | P_PULSE |
-| Single delayed edge | P_TRANSITION with Y=1 |
+| Single delayed edge | P_TRANSITION with Y=1, base period restarted first |
 | Clock burst with edge count | P_TRANSITION |
 | Asymmetric high/low times | P_PULSE |
 | Equal high/low times | Either (P_TRANSITION simpler) |
@@ -4421,27 +4578,36 @@ Edge period = 1000 / 200MHz = 5 µs
 ```{.spin2 caption="ch07-step-motor-pulses.spin2"}
 CON
   _clkfreq = 200_000_000
-  STEP_PIN = 10
-  STEP_PERIOD = 400                       ' 2 us period
-  STEP_LOW = 200                          ' X[31:16] compare = 1 us low time
-  ' (high time = 400-200 = 200 = 1 us, 50% duty)
+  STEP_PIN = 10                       ' STEP input of the motor driver
+  STEPS = 200                         ' Pulses to send
+  STEP_PERIOD = 60_000                ' 300 us: 3,333 steps a second
+  STEP_HIGH = 2_000                   ' 10 us high time
+  STEP_LOW = STEP_PERIOD - STEP_HIGH  ' X[31:16] is the low time
+  STEP_X = STEP_LOW << 16 | STEP_PERIOD
 
-PUB step_motor(steps) | ack
-  PINFLOAT(STEP_PIN)
-  WRPIN(STEP_PIN, P_PULSE | P_OE)
-  WXPIN(STEP_PIN, STEP_PERIOD | (STEP_LOW << 16))
-  PINLOW(STEP_PIN)
-  
-  WYPIN(STEP_PIN, steps)                  ' Generate step pulses
-  
-  ' Wait for completion
-  repeat until PINREAD(STEP_PIN) == 1
-  ack := RDPIN(STEP_PIN)                  ' Acknowledge (discard value)
+PUB main()
+  step_motor(STEPS)
+  repeat                              ' Keep the pin driven low
+
+PRI step_motor(count)
+' Send count step pulses and return when the last one is complete.
+  if count > 0                        ' A count of 0 raises no IN
+    PINFLOAT(STEP_PIN)
+    WRPIN(STEP_PIN, P_PULSE | P_OE)
+    WXPIN(STEP_PIN, STEP_X)
+    PINLOW(STEP_PIN)
+
+    WYPIN(STEP_PIN, count)            ' Start the pulses
+
+    repeat until PINREAD(STEP_PIN)    ' IN rises when all are sent
+    AKPIN(STEP_PIN)                   ' Lower IN again
 ```
+
+The longest base period is 65,535 clocks, 328 µs at 200 MHz. A motor that needs slower steps, or a ramp up to speed, takes its pulses one at a time from the program.
 
 ### Example 2: RS-485 Transmit Disable Delay
 
-After transmitting, delay before releasing the line:
+After transmitting, delay before releasing the line. Taking DIR low and high restarts the base period, so the delay is measured from that moment. DE does not glitch: the smart pin's reset output is low, which the inversion turns into high.
 
 ```spin2
 CON
@@ -4453,15 +4619,20 @@ PUB setup_de()
   PINFLOAT(DE_PIN)
   WRPIN(DE_PIN, P_TRANSITION | P_OE | P_INVERT_OUTPUT)
   WXPIN(DE_PIN, DISABLE_DELAY)
-  ' DE is high (enabled) after setup due to output inversion
+  tx_begin()
+
+PUB tx_begin()
+  ' Reset output is low, inverted to high: driver enabled
+  PINFLOAT(DE_PIN)
   PINLOW(DE_PIN)
 
 PUB tx_complete()
-  ' After transmission, trigger delayed disable
-  ' DE is currently high (enabled) due to inversion
-  WYPIN(DE_PIN, 1)                        ' Single transition: high → low
-  ' After DISABLE_DELAY clocks, DE goes low (driver disabled)
+  tx_begin()                              ' Restart the base period
+  WYPIN(DE_PIN, 1)                        ' One transition: high → low
+  ' DE goes low DISABLE_DELAY clocks after the restart
 ```
+
+`tx_begin()` also enables the driver before each new transmission.
 
 ### Example 3: Trigger Pulse Burst
 
@@ -4483,14 +4654,14 @@ PUB trigger_burst() | ack
   ack := RDPIN(TRIG_PIN)                  ' Acknowledge (discard value)
 ```
 
-### Example 4: PASM2 Continuous Step Generation
+### Example 4: PASM2 Step Burst
 
 ```pasm2
 CON
   _clkfreq = 200_000_000
   STEP_PIN = 10
-  STEP_PERIOD = 400
-  STEP_LOW = 200                       ' X[31:16] compare = low-time clocks
+  STEP_PERIOD = 60_000                 ' 300 us
+  STEP_LOW = 58_000                    ' X[31:16] compare = low-time clocks
 
 DAT           org
 
@@ -4500,23 +4671,14 @@ DAT           org
               wxpin     ##(STEP_PERIOD | (STEP_LOW << 16)), #STEP_PIN
               drvl      #STEP_PIN
 
-' Generate steps as needed
-step_loop
-              wypin     steps_needed, #STEP_PIN
-              
-.wait         testp     #STEP_PIN wc
-        if_nc jmp       #.wait
-              rdpin     result, #STEP_PIN
-              
-              ' Check for more steps
-              cmp       more_steps, #0 wz
-        if_nz jmp       #step_loop
-              
-              jmp       #$                ' Done
+' Send one burst of steps
+              wypin     #200, #STEP_PIN
 
-steps_needed  long      100
-more_steps    long      0
-result        long      0
+.wait         testp     #STEP_PIN wc      ' IN rises after the last pulse
+        if_nc jmp       #.wait
+              akpin     #STEP_PIN         ' Another WYPIN sends more
+
+              jmp       #$                ' Done
 ```
 
 
@@ -4527,7 +4689,7 @@ result        long      0
 | Parameter | Register | Range | Notes |
 |-----------|----------|-------|-------|
 | Base period | X[15:0] | 1-65535 | Clocks per cycle |
-| Compare value | X[31:16] | 0-65535 | Output HIGH when counter > this (low-time clocks) |
+| Compare value | X[31:16] | 0-65535 | Output HIGH when counter > this (low-time clocks); 0 merges the cycles into one high |
 | Cycle count | Y[31:0] | 1 to 2³²-1 | Pulses to generate (0 = idle) |
 
 ### P_TRANSITION Configuration
@@ -4550,14 +4712,14 @@ Both modes when DIR=0:
 
 # Chapter 8: Frequency Generation (NCO) {#ch8}
 
-This chapter covers the two Numerically Controlled Oscillator (NCO) modes: **P_NCO_FREQ** (%00110) for precise frequency generation with 50% duty cycle, and **P_NCO_DUTY** (%00111) for frequency generation with variable duty cycle.
+This chapter covers the two Numerically Controlled Oscillator (NCO) modes: **P_NCO_FREQ** (%00110) for precise frequency generation with a 50% average duty cycle, and **P_NCO_DUTY** (%00111) for output whose density of high time is set by one number.
 
 
 ## 8.1 NCO Concept
 
 ### What is an NCO?
 
-A Numerically Controlled Oscillator generates precise frequencies by accumulating a phase value. On each clock (or base period), a frequency control word is added to a phase accumulator. When the accumulator overflows (or crosses a threshold), the output toggles.
+A Numerically Controlled Oscillator generates precise frequencies by accumulating a phase value. On each clock (or base period), a frequency control word is added to a phase accumulator. When the accumulator overflows (or crosses a threshold), the output changes.
 
 ### P2 NCO Architecture
 
@@ -4576,7 +4738,7 @@ A Numerically Controlled Oscillator generates precise frequencies by accumulatin
 
 ### Function
 
-P_NCO_FREQ generates a square wave at a precise frequency. The output reflects the MSB of the phase accumulator (Z[31]), creating a 50% duty cycle output.
+P_NCO_FREQ generates a square wave at a precise frequency. The output reflects the MSB of the phase accumulator (Z[31]), which is high for half of the time on average. Edges fall only on base-period boundaries, so a single cycle can be one base period longer high than low, or the reverse.
 
 ### Configuration
 
@@ -4605,6 +4767,8 @@ Writing **Y = 0** produces no output: with nothing added to Z each period, Z[31]
 frequency = (Y × sysclk) / (X[15:0] × 2³²)
 ```
 
+The formula holds for Y up to $7FFF_FFFF.
+
 For X[15:0] = 1 (maximum update rate):
 ```formula
 frequency = (Y × sysclk) / 2³²
@@ -4621,7 +4785,7 @@ Y = (frequency × 2³²) / sysclk
 ```formula
 Y = (1000 × 4,294,967,296) / 200,000,000
 Y = 4,294,967,296,000 / 200,000,000
-Y = 21,475
+Y = 21,474 (21,474.8, fraction dropped)
 ```
 
 **Example 2: 44.1 kHz (audio sample rate) at 200 MHz**
@@ -4639,7 +4803,7 @@ Y = 21,474,836
 
 ### Configuration Sequence
 
-`FRAC` computes `(operand1 * 2^32) / operand2` using a 64-bit intermediate (so it never overflows) — here it scales the desired frequency into the NCO's Y word.
+`FRAC` computes `(operand1 * 2^32) / operand2` using a 64-bit intermediate and drops the fraction — here it scales the desired frequency into the NCO's Y word. The Y values in this chapter are the ones `FRAC` gives.
 
 **Spin2:**
 ```spin2
@@ -4647,10 +4811,14 @@ CON
   _clkfreq = 200_000_000
   NCO_PIN = 10
 
+PUB main()
+  nco_frequency(1_000)                    ' 1 kHz
+  repeat                                  ' Keep the pin enabled
+
 PUB nco_frequency(freq_hz) | y_value
   ' Calculate Y for desired frequency
   y_value := freq_hz FRAC _clkfreq
-  
+
   PINFLOAT(NCO_PIN)
   WRPIN(NCO_PIN, P_NCO_FREQ | P_OE)
   WXPIN(NCO_PIN, 1)                       ' Base period = 1 clock
@@ -4684,14 +4852,14 @@ For most applications, X[15:0] = 1 is the right choice — it gives the widest o
 
 ### Function
 
-P_NCO_DUTY generates a frequency with variable duty cycle. The output reflects the phase accumulator overflow state, allowing duty cycle control.
+P_NCO_DUTY sets the density of an output's high time. The output reflects the phase accumulator overflow state: one base period high for each overflow. This is pulse density, not fixed-period PWM. Y sets the duty and the pulse rate together, and neither can be chosen without the other. For a fixed period with adjustable duty, use the PWM modes (Chapter 9).
 
 ### Key Difference from P_NCO_FREQ
 
 | Mode | Output Based On | Duty Cycle |
 |------|-----------------|------------|
-| P_NCO_FREQ | Z[31] | Always 50% |
-| P_NCO_DUTY | Z overflow | Variable |
+| P_NCO_FREQ | Z[31] | 50% on average |
+| P_NCO_DUTY | Z overflow | Y / 2³², as pulse density |
 
 ### Duty Cycle Control
 
@@ -4699,11 +4867,6 @@ In P_NCO_DUTY, Y sets the duty cycle directly — the accumulator (Z) is increme
 
 - Larger Y values → Higher duty cycle
 - Smaller Y values → Lower duty cycle
-
-The duty cycle is approximately:
-```formula
-duty_cycle ≈ Y / 2³²
-```
 
 **Example:**
 ```formula
@@ -4720,7 +4883,12 @@ CON
   _clkfreq = 200_000_000
   NCO_PIN = 10
 
+PUB main()
+  nco_duty(25)                            ' High 25% of the time
+  repeat                                  ' Keep the pin enabled
+
 PUB nco_duty(duty_percent) | y_value
+  ' duty_percent is 0 to 99: 100 FRAC 100 does not fit in 32 bits.
   ' In NCO_DUTY, Y sets the duty cycle directly: duty = Y / 2^32.
   ' (Base period is 1 clock, so Z accumulates Y every clock.)
   y_value := duty_percent FRAC 100        ' 50->$8000_0000, 25->$4000_0000
@@ -4747,6 +4915,10 @@ Y = 2³² × t_pulse / t_period = 2³² × 1 / 18   = 238,609,294 ($0E38_E38E)
 ```
 
 
+```{=latex}
+\needspace{13\baselineskip}
+```
+
 ## 8.4 Phase Synchronization
 
 ### Setting Initial Phase
@@ -4761,43 +4933,36 @@ WXPIN(pin, 1 | (phase_offset << 16))
 
 ### Multi-Pin Phase Lock
 
-For phase-locked outputs (e.g., three-phase motor control):
+For phase-locked outputs, such as three square waves a third of a cycle apart:
 
 ```{.spin2 caption="ch08-three-phase-nco.spin2"}
 CON
   _clkfreq = 200_000_000
-  PHASE_A = 10
+  PHASE_A = 10                        ' Three pins in a row
   PHASE_B = 11
   PHASE_C = 12
+  ALL_PHASES = PHASE_A ADDPINS 2      ' PHASE_A and the next two
   FREQ_HZ = 1000
 
-PUB three_phase_nco() | y_val, phase_120, phase_240
+  BASE_PERIOD = 1                     ' X[15:0]: add Y every clock
+  FULL_CYCLE = 65_536                 ' X[31:16] units in 360 deg
+  X_0_DEG = BASE_PERIOD
+  X_120_DEG = (FULL_CYCLE / 3) << 16 | BASE_PERIOD
+  X_240_DEG = (FULL_CYCLE * 2 / 3) << 16 | BASE_PERIOD
+
+PUB main() | y_val
   y_val := FREQ_HZ FRAC _clkfreq
-  
-  ' Phase offsets: 0 deg, 120 deg, 240 deg
-  phase_120 := 65536 / 3                  ' 21845
-  phase_240 := 65536 * 2 / 3              ' 43690
-  
-  ' Configure all three
-  PINFLOAT(PHASE_A)
-  PINFLOAT(PHASE_B)
-  PINFLOAT(PHASE_C)
-  
-  WRPIN(PHASE_A, P_NCO_FREQ | P_OE)
-  WRPIN(PHASE_B, P_NCO_FREQ | P_OE)
-  WRPIN(PHASE_C, P_NCO_FREQ | P_OE)
-  
-  WXPIN(PHASE_A, 1 | (0 << 16))           ' 0 deg phase
-  WXPIN(PHASE_B, 1 | (phase_120 << 16))   ' 120 deg phase
-  WXPIN(PHASE_C, 1 | (phase_240 << 16))   ' 240 deg phase
-  
-  ' Same frequency for all
-  WYPIN(PHASE_A, y_val)
-  WYPIN(PHASE_B, y_val)
-  WYPIN(PHASE_C, y_val)
-  
-  ' Enable all simultaneously
-  PINLOW(PHASE_C..PHASE_A)
+
+  PINFLOAT(ALL_PHASES)                ' Hold all three in reset
+  WRPIN(ALL_PHASES, P_NCO_FREQ | P_OE)
+
+  WXPIN(PHASE_A, X_0_DEG)
+  WXPIN(PHASE_B, X_120_DEG)
+  WXPIN(PHASE_C, X_240_DEG)
+
+  WYPIN(ALL_PHASES, y_val)            ' Same frequency for all
+  PINLOW(ALL_PHASES)                  ' Enable all three at once
+  repeat                              ' Keep the pins enabled
 ```
 
 ### Phase Coherence
@@ -4813,7 +4978,7 @@ When multiple NCOs use the same Y value and are enabled simultaneously:
 
 ### NCO + DAC for Sine Wave Approximation
 
-An NCO can drive the resistor DAC directly (with an external RC filter) for filtered-sine output — see §10.5.
+An NCO can switch the resistor DAC between two levels (with an external RC filter) for filtered-sine output — see §10.5.
 
 ### Direct DAC Control
 
@@ -4824,10 +4989,9 @@ For true analog waveform generation, use the DAC modes with software updates (se
 
 ### Maximum Frequency
 
-Maximum output frequency is sysclk / 2 (Nyquist limit):
+Output frequency approaches sysclk / 2 (the Nyquist limit) as Y nears $7FFF_FFFF, with X[15:0] = 1:
 ```formula
-At 200 MHz: max frequency = 100 MHz
-Achieved with Y = $8000_0000
+At 200 MHz: max frequency ≈ 100 MHz
 ```
 
 ### Minimum Frequency
@@ -4843,20 +5007,22 @@ At 200 MHz: min_freq ≈ 0.047 Hz
 Frequency error depends on the fractional part of Y:
 
 ```formula
-Actual frequency = round(Y) × sysclk / 2³²
+Actual frequency = (whole part of Y) × sysclk / 2³²
 Error = |target - actual| / target × 100%
 ```
 
 **Example: 1 kHz target at 200 MHz**
 ```formula
 Y_exact = 21474.83648
-Y_rounded = 21475
-Actual freq = 21475 × 200,000,000 / 4,294,967,296 = 1000.0076 Hz
-Error = 0.00076%
+Y from FRAC = 21474
+Actual freq = 21474 × 200,000,000 / 4,294,967,296 = 999.961 Hz
+Error = 0.0039%
 ```
 
+The nearest whole Y, 21,475, would give 1000.0076 Hz, an error of 0.00076%.
+
 ::: caution
-**The average frequency is exact; individual periods are not.** Rounding Y bounds only the long-term *average* — the integer accumulator still quantizes each cycle to a whole number of base periods, and the leftover fraction accumulates and occasionally lengthens (or shortens) one period by a single base period. For the fixed-pulse example in §8.3 (Y = 2³²/18, true value 238,609,294.222), the average period is 18 µs, but the dropped .222 surfaces as a rare ~19 µs period roughly every 1,073 s. Invisible for most timing; for jitter-sensitive work (precise pulse trains, sampling clocks) budget for it, or choose X/Y so the fraction is zero.
+**The average frequency is exact for the Y in use; individual periods are not.** Dropping the fraction of Y affects only the long-term *average* — the integer accumulator still quantizes each cycle to a whole number of base periods, and the leftover fraction accumulates and occasionally lengthens (or shortens) one period by a single base period. For the fixed-pulse example in §8.3 (Y = 2³²/18, true value 238,609,294.222), the average period is 18 µs, but the dropped .222 surfaces as a rare ~19 µs period roughly every 1,073 s. Invisible for most timing; for jitter-sensitive work (precise pulse trains, sampling clocks) budget for it, or choose X/Y so the fraction is zero.
 :::
 
 ### Frequency Resolution Table
@@ -4876,19 +5042,22 @@ Error = 0.00076%
 ```spin2
 CON
   _clkfreq = 200_000_000
-  SPEAKER_PIN = 56
+  SPEAKER_PIN = 18                        ' To an amplifier input
+
+PUB main()
+  play_scale()
 
 PUB play_tone(frequency, duration_ms) | y_val
   y_val := frequency FRAC _clkfreq
-  
+
   PINFLOAT(SPEAKER_PIN)
   WRPIN(SPEAKER_PIN, P_NCO_FREQ | P_OE)
   WXPIN(SPEAKER_PIN, 1)
   WYPIN(SPEAKER_PIN, y_val)
   PINLOW(SPEAKER_PIN)
-  
+
   WAITMS(duration_ms)
-  
+
   PINFLOAT(SPEAKER_PIN)                   ' Stop tone
 
 PUB play_scale()
@@ -4909,21 +5078,21 @@ CON
   _clkfreq = 200_000_000
   CLK_PIN = 20
 
-VAR
-  long current_y
+PUB main()
+  setup_clock(1_000_000)                  ' Start at 1 MHz
+  WAITMS(1_000)
+  set_frequency(2_000_000)                ' Change to 2 MHz
+  repeat                                  ' Keep the pin enabled
 
 PUB setup_clock(initial_freq)
-  current_y := initial_freq FRAC _clkfreq
-  
   PINFLOAT(CLK_PIN)
   WRPIN(CLK_PIN, P_NCO_FREQ | P_OE)
   WXPIN(CLK_PIN, 1)
-  WYPIN(CLK_PIN, current_y)
+  set_frequency(initial_freq)
   PINLOW(CLK_PIN)
 
 PUB set_frequency(new_freq)
-  current_y := new_freq FRAC _clkfreq
-  WYPIN(CLK_PIN, current_y)               ' Update on the fly
+  WYPIN(CLK_PIN, new_freq FRAC _clkfreq)  ' Works on the fly
 ```
 
 ### Example 3: PASM2 Frequency Sweep
@@ -4931,6 +5100,7 @@ PUB set_frequency(new_freq)
 ```pasm2
 CON
   _clkfreq = 200_000_000
+  NCO_PIN = 10
 
 DAT           org
 
@@ -4952,8 +5122,7 @@ sweep_loop
               
               jmp       #$
 
-NCO_PIN       long      10
-y_start       long      21475             ' 1 kHz
+y_start       long      21474             ' 1 kHz
 y_end         long      214748            ' 10 kHz
 y_step        long      215               ' ~10 Hz step
 y_current     long      0
@@ -4977,18 +5146,18 @@ sweep_delay   long      2_000_000         ' 10 ms between steps
 |-----------|----------|---------|
 | Base period | X[15:0] | 1 for widest range & update rate |
 | Initial phase | X[31:16] | 0-65535 (0°-360°) |
-| Freq × duty | Y | Varies by desired duty |
+| Duty (pulse density) | Y | duty × 2³² |
 
 ### Common Y Values at 200 MHz
 
 | Frequency | Y Value |
 |-----------|---------|
 | 100 Hz | 2,147 |
-| 1 kHz | 21,475 |
+| 1 kHz | 21,474 |
 | 10 kHz | 214,748 |
-| 100 kHz | 2,147,484 |
+| 100 kHz | 2,147,483 |
 | 1 MHz | 21,474,836 |
-| 10 MHz | 214,748,365 |
+| 10 MHz | 214,748,364 |
 
 ### Reset State
 
@@ -4996,7 +5165,9 @@ Both modes when DIR=0:
 
 - IN = low
 - Output = low
-- Z = 0
+- Z[15:0] = 0; Z[31:16] keeps its value
+
+To restart at a known phase, write X[31:16] with WXPIN before raising DIR.
 
 
 *This chapter covered NCO-based frequency generation. For PWM output with variable duty cycle, see Chapter 9. For DAC analog output, see Chapter 10.*
@@ -5041,18 +5212,39 @@ All three PWM modes share a common architecture:
 
 Each smart pin drives **one** physical pin, so a single PWM smart pin produces **one** output. There is no single-pin "complementary output" mode and no built-in dead-band. A complementary pair — for example the high-side and low-side gates of a half-bridge — is **always two smart pins**, one per side, enabled together and coordinated carefully.
 
-The two pins share one frame period; the low-side pin inverts its output (`P_INVERT_OUTPUT`) so the pair switches complementarily. The **dead-band** — the brief interval where *both* outputs are off, which prevents shoot-through in a half-bridge — is produced in **software**, by offsetting the two duty values so their active intervals never overlap:
+The two pins share one frame period; the low-side pin inverts its output (`P_INVERT_OUTPUT`) so the pair switches complementarily. The **dead-band** — the brief interval where *both* outputs are off, which prevents shoot-through in a half-bridge — is produced in **software**, by offsetting the two duty values so their active intervals never overlap. This needs triangle PWM. With sawtooth PWM, the frame wrap leaves one of the two switching edges without a dead-band:
 
 ```spin2
-' Two Smart Pins per half-bridge: high side true, low side inverted
-WRPIN(pin_pwm_h, P_PWM_SAWTOOTH | P_OE)                   ' high side
-WRPIN(pin_pwm_l, P_PWM_SAWTOOTH | P_OE | P_INVERT_OUTPUT) ' low side
-' Same frame period on both; enable both together, then:
-high_duty := base_duty - dead_gap   ' high side switches on later
-low_duty  := base_duty + dead_gap   ' low side switches off earlier
+CON
+  PWM_H = 16                          ' High-side gate
+  PWM_L = 17                          ' Low-side gate, the next pin
+  BOTH = PWM_H ADDPINS 1
+  FRAME = 2_000                       ' Counted down and back up
+  DEAD_GAP = 25                       ' 2 x 25 clocks = 250 ns at 200 MHz
+
+PUB half_bridge_init()
+  PINFLOAT(BOTH)
+  WRPIN(PWM_H, P_PWM_TRIANGLE | P_OE)
+  WRPIN(PWM_L, P_PWM_TRIANGLE | P_OE | P_INVERT_OUTPUT)
+  WXPIN(BOTH, FRAME << 16 | 1)        ' Same frame on both pins
+  WYPIN(PWM_H, 0)                     ' These two values hold
+  WYPIN(PWM_L, FRAME)                 ' both sides off
+  PINLOW(BOTH)                        ' One write starts both together
+
+PUB set_half_bridge(duty) | high_duty, low_duty
+  high_duty := (duty - DEAD_GAP) #> 0 <# (FRAME - 2 * DEAD_GAP)
+  low_duty := (duty + DEAD_GAP) <# FRAME
+  AKPIN(PWM_H)
+  repeat until PINREAD(PWM_H)         ' Wait for a new PWM period, so
+  WYPIN(PWM_H, high_duty)             ' both values take effect at the
+  WYPIN(PWM_L, low_duty)              ' start of the next one
 ```
 
+The high side conducts while the counter is at or below its duty value, the low side while the counter is above its own. The upper limit on `high_duty` keeps the dead-band where one PWM period meets the next.
+
 There is no dead-band-width register: the width is whatever timing offset the two pins are given, and the right value depends on the switches and the load.
+
+**Keep the gate driver disabled while DIR is low.** The low-side pin is inverted and has `P_OE`, so in reset it drives **high**: from its WRPIN until DIR rises, and again after DIR falls or the cog stops. A half-bridge needs a gate driver with an enable input that a pull-down on the board holds off, and the program raises that enable only once both pins are running.
 
 ## 9.2 P_PWM_TRIANGLE Mode (%01000)
 
@@ -5087,6 +5279,8 @@ At each base period:
 | X[31:16] | Frame period | Counter range (1-65536; a field value of 0 selects 65536) |
 | Y[15:0] | Duty value | 0 (always low) to frame period (always high) |
 
+The two ends of the duty range need a frame period of 65,535 or less. With a frame field of 0 (65,536), Y = 0 still gives short pulses, and no 16-bit Y reaches always high.
+
 ### Timing Formulas
 
 ```formula
@@ -5105,7 +5299,7 @@ Duty cycle = Y[15:0] / X[31:16] × 100%
 Target: 1 kHz PWM, 50% duty
 PWM period = 1/1000 = 1 ms = 200,000 clocks
 
-Frame must fit the 16-bit X[31:16] field (max 65,535). The
+Frame goes in the 16-bit X[31:16] field (max 65,535). The
 period needs frame × base = 100,000, so split it across the two:
 
 Choose: Base period = 2, Frame period = 50,000
@@ -5156,7 +5350,7 @@ For frame period = 8, duty value = 6:
 \DiagPwmTriangle
 ```
 
-The symmetric counting creates equal rise and fall times.
+The symmetric counting centers the high pulse in the PWM period.
 
 
 ## 9.3 P_PWM_SAWTOOTH Mode (%01001)
@@ -5191,7 +5385,7 @@ PWM Period = Frame Period × Base Period
 |----------|-------|---------|
 | X[15:0] | Base period | Clock cycles per counter update |
 | X[31:16] | Frame period | Counter range (1-65536; a field value of 0 selects 65536) |
-| Y[15:0] | Duty value | 0 (always low) to frame period (always high) |
+| Y[15:0] | Duty value | 0 (always low) to frame period (always high), for a frame period of 65,535 or less |
 
 ### Timing Formulas
 
@@ -5311,6 +5505,8 @@ Use mode field bits to select A and B input sources:
 
 ### Typical SMPS Circuit
 
+The PWM pin drives the gate of the switching FET. When the FET turns off, the inductor on its drain shoots high, and the diode passes that pulse into the capacitor that holds the output voltage.
+
 ```{=latex}
 \DiagSmpsCircuit
 ```
@@ -5321,21 +5517,18 @@ Use mode field bits to select A and B input sources:
 ```spin2
 CON
   _clkfreq = 200_000_000
-  SMPS_PIN = 20       ' FET gate
-  V_SENSE = 21        ' Voltage feedback (A-input)
-  I_SENSE = 19        ' Current sense (B-input)
+  SMPS_PIN = 20                             ' FET gate
+  V_SENSE = 21                              ' Voltage feedback (A-input)
+  I_SENSE = 19                              ' Current sense (B-input)
 
-PUB smps_controller(duty_percent, voltage_threshold, current_limit) ...
+PUB smps_controller(duty_percent, volt_level, current_level) ...
     | mode, frame, y_val
-  ' Configure voltage comparator
-  WRPIN(V_SENSE, P_COMPARE_AB)
-  WXPIN(V_SENSE, voltage_threshold)
-  PINH(V_SENSE)
-
-  ' Configure current comparator
-  WRPIN(I_SENSE, P_COMPARE_AB)
-  WXPIN(I_SENSE, current_limit)
-  PINH(I_SENSE)
+  ' Each sense pin reads high while its input is above its level.
+  ' The levels are 8-bit: 0 to 255 across the pin's 3.3 V supply.
+  PINFLOAT(V_SENSE)
+  WRPIN(V_SENSE, P_LEVEL_A | volt_level << 8)
+  PINFLOAT(I_SENSE)
+  WRPIN(I_SENSE, P_LEVEL_A | current_level << 8)
 
   ' Configure SMPS controller
   frame := 256                              ' 256 steps
@@ -5374,7 +5567,13 @@ P_PWM_SMPS is designed for autonomous operation. After initial configuration wit
 
 ### Updating Y Register
 
-Triangle and sawtooth PWM modes capture Y[15:0] at the start of each frame. (SMPS mode is event-driven: it captures Y[15:0] after the frame period completes *and* the A-input goes low — not at a fixed clock boundary.) To change duty cycle:
+Triangle and sawtooth PWM modes capture Y[15:0] at the start of each PWM period: every frame period in sawtooth mode, every two frame periods in triangle mode. (SMPS mode is event-driven: it captures Y[15:0] after the frame period completes *and* the A-input goes low — not at a fixed clock boundary.)
+
+```{=latex}
+\needspace{8\baselineskip}
+```
+
+To change duty cycle:
 
 **Spin2:**
 ```spin2
@@ -5386,14 +5585,14 @@ WYPIN(PWM_PIN, new_duty_value)
               wypin     new_duty, #PWM_PIN
 ```
 
-The new value takes effect at the next frame boundary, preventing glitches.
+The new value takes effect at the start of the next PWM period, preventing glitches.
 
 ### Glitch-Free Updates
 
 The Y capture mechanism ensures:
 
 - Mid-cycle writes do not affect current cycle
-- New duty applies at next frame start
+- New duty applies at the start of the next PWM period
 - No partial pulses or timing artifacts
 
 ### Update Timing
@@ -5433,11 +5632,12 @@ Actual resolution = log2(5,000) ≈ 12.3 bits
 Y range: 0 to 5,000
 ```
 
-**For LED dimming (500 Hz, 12-bit resolution):**
+**For LED dimming (500 Hz, sawtooth mode):**
 ```formula
-Frame period = 200_000_000 / 500 = 400,000
+PWM period = 200_000_000 / 500 = 400,000 clocks
 Must limit to 65535 max, use base period
 Base = 7, Frame = 57,143
+Actual resolution = log2(57,143) ≈ 15.8 bits
 Y range: 0 to 57,143
 ```
 
@@ -5449,62 +5649,67 @@ Y range: 0 to 57,143
 ```{.spin2 caption="ch09-pwm-led-fade.spin2"}
 CON
   _clkfreq = 200_000_000
-  LED_PIN = 56
-  PWM_FREQ = 500                            ' 500 Hz (no flicker)
-  ' 500 Hz sawtooth: period = 200 MHz / 500 = 400,000 clocks. That exceeds
-  ' the 16-bit frame field, so split it across base and frame:
-  ' base x frame = period.
-  BASE_PERIOD = 8
-  FRAME_PERIOD = 50000                      ' 8 x 50,000 = 400,000 -> 500 Hz
+  LED_PIN = 56                        ' P2 Edge LED; use 38 on the 32MB Edge
+  PWM_FREQ = 500                      ' 500 Hz (no flicker)
 
-PUB led_control() | brightness
+  ' One PWM period is 200 MHz / 500 = 400,000 clocks. That is too big
+  ' for the 16-bit frame field, so it is split: base x frame = period.
+  FRAME_PERIOD = 50_000
+  BASE_PERIOD = _clkfreq / PWM_FREQ / FRAME_PERIOD
+  PWM_X = FRAME_PERIOD << 16 | BASE_PERIOD
+
+  FADE_STEP = FRAME_PERIOD / 100      ' 1% of full brightness
+  STEP_MS = 20                        ' 2 seconds for each fade
+
+PUB main() | brightness
   PINFLOAT(LED_PIN)
   WRPIN(LED_PIN, P_PWM_SAWTOOTH | P_OE)
-  WXPIN(LED_PIN, BASE_PERIOD | (FRAME_PERIOD << 16))
-  WYPIN(LED_PIN, 0)                         ' Start at 0%
+  WXPIN(LED_PIN, PWM_X)
+  WYPIN(LED_PIN, 0)                   ' Start at 0%
   PINLOW(LED_PIN)
 
-  ' Fade up
-  repeat brightness from 0 to FRAME_PERIOD step FRAME_PERIOD/100
-    WYPIN(LED_PIN, brightness)
-    WAITMS(20)
-
-  ' Fade down
-  repeat brightness from FRAME_PERIOD to 0 step FRAME_PERIOD/100
-    WYPIN(LED_PIN, brightness)
-    WAITMS(20)
+  repeat
+    repeat brightness from 0 to FRAME_PERIOD step FADE_STEP
+      WYPIN(LED_PIN, brightness)      ' Fade up
+      WAITMS(STEP_MS)
+    repeat brightness from FRAME_PERIOD to 0 step FADE_STEP
+      WYPIN(LED_PIN, brightness)      ' Fade down
+      WAITMS(STEP_MS)
 ```
 
 ### Example 2: Servo Motor Control
 
-Standard hobby servos expect 50 Hz PWM with 1-2 ms pulse width:
+A standard hobby servo takes one pulse every 20 ms (50 Hz), and the pulse width sets its position. A 1.5 ms pulse is the center. For a servo with 180° of travel, the nominal range is 0.5 to 2.5 ms; 0.7 to 2.2 ms is safer on Parallax standard servos. This example uses 1 to 2 ms, which turns such a servo over the middle part of its travel. With a base period of 1 µs, Y is the pulse width in microseconds:
 
 ```spin2
 CON
   _clkfreq = 200_000_000
   SERVO_PIN = 20
+  BASE_PERIOD = _clkfreq / 1_000_000        ' 1 µs
+  FRAME_PERIOD = 20_000                     ' 20,000 µs = 50 Hz
+  SERVO_MIN = 1_000                         ' Shortest pulse, in µs
+  SERVO_MAX = 2_000                         ' Longest pulse, in µs
 
-  ' 50 Hz PWM = 20 ms period = 4,000,000 clocks
-  ' Use base=64 to fit in 16-bit frame
-  BASE_PERIOD = 64
-  FRAME_PERIOD = 62500                      ' 64 × 62500 = 4,000,000
+PUB main()
+  servo_init()
+  repeat                                    ' From end to end and back
+    set_servo_position(0)
+    WAITMS(1_000)
+    set_servo_position(100)
+    WAITMS(1_000)
 
-  ' Servo pulse: 1 ms = 200,000 clocks = 3125 frame units
-  '              2 ms = 400,000 clocks = 6250 frame units
-  SERVO_MIN = 3125                          ' 0° position
-  SERVO_MAX = 6250                          ' 180° position
-
-PUB servo_control()
+PUB servo_init()
   PINFLOAT(SERVO_PIN)
   WRPIN(SERVO_PIN, P_PWM_SAWTOOTH | P_OE)
   WXPIN(SERVO_PIN, BASE_PERIOD | (FRAME_PERIOD << 16))
   WYPIN(SERVO_PIN, (SERVO_MIN + SERVO_MAX) / 2)  ' Center
   PINLOW(SERVO_PIN)
 
-PUB set_servo_angle(degrees) | pulse
-  ' Map 0-180° to SERVO_MIN-SERVO_MAX
-  pulse := SERVO_MIN + (SERVO_MAX - SERVO_MIN) * degrees / 180
-  WYPIN(SERVO_PIN, pulse)
+PUB set_servo_position(percent) | span
+  ' 0 to 100% of the range SERVO_MIN to SERVO_MAX
+  percent := 0 #> percent <# 100
+  span := SERVO_MAX - SERVO_MIN
+  WYPIN(SERVO_PIN, SERVO_MIN + span * percent / 100)
 ```
 
 ### Example 3: Motor Speed Control with Acceleration
@@ -5519,6 +5724,13 @@ VAR
   long current_speed
   long target_speed
   long frame_period
+
+PUB main()
+  motor_init()
+  set_motor_speed(50)                       ' Run up to 50%
+  repeat
+    motor_update()                          ' One step every 10 ms
+    WAITMS(10)
 
 PUB motor_init()
   frame_period := _clkfreq / (2 * PWM_FREQ) ' triangle period = 2 x frame
@@ -5549,13 +5761,15 @@ PUB motor_update() | delta
 
 ### Example 4: PASM2 High-Frequency PWM
 
+This code runs in a cog of its own. Spin2 starts it with `COGINIT(COGEXEC_NEW, @entry, @duty)`, which puts the hub address of the long `duty` in PTRA. Any cog can then change the duty by writing that long.
+
 ```pasm2
 CON
   _clkfreq = 200_000_000
   PWM_PIN  = 20                    ' CON symbol → #PWM_PIN is the value 20
 
 DAT           org
-
+entry
 ' 100 kHz PWM with ~11-bit resolution (log2(2000) ≈ 11)
               dirl      #PWM_PIN
               wrpin     ##(P_PWM_SAWTOOTH | P_OE), #PWM_PIN
@@ -5565,12 +5779,11 @@ DAT           org
 
 ' Update duty in real-time
 pwm_loop
-              rdlong    new_duty, duty_ptr
+              rdlong    new_duty, ptra    ' 0 to 2000
               wypin     new_duty, #PWM_PIN
               waitx     delay
               jmp       #pwm_loop
 
-duty_ptr      long      0                          ' Hub address for duty
 new_duty      long      0
 delay         long      20_000                      ' Update rate
 ```
@@ -5622,12 +5835,16 @@ delay         long      20_000                      ' Update rate
 | P_PLUS1_B | - | B from pin+1 |
 | P_MINUS1_B | - | B from pin-1 |
 
+```{=latex}
+\needspace{9\baselineskip}
+```
+
 ### Reset State (DIR=0)
 
 All PWM modes:
 
 - IN = low
-- Output = low
+- Output = low; with `P_INVERT_OUTPUT` and `P_OE`, the pin is driven high
 - Y[15:0] = captured (ready for DIR=1)
 
 
@@ -5662,7 +5879,7 @@ The DAC output requires M[12:10] = %101 in the pin configuration. This is automa
 
 | Mode | Resolution | Update Rate | Best For |
 |------|------------|-------------|----------|
-| Direct (M[7:0]) | 8-bit | Every clock | Fast signals |
+| Direct (M[7:0]) | 8-bit | One WRPIN per value | Static levels |
 | Dithered PRNG | 16-bit | Sample period | Control signals |
 | Dithered PWM | 16-bit | Sample period | Audio |
 
@@ -5692,9 +5909,11 @@ High impedance, full voltage range.
 
 **Spin2:**
 ```spin2
-WRPIN(pin, P_DAC_990R_3V | P_OE)
-PINH(pin)
+WRPIN(pin, P_DAC_990R_3V | level << 8)    ' level is 0 to 255
+PINLOW(pin)                               ' DIR=1 enables the DAC
 ```
+
+Leave `P_OE` out of a static level. With no smart pin mode active, that bit hands the DAC to one of the cog's DAC channels, and the level in the mode word is not used. OUT stays low because OUT=1 also turns on the pin's ADC.
 
 ### P_DAC_600R_2V
 
@@ -5742,6 +5961,10 @@ Lowest impedance, reduced voltage range.
 - Bit weight: 2.0V / 256 = 7.8 mV/LSB
 - Drive current: Highest (~27 mA at full scale)
 
+```{=latex}
+\needspace{6\baselineskip}
+```
+
 **Best for:**
 
 - 75Ω cable termination
@@ -5774,7 +5997,7 @@ PUB set_voltage_8bit(value) | mode
   ' Value in M[7:0] of WRPIN D operand
   mode := (value << 8) | P_DAC_124R_3V
   WRPIN(DAC_PIN, mode)
-  PINH(DAC_PIN)
+  PINLOW(DAC_PIN)                         ' DIR=1 enables the DAC
 
 PUB voltage_to_dac(millivolts) : dac_value
   ' Convert millivolts to 8-bit DAC value (3.3V range)
@@ -5796,22 +6019,32 @@ To change the DAC output, issue a new WRPIN with the updated M[7:0] field:
 
 **Spin2:**
 ```spin2
-PUB update_dac(pin, value) | current_mode
-  ' Read current mode, update value bits
-  current_mode := (value << 8) | P_DAC_124R_3V
-  WRPIN(pin, current_mode)
+PUB update_dac(pin, range, value)
+  ' range is the P_DAC_* constant the pin was set up with
+  WRPIN(pin, range | (value & $FF) << 8)
 ```
+
+WRPIN replaces the whole mode word, so each update names the DAC range again.
 
 ### BIT_DAC Mode
 
-When OUT controls the pin (not a smart pin mode), M[7:4] and M[3:0] define two DAC levels:
+With `P_BITDAC` in the mode word and no smart pin mode active, OUT selects between two DAC levels held in M[7:4] and M[3:0]:
 
 - OUT=1: M[7:4] duplicated as {M[7:4], M[7:4]}
 - OUT=0: M[3:0] duplicated as {M[3:0], M[3:0]}
 
-This creates a simple 2-level DAC controlled by the OUT bit.
+This creates a simple 2-level DAC controlled by the OUT bit. Without `P_BITDAC`, OUT does not switch the level.
+
+```spin2
+' OUT=1 gives level $FF, OUT=0 gives level $44
+WRPIN(pin, P_DAC_990R_3V | P_BITDAC | $F4 << 8)
+PINHIGH(pin)                              ' $FF
+PINLOW(pin)                               ' $44
+```
 
 ## 10.4 16-bit Dithered DAC Modes
+
+**The largest valid value is $FF00.** Both dithered modes take a 16-bit value in Y[15:0], and anything above $FF00 is clipped down to $FF00, the highest level these modes give.
 
 ### Dithering Concept
 
@@ -5819,8 +6052,8 @@ The P2 achieves 16-bit DAC resolution using 8-bit hardware plus temporal ditheri
 
 ```formula
 Target: $8040 (16-bit)
-Upper byte: $80 (128)
-Lower byte: $40 (64 of 256)
+Upper 8 bits: $80 (128)
+Lower 8 bits: $40 (64 of 256)
 
 Output pattern: 75% at $80, 25% at $81
 Average = 0.75 × 128 + 0.25 × 129 = 128.25 ≈ $80.40
@@ -5846,14 +6079,14 @@ Uses pseudo-random dithering for smooth 16-bit output.
 | Register | Purpose |
 |----------|---------|
 | X[15:0] | Sample period in clocks (1 = immediate update) |
-| Y[15:0] | 16-bit DAC value |
+| Y[15:0] | 16-bit DAC value, $0000 to $FF00 |
 | Z | ADC accumulation (if OUT=1, TT bit 0 set) |
 
 **Spin2:**
 ```spin2
 CON
   _clkfreq = 200_000_000
-  DAC_PIN = 48
+  DAC_PIN = 20
 
 PUB dithered_dac_prng(value16) | mode
   ' Setup 16-bit PRNG dithered DAC
@@ -5894,14 +6127,14 @@ Uses PWM dithering for better dynamic range.
 | Register | Purpose |
 |----------|---------|
 | X[15:0] | Sample period (must be multiple of 256) |
-| Y[15:0] | 16-bit DAC value |
+| Y[15:0] | 16-bit DAC value, $0000 to $FF00 |
 | Z | ADC accumulation (if OUT=1, TT bit 0 set) |
 
 **Spin2:**
 ```spin2
 CON
   _clkfreq = 200_000_000
-  DAC_PIN = 48
+  DAC_PIN = 20
   SAMPLE_PERIOD = 256                     ' Minimum (256 clocks)
 
 PUB dithered_dac_pwm(value16) | mode
@@ -5988,18 +6221,20 @@ Dithered DAC modes support ADC feedback to measure pin loading. [Rev C]{.silicon
 
 **Spin2:**
 ```spin2
-PUB read_dac_loading(pin) : loading | mode
+PUB read_dac_loading(pin) : loading
   ' Enable ADC feedback: OUT=1 (pin set up with P_OE)
   PINWRITE(pin, 1)
 
-  ' Wait for accumulation
-  WAITUS(100)
+  ' Let the period now running end, then wait for one full period
+  repeat 2
+    AKPIN(pin)
+    repeat until PINREAD(pin)
 
-  ' Read ADC value
-  loading := RDPIN(pin)
+  ' 16-bit result; the mask drops the C flag in bit 31
+  loading := RDPIN(pin) & $FFFF
 ```
 
-The ADC accumulates samples during the sample period. The result indicates how the DAC output is being loaded by external circuitry.
+The ADC accumulates samples during the sample period set in X, so the measurement needs a long period: with X = 1, each result covers a single clock and means nothing. The result indicates how the DAC output is being loaded by external circuitry.
 
 ### Load Detection Applications
 
@@ -6015,14 +6250,16 @@ The ADC accumulates samples during the sample period. The result indicates how t
 ```formula
 Voltage = (DAC_value / 256) × Full_Scale_Voltage
 
-For P_DAC_990R_3V or P_DAC_124R_3V:
+For P_DAC_990R_3V, P_DAC_124R_3V:
   Voltage = (DAC_value / 256) × 3.3V
 
-For P_DAC_600R_2V or P_DAC_75R_2V:
+For P_DAC_600R_2V, P_DAC_75R_2V:
   Voltage = (DAC_value / 256) × 2.0V
 ```
 
 ### 16-bit DAC Voltage
+
+These formulas hold for values up to $FF00, the largest valid one.
 
 ```formula
 Voltage = (DAC_value / 65536) × Full_Scale_Voltage
@@ -6043,7 +6280,7 @@ For 2.0V range:
 PUB millivolts_to_dac16(mv, full_scale_mv) : dac16
   ' Convert millivolts to 16-bit DAC value
   dac16 := (mv * 65536) / full_scale_mv
-  dac16 := 0 #> dac16 <# 65535
+  dac16 := 0 #> dac16 <# $FF00            ' $FF00 is full scale
 
 PUB set_voltage_mv(pin, mv)
   ' Set DAC to specific voltage (3.3V full scale)
@@ -6058,13 +6295,18 @@ PUB set_voltage_mv(pin, mv)
 CON
   _clkfreq = 200_000_000
   REF_PIN = 20
+  DAC_FULL = $FF00                        ' Largest valid DAC value
+
+PUB main()
+  set_2v5_reference()
+  repeat                                  ' Keep the pin enabled
 
 PUB voltage_reference(millivolts) | mode, dac_val
   ' Create stable voltage reference
   ' Using 16-bit PWM dithered DAC for precision
 
   mode := P_DAC_DITHER_PWM | P_DAC_990R_3V | P_OE
-  dac_val := (millivolts * 65536) / 3300
+  dac_val := (millivolts * 65536) / 3300 <# DAC_FULL
 
   PINFLOAT(REF_PIN)
   WRPIN(REF_PIN, mode)
@@ -6081,58 +6323,61 @@ PUB set_2v5_reference()
 ```{.spin2 caption="ch10-audio-dac.spin2"}
 CON
   _clkfreq = 200_000_000
-  AUDIO_PIN = 48
-  SAMPLE_RATE = 44100
+  AUDIO_PIN = 20                      ' To an amplifier input
+  TONE_HZ = 440
 
-VAR
-  long phase
-  long phase_inc
+  ' PWM dither needs a period that is a multiple of 256 clocks, so
+  ' 44.1 kHz is rounded to the nearest rate above it: 4352 clocks
+  ' at 200 MHz, about 46 kHz. The tone is figured from that real rate.
+  WANTED_RATE = 44_100
+  DITHER_CLKS = 256
+  SAMPLE_CLKS = _clkfreq / WANTED_RATE / DITHER_CLKS * DITHER_CLKS
+  SAMPLE_RATE = _clkfreq / SAMPLE_CLKS
 
-PUB audio_init()
-  ' Initialize audio DAC. The PWM-dither sample period must be a multiple
-  ' of 256 clocks, so 44.1 kHz is not exactly achievable: truncating the
-  ' period to 4352 clocks yields ~46 kHz (200 MHz / 4352).
+  DAC_MID = $7F80                     ' Middle of $0000 to $FF00
+  SINE_PEAK = $7F7E                   ' Largest swing that fits
+  FULL_CIRCLE = 0                     ' QSIN: 2^32 steps in a circle
+
+PUB main() | phase, phase_step, sample
   PINFLOAT(AUDIO_PIN)
   WRPIN(AUDIO_PIN, P_DAC_DITHER_PWM | P_DAC_600R_2V | P_OE)
-  ' Period, rounded down to a 256-clock multiple
-  WXPIN(AUDIO_PIN, _clkfreq / SAMPLE_RATE / 256 * 256)
-  WYPIN(AUDIO_PIN, $8000)                 ' Start at mid-scale
+  WXPIN(AUDIO_PIN, SAMPLE_CLKS)
+  WYPIN(AUDIO_PIN, DAC_MID)
   PINLOW(AUDIO_PIN)
 
   phase := 0
+  phase_step := TONE_HZ FRAC SAMPLE_RATE
+  repeat
+    phase += phase_step               ' Wraps after one full circle
+    sample := DAC_MID + QSIN(SINE_PEAK, phase, FULL_CIRCLE)
+    repeat until PINREAD(AUDIO_PIN)   ' Last sample has been taken
+    WYPIN(AUDIO_PIN, sample)
+```
 
-PUB set_frequency(hz)
-  ' Set sine wave frequency
-  phase_inc := hz FRAC SAMPLE_RATE
-
-PUB audio_sample() : sample | sine_val
-  ' Generate next audio sample
-  phase += phase_inc
-
-  ' Get sine value (-32767 to +32767) using CORDIC
-  ' (length, step, stepsInCircle). stepsInCircle=0 selects a full
-  ' $1_0000_0000-step circle, so phase is a step count
-  sine_val := QSIN(32767, phase, 0)
-
-  ' Convert to 16-bit unsigned (0 to 65535)
-  sample := sine_val + $8000
-
-PUB audio_output()
-  ' Output audio sample
-  repeat until PINREAD(AUDIO_PIN)
-  WYPIN(AUDIO_PIN, audio_sample())
+```{=latex}
+\needspace{14\baselineskip}
 ```
 
 ### Example 3: DC Motor Speed Control
 
+The DAC pin supplies the control voltage of a motor drive that takes an analog speed input. A pin cannot power a motor by itself.
+
 ```spin2
 CON
   _clkfreq = 200_000_000
-  MOTOR_PIN = 16
+  MOTOR_PIN = 16                          ' Speed input of the drive
+  DAC_FULL = $FF00                        ' Largest valid DAC value
 
 VAR
   long current_speed
   long target_speed
+
+PUB main()
+  motor_init()
+  set_motor_speed(50)                     ' Run up to 50%
+  repeat
+    motor_ramp_update()                   ' One step every 10 ms
+    WAITMS(10)
 
 PUB motor_init()
   ' Initialize motor control DAC
@@ -6147,7 +6392,7 @@ PUB motor_init()
 
 PUB set_motor_speed(percent)
   ' Set target speed (0-100%)
-  target_speed := (percent * 65535) / 100
+  target_speed := (percent * DAC_FULL) / 100
 
 PUB motor_ramp_update()
   ' Smooth acceleration/deceleration
@@ -6164,6 +6409,7 @@ PUB motor_ramp_update()
 ```pasm2
 CON
   _clkfreq = 200_000_000
+  DAC_PIN = 20
 
 DAT           org
 
@@ -6173,7 +6419,9 @@ DAT           org
               wxpin     ##512, #DAC_PIN    ' 512 clock sample period
               dirh      #DAC_PIN
 
-' Generate sawtooth wave
+              jmp       #tri_loop          ' Or #saw_loop for a sawtooth
+
+' Generate sawtooth wave (wraps from $FF00 to 0)
 saw_loop
               wypin     value16, #DAC_PIN
               add       value16, step_size
@@ -6192,7 +6440,6 @@ tri_loop
               waitx     delay
               jmp       #tri_loop
 
-DAC_PIN       long      20
 value16       long      0
 step_size     long      256                ' Increment per sample
 direction     long      256
@@ -6261,9 +6508,13 @@ Cutoff frequency: fc = 1 / (2π × R × C)
 
 ```formula
 8-bit:  V = (DAC_value / 256) × V_full_scale
-16-bit: V = (DAC_value / 65536) × V_full_scale
+16-bit: V = (DAC_value / 65536) × V_full_scale, DAC_value up to $FF00
 
 DAC_value = (V_target / V_full_scale) × resolution
+```
+
+```{=latex}
+\enlargethispage{3\baselineskip}
 ```
 
 ### Reset State (DIR=0)
@@ -6273,10 +6524,8 @@ Dithered DAC modes (%00010, %00011):
 - IN = low
 - Y[15:0] = captured (ready for DIR=1)
 
-(The pin driver is disabled while DIR=0, so the DAC output is not actively driven.)
 
-
-*This chapter covered DAC analog output. For serial transmission modes, see Chapter 11. For input modes, see Part III.*
+*This chapter covered DAC analog output. For serial transmission, see Chapter 11.*
 
 # Chapter 11: Serial Transmission {#ch11}
 
@@ -6301,7 +6550,7 @@ This chapter covers the serial transmission modes: **P_ASYNC_TX** (%11110) for a
 - 1 to 32 bits per frame
 - Fractional baud rate for precise timing
 - Double-buffered transmission
-- IN flag indicates ready for next data
+- IN rises each time a word moves from the buffer to the shifter, when the next word can be written
 
 
 ## 11.2 P_ASYNC_TX Mode (%11110)
@@ -6320,7 +6569,7 @@ P_ASYNC_TX transmits asynchronous serial data with automatic start and stop bit 
 
 | Register | Field | Purpose |
 |----------|-------|---------|
-| X[31:16] | Bit period | System clocks per bit (integer part) |
+| X[31:16] | Bit period | System clocks per bit (integer part), up to 65,535: at 200 MHz, 3,052 baud and up |
 | X[15:10] | Fractional | Base-2 fractional clocks (1/64 increments), honored only when X[31:26]=0 (integer bit period < 1024 clocks) |
 | X[4:0] | Bit count | Word size minus 1 (write 7 for 8-bit; supports 1-32 bits) |
 | Y[31:0] | Data | Transmit data (LSB first) |
@@ -6350,7 +6599,7 @@ X[31:10] = 113,777,778 & $FFFFFC00 = $06C8_1C00
 | Baud Rate | X[31:16] (integer) | X (with fractional) | Error |
 |-----------|-------------------|---------------------|-------|
 | 9600 | 20833 | $5161_5400 | 0.00% |
-| 19200 | 10416 | $28B0_A800 | 0.00% |
+| 19200 | 10416 | $28B0_A800 | 0.01% |
 | 38400 | 5208 | $1458_5400 | 0.01% |
 | 57600 | 3472 | $0D90_3800 | 0.01% |
 | 115200 | 1736 | $06C8_1C00 | 0.01% |
@@ -6361,12 +6610,20 @@ X[31:10] = 113,777,778 & $FFFFFC00 = $06C8_1C00
 
 ### Configuration Sequence
 
+IN is not a "ready" level. No word has moved to the shifter before the first write, so IN is still low, and a program that waits for it first waits forever. Write the first word at once. After that there are two choices: wait for IN, when the next word can be written, or read the busy flag, which clears when the stop bit is out. RDPIN and RQPIN return the busy flag in C, and the Spin2 methods put C in bit 31, so the result is negative while the pin is busy.
+
 **Spin2:**
 ```spin2
 CON
   _clkfreq = 200_000_000
   TX_PIN = 20
   BAUD = 115200
+
+PUB main()
+  uart_tx_init()
+  repeat
+    tx_byte("U")
+    WAITMS(100)
 
 PUB uart_tx_init() | bit_period
   ' Calculate integer bit period (X[31:16] = clocks per bit)
@@ -6378,9 +6635,8 @@ PUB uart_tx_init() | bit_period
   PINLOW(TX_PIN)
 
 PUB tx_byte(value)
-  ' Wait until transmitter ready
-  repeat until PINREAD(TX_PIN)
-  WYPIN(TX_PIN, value)
+  WYPIN(TX_PIN, value)                     ' Send
+  repeat while RDPIN(TX_PIN) < 0           ' Wait until it is all out
 ```
 
 **PASM2:**
@@ -6393,9 +6649,10 @@ PUB tx_byte(value)
               wxpin     bit_period, #TX_PIN
               dirh      #TX_PIN
 
-.wait         testp     #TX_PIN wc            ' Check IN flag
-        if_nc jmp       #.wait
               wypin     data, #TX_PIN         ' Transmit byte
+              waitx     #1                    ' Needed before first poll
+.busy         rdpin     scratch, #TX_PIN wc   ' C = busy
+        if_c  jmp       #.busy
 ```
 
 ### RS-232 Polarity
@@ -6408,26 +6665,30 @@ mode := P_ASYNC_TX | P_OE | P_INVERT_OUTPUT
 
 ### Parity Implementation
 
-P2 does not generate parity in hardware. Calculate and include parity as an extra bit:
+P2 does not generate parity in hardware. Calculate and include parity as an extra bit, with the pin configured once for 9-bit words:
 
 ```spin2
-PUB tx_byte_with_parity(value) | parity, data9
+PUB uart_tx_init_9bit()
+  PINFLOAT(TX_PIN)
+  WRPIN(TX_PIN, P_ASYNC_TX | P_OE)
+  WXPIN(TX_PIN, (_clkfreq / BAUD) << 16 | 8)  ' 9 bits (N - 1 = 8)
+  PINLOW(TX_PIN)
+
+PUB tx_byte_with_parity(value) | parity
   ' Calculate even parity
+  value &= $FF
   parity := value
   parity ^= parity >> 4
   parity ^= parity >> 2
   parity ^= parity >> 1
   parity &= 1
 
-  ' Combine 8 data bits + parity
-  data9 := value | (parity << 8)
-
-  ' Configure for 9 bits (X[4:0] = N - 1 = 8)
-  WXPIN(TX_PIN, (bit_period & $FFFF0000) | 8)
-
-  repeat until PINREAD(TX_PIN)
-  WYPIN(TX_PIN, data9)
+  ' Send 8 data bits + parity
+  WYPIN(TX_PIN, value | parity << 8)
+  repeat while RDPIN(TX_PIN) < 0           ' Wait until it is all out
 ```
+
+To change X between words instead, first wait for the busy flag to clear.
 
 
 ## 11.3 P_SYNC_TX Mode (%11100)
@@ -6474,9 +6735,10 @@ mode := P_SYNC_TX | P_OE | P_PLUS1_B        ' Clock from pin+1
 **Continuous Mode (X[5] = 0):**
 
 - Double-buffered for gapless transmission
-- Prime shifter with first data before enabling
+- Prime shifter with the first word: write it with WYPIN while DIR is low
+- Write the second word after DIR rises; it waits in the buffer
 - Buffer automatically loads to shifter after transmission
-- IN flag indicates buffer empty
+- IN rises as the buffer moves into the shifter; the next word can then be written
 
 **Start-Stop Mode (X[5] = 1):**
 
@@ -6493,21 +6755,15 @@ mode := P_SYNC_TX | P_OE | P_PLUS1_B        ' Clock from pin+1
 
 ### Configuration Sequence
 
+The clock pin is set up first, so the data pin's clock input is already low when the data pin starts. A stray edge there would shift the first word.
+
 **Spin2 (SPI Master TX, Positive Edge):**
 ```spin2
 CON
-  TX_PIN = 41
-  CLK_PIN = 40
+  CLK_PIN = 16
+  TX_PIN = 17
 
 PUB spi_master_init() | tx_mode, clk_mode
-  ' Configure data pin
-  tx_mode := P_SYNC_TX | P_OE | P_MINUS1_B  ' Clock from CLK_PIN
-
-  PINFLOAT(TX_PIN)
-  WRPIN(TX_PIN, tx_mode)
-  WXPIN(TX_PIN, %1_00111)                   ' Start-stop, 8 bits
-  PINLOW(TX_PIN)
-
   ' Configure clock using transition mode
   clk_mode := P_TRANSITION | P_OE
 
@@ -6516,28 +6772,40 @@ PUB spi_master_init() | tx_mode, clk_mode
   WXPIN(CLK_PIN, $1000)                     ' clocks between transitions
   PINLOW(CLK_PIN)
 
+  ' Configure data pin
+  tx_mode := P_SYNC_TX | P_OE | P_MINUS1_B  ' Clock from CLK_PIN
+
+  PINFLOAT(TX_PIN)
+  WRPIN(TX_PIN, tx_mode)
+  WXPIN(TX_PIN, %1_00111)                   ' Start-stop, 8 bits
+  PINLOW(TX_PIN)
+
 PUB spi_tx_byte(value)
   WYPIN(TX_PIN, value)                      ' Load data
   WYPIN(CLK_PIN, 16)                        ' 16 transitions = 8 clocks
+  repeat until PINREAD(CLK_PIN)             ' Wait for the last one
 ```
 
 **PASM2:**
 ```pasm2
-              ' Setup sync serial TX (positive edge)
-              dirl      #TX_PIN
-              wrpin     ##(P_SYNC_TX | P_OE | P_MINUS1_B), #TX_PIN
-              wxpin     #%1_00111, #TX_PIN    ' Start-stop, 8 bits
-              dirh      #TX_PIN
-
               ' Setup clock generator
               dirl      #CLK_PIN
               wrpin     ##(P_TRANSITION | P_OE), #CLK_PIN
               wxpin     ##$1000, #CLK_PIN     ' clocks between transitions
               dirh      #CLK_PIN
 
+              ' Setup sync serial TX (positive edge)
+              dirl      #TX_PIN
+              wrpin     ##(P_SYNC_TX | P_OE | P_MINUS1_B), #TX_PIN
+              wxpin     #%1_00111, #TX_PIN    ' Start-stop, 8 bits
+              dirh      #TX_PIN
+
               ' Transmit byte
               wypin     data, #TX_PIN         ' Load data
               wypin     #16, #CLK_PIN         ' Generate 8 clock cycles
+              nop                             ' 2 clocks for IN to drop
+.wait         testp     #CLK_PIN wc           ' IN rises after the last
+        if_nc jmp       #.wait
 ```
 
 ### MSB-First Transmission
@@ -6553,6 +6821,7 @@ PUB spi_tx_msb_first(value) | reversed
 
   WYPIN(TX_PIN, reversed)
   WYPIN(CLK_PIN, 16)
+  repeat until PINREAD(CLK_PIN)             ' Wait for the last one
 ```
 
 **PASM2:**
@@ -6565,24 +6834,28 @@ PUB spi_tx_msb_first(value) | reversed
 
 ### Continuous Streaming
 
-For continuous data streams without gaps:
+For continuous data streams without gaps, the first word goes in while DIR is low and the second after DIR rises. The clock pin is already set up, as above:
 
 ```spin2
-PUB continuous_stream()
-  ' Prime the shifter before enabling
-  WYPIN(TX_PIN, first_byte)
-
-  ' Enable pin
+PUB continuous_stream(ptr, count)
+  ' Send count bytes (2 or more) with no gap between them
+  PINFLOAT(TX_PIN)
+  WRPIN(TX_PIN, P_SYNC_TX | P_OE | P_MINUS1_B)
+  WXPIN(TX_PIN, %0_00111)                   ' Continuous, 8 bits
+  WYPIN(TX_PIN, byte[ptr++])                ' First byte: DIR low
   PINLOW(TX_PIN)
+  WYPIN(TX_PIN, byte[ptr++])                ' Second byte: buffered
 
-  ' Load second byte into buffer
-  WYPIN(TX_PIN, second_byte)
+  WYPIN(CLK_PIN, count * 16)                ' Clocks for every byte
 
-  ' Continuous transmission loop
-  repeat
-    if PINREAD(TX_PIN)                      ' IN raised = buffer ready
-      WYPIN(TX_PIN, get_next_byte())        ' Load next
+  repeat count - 2
+    repeat until PINREAD(TX_PIN)            ' Buffer has moved on
+    WYPIN(TX_PIN, byte[ptr++])              ' Load next
+
+  repeat until PINREAD(CLK_PIN)             ' Wait for the last clock
 ```
+
+Each byte must be written before the one now being sent is complete, or the stream repeats old data.
 
 
 ## 11.4 Clock Generation
@@ -6593,7 +6866,7 @@ The P_TRANSITION mode generates clock signals for synchronous transmission:
 
 ```spin2
 CON
-  CLK_PIN = 40
+  CLK_PIN = 16
 
 PUB clock_setup(period)
   PINFLOAT(CLK_PIN)
@@ -6619,7 +6892,17 @@ PUB send_clocks(count)
 | 0 | Leading (first) | Trailing (second) |
 | 1 | Trailing (second) | Leading (first) |
 
-For CPHA=1, add P_INVERT_B to the data pin, which inverts its B (clock) input and moves the shift edge.
+In start-stop mode the first bit is on the pin before the first clock edge. Each later bit appears two system clocks after the data pin registers a rising edge on its B input, or a falling edge with `P_INVERT_B`. The B input reads the clock pin itself, so CPOL counts as well as CPHA:
+
+| SPI Mode | CPOL, CPHA | Device Samples On | Add to the Data Pin | Data Held After That Edge |
+|----------|------------|-------------------|---------------------|---------------------------|
+| 0 | 0, 0 | Rising | `P_INVERT_B` | At least half a clock period |
+| 0 | 0, 0 | Rising | Nothing | About two system clocks |
+| 1 | 0, 1 | Falling | `P_INVERT_B` | About two system clocks |
+| 2 | 1, 0 | Falling | Nothing | At least half a clock period |
+| 3 | 1, 1 | Rising | Nothing | About two system clocks |
+
+Mode 0 has two settings. The plain one works with a device whose hold time is shorter than about two system clocks; `P_INVERT_B` gives a longer hold for one that needs it.
 
 
 ## 11.5 Worked Examples
@@ -6629,13 +6912,18 @@ For CPHA=1, add P_INVERT_B to the data pin, which inverts its B (clock) input an
 ```spin2
 CON
   _clkfreq = 200_000_000
-  TX_PIN = 62
+  TX_PIN = 62                              ' The programming port's TX
   BAUD = 115200
 
-VAR
-  long bit_period
+PUB main() | count
+  start()
+  repeat count from 0 to 9
+    str(string("Count "))
+    dec(count)
+    newline()
+    WAITMS(500)
 
-PUB start()
+PUB start() | bit_period
   bit_period := (_clkfreq / BAUD) << 16
 
   PINFLOAT(TX_PIN)
@@ -6643,16 +6931,13 @@ PUB start()
   WXPIN(TX_PIN, bit_period | 7)            ' 8 data bits (X[4:0] = N - 1)
   PINLOW(TX_PIN)
 
-PUB tx(c)
-  repeat until PINREAD(TX_PIN)
-  WYPIN(TX_PIN, c)
+PUB tx(char)
+  WYPIN(TX_PIN, char)
+  repeat while RDPIN(TX_PIN) < 0           ' Wait until it is all out
 
-PUB str(s) | c
-  repeat
-    c := byte[s++]
-    if c == 0
-      quit
-    tx(c)
+PUB str(text_ptr) | char
+  repeat while char := byte[text_ptr++]
+    tx(char)
 
 PUB dec(value) | digits[12], count
   count := 0
@@ -6660,8 +6945,8 @@ PUB dec(value) | digits[12], count
     tx("-")
     value := -value
   repeat
-    digits[count++] := value // 10 + "0"
-    value /= 10
+    digits[count++] := value +// 10 + "0"  ' Unsigned: right even for
+    value +/= 10                           ' the most negative value
   until value == 0
   repeat count
     tx(digits[--count])
@@ -6681,50 +6966,53 @@ PUB newline()
 ```{.spin2 caption="ch11-spi-master.spin2"}
 CON
   _clkfreq = 200_000_000
-  MOSI_PIN = 41
-  CLK_PIN = 40
-  CS_PIN = 39
-  SPI_PERIOD = 50                           ' 2 MHz at 200 MHz sysclk
+  CS_PIN = 15                         ' Device select, active low
+  CLK_PIN = 16
+  MOSI_PIN = 17                       ' CLK_PIN + 1: see P_MINUS1_B
+  HALF_CLOCK = 50                     ' 2 MHz SPI clock at 200 MHz
+
+  SYNC_8_BITS = %1_00111              ' Start-stop, 8 bits (N - 1)
+  EDGES_8_BITS = 16                   ' Two transitions per bit
+  TOP_BIT = 7                         ' REV 7 reverses bits 7..0
+
+  TEST_REG = $0A                      ' Register to write; set both
+  TEST_VALUE = $55                    ' values for the device in use
+  WRITE_MS = 100
+
+PUB main()
+  spi_init()
+  repeat
+    spi_write_register(TEST_REG, TEST_VALUE)
+    WAITMS(WRITE_MS)
 
 PUB spi_init()
-  ' Configure MOSI
-  PINFLOAT(MOSI_PIN)
-  WRPIN(MOSI_PIN, P_SYNC_TX | P_OE | P_MINUS1_B)
-  WXPIN(MOSI_PIN, %1_00111)                 ' Start-stop, 8 bits
-  PINLOW(MOSI_PIN)
+' Set up the three pins: device deselected, clock low.
+  PINHIGH(CS_PIN)
 
-  ' Configure CLK
+  ' Clock first, so the data pin's clock input is already low
   PINFLOAT(CLK_PIN)
   WRPIN(CLK_PIN, P_TRANSITION | P_OE)
-  WXPIN(CLK_PIN, SPI_PERIOD)
+  WXPIN(CLK_PIN, HALF_CLOCK)
   PINLOW(CLK_PIN)
 
-  ' Configure CS (active low)
-  PINHIGH(CS_PIN)
+  PINFLOAT(MOSI_PIN)
+  WRPIN(MOSI_PIN, P_SYNC_TX | P_OE | P_MINUS1_B)
+  WXPIN(MOSI_PIN, SYNC_8_BITS)
+  PINLOW(MOSI_PIN)
 
-PUB spi_select()
+PUB spi_write_register(address, value)
+' Send a register address and its new value in one selection.
   PINLOW(CS_PIN)
-
-PUB spi_deselect()
+  spi_send_byte(address)
+  spi_send_byte(value)
   PINHIGH(CS_PIN)
 
-PUB spi_tx_byte(value) | reversed
-  ' MSB first: reverse the 8 data bits (REV n covers bits 0..n)
-  reversed := value REV 7
-
-  WYPIN(MOSI_PIN, reversed)
-  WYPIN(CLK_PIN, 16)                        ' 8 clock cycles
-
-  ' Wait for the clock transitions to finish (IN on the P_TRANSITION clock
-  ' pin rises when its transition count reaches zero; MOSI's IN only
-  ' signals buffer-ready)
-  repeat until PINREAD(CLK_PIN)
-
-PUB spi_write_register(addr, value)
-  spi_select()
-  spi_tx_byte(addr)
-  spi_tx_byte(value)
-  spi_deselect()
+PRI spi_send_byte(value)
+' Send the low 8 bits of value, most significant bit first.
+  WYPIN(MOSI_PIN, value REV TOP_BIT)
+  WYPIN(CLK_PIN, EDGES_8_BITS)
+  repeat until PINREAD(CLK_PIN)       ' The clock pin's IN rises after
+                                      ' its last transition
 ```
 
 ### Example 3: Multi-Byte UART Transmission
@@ -6733,7 +7021,14 @@ PUB spi_write_register(addr, value)
 CON
   _clkfreq = 200_000_000
   TX_PIN = 20
-  BAUD = 1_000_000                          ' 1 Mbps
+  BAUD = 1_000_000                         ' 1 Mbps
+
+PUB main() | text_ptr
+  fast_uart_init()
+  text_ptr := string("Fast UART", 13, 10)
+  repeat
+    tx_buffer(text_ptr, strsize(text_ptr))
+    WAITMS(500)
 
 PUB fast_uart_init() | bit_period
   bit_period := (_clkfreq / BAUD) << 16
@@ -6743,11 +7038,14 @@ PUB fast_uart_init() | bit_period
   WXPIN(TX_PIN, bit_period | 7)            ' 8 data bits (X[4:0] = N - 1)
   PINLOW(TX_PIN)
 
-PUB tx_buffer(ptr, count) | i
-  ' Transmit buffer as fast as possible
-  repeat i from 0 to count - 1
-    repeat until PINREAD(TX_PIN)
-    WYPIN(TX_PIN, byte[ptr + i])
+PUB tx_buffer(ptr, count)
+  ' Transmit count bytes as fast as possible
+  if count > 0
+    WYPIN(TX_PIN, byte[ptr++])             ' First byte: no wait
+    repeat count - 1
+      repeat until PINREAD(TX_PIN)         ' Buffer is free again
+      WYPIN(TX_PIN, byte[ptr++])
+    repeat while RDPIN(TX_PIN) < 0         ' Wait for the last stop bit
 ```
 
 ### Example 4: PASM2 High-Speed Serial
@@ -6777,16 +7075,17 @@ tx_loop
               cmp       data, #0 wz
         if_z  jmp       #done
 
-.wait         testp     #TX_PIN wc
-        if_nc jmp       #.wait
-
               wypin     data, #TX_PIN
+              waitx     #1                   ' Needed before first poll
+.busy         rdpin     scratch, #TX_PIN wc  ' C = busy
+        if_c  jmp       #.busy
               jmp       #tx_loop
 
 done          jmp       #$
 
 x_val         long      0
 data          long      0
+scratch       long      0
 message       byte      "Hello, PASM2!", 13, 10, 0
               alignl
 ```
@@ -6821,11 +7120,12 @@ The X[15:10] fractional field is honored by the hardware only when X[31:26]=0 �
 
 | Parameter | Register | Notes |
 |-----------|----------|-------|
-| Bit period | X[31:16] | sysclk / baud |
+| Bit period | X[31:16] | sysclk / baud, 65,535 at most |
 | Fractional | X[15:10] | 1/64 clock precision (honored only when X[31:26]=0, i.e. bit period < 1024 clocks) |
 | Data bits | X[4:0] | Word size minus 1 (write 7 for 8-bit; supports 1-32 bits) |
 | Data | Y | LSB first |
-| Ready flag | IN | High when ready |
+| Buffer flag | IN | Rises when a word moves to the shifter; not before the first word |
+| Busy flag | C from RDPIN/RQPIN | Clears when the stop bit is out |
 
 ### P_SYNC_TX Configuration
 
@@ -6834,7 +7134,7 @@ The X[15:10] fractional field is honored by the hardware only when X[31:26]=0 �
 | Mode | X[5] | 0=continuous, 1=start-stop |
 | Bit count | X[4:0] | N-1 for N bits |
 | Data | Y | LSB first |
-| Buffer empty | IN | High when empty |
+| Buffer flag | IN | Rises when the buffer moves into the shifter |
 | Clock source | Mode | Must add P_PLUS1_B etc. |
 
 ### Mode Constants
@@ -6851,11 +7151,13 @@ The X[15:10] fractional field is honored by the hardware only when X[31:26]=0 �
 ### Baud Rate Formula
 
 ```formula
-X = (sysclk / baud) << 16 | data_bits
+X = (sysclk / baud) << 16 | (data_bits - 1)
 
 With fractional:
-X = ((sysclk * 65536 / baud) & $FFFFFC00) | data_bits
+X = ((sysclk * 65536 / baud) & $FFFFFC00) | (data_bits - 1)
 ```
+
+The product `sysclk * 65536` needs 64 bits. In Spin2, `MULDIV64(_clkfreq, $1_0000, BAUD) & $FFFF_FC00 | 7` gives X for 8-bit words.
 
 ### Reset State (DIR=0)
 
@@ -6918,7 +7220,7 @@ value := PINR(pin)
 ```spin2
 value := INA                               ' All 32 bits of P0-P31
 value := INB                               ' All 32 bits of P32-P63
-bit := (INA >> pin) & 1                    ' Single bit extraction
+bit := (INA >> pin) & 1                    ' One bit, P0-P31 only
 ```
 
 ### PASM2 Instructions
@@ -6967,10 +7269,10 @@ TESTP reaches the pin a clock sooner than the INA/INB register path (the latenci
 
 ### P_LOGIC_A, P_LOGIC_A_FB, and P_LOGIC_B_FB
 
-All three present the pin as a standard CMOS logic input, at the supply-referenced threshold of §12.1. They are not interchangeable spellings of one mode — they differ along **two independent routing axes**:
+All three present the pin as a standard CMOS logic input, at the supply-referenced threshold of §12.1. They are not interchangeable spellings of one mode — they differ in **two ways**:
 
-- **Which input reaches IN.** Every smart pin has two independently-selectable input taps, **A** and **B**; each tap can read this pin, a ±1/±2/±3 neighbor, or the pin's own OUT bit (Appendix B, *A/B Input Selection*). `P_LOGIC_A` sends the **A** tap to IN; `P_LOGIC_B_FB` sends the **B** tap instead.
-- **What drives the pin's output.** Either the cog's **OUT** bit (the normal path) or the pin's own logic level **fed back** to the output. The `_FB` suffix selects that feedback path.
+- **Which pin reaches IN.** The pin circuit connects to two pins: **A** is this pin, and **B** is its odd/even partner (P10 and P11 are partners; see §2.3). `P_LOGIC_A` sends **A** to IN; `P_LOGIC_B_FB` sends **B** instead. The input selectors of §2.4 do not choose this B.
+- **What drives the pin's output.** Either the cog's **OUT** bit (the normal path) or the logic level being read, **fed back** to the output. The `_FB` suffix selects that feedback path.
 
 | Constant | Input → IN | Output driven by |
 |----------|:----------:|:----------------:|
@@ -6980,11 +7282,11 @@ All three present the pin as a standard CMOS logic input, at the supply-referenc
 
 ```spin2
 WRPIN(pin, P_LOGIC_A)         ' A → IN; pin output = cog OUT bit (default)
-WRPIN(pin, P_LOGIC_A_FB)      ' A → IN; output = own logic level (feedback)
-WRPIN(pin, P_LOGIC_B_FB)      ' B → IN; feedback out (tap AND path differ)
+WRPIN(pin, P_LOGIC_A_FB)      ' A → IN; output = level of A (feedback)
+WRPIN(pin, P_LOGIC_B_FB)      ' B → IN; feedback out (pin AND path differ)
 ```
 
-`P_LOGIC_B_FB` therefore differs from the `P_LOGIC_A` default on *both* axes — it is not "the same input, routed differently."
+`P_LOGIC_B_FB` therefore differs from the `P_LOGIC_A` default in *both* ways — it is not "the same input, routed differently."
 
 ### P_SCHMITT_A
 
@@ -7015,6 +7317,8 @@ PINFLOAT(pin)
 - Legacy 5V logic with reduced swing
 - Signals that don't reach full CMOS levels
 
+**No threshold setting makes a pin 5 V tolerant.** The absolute maximum on an I/O pin is `Vxxyy + 0.3 V`. A signal that goes higher needs a level shifter, or a series resistor that keeps the current through the pin's protection diode within ±10 mA.
+
 ### P_LEVEL_A
 
 Programmable level comparator input:
@@ -7040,7 +7344,7 @@ The voltages below assume the nominal `Vxxyy` of 3.3 V. On a board running the I
 | 64 | 0.83V |
 | 128 | 1.65V |
 | 192 | 2.48V |
-| 255 | 3.28V |
+| 255 | 3.29V |
 
 **Use when:**
 
@@ -7085,6 +7389,8 @@ WRPIN(pin, P_SCHMITT_A | P_HIGH_15K)
 PINHIGH(pin)                               ' DIR=1, OUT=1 → 15kΩ drive high
 ```
 
+**Give the pull time to act.** A weak drive takes a moment to move the pin and its wiring, so wait about 1 ms after turning it on before the first read. A pin read too early can show a button press that never happened.
+
 ### Choosing Resistance
 
 | Resistance | Advantages | Disadvantages |
@@ -7118,17 +7424,21 @@ When an input pin has no connection and nothing pulling it:
 
 ### Detecting Floating Inputs
 
-Floating inputs exhibit rapid state changes:
+A floating input follows even a weak drive. Drive the pin weakly high, then weakly low: if it follows both, nothing stronger than the 150 kΩ drive is connected to it:
 
 ```spin2
-PUB detect_float(pin) : is_floating | count, i
-  ' Count transitions in short period
-  count := 0
-  repeat i from 0 to 1000
-    if PINREAD(pin) <> PINREAD(pin)
-      count++
+PUB detect_float(pin) : is_floating | high_read, low_read
+  WRPIN(pin, P_HIGH_150K | P_LOW_150K)
+  PINHIGH(pin)                             ' Weak drive high
+  WAITMS(1)
+  high_read := PINREAD(pin)
+  PINLOW(pin)                              ' Weak drive low
+  WAITMS(1)
+  low_read := PINREAD(pin)
 
-  is_floating := (count > 100)
+  PINFLOAT(pin)                            ' Back to a plain input
+  WRPIN(pin, 0)
+  is_floating := high_read == 1 AND low_read == 0
 ```
 
 ### Preventing Float
@@ -7148,6 +7458,10 @@ PINHIGH(unused_pin)                        ' DIR=1, OUT=1 → 150kΩ drive high
 ```
 
 
+```{=latex}
+\needspace{14\baselineskip}
+```
+
 ## 12.6 Multi-Pin Input Patterns
 
 ### Reading Pin Groups
@@ -7157,13 +7471,13 @@ PINHIGH(unused_pin)                        ' DIR=1, OUT=1 → 150kΩ drive high
 ' Read 8 pins starting at base_pin
 pins_value := PINREAD(base_pin ADDPINS 7)
 
-' Read specific pin range
+' Read specific pin range (all within P0-P31)
 value := INA.[base_pin + 7..base_pin]
 ```
 
 **PASM2:**
 ```pasm2
-              ' Read bits from INA
+              ' Read bits from INA (all within P0-P31)
               mov       value, ina
               shr       value, #base_pin
               and       value, #$FF         ' Mask to 8 bits
@@ -7171,12 +7485,11 @@ value := INA.[base_pin + 7..base_pin]
 
 ### Atomic Multi-Pin Read
 
-INA/INB provide atomic snapshot of all 32 pins:
+Each of INA and INB is an atomic snapshot of its 32 pins. The two are read one after the other, so P0-P31 and P32-P63 are not sampled at the same instant:
 
 ```spin2
-' All pins read at same instant
-snapshot_a := INA
-snapshot_b := INB
+snapshot_a := INA                          ' P0-P31, one instant
+snapshot_b := INB                          ' P32-P63, a little later
 
 ' Extract fields
 lower_byte := snapshot_a & $FF
@@ -7204,23 +7517,33 @@ Mechanical switches and buttons bounce for 1-50ms after contact, causing multipl
 ### Simple Delay Debounce
 
 ```spin2
-PUB read_button_debounced(pin) : state
-  ' Wait for stable state
+PUB read_button_debounced(pin) : state | previous
+  ' Read until two readings 20 ms apart agree
   state := PINREAD(pin)
-  WAITMS(20)                               ' Typical bounce period
-  return PINREAD(pin)
+  repeat
+    previous := state
+    WAITMS(20)
+    state := PINREAD(pin)
+  until state == previous
 ```
 
 ### Integration Debounce
 
-```spin2
-VAR
-  long button_acc[8]                       ' Accumulator per button
+Each button has a counter that rises while its pin reads low and falls while it reads high. Run `update_buttons()` at a steady rate, every few milliseconds:
 
-PUB update_buttons() | i, sample
-  repeat i from 0 to 7
-    sample := PINREAD(button_pins[i])
-    if sample
+```spin2
+CON
+  BUTTONS = 4
+
+VAR
+  long button_acc[BUTTONS]                 ' Accumulator per button
+
+DAT
+  button_pins   byte  20, 21, 22, 23       ' Active-low, with pull-ups
+
+PUB update_buttons() | i
+  repeat i from 0 to BUTTONS - 1
+    if PINREAD(button_pins[i]) == 0        ' Low = pressed
       button_acc[i] := (button_acc[i] + 1) <# 10  ' Saturate at 10
     else
       button_acc[i] := (button_acc[i] - 1) #> 0   ' Floor at 0
@@ -7234,17 +7557,27 @@ PUB is_button_pressed(idx) : pressed
 ```spin2
 CON
   DEBOUNCE_MS = 50
+  BUTTON_BASE = 20                         ' First of the button pins
+  BUTTONS = 4
 
 VAR
-  long last_state
-  long last_change_ms
+  long steady[BUTTONS]                     ' Accepted level
+  long latest[BUTTONS]                     ' Level last seen
+  long since_ms[BUTTONS]                   ' When that level began
 
-PUB debounced_read(pin) : stable_state
-  if PINREAD(pin) <> last_state
-    if (GETMS() - last_change_ms) > DEBOUNCE_MS
-      last_state := PINREAD(pin)
-      last_change_ms := GETMS()
-  stable_state := last_state
+PUB debounce_init()
+  LONGFILL(@steady, 1, BUTTONS)            ' Released = high
+  LONGFILL(@latest, 1, BUTTONS)
+
+PUB debounced_read(index) : state | sample
+  ' Call often. A level is accepted once it has held for DEBOUNCE_MS
+  sample := PINREAD(BUTTON_BASE + index)
+  if sample <> latest[index]
+    latest[index] := sample
+    since_ms[index] := GETMS()
+  elseif GETMS() - since_ms[index] >= DEBOUNCE_MS
+    steady[index] := sample
+  state := steady[index]
 ```
 
 
@@ -7285,27 +7618,38 @@ PASM2 TESTPN provides inverted read:
 
 ### Example 1: Button with LED
 
+The Schmitt trigger gives clean edges, but it does not remove contact bounce: the contacts really open and close. The program waits out the bounce in software.
+
 ```{.spin2 caption="ch12-button-schmitt-led.spin2"}
 CON
   _clkfreq = 200_000_000
-  LED_PIN = 56
-  BUTTON_PIN = 57
+  LED_PIN = 56                        ' P2 Edge LED; use 38 on the 32MB Edge
+  BUTTON_PIN = 10                     ' Button from this pin to ground
+  RELEASED = 1                        ' The pull-up holds the pin high
+  SETTLE_MS = 1                       ' Time for the pull-up to act
+  BOUNCE_MS = 20                      ' Readings this far apart must
+                                      ' agree
 
-PUB main()
-  ' Configure LED as output
-  PINLOW(LED_PIN)
+PUB main() | level
+  PINLOW(LED_PIN)                     ' LED off
 
-  ' Configure button with pull-up and Schmitt trigger
+  ' DIR=1 and OUT=1 make the 15 kohm drive a pull-up
   WRPIN(BUTTON_PIN, P_SCHMITT_A | P_HIGH_15K)
-  ' DIR=1, OUT=1 -> 15kohm drive-high pull-up
   PINHIGH(BUTTON_PIN)
+  WAITMS(SETTLE_MS)
 
-  ' Main loop
   repeat
-    if NOT PINREAD(BUTTON_PIN)             ' Button pressed (active low)
-      PINHIGH(LED_PIN)
-    else
-      PINLOW(LED_PIN)
+    level := read_steady_level()
+    PINWRITE(LED_PIN, level ^ RELEASED)  ' Pressed (low) lights the LED
+
+PRI read_steady_level() : level | previous
+' Read the button until two readings BOUNCE_MS apart agree.
+  level := PINREAD(BUTTON_PIN)
+  repeat
+    previous := level
+    WAITMS(BOUNCE_MS)
+    level := PINREAD(BUTTON_PIN)
+  until level == previous
 ```
 
 ### Example 2: Multiple Button Input
@@ -7320,12 +7664,13 @@ PUB main() | buttons, last_buttons, i
   repeat i from 0 to 3
     WRPIN(BUTTON_BASE + i, P_SCHMITT_A | P_HIGH_15K)
     PINHIGH(BUTTON_BASE + i)      ' DIR=1, OUT=1 → 15kΩ drive-high pull-up
+  WAITMS(1)                                ' Let the pull-ups act
 
   last_buttons := 0
 
   repeat
     buttons := PINREAD(BUTTON_BASE ADDPINS 3)
-    buttons := buttons XOR $F               ' Invert for active-low
+    buttons := buttons ^ $F                ' Invert for active-low
 
     if buttons <> last_buttons
       process_buttons(buttons, last_buttons)
@@ -7339,9 +7684,9 @@ PUB process_buttons(current, previous) | i, pressed, released
     released := NOT (current.[i]) AND (previous.[i])
 
     if pressed
-      DEBUG("Button ", i, " pressed")
+      DEBUG("Button ", UDEC_(i), " pressed")
     if released
-      DEBUG("Button ", i, " released")
+      DEBUG("Button ", UDEC_(i), " released")
 ```
 
 ### Example 3: PASM2 Pin Polling
@@ -7349,6 +7694,7 @@ PUB process_buttons(current, previous) | i, pressed, released
 ```pasm2
 CON
   _clkfreq = 200_000_000
+  CLKS_PER_MS = _clkfreq / 1_000
 
 DAT           org
 
@@ -7356,16 +7702,19 @@ DAT           org
               mov       pin, BUTTON_PIN     ' Load pin 20 (DAT long value)
               wrpin     ##P_SCHMITT_A | P_HIGH_15K, pin
               drvh      pin                 ' DIR=1, OUT=1 → 15kΩ pull-up
+              waitx     ##CLKS_PER_MS       ' Let the pull-up act
 
 ' Wait for button press
 wait_press
               testpn    pin wc              ' C=1 if pin low (pressed)
         if_nc jmp       #wait_press
+              waitx     ##CLKS_PER_MS * 20  ' Wait out the bounce
 
 ' Wait for release
 wait_release
               testp     pin wc              ' C=1 if pin high (released)
         if_nc jmp       #wait_release
+              waitx     ##CLKS_PER_MS * 20  ' Wait out the bounce
 
               jmp       #wait_press         ' Wait for next press
 
@@ -7380,15 +7729,20 @@ CON
   _clkfreq = 200_000_000
   ANALOG_PIN = 10
 
-PUB detect_voltage_ranges() : range | level, threshold
+PUB main()
+  repeat
+    DEBUG("Range: ", UDEC_(detect_voltage_ranges()))
+    WAITMS(500)
+
+PUB detect_voltage_ranges() : range | threshold
   ' Configure level comparator
   ' Test against multiple thresholds
   ' Levels below assume Vxxyy = 3.3V; scale them to your I/O supply
 
   ' Test for >2.5V
   threshold := (250 * 256) / 330           ' 193
-  WRPIN(ANALOG_PIN, P_LEVEL_A | (threshold << 8))
   PINFLOAT(ANALOG_PIN)
+  WRPIN(ANALOG_PIN, P_LEVEL_A | (threshold << 8))
   WAITUS(10)
   if PINREAD(ANALOG_PIN)
     return 3                               ' Above 2.5V
@@ -7436,10 +7790,7 @@ For high-speed sampling:
 
 ### Maximum Input Frequency
 
-Theoretical maximum depends on sampling method:
-
-- With 2-clock TESTP path: Up to sysclk/4 (50 MHz at 200 MHz)
-- Practical limit with noise margin: sysclk/8 to sysclk/10
+The limit is how often the program samples. A level shorter than the time between two samples can be missed. For signals faster than a polling loop, use a smart pin timing or counting mode (Chapters 13 and 14): the smart pin watches its input continuously.
 
 
 ## 12.11 Quick Reference
@@ -7500,11 +7851,11 @@ At 200 MHz sysclk:
 
 - Resolution: 5 ns (1 clock cycle)
 - Maximum measurement: $80000000 clocks = 10.74 seconds
-- Overflow behavior: Z saturates at $80000000
+- Overflow behavior: Z saturates at $80000000 (the masked Spin2 result is then 0, see §13.2)
 
 ### Divide-by-Zero-Safe Preload
 
-On reset (DIR=0), **all three timing modes preload Z to $0000_0001, not 0.** Software that reads Z before the first measurement completes therefore gets 1, never zero — which keeps a naive `period / Z` calculation from dividing by zero on the first window.
+On reset (DIR=0), **all three timing modes preload Z to $0000_0001, not 0.** Software that reads Z before the first measurement completes therefore gets 1, never zero — which keeps a naive `period / Z` calculation from dividing by zero on the first window. A count that reaches its limit is the exception: in Spin2 it reads as 0 (see §13.2).
 
 ### Common Applications
 
@@ -7539,7 +7890,26 @@ P_STATE_TICKS continuously measures the duration of each logic state (both high 
 
 On reset (DIR=0), IN is low and Z preloads to 1 — see §13.1.
 
-**Bit 31 means different things across these modes.** In P_STATE_TICKS it is the captured C/state flag (1 = the timed state was high); in P_HIGH_TICKS and P_EVENTS_TICKS it is the saturation/overflow indicator. The same `& $7FFF_FFFF` mask clears it in every mode, but read bit 31 according to the mode configured.
+**Bit 31 depends on how Z is read.** This applies to all three modes:
+
+- **In Spin2,** RDPIN() and RQPIN() put the C flag in bit 31, and `& $7FFF_FFFF` clears it. In P_STATE_TICKS that flag is the timed state (1 = high). A count at the $8000_0000 limit reads as **0** after the mask, so test for 0 before dividing by a count.
+- **In PASM2,** RDPIN returns all 32 bits of Z. Bit 31 set means the count reached its limit, and the timed state of P_STATE_TICKS is in the C flag, read with WC.
+
+### Waiting for a Report
+
+**The first report can be partial.** On a signal that is already running, the first report covers only the time since the smart pin was enabled. The listings in this chapter discard it. When the program waits for a single pulse, the first report is the one to keep.
+
+**A wait on IN has no end of its own.** If the signal stops, or a PWM signal goes to 0 % or 100 %, IN never rises. Where that can happen, replace the bare wait with a timed one:
+
+```spin2
+PUB wait_in(pin, wait_ms) : ready | started
+  ' Returns FALSE if IN has not risen within wait_ms
+  started := GETMS()
+  repeat until PINREAD(pin)
+    if GETMS() - started >= wait_ms
+      return FALSE
+  ready := TRUE
+```
 
 ### Reading Measurements
 
@@ -7553,6 +7923,9 @@ PUB measure_states() | duration, was_high
   PINFLOAT(INPUT_PIN)
   WRPIN(INPUT_PIN, P_STATE_TICKS)
   PINLOW(INPUT_PIN)                        ' Enable
+
+  repeat until PINREAD(INPUT_PIN)          ' Discard the first report
+  AKPIN(INPUT_PIN)
 
   repeat
     repeat until PINREAD(INPUT_PIN)        ' Wait for transition
@@ -7568,15 +7941,24 @@ PUB measure_states() | duration, was_high
       DEBUG("Low time: ", UDEC_(duration), " clocks")
 ```
 
-**Enabling the smart pin.** The `PINLOW(INPUT_PIN) ' Enable` line just sets DIR = 1 — PINLOW, PINHIGH, and DIRH all do this, and the OUT level is irrelevant in input modes (see Ch3 §3.4).
+```{=latex}
+\pagebreak[2]
+```
 
-**PINREAD here means the IN flag.** In the wait loop, `PINREAD(INPUT_PIN)` returns the smart pin's IN flag (measurement-ready), *not* the pin's logic level as it did in Ch12 §12.2 — the same call carries two meanings depending on whether the pin is in smart-pin mode (see Ch3 §3.3 and Ch5 §5.1).
+**Enabling the smart pin.** The line marked *Enable* just sets DIR = 1 — PINLOW, PINHIGH, and DIRH all do this, and the OUT level is irrelevant in input modes (see Ch3 §3.4).
+
+**PINREAD here means the IN flag.** In the wait loop, `PINREAD(INPUT_PIN)` returns the smart pin's IN flag (measurement-ready), *not* the pin's logic level as it did in Ch12 §12.2 — the same method carries two meanings depending on whether the pin is in smart-pin mode (see Ch3 §3.3 and Ch5 §5.1).
 
 **PASM2:**
 ```pasm2
               dirl      #INPUT_PIN
               wrpin     ##P_STATE_TICKS, #INPUT_PIN
               dirh      #INPUT_PIN
+
+.first        testp     #INPUT_PIN wc       ' Discard the first report
+        if_nc jmp       #.first
+              akpin     #INPUT_PIN
+              nop                           ' 2 clocks for IN to drop
 
 .loop         testp     #INPUT_PIN wc       ' Wait for IN flag
         if_nc jmp       #.loop
@@ -7602,6 +7984,9 @@ PUB analyze_pwm() : frequency, duty_percent | duration
   PINFLOAT(PWM_PIN)
   WRPIN(PWM_PIN, P_STATE_TICKS | P_SCHMITT_A)
   PINLOW(PWM_PIN)
+
+  repeat until PINREAD(PWM_PIN)            ' Discard the first report
+  AKPIN(PWM_PIN)
 
   ' Get one complete cycle
   repeat 2
@@ -7640,7 +8025,7 @@ P_HIGH_TICKS measures only the duration of high states. On each high-to-low tran
 | Z | Duration of previous high state (clocks) |
 | IN flag | Raised on high-to-low transition |
 
-On reset (DIR=0), IN is low and Z preloads to 1 (see §13.1). Z saturates at $8000_0000; in this mode bit 31 is the overflow indicator, which is why the read examples mask with `$7FFF_FFFF`.
+On reset (DIR=0), IN is low and Z preloads to 1 (see §13.1). Z saturates at $8000_0000; §13.2 describes how that reads in Spin2 and in PASM2.
 
 ### Pulse Width Measurement
 
@@ -7655,7 +8040,8 @@ PUB measure_pulse_width() : width_us | clocks
   WRPIN(PULSE_PIN, P_HIGH_TICKS)
   PINLOW(PULSE_PIN)
 
-  ' Wait for pulse to complete
+  ' Wait for one pulse to complete. On a repeating signal,
+  ' discard the first report
   repeat until PINREAD(PULSE_PIN)
 
   clocks := RDPIN(PULSE_PIN) & $7FFF_FFFF
@@ -7671,13 +8057,12 @@ PUB measure_pulse_width() : width_us | clocks
 .wait         testp     #PULSE_PIN wc
         if_nc jmp       #.wait
 
-              rdpin     pulse_width, #PULSE_PIN
-              and       pulse_width, ##$7FFFFFFF
+              rdpin     pulse_width, #PULSE_PIN  ' $8000_0000 = limit
 ```
 
 ### Servo Pulse Measurement
 
-Hobby servos use 1-2ms pulses at 50 Hz:
+A hobby servo takes one pulse every 20 ms. A 1.5 ms pulse is the center; the range on either side depends on the servo (see Ch9, Example 2). This listing measures the pulse a receiver or controller sends:
 
 ```spin2
 CON
@@ -7689,13 +8074,14 @@ PUB read_servo_pulse() : position_us | clocks
   WRPIN(SERVO_PIN, P_HIGH_TICKS | P_SCHMITT_A)
   PINLOW(SERVO_PIN)
 
+  repeat until PINREAD(SERVO_PIN)          ' Discard the first report
+  AKPIN(SERVO_PIN)
   repeat until PINREAD(SERVO_PIN)
 
   clocks := RDPIN(SERVO_PIN) & $7FFF_FFFF
   position_us := clocks / (_clkfreq / 1_000_000)
 
-  ' Expected range: 1000-2000 µs
-  ' 1000 µs = 0°, 1500 µs = 90°, 2000 µs = 180°
+  ' 1500 µs = center. Nominal range for 180° of travel: 500-2500 µs
 ```
 
 ### Measuring Low Periods
@@ -7739,20 +8125,27 @@ CON
   _clkfreq = 200_000_000
   FREQ_PIN = 20
 
-PUB measure_frequency() : freq_hz | clocks, events
-  events := 100                            ' Count 100 edges
+PUB measure_frequency() : freq_hz | events, clocks
+  events := 100                            ' Time 100 edges
+  clocks := measure_clocks(events)
+  if clocks                                ' 0 = count hit its limit
+    freq_hz := MULDIV64(_clkfreq, events, clocks)
 
+PUB measure_clocks(events) : clocks
   PINFLOAT(FREQ_PIN)
   WRPIN(FREQ_PIN, P_EVENTS_TICKS)
   WXPIN(FREQ_PIN, events)                  ' X = event count
   WYPIN(FREQ_PIN, %01)                     ' Y[1:0] = rising edge, Y[2]=0
   PINLOW(FREQ_PIN)
 
-  repeat until PINREAD(FREQ_PIN)           ' Wait for N events
+  repeat until PINREAD(FREQ_PIN)           ' The first result is timed
+  clocks := RDPIN(FREQ_PIN)                ' from the start: discard it
 
+  repeat until PINREAD(FREQ_PIN)           ' Wait for N events
   clocks := RDPIN(FREQ_PIN) & $7FFF_FFFF
-  freq_hz := (_clkfreq * events) / clocks
 ```
+
+MULDIV64 keeps the product in 64 bits; `_clkfreq * events` does not fit in 32.
 
 **PASM2:**
 ```pasm2
@@ -7762,11 +8155,15 @@ PUB measure_frequency() : freq_hz | clocks, events
               wypin     #%01, #FREQ_PIN     ' Rising edges
               dirh      #FREQ_PIN
 
+.first        testp     #FREQ_PIN wc        ' Discard the first result
+        if_nc jmp       #.first
+              rdpin     period, #FREQ_PIN
+              nop                           ' 2 clocks for IN to drop
+
 .wait         testp     #FREQ_PIN wc
         if_nc jmp       #.wait
 
-              rdpin     period, #FREQ_PIN
-              and       period, ##$7FFFFFFF
+              rdpin     period, #FREQ_PIN   ' $8000_0000 = limit
 
               ' frequency = MULDIV64(sysclk, 100, period)
 ```
@@ -7826,10 +8223,10 @@ timeout_handler
 In timeout mode:
 
 - Event resets timer and Z to 1
-- Timeout raises IN and restarts timer
+- Timeout raises IN and restarts timer; with no events, IN rises again every X + 1 clocks
 - Z always contains clocks since last event
 
-In event-timing mode (Y[2]=0), reading the result with **RDPIN** acknowledges the measurement and **auto-restarts** it — the next RDPIN returns the interval to the following event, so no explicit re-arm is needed for back-to-back measurements. **RQPIN** is only a quiet peek: it returns the current value *without* acknowledging, so it does not clear IN and does not restart the measurement (see Ch15 §15.3).
+In event-timing mode (Y[2]=0), reading the result with **RDPIN** acknowledges the measurement, and the next one follows with no new WXPIN or WYPIN: the next result covers the next X events. **RQPIN** is only a quiet peek: it returns the current value *without* acknowledging, so it does not clear IN (see Ch15 §15.3).
 
 
 ## 13.5 Input Signal Routing
@@ -7888,23 +8285,24 @@ WRPIN(pin, P_HIGH_TICKS | P_FILT1_AB)
 ```formula
 error = 1 / (events × measured_period)
 
-Example: 100 edges, 10 kHz signal
-period = 10,000 clocks per edge
-total = 1,000,000 clocks
-error = 1 / 1,000,000 = 0.0001% = 1 ppm
+Example: 100 edges, 10 kHz signal, 200 MHz sysclk
+period = 20,000 clocks per edge
+total = 2,000,000 clocks
+error = 1 / 2,000,000 = 0.00005% = 0.5 ppm
 ```
 
 ### Averaging for Accuracy
 
-Measure multiple periods and average:
+Measure multiple periods and average, using `measure_clocks()` from §13.4:
 
 ```spin2
-PUB measure_frequency_averaged(events, samples) : freq | total, i
-  total := 0
-  repeat i from 0 to samples - 1
-    total += measure_single(events)
+PUB measure_frequency_averaged(events, samples) : freq | total
+  total := 0                               ' Must stay below 2^32
+  repeat samples
+    total += measure_clocks(events)
 
-  freq := (_clkfreq * events * samples) / total
+  if total
+    freq := MULDIV64(_clkfreq, events * samples, total)
 ```
 
 
@@ -7927,6 +8325,9 @@ PUB pwm_analyzer() | h_clocks, l_clocks, got_high, got_low, duration
   PINFLOAT(PWM_PIN)
   WRPIN(PWM_PIN, P_STATE_TICKS | P_SCHMITT_A)
   PINLOW(PWM_PIN)
+
+  repeat until PINREAD(PWM_PIN)            ' Discard the first report
+  AKPIN(PWM_PIN)
 
   got_high := false
   got_low := false
@@ -7952,8 +8353,8 @@ PUB pwm_analyzer() | h_clocks, l_clocks, got_high, got_low, duration
 
   DEBUG("Frequency: ", UDEC_(frequency), " Hz")
   DEBUG("Duty: ", UDEC_(duty_percent), "%")
-  DEBUG("High: ", UDEC_(high_us), " µs")
-  DEBUG("Low: ", UDEC_(low_us), " µs")
+  DEBUG("High: ", UDEC_(high_us), " us")
+  DEBUG("Low: ", UDEC_(low_us), " us")
 ```
 
 ### Example 2: Ultrasonic Distance Measurement
@@ -7961,27 +8362,45 @@ PUB pwm_analyzer() | h_clocks, l_clocks, got_high, got_low, duration
 ```{.spin2 caption="ch13-ultrasonic-distance.spin2"}
 CON
   _clkfreq = 200_000_000
-  TRIG_PIN = 20
-  ECHO_PIN = 21
+  TRIG_PIN = 20                       ' To the sensor's trigger input
+  ECHO_PIN = 21                       ' From its echo output, at 3.3 V
 
-PUB measure_distance_cm() : distance | echo_us
-  ' Configure echo pin for pulse timing
+  TRIGGER_US = 10                     ' Length of the trigger pulse
+  US_PER_CM = 58                      ' Sound: 29 us per cm, each way
+  ECHO_LIMIT_MS = 50                  ' Stop waiting after this long
+  REPEAT_MS = 100                     ' Pause between measurements
+  NO_ECHO = -1                        ' Result when no pulse arrived
+
+  CLKS_PER_US = _clkfreq / 1_000_000
+  COUNT_MASK = $7FFF_FFFF             ' RDPIN() puts C in bit 31
+
+PUB main() | distance
+  PINLOW(TRIG_PIN)
+  repeat
+    distance := measure_distance_cm()
+    if distance == NO_ECHO
+      DEBUG("No echo")
+    else
+      DEBUG("Distance: ", UDEC_(distance), " cm")
+    WAITMS(REPEAT_MS)
+
+PRI measure_distance_cm() : distance | started, echo_clks
+' Trigger the sensor, and return the distance in cm or NO_ECHO.
   PINFLOAT(ECHO_PIN)
   WRPIN(ECHO_PIN, P_HIGH_TICKS | P_SCHMITT_A)
   PINLOW(ECHO_PIN)
 
-  ' Send 10us trigger pulse
   PINHIGH(TRIG_PIN)
-  WAITUS(10)
+  WAITUS(TRIGGER_US)
   PINLOW(TRIG_PIN)
 
-  ' Wait for echo pulse to complete
-  repeat until PINREAD(ECHO_PIN)
-
-  echo_us := (RDPIN(ECHO_PIN) & $7FFF_FFFF) / (_clkfreq / 1_000_000)
-
-  ' Distance = (echo_time / 2) / 29.1 us/cm
-  distance := echo_us / 58
+  distance := NO_ECHO
+  started := GETMS()
+  repeat while GETMS() - started < ECHO_LIMIT_MS
+    if PINREAD(ECHO_PIN)              ' IN rises when the pulse ends
+      echo_clks := RDPIN(ECHO_PIN) & COUNT_MASK
+      distance := echo_clks / CLKS_PER_US / US_PER_CM
+      quit
 ```
 
 ### Example 3: PASM2 High-Speed Frequency Counter
@@ -8000,20 +8419,24 @@ DAT           org
               wypin     #%11, #FREQ_PIN     ' Any edge
               dirh      #FREQ_PIN
 
+.first        testp     #FREQ_PIN wc        ' Discard the first result
+        if_nc jmp       #.first
+              rdpin     period, #FREQ_PIN
+              nop                           ' 2 clocks for IN to drop
+
 ' Measure loop
 freq_loop
 .wait         testp     #FREQ_PIN wc
         if_nc jmp       #.wait
 
-              rdpin     period, #FREQ_PIN
-              and       period, ##$7FFFFFFF
+              rdpin     period, #FREQ_PIN   ' $8000_0000 = limit
 
               ' 1000 any-edges span 500 signal periods:
               ' frequency = MULDIV64(sysclk, 500, period)
               ' Store to hub buffer (address passed in PTRA at coginit)
               wrlong    period, ptra
 
-              ' Auto-restarts on read
+              ' The next measurement follows by itself
               jmp       #freq_loop
 
 period        long      0
@@ -8024,14 +8447,14 @@ period        long      0
 ```spin2
 CON
   _clkfreq = 200_000_000
-  RX_PIN = 63
+  RX_PIN = 63                              ' The programming port's RX
   TIMEOUT_MS = 500
 
 VAR
   long comm_ok
   long last_timeout
 
-PUB comm_monitor() | timeout_clocks
+PUB comm_monitor() | timeout_clocks, quiet
   timeout_clocks := (_clkfreq / 1000) * TIMEOUT_MS
 
   PINFLOAT(RX_PIN)
@@ -8044,17 +8467,22 @@ PUB comm_monitor() | timeout_clocks
 
   repeat
     if PINREAD(RX_PIN)                     ' Timeout occurred
-      ' Acknowledge: lowers IN so recovery is visible
-      AKPIN(RX_PIN)
-      comm_ok := false
-      last_timeout := GETMS()
-      DEBUG("Communication lost!")
+      AKPIN(RX_PIN)                        ' Acknowledge: lowers IN
+      if comm_ok
+        comm_ok := false
+        last_timeout := GETMS()
+        DEBUG("Communication lost!")
     elseif NOT comm_ok
-      comm_ok := true
-      DEBUG("Communication restored")
+      ' Clocks since the last edge; 0 means the count hit its limit
+      quiet := RQPIN(RX_PIN) & $7FFF_FFFF
+      if quiet > 0 AND quiet < timeout_clocks
+        comm_ok := true
+        DEBUG("Communication restored")
 
     WAITMS(50)
 ```
+
+IN low does not mean the line has recovered: after an acknowledge, IN stays low until the next timeout even on a dead line. The count in Z tells the two apart, because only an event sets it back to 1.
 
 
 ## 13.8 Quick Reference
@@ -8100,7 +8528,7 @@ duty_percent = high_clocks * 100 / (high_clocks + low_clocks)
 
 - Maximum measurement: $80000000 clocks
 - At 200 MHz: 10.74 seconds
-- Overflow behavior: Saturates at max value
+- Overflow behavior: Saturates at max value; a masked Spin2 read then returns 0
 
 
 *This chapter covered timing measurement modes. For counting modes, see Chapter 14. For period measurement with more options, see Chapter 15.*
@@ -8146,8 +8574,22 @@ All counting modes share these characteristics:
 - Counts for X clock cycles
 - Result placed in Z at period end
 - IN flag raised at each period
-- Counter continues with residual value
+- A new count starts at once; an event on the boundary is counted in the new period
 - Suitable for rate/velocity measurement
+
+### Reading the Count in Spin2
+
+The Spin2 RDPIN() and RQPIN() methods return the C flag in bit 31, not bit 31 of the count. What that means depends on the mode:
+
+- **P_QUADRATURE, P_REG_UP_DOWN, and P_COUNT_RISES with Y[0]=1:** C is the sign bit of the count, so the result is the whole signed count. Do not mask it.
+- **P_REG_UP, P_COUNT_HIGHS, and P_COUNT_RISES with Y[0]=0:** a periodic count shorter than $8000_0000 clocks never reaches bit 31, so mask the result with `& $7FFF_FFFF`. A continuous total, or the signed result of P_COUNT_HIGHS with Y[0]=1, needs all 32 bits. Read it with inline PASM2:
+
+```spin2
+PUB read_all_32_bits(pin) : count
+  org
+              rdpin     count, pin
+  end
+```
 
 
 ## 14.2 P_QUADRATURE Mode (%01011)
@@ -8204,7 +8646,7 @@ PUB zero_position()
 .read         rdpin     position, #ENC_A    ' Get position
 ```
 
-> **The raw count is 4× the detent count.** A quadrature encoder produces four transitions per detent (two on A, two on B), and this mode counts all of them — so the signed Z value advances by ±4 per click. Reading Z directly (as `read_position()` does) gives the full 4×-resolution count, which is what fine positioning requires. When *detents* are needed, divide by four while preserving the sign with an arithmetic shift right by 2 — `RDPIN(ENC_A) ~> 2` in Spin2, or `sar position, #2` in PASM2 — not a plain unsigned shift, which would corrupt negative (reverse) counts.
+> **One A/B cycle is four counts.** Each full cycle of the A and B signals has four transitions (two on A, two on B), and this mode counts all of them. Reading Z directly (as `read_position()` does) gives the full 4×-resolution count, which is what fine positioning requires. How many counts make one *detent* is a property of the encoder: take it from the encoder's data sheet. For an encoder with one cycle per detent, divide by four while preserving the sign with an arithmetic shift right by 2 — `RDPIN(ENC_A) SAR 2` in Spin2, or `sar position, #2` in PASM2 — not a plain unsigned shift, which would corrupt negative (reverse) counts.
 
 ### Velocity Measurement (Periodic Mode)
 
@@ -8239,12 +8681,14 @@ CON
 
 PUB dual_encoder_init()
   ' Position on pin 20 (continuous)
+  PINFLOAT(POS_PIN)
   WRPIN(POS_PIN, P_QUADRATURE | P_PLUS1_B)
   WXPIN(POS_PIN, 0)
   PINLOW(POS_PIN)
 
   ' Velocity on pin 22 (periodic, same encoder signals)
   ' A routed from pin 20 (P_MINUS2_A), B from pin 21 (P_MINUS1_B)
+  PINFLOAT(VEL_PIN)
   WRPIN(VEL_PIN, P_QUADRATURE | P_MINUS2_A | P_MINUS1_B)
   WXPIN(VEL_PIN, _clkfreq / 10)            ' 100ms period
   PINLOW(VEL_PIN)
@@ -8283,37 +8727,39 @@ CON
 PUB frequency_counter() : freq_hz | period_clocks
   period_clocks := (_clkfreq / 1000) * GATE_TIME_MS
 
+  ' Software gate: drive pin 21 high before the period starts.
+  ' For a hardware gate, leave this line out and connect the
+  ' gate signal to pin 21.
+  PINHIGH(GATE_PIN)
+
   ' Configure gated counter
   PINFLOAT(SIGNAL_PIN)
   WRPIN(SIGNAL_PIN, P_REG_UP | P_PLUS1_B)
   WXPIN(SIGNAL_PIN, period_clocks)
   PINLOW(SIGNAL_PIN)
 
-  ' Gate is controlled by B-input (pin 21)
-  ' For hardware gate: connect gate signal to pin 21
-  ' For software gate: drive pin 21 high to enable counting
-
-  PINHIGH(GATE_PIN)                        ' Enable counting
-
   repeat until PINREAD(SIGNAL_PIN)         ' Wait for period
-  freq_hz := RDPIN(SIGNAL_PIN)             ' Edges in gate period
+  freq_hz := RDPIN(SIGNAL_PIN) & $7FFF_FFFF  ' Edges in gate period
 ```
 
 ### Software-Controlled Gate
 
 ```spin2
-PUB gated_count_between(enable_pin, signal_pin) : count
-  ' Count events while enable_pin is high
+PUB gated_count(signal_pin) : count | gate_pin
+  ' Count events for 1 second, with the next pin as the gate
+  gate_pin := signal_pin + 1
+  PINLOW(gate_pin)                         ' Gate closed
+
   PINFLOAT(signal_pin)
   WRPIN(signal_pin, P_REG_UP | P_PLUS1_B)
   WXPIN(signal_pin, 0)                     ' Continuous
   PINLOW(signal_pin)
 
-  PINHIGH(enable_pin)                      ' Start counting
+  PINHIGH(gate_pin)                        ' Start counting
   WAITMS(1000)                             ' Count for 1 second
-  PINLOW(enable_pin)                       ' Stop counting
+  PINLOW(gate_pin)                         ' Stop counting
 
-  count := RDPIN(signal_pin)
+  count := read_all_32_bits(signal_pin)    ' See section 14.1
 ```
 
 
@@ -8370,6 +8816,10 @@ P_COUNT_RISES has two sub-modes controlled by Y[0]:
 - Y[0]=0: Count A-input positive edges only
 - Y[0]=1: Increment on A-input edge, decrement on B-input edge
 
+```{=latex}
+\needspace{16\baselineskip}
+```
+
 ### Single-Input Mode (Y[0]=0)
 
 Simple edge counter on A-input:
@@ -8386,7 +8836,7 @@ PUB edge_counter_init()
   PINLOW(PULSE_PIN)
 
 PUB read_edge_count() : count
-  count := RDPIN(PULSE_PIN)
+  count := read_all_32_bits(PULSE_PIN)     ' See section 14.1
 ```
 
 ### Dual-Input Mode (Y[0]=1)
@@ -8427,7 +8877,7 @@ PUB event_rate() : events_per_period | period
   PINLOW(EVENT_PIN)
 
   repeat until PINREAD(EVENT_PIN)
-  events_per_period := RDPIN(EVENT_PIN)
+  events_per_period := RDPIN(EVENT_PIN) & $7FFF_FFFF
 ```
 
 
@@ -8458,7 +8908,7 @@ PUB measure_duty_cycle() : duty_percent | high_clocks, period_clocks
   PINLOW(PWM_PIN)
 
   repeat until PINREAD(PWM_PIN)
-  high_clocks := RDPIN(PWM_PIN)
+  high_clocks := RDPIN(PWM_PIN) & $7FFF_FFFF
 
   duty_percent := MULDIV64(high_clocks, 100, period_clocks)
 ```
@@ -8483,7 +8933,7 @@ PUB differential_high_time() : net_clocks | period
   PINLOW(SIGNAL_A)
 
   repeat until PINREAD(SIGNAL_A)
-  net_clocks := RDPIN(SIGNAL_A)            ' Signed difference
+  net_clocks := read_all_32_bits(SIGNAL_A) ' Signed difference
 ```
 
 
@@ -8506,6 +8956,10 @@ For modes using two inputs (A and B):
 
 `P_OUTBIT_B` (and the matching `P_OUTBIT_A`) routes the input from the pin's **OUT register bit** rather than a physical pin — so a cog can gate or step the counter purely in software, by writing OUT, with no external signal and no adjacent pin tied up. Useful for a software-controlled gate (e.g. enabling P_REG_UP counting for a measured interval) or for self-test.
 
+```{=latex}
+\needspace{15\baselineskip}
+```
+
 ### Input Conditioning
 
 Add conditioning for reliable counting:
@@ -8517,8 +8971,8 @@ WRPIN(pin, P_COUNT_RISES | P_SCHMITT_A)
 ' Filter to reduce glitches
 WRPIN(pin, P_QUADRATURE | P_FILT1_AB | P_PLUS1_B)
 
-' Invert input polarity
-WRPIN(pin, P_REG_UP | P_INVERT_A)
+' Invert input polarity: count falls while the next pin is high
+WRPIN(pin, P_REG_UP | P_INVERT_A | P_PLUS1_B)
 ```
 
 
@@ -8542,18 +8996,18 @@ Signed:   $7FFFFFFF + 1 → $80000000
 
 ### Detecting Overflow
 
-For high-count applications:
+For high-count applications, a second long extends the count to 64 bits. A new reading below the last one means the counter has wrapped, so call this method at least once per wrap:
 
 ```spin2
 VAR
-  long total_count
-  long last_reading
+  long total_low                           ' The last reading
+  long total_high                          ' Number of wraps
 
-PUB update_extended_count() | current, delta
-  current := RDPIN(COUNT_PIN)
-  delta := current - last_reading          ' Handles wrap
-  total_count += delta
-  last_reading := current
+PUB update_extended_count() | current
+  current := read_all_32_bits(COUNT_PIN)   ' See section 14.1
+  if current +< total_low                  ' Unsigned compare
+    total_high++
+  total_low := current
 ```
 
 
@@ -8593,32 +9047,43 @@ PUB frequency_counter() : freq | period, count
 
   repeat
     repeat until PINREAD(FREQ_PIN)
-    count := RDPIN(FREQ_PIN)
-    freq := count * (1000 / GATE_MS)       ' Scale to Hz
+    count := RDPIN(FREQ_PIN) & $7FFF_FFFF
+    freq := MULDIV64(count, 1000, GATE_MS) ' Scale to Hz
 
     DEBUG("Frequency: ", UDEC_(freq), " Hz")
 ```
 
 ### Example 2: Motor Position Control
 
+The control loop never returns, so it runs in a cog of its own. The motor driver has an enable input and a direction input:
+
 ```spin2
 CON
   _clkfreq = 200_000_000
   ENC_A = 20
   ENC_B = 21
-  MOTOR_PWM = 30
+  MOTOR_ON = 30                            ' High = motor runs
+  MOTOR_DIR = 31                           ' High = forward
 
 VAR
   long target_position
   long current_position
+  long stack[64]
+
+PUB main()
+  COGSPIN(NEWCOG, motor_control(), @stack)
+  repeat                                   ' Move there and back
+    goto_position(1_000)
+    WAITMS(5_000)
+    goto_position(0)
+    WAITMS(5_000)
 
 PUB motor_control()
   ' Initialize encoder
+  PINFLOAT(ENC_A)
   WRPIN(ENC_A, P_QUADRATURE | P_PLUS1_B | P_SCHMITT_A)
   WXPIN(ENC_A, 0)
   PINLOW(ENC_A)
-
-  target_position := 0
 
   repeat
     current_position := RDPIN(ENC_A)
@@ -8629,7 +9094,7 @@ PUB goto_position(pos)
   target_position := pos
 
 PRI adjust_motor(error)
-  ' Simple proportional control
+  ' On/off control: full drive until within 10 counts
   if error > 10
     motor_forward()
   elseif error < -10
@@ -8638,19 +9103,20 @@ PRI adjust_motor(error)
     motor_stop()
 
 PRI motor_forward()
-  ' Application-specific: drive PWM/H-bridge high for forward direction
-  PINH(MOTOR_PWM)
+  PINHIGH(MOTOR_DIR)
+  PINHIGH(MOTOR_ON)
 
 PRI motor_reverse()
-  ' Application-specific: drive PWM/H-bridge for reverse direction
-  PINL(MOTOR_PWM)
+  PINLOW(MOTOR_DIR)
+  PINHIGH(MOTOR_ON)
 
 PRI motor_stop()
-  ' Application-specific: stop motor (PWM=0 or coast)
-  PINL(MOTOR_PWM)
+  PINLOW(MOTOR_ON)
 ```
 
 ### Example 3: PASM2 Event Counter
+
+This code runs in its own cog. Spin2 starts it with `COGINIT(COGEXEC_NEW, @entry, @event_count)`, which puts the hub address of the long `event_count` in PTRA. The other cogs read the count from that long.
 
 ```pasm2
 CON
@@ -8658,7 +9124,7 @@ CON
   EVENT_PIN = 20
 
 DAT           org
-
+entry
 ' Initialize edge counter
               dirl      #EVENT_PIN
               wrpin     ##P_COUNT_RISES, #EVENT_PIN
@@ -8669,13 +9135,12 @@ DAT           org
 ' Count loop
 count_loop
               rdpin     count, #EVENT_PIN   ' Read current count
-              wrlong    count, #count_hub   ' Store for main cog
+              wrlong    count, ptra         ' Store for main cog
 
               waitx     ##200_000           ' 1ms update rate
               jmp       #count_loop
 
 count         long      0
-count_hub     long      0
 ```
 
 ### Example 4: RPM Measurement
@@ -8683,26 +9148,26 @@ count_hub     long      0
 ```{.spin2 caption="ch14-tachometer-rpm.spin2"}
 CON
   _clkfreq = 200_000_000
-  TACH_PIN = 20
-  PULSES_PER_REV = 1                       ' Hall sensor
-  SAMPLE_MS = 100
+  TACH_PIN = 20                       ' Sensor output, at 3.3 V
+  PULSES_PER_REV = 1                  ' One magnet, one Hall sensor
+  SAMPLE_MS = 1_000                   ' 1 pulse counted = 60 RPM
 
-PUB measure_rpm() : rpm | period, pulses
-  period := (_clkfreq / 1000) * SAMPLE_MS
+  MS_PER_MIN = 60_000
+  SAMPLE_CLKS = _clkfreq / 1_000 * SAMPLE_MS
+  COUNT_A_ONLY = 0                    ' Y: count rises on this pin
+  COUNT_MASK = $7FFF_FFFF             ' RDPIN() puts C in bit 31
 
+PUB main() | pulses, rpm
   PINFLOAT(TACH_PIN)
   WRPIN(TACH_PIN, P_COUNT_RISES | P_SCHMITT_A)
-  WXPIN(TACH_PIN, period)
-  WYPIN(TACH_PIN, 0)
+  WXPIN(TACH_PIN, SAMPLE_CLKS)
+  WYPIN(TACH_PIN, COUNT_A_ONLY)
   PINLOW(TACH_PIN)
 
   repeat
-    repeat until PINREAD(TACH_PIN)
-    pulses := RDPIN(TACH_PIN)
-
-    ' RPM = (pulses / pulses_per_rev) * (60000 / sample_ms)
-    rpm := (pulses * 60000) / (PULSES_PER_REV * SAMPLE_MS)
-
+    repeat until PINREAD(TACH_PIN)    ' IN rises after each sample time
+    pulses := RDPIN(TACH_PIN) & COUNT_MASK
+    rpm := MULDIV64(pulses, MS_PER_MIN, PULSES_PER_REV * SAMPLE_MS)
     DEBUG("RPM: ", UDEC_(rpm))
 ```
 
@@ -8796,7 +9261,11 @@ duty_cycle = high_time / total_time
 
 A single measurement provides either a count or a time, but calculating frequency or duty requires both.
 
-> **Compute these ratios with `MULDIV64`, not `*` and `/`.** Frequency and duty combine large values: `periods * sysclk` overflows a 32-bit long for any real signal — 100 periods times 200 MHz is already 20 billion, past the 4.29-billion limit — so a plain `(periods * sysclk) / time` silently returns a wrong number. Spin2's `MULDIV64(a, b, divisor)` forms the `a * b` product in a 64-bit intermediate, then divides, so the result stays exact. Reach for it wherever an `a * b` product could exceed 32 bits; the small-value calculations in this chapter that stay within range (an average period, an RPM scale factor) correctly use plain `/`.
+> **Compute these ratios with `MULDIV64`, not `*` and `/`.** Frequency and duty combine large values: `periods * sysclk` overflows a 32-bit long for any real signal — 100 periods times 200 MHz is already 20 billion, past the 4.29-billion limit — so a plain `(periods * sysclk) / time` silently returns a wrong number. Spin2's `MULDIV64(a, b, divisor)` forms the `a * b` product in a 64-bit intermediate, then divides, so the result stays exact. Reach for it wherever an `a * b` product could exceed 32 bits; the small-value calculations in this chapter that stay within range, such as an average period, correctly use plain `/`.
+
+### Reading a Result in Spin2
+
+All five modes report a time or a count of up to $8000_0000. RDPIN() and RQPIN() put the C flag in bit 31 of the value they return, so each Spin2 read in this chapter clears that bit with `& $7FFF_FFFF`. A result at the $8000_0000 limit then reads as **0**, which at 200 MHz means the measurement ran for more than 10.7 seconds. Test for 0 before dividing by a result where the signal can be that slow.
 
 ### Trigger Sensitivity
 
@@ -8841,9 +9310,9 @@ PINSTART(pin, P_PERIODS_TICKS, 100, %00)
 
 **Period Calculation:**
 ```formula
-period_clocks = RDPIN(pin)                    ' Total for X periods
+period_clocks = RDPIN(pin) & $7FFF_FFFF       ' Total for X periods
 single_period = period_clocks / X             ' Average period
-frequency = sysclk / single_period            ' In Hz
+frequency = X × sysclk / period_clocks        ' In Hz
 ```
 
 ### Mode %10100: P_PERIODS_HIGHS
@@ -8878,24 +9347,28 @@ CON
   SIG_PIN = 20
   PERIODS = 100
 
-PUB measure_duty() | total_time, high_time, duty_percent
-  ' Start both measurements — SIG_PIN reads its own pin;
-  ' SIG_PIN+1 is aimed at SIG_PIN with both-input routing.
-  PINSTART(SIG_PIN, P_PERIODS_TICKS, PERIODS, %00)
-  PINSTART(SIG_PIN+1, P_PERIODS_HIGHS | P_MINUS1_A | P_MINUS1_B, ...
-           PERIODS, %00)
+PUB measure_duty() | both, total_time, high_time, duty_percent
+  ' SIG_PIN reads its own pin; SIG_PIN+1 is aimed at SIG_PIN
+  ' with both-input routing.
+  both := SIG_PIN ADDPINS 1
+  PINFLOAT(both)                              ' Hold both in reset
+  WRPIN(SIG_PIN, P_PERIODS_TICKS)
+  WRPIN(SIG_PIN+1, P_PERIODS_HIGHS | P_MINUS1_A | P_MINUS1_B)
+  WXPIN(both, PERIODS)
+  WYPIN(both, %00)                            ' Rise to rise
+  PINLOW(both)                                ' Start both together
 
   ' Wait for BOTH cells to complete
   REPEAT UNTIL PINREAD(SIG_PIN) AND PINREAD(SIG_PIN+1)
 
-  total_time := RDPIN(SIG_PIN)                ' Total period time
-  high_time := RDPIN(SIG_PIN+1)               ' Total high time
+  total_time := RDPIN(SIG_PIN) & $7FFF_FFFF   ' Total period time
+  high_time := RDPIN(SIG_PIN+1) & $7FFF_FFFF  ' Total high time
 
   duty_percent := MULDIV64(high_time, 100, total_time)
   DEBUG("Duty cycle: ", UDEC_(duty_percent), "%")
 ```
 
-Both smart pins have to watch the *same* signal for the duty math to line up. `SIG_PIN` reads its own pin, and `SIG_PIN+1` is aimed one pin below it with `P_MINUS1_A | P_MINUS1_B` — the both-input routing pattern §15.4 describes — so the signal only needs to reach `SIG_PIN`. The loop waits on *both* IN flags: the two cells are started by sequential `PINSTART` calls, so if a signal edge arrives between them the cells begin one period apart and finish one edge apart. Waiting on only one pin could read the other's result before it has latched.
+Both smart pins have to watch the *same* signal for the duty math to line up. `SIG_PIN` reads its own pin, and `SIG_PIN+1` is aimed one pin below it with `P_MINUS1_A | P_MINUS1_B` — the both-input routing pattern §15.4 describes — so the signal only needs to reach `SIG_PIN`. Both cells are configured while DIR is low, then a single PINLOW over the two-pin span raises both DIR bits at once, so the two cells measure the same periods. Two PINSTART calls would raise the DIR bits one after the other, and a signal edge arriving between them would leave the cells one period apart. The loop waits on *both* IN flags, so neither result is read before it has latched.
 
 
 ## 15.3 Time-Based Modes (Measure in X Clocks)
@@ -8924,7 +9397,7 @@ Both smart pins have to watch the *same* signal for the duty math to line up. `S
 - %10011: "Measure time for exactly X periods"
 - %10101: "Measure time for all periods within X clocks"
 
-Because the window stretches to the end of the period already in progress, **Z reports the accumulated period time — always ≥ X, and usually greater than X because the window runs on to finish the period in progress.** Use Z, not the nominal X, as the time term in the math. That is also what makes concurrent measurement exact: run %10101, %10110, and %10111 together on the same signal with the same X, and because all three close on the same period-aligned window, frequency (`periods / Z`) and duty (`high / Z`) stay mutually consistent (see §15.4).
+X counts clocks from the start of the measurement, and the window then stretches to the end of the period in progress. **Z counts only the clocks inside periods, so it is usually close to X but can be greater or less.** It is less when the first period starts late, as it can in the first measurement after DIR goes high, and when there are gaps between periods, as with A-rise to B-edge on one pin. Use Z, not the nominal X, as the time term in the math. That is also what keeps concurrent measurements consistent: with %10101, %10110, and %10111 running on the same signal, with the same X and started together, all three close on the same period-aligned window, so frequency (`periods / Z`) and duty (`high / Z`) agree with each other (see §15.4).
 
 **Configuration:**
 ```spin2
@@ -8986,7 +9459,7 @@ PINSTART(pin, P_COUNTER_PERIODS, _clkfreq, %00)
 **Frequency Calculation:**
 ```spin2
 REPEAT UNTIL PINREAD(pin)
-period_count := RDPIN(pin)
+period_count := RDPIN(pin) & $7FFF_FFFF
 ' For a ~1-second window, period_count ≈ frequency in Hz
 '   (window runs slightly past 1 s to finish the last period; ±1 period)
 frequency := period_count
@@ -9011,27 +9484,32 @@ Using three pins simultaneously for complete signal characterization:
 ```spin2
 CON
   _clkfreq = 200_000_000
-  PIN_TIME = 20                               ' Measures total time
+  PIN_TIME = 20                               ' The signal; total time
   PIN_HIGH = 21                               ' Measures high time
   PIN_PERIODS = 22                            ' Counts periods
+  ALL_THREE = PIN_TIME ADDPINS 2
   WINDOW_MS = 100                             ' 100ms measurement window
+  WINDOW = _clkfreq / 1000 * WINDOW_MS
 
-PUB measure_signal() | window, time_clks, high_clks, periods, freq, duty
-  window := (_clkfreq / 1000) * WINDOW_MS
-
-  ' Configure all three measurements
-  PINSTART(PIN_TIME, P_COUNTER_TICKS, window, %00)
-  PINSTART(PIN_HIGH, P_COUNTER_HIGHS, window, %00)
-  PINSTART(PIN_PERIODS, P_COUNTER_PERIODS, window, %00)
+PUB measure_signal() | time_clks, high_clks, periods, freq, duty
+  ' Configure all three in reset, two of them aimed at PIN_TIME
+  PINFLOAT(ALL_THREE)
+  WRPIN(PIN_TIME, P_COUNTER_TICKS)
+  WRPIN(PIN_HIGH, P_COUNTER_HIGHS | P_MINUS1_A | P_MINUS1_B)
+  WRPIN(PIN_PERIODS, P_COUNTER_PERIODS | P_MINUS2_A | P_MINUS2_B)
+  WXPIN(ALL_THREE, WINDOW)
+  WYPIN(ALL_THREE, %00)                       ' Rise to rise
+  PINLOW(ALL_THREE)                           ' Start all three together
 
   REPEAT
     ' Wait for all measurements to complete
     REPEAT UNTIL PINREAD(PIN_TIME) AND PINREAD(PIN_HIGH) ...
                  AND PINREAD(PIN_PERIODS)
 
-    time_clks := RDPIN(PIN_TIME)              ' Actual measurement time
-    high_clks := RDPIN(PIN_HIGH)              ' Total high time
-    periods := RDPIN(PIN_PERIODS)             ' Period count
+    ' Time inside periods, high time, and period count
+    time_clks := RDPIN(PIN_TIME) & $7FFF_FFFF
+    high_clks := RDPIN(PIN_HIGH) & $7FFF_FFFF
+    periods := RDPIN(PIN_PERIODS) & $7FFF_FFFF
 
     ' Calculate frequency: periods / time
     freq := MULDIV64(periods, _clkfreq, time_clks)
@@ -9045,18 +9523,18 @@ PUB measure_signal() | window, time_clks, high_clks, periods, freq, duty
     DEBUG("---")
 ```
 
-> **All three cells must watch the same signal.** Each `PINSTART` above measures the pin named, so the signal has to reach `PIN_TIME`, `PIN_HIGH`, and `PIN_PERIODS`. Rather than wiring it to three pins, leave it on one and aim the other two cells at that pin with input routing. These period-aligned modes measure from an A-input rise to a B-input rise (`Y = %00`), so route **both** inputs to the observed pin: `P_MINUS1_A | P_MINUS1_B` and `P_MINUS2_A | P_MINUS2_B` make a cell take its A *and* B input from the pin one or two below it — so with the signal on `PIN_TIME`, start `PIN_HIGH` with `P_COUNTER_HIGHS | P_MINUS1_A | P_MINUS1_B` and `PIN_PERIODS` with `P_COUNTER_PERIODS | P_MINUS2_A | P_MINUS2_B`. A cell watching a neighbor does not consume that pin; the observed pin stays free for its own use. (Route **both** inputs — verified on P2 silicon: with only A routed, each neighbor's B-input stays on its own idle pin, which never rises, so the period-aligned window never closes, the cell's IN flag stays low, and the `REPEAT UNTIL` never exits.)
+> **All three cells must watch the same signal.** The signal is wired to `PIN_TIME` only, and the other two cells are aimed at that pin with input routing. These period-aligned modes measure from an A-input rise to a B-input rise (`Y = %00`), so **both** inputs are routed to the observed pin: `P_MINUS1_A | P_MINUS1_B` and `P_MINUS2_A | P_MINUS2_B` make a cell take its A *and* B input from the pin one or two below it. A cell watching a neighbor does not consume that pin; the observed pin stays free for its own use. (Route **both** inputs — verified on P2 silicon: with only A routed, each neighbor's B-input stays on its own idle pin, which never rises, so the period-aligned window never closes, the cell's IN flag stays low, and the `REPEAT UNTIL` never exits.)
 
 ### Why Three Measurements?
 
-The actual measurement time extends beyond X clocks to complete the final period. `P_COUNTER_TICKS` reports that **actual** duration, so the calculations stay exact:
+The measurement runs beyond X clocks to complete the final period, and it need not begin with one. `P_COUNTER_TICKS` reports the **actual** time inside the periods, so the calculations stay exact:
 
 ```formula
 actual_frequency = MULDIV64(periods, sysclk, time_clks)
 actual_duty = MULDIV64(high_clks, 100, time_clks)   ' percent
 ```
 
-Without knowing the actual elapsed time, calculations would have error due to the period completion extension.
+Dividing by the nominal X instead would leave an error of up to a period or more in each result.
 
 
 ## 15.5 PASM2 Implementation
@@ -9085,19 +9563,24 @@ DAT           org
               rdpin     total_time, #SIG_PIN    ' Get total clock cycles
 
               ' Calculate single period time
-              mov       period_time, total_time
-              qdiv      period_time, ##PERIODS_TO_MEASURE
-              getqx     period_time            ' Average period in clocks
+              qdiv      total_time, ##PERIODS_TO_MEASURE
+              getqx     period_time             ' Average period in clocks
 
-              ' Calculate frequency: sysclk / period
-              mov       freq, ##_clkfreq
-              qdiv      freq, period_time
+              ' Calculate frequency: periods * sysclk / total time,
+              ' with a 64-bit product so nothing is rounded early
+              qmul      ##PERIODS_TO_MEASURE, ##_clkfreq
+              getqx     product_lo
+              getqy     product_hi
+              setq      product_hi
+              qdiv      product_lo, total_time
               getqx     freq                    ' Frequency in Hz
 
               jmp       #.wait_done             ' Continuous measurement
 
 total_time    res       1
 period_time   res       1
+product_lo    res       1
+product_hi    res       1
 freq          res       1
 ```
 
@@ -9121,9 +9604,10 @@ DAT           org
               testp     #SIG_PIN wc
         if_nc jmp       #.measure_loop
 
-              rdpin     frequency, #SIG_PIN     ' periods/sec = Hz
+              rdpin     frequency, #SIG_PIN     ' Periods in about 1 second
 
-              ' frequency now contains Hz value
+              ' frequency now holds Hz, to within a period or so: the
+              ' window runs on to finish the last period
               ' Process or display...
 
               jmp       #.measure_loop
@@ -9141,18 +9625,22 @@ CON
   _clkfreq = 200_000_000
   INPUT_PIN = 20
   GATE_TIME_MS = 1000                         ' 1 second gate
+  GATE_CLKS = _clkfreq / 1000 * GATE_TIME_MS
 
-PUB frequency_counter() | freq
-  ' Count periods in 1-second window
-  PINSTART(INPUT_PIN, P_COUNTER_PERIODS, _clkfreq, %00)
+PUB frequency_counter() | periods, freq
+  ' Count periods in a window of at least GATE_TIME_MS
+  PINSTART(INPUT_PIN, P_COUNTER_PERIODS, GATE_CLKS, %00)
 
-  DEBUG("Frequency Counter - 1 second gate")
+  DEBUG("Frequency Counter - gate ", UDEC_(GATE_TIME_MS), " ms")
 
   REPEAT
     REPEAT UNTIL PINREAD(INPUT_PIN)
-    freq := RDPIN(INPUT_PIN)
-    DEBUG("Frequency: ", UDEC_(freq), " Hz")
+    periods := RDPIN(INPUT_PIN) & $7FFF_FFFF
+    freq := MULDIV64(periods, 1000, GATE_TIME_MS)
+    DEBUG("Frequency: about ", UDEC_(freq), " Hz")
 ```
+
+The reading is approximate, because the gate runs on past GATE_TIME_MS to finish the last period. Where that matters, §15.4 measures the actual time as well.
 
 ### Example 2: RPM Measurement
 
@@ -9162,22 +9650,23 @@ CON
   TACH_PIN = 20
   PULSES_PER_REV = 2                          ' 2 magnets on wheel
 
-PUB measure_rpm() | periods, rpm, window
-  ' 100ms measurement window
-  window := _clkfreq / 10
-  PINSTART(TACH_PIN, P_COUNTER_PERIODS, window, %00)
+PUB measure_rpm() | rev_clks, rpm
+  ' Time one whole turn: PULSES_PER_REV periods
+  PINSTART(TACH_PIN, P_PERIODS_TICKS, PULSES_PER_REV, %00)
 
   REPEAT
     REPEAT UNTIL PINREAD(TACH_PIN)
-    periods := RDPIN(TACH_PIN)
+    rev_clks := RDPIN(TACH_PIN) & $7FFF_FFFF
 
-    ' Convert to RPM
-    ' periods in 100ms = periods * 10 per second
-    ' RPM = (periods * 10 * 60) / PULSES_PER_REV
-    rpm := (periods * 600) / PULSES_PER_REV
+    IF rev_clks == 0                          ' Over 10.7 s for one turn
+      rpm := 0
+    ELSE
+      rpm := MULDIV64(60, _clkfreq, rev_clks)
 
     DEBUG("RPM: ", UDEC_(rpm))
 ```
+
+Timing a whole turn gives a fine reading at any speed, and uneven spacing between the magnets cancels out. Counting pulses in a 100 ms window would instead move in steps of 300 RPM with two magnets, since one more pulse in 100 ms is ten more per second. A wheel that stops produces no more periods, so IN does not rise again and the loop waits; a program that must report a stop needs a time limit on the wait (Chapter 13, §13.2).
 
 ### Example 3: PWM Analyzer
 
@@ -9187,21 +9676,25 @@ CON
   PWM_PIN = 20
   NUM_PERIODS = 50                            ' Average over 50 periods
 
-PUB pwm_analyzer() | total_time, high_time, freq, duty, period_ns
+PUB pwm_analyzer() | both, total_time, high_time, freq, duty, period_ns
   ' Use period-based measurement for PWM analysis.
   ' PWM_PIN reads its own pin; PWM_PIN+1 is aimed at PWM_PIN
   ' with both-input routing so both watch the same signal.
-  PINSTART(PWM_PIN, P_PERIODS_TICKS, NUM_PERIODS, %00)
-  PINSTART(PWM_PIN+1, P_PERIODS_HIGHS | P_MINUS1_A | P_MINUS1_B, ...
-           NUM_PERIODS, %00)
+  both := PWM_PIN ADDPINS 1
+  PINFLOAT(both)                              ' Hold both in reset
+  WRPIN(PWM_PIN, P_PERIODS_TICKS)
+  WRPIN(PWM_PIN+1, P_PERIODS_HIGHS | P_MINUS1_A | P_MINUS1_B)
+  WXPIN(both, NUM_PERIODS)
+  WYPIN(both, %00)                            ' Rise to rise
+  PINLOW(both)                                ' Start both together
 
   DEBUG("PWM Analyzer - averaging ", UDEC_(NUM_PERIODS), " periods")
 
   REPEAT
     REPEAT UNTIL PINREAD(PWM_PIN) AND PINREAD(PWM_PIN+1)
 
-    total_time := RDPIN(PWM_PIN)
-    high_time := RDPIN(PWM_PIN+1)
+    total_time := RDPIN(PWM_PIN) & $7FFF_FFFF
+    high_time := RDPIN(PWM_PIN+1) & $7FFF_FFFF
 
     ' Calculate frequency
     freq := MULDIV64(NUM_PERIODS, _clkfreq, total_time)
@@ -9224,39 +9717,39 @@ PUB pwm_analyzer() | total_time, high_time, freq, duty, period_ns
 ```{.spin2 caption="ch15-oscillator-calibration.spin2"}
 CON
   _clkfreq = 200_000_000
-  REF_PIN = 20                                ' Reference signal input
-  TARGET_FREQ = 10_000_000                    ' 10 MHz target
+  REF_PIN = 20                        ' Reference signal, at 3.3 V
+  TARGET_HZ = 10_000_000              ' What the reference should be
+  NUM_PERIODS = 1_000_000             ' 0.1 s at 10 MHz
 
-PUB oscillator_calibration() | measured, error_ppm, periods
-  ' Use many periods for high precision
-  periods := 10000
-  PINSTART(REF_PIN, P_PERIODS_TICKS, periods, %00)
+  RISE_TO_RISE = %00                  ' Y: how one period is marked
+  TIME_MASK = $7FFF_FFFF              ' RDPIN() puts C in bit 31
+  PPM_SCALE = 1_000_000
+
+PUB main() | clocks, measured_hz, error_hz, error_ppm
+  PINSTART(REF_PIN, P_PERIODS_TICKS, NUM_PERIODS, RISE_TO_RISE)
 
   DEBUG("Oscillator Calibration")
-  DEBUG("Target: ", UDEC_(TARGET_FREQ), " Hz")
+  DEBUG("Target: ", UDEC_(TARGET_HZ), " Hz")
 
-  REPEAT
-    REPEAT UNTIL PINREAD(REF_PIN)
+  repeat
+    repeat until PINREAD(REF_PIN)     ' Waits while no signal arrives
+    clocks := RDPIN(REF_PIN) & TIME_MASK
 
-    measured := RDPIN(REF_PIN)
+    if clocks == 0                    ' Reached the counter's limit
+      DEBUG("Reference too slow to measure")
+      next
 
-    ' Expected clocks for TARGET_FREQ over periods cycles
-    ' expected = periods * (sysclk / TARGET_FREQ)
-    ' error_ppm = ((measured - expected) * 1_000_000) / expected
+    measured_hz := MULDIV64(NUM_PERIODS, _clkfreq, clocks)
+    error_hz := ABS(measured_hz - TARGET_HZ)
+    error_ppm := MULDIV64(error_hz, PPM_SCALE, TARGET_HZ)
+    if measured_hz < TARGET_HZ
+      error_ppm := -error_ppm
 
-    ' Simplified: calculate measured frequency
-    measured := MULDIV64(periods, _clkfreq, measured)
-
-    ' Calculate error in ppm
-    if measured >= TARGET_FREQ
-      error_ppm := ((measured - TARGET_FREQ) * 1_000_000) / TARGET_FREQ
-      DEBUG("Measured: ", UDEC_(measured), ...
-            " Hz (+", UDEC_(error_ppm), " ppm)")
-    else
-      error_ppm := ((TARGET_FREQ - measured) * 1_000_000) / TARGET_FREQ
-      DEBUG("Measured: ", UDEC_(measured), ...
-            " Hz (-", UDEC_(error_ppm), " ppm)")
+    DEBUG("Measured: ", UDEC_(measured_hz), " Hz")
+    DEBUG("Error: ", SDEC_(error_ppm), " ppm")
 ```
+
+A million periods of 10 MHz last 20 million clocks at 200 MHz, so one clock of uncertainty is 0.05 ppm. Ten thousand periods would make it 5 ppm. The error reported is the difference between the reference and the P2's own oscillator, so a trusted reference shows how far off the P2's clock is.
 
 
 ## 15.7 Precision Considerations
@@ -9265,7 +9758,7 @@ PUB oscillator_calibration() | measured, error_ppm, periods
 
 | Mode | Resolution | Accuracy |
 |------|------------|----------|
-| P_PERIODS_TICKS | 1 clock cycle | ±1 clock per period |
+| P_PERIODS_TICKS | 1 clock cycle | ±1 clock per measurement, so ±1/X clock in the average period |
 | P_COUNTER_PERIODS | 1 period | ±1 period per window |
 
 **Improving Precision:**
@@ -9314,7 +9807,7 @@ A period-counting frequency measurement (P_COUNTER_PERIODS) resolves to ±1 peri
 - Frequency is unknown or variable
 - Need consistent update rate
 - Simple frequency counting application
-- RPM or event rate measurement
+- Event rate measurement
 
 ### Choose P_COUNTER_TICKS (%10101) When:
 
@@ -9366,12 +9859,18 @@ A period-counting frequency measurement (P_COUNTER_PERIODS) resolves to ±1 peri
 frequency = MULDIV64(num_periods, sysclk, rdpin_value)
 ```
 
-**From period count (P_COUNTER_PERIODS):**
+**From period count and actual time (P_COUNTER_PERIODS with P_COUNTER_TICKS):**
 ```formula
-frequency = MULDIV64(rdpin_value, sysclk, window_clocks)
-' Or for a ~1-second window (window runs slightly long; ±1 period):
-frequency ≈ rdpin_value  ' Approximate Hz reading
+frequency = MULDIV64(periods, sysclk, counter_ticks)
 ```
+
+**From period count alone (approximate: the window runs slightly long, ±1 period):**
+```formula
+frequency ≈ MULDIV64(rdpin_value, sysclk, window_clocks)
+frequency ≈ rdpin_value            ' For a 1-second window
+```
+
+Each `rdpin_value` above is the RDPIN() result with bit 31 cleared (§15.1).
 
 ### Duty Cycle Formulas
 
@@ -9427,14 +9926,14 @@ ADC operation requires specific pin mode bits. Set P[12:10] = %100 in the WRPIN 
 |----------|----------|-------------|
 | P_ADC_GIO | %000 | Internal **ground reference** — a calibration source, not a signal input |
 | P_ADC_VIO | %001 | Internal **supply reference** — a calibration source, not a signal input |
-| P_ADC_FLOAT | %010 | Floating input — self-biases to ~mid-supply (good for AC / capacitive coupling) |
-| P_ADC_1X | %011 | Pin, unity gain — full-scale spans the supply rail (≈0V to 3.3V at 3.3V VIO) |
+| P_ADC_FLOAT | %010 | ADC input left floating — reads the ADC's own bias point; not a signal input |
+| P_ADC_1X | %011 | Pin, unity gain — covers the whole supply rail (0 V to VIO) |
 | P_ADC_3X | %100 | Pin, 3.16x gain (window below) |
 | P_ADC_10X | %101 | Pin, 10x gain (window below) |
 | P_ADC_30X | %110 | Pin, 31.6x gain (window below) |
 | P_ADC_100X | %111 | Pin, 100x gain (window below) |
 
-> **Gain modes measure *around* the ADC's mid-supply bias point (~VIO/2) — not up from ground.** A higher gain narrows the measurable window *symmetrically about mid-supply*; it does not rescale a 0 V-referenced range. A ground-referenced small signal (a 0-100 mV sensor sitting near 0 V) cannot be read directly by a gain mode — bias it to mid-supply first, or use the ratiometric reference method in §16.3.
+> **Gain modes measure *around* the ADC's mid-supply bias point (~VIO/2) — not up from ground.** A higher gain narrows the measurable window *symmetrically about mid-supply*; it does not rescale a 0 V-referenced range. A ground-referenced small signal (a 0-100 mV sensor sitting near 0 V) cannot be read directly by a gain mode — bias it to mid-supply first, or read it with P_ADC_1X and the ratiometric reference method in §16.3.
 
 The per-gain input windows below were **measured on P2 hardware** (one sample; the on-chip DAC driven through a pin-to-pin loopback into the ADC). Every gain centers on ~VIO/2, and the windows narrow ~3.16x per gain step. Treat them as **representative** — the exact endpoints vary part-to-part and with VIO and temperature, so calibrate for absolute work.
 
@@ -9451,7 +9950,8 @@ The per-gain input windows below were **measured on P2 hardware** (one sample; t
 **P_ADC_1X (unity-gain pin read):**
 
 - The general-purpose mode for reading a voltage on a pin
-- Full-scale spans the supply rail (≈0V to 3.3V at 3.3V VIO)
+- Covers the whole supply rail (0 V to VIO)
+- Ground does not read as 0, nor VIO as full scale: both fall inside the numeric range, by an amount that differs from pin to pin (§16.3)
 - Best for pots and sensors that swing across the rail
 
 **P_ADC_GIO / P_ADC_VIO (calibration references):**
@@ -9459,17 +9959,22 @@ The per-gain input windows below were **measured on P2 hardware** (one sample; t
 - Not signal inputs — they read the chip's own internal ground and supply references
 - Used to calibrate a pin reading against known endpoints (ratiometric method, §16.3)
 
+**P_ADC_FLOAT (bias-point reading):**
+
+- Not a signal input — it disconnects the ADC from the pin and reads where the ADC settles by itself
+- Useful for finding the ADC's bias point
+
 **P_ADC_3X through P_ADC_100X (gain modes):**
 
 - Increase sensitivity to small signals *centered on the ADC's mid-supply bias point*
 - Higher gain = a narrower measurable window about mid-supply (not a smaller 0-referenced range)
-- A ground-referenced small signal must be biased to mid-supply first (or read ratiometrically, §16.3)
+- A ground-referenced small signal must be biased to mid-supply first (or read with P_ADC_1X ratiometrically, §16.3)
 
 **Example: Gain Selection**
 ```spin2
 ' Gain modes measure about mid-supply (~VIO/2), not up from 0V.
 ' A ground-referenced 0-100mV sensor must be biased to mid-supply first,
-' or read ratiometrically (Section 16.3).
+' or read with P_ADC_1X ratiometrically (Section 16.3).
 WRPIN(pin, P_ADC_30X | P_ADC)   ' 31.6x sensitivity about mid-supply
 ```
 
@@ -9508,11 +10013,11 @@ X[3:0]: Sample period = 2^(X[3:0]) clocks
 | %1011 | 2048 clocks | 12 bits | 12 bits | overflow | overflow |
 | %1101 | 8192 clocks | 14 bits | 14 bits | overflow | overflow |
 
-*The bit figures above are **nominal resolution** — the width the decimation math produces — **not ENOB.** ENOB (Effective Number of Bits) is the *measured* effective resolution after noise and distortion; on the P2 it is lower than these nominal figures and must be characterized on the target hardware (see §16.8 Accuracy Considerations).*
+*The bit figures above are **nominal resolution** — the width the decimation math produces — **not ENOB.** ENOB (Effective Number of Bits) is the effective resolution that is measured, after noise and distortion; on the P2 it is lower than these nominal figures and must be characterized on the target hardware (see §16.8 Accuracy Considerations).*
 
-† **SINC3 Filter:** the higher SINC3 figures assume an idealized doubling over simple bit-summing that the P2's ADC does not actually deliver — treat them as optimistic upper bounds, not attainable resolution.
+† **SINC3 Filter:** the higher SINC3 figures apply to fast-changing signals, where SINC3 doubles the resolution of simple bit-summing. At DC, SINC3 is only slightly better than SINC2 at the same sample period.
 
-> **Beyond 14 bits — the instrumentation ceiling.** The table stops at 14 bits because that is the single-conversion SINC2 limit. Reaching further is possible by running SINC2 *filtering* mode fast and **summing many per-period differentials** over a long integration window (optionally with input gain ahead of it): each doubling of the accumulated sample count buys roughly another half-bit, and long integrations push into **16–17-bit / microvolt territory**. This is a *mechanism*, not a guaranteed specification — and these are *nominal* resolutions, the bit-width the accumulation produces. The *effective* number of bits (ENOB) actually measured is lower still, because it accounts for noise and distortion; it depends on the board, the source impedance, the VIO supply, and temperature (see §16.8 Accuracy Considerations, and the ratiometric method later in this section). Any specific ENOB figure is a bench result for a *particular* rig, never a datasheet value.
+> **Beyond 14 bits — the instrumentation ceiling.** The SINC2 columns stop at 14 bits because that is the single-conversion SINC2 limit. Reaching further is possible by running SINC2 *filtering* mode fast and **summing many per-period differentials** over a long integration window (optionally with input gain ahead of it): each doubling of the accumulated sample count buys roughly another half-bit. This is a *mechanism*, not a guaranteed specification — and these are *nominal* resolutions, the bit-width the accumulation produces. The *effective* number of bits (ENOB) actually measured is lower still, because it accounts for noise and distortion; it depends on the board, the source impedance, the VIO supply, and temperature (see §16.8 Accuracy Considerations, and the ratiometric method later in this section). Any specific ENOB figure is a bench result for a *particular* rig, never a datasheet value.
 
 ### Sample Rate Calculation
 
@@ -9531,23 +10036,36 @@ sample_rate = 200_000_000 / 128 = 1,562,500 samples/sec
 
 - Complete conversion in hardware
 - Just read RDPIN for latest sample
-- Power-of-2 sample periods only
+
+**Limit:** power-of-2 sample periods only
 
 **Configuration:**
 ```spin2
 CON
   _clkfreq = 200_000_000
-  ADC_PIN = 46
+  ADC_PIN = 24
 
-PUB adc_init()
+PUB adc_init() | unsettled
   ' Configure ADC with 8-bit SINC2 sampling
+  PINFLOAT(ADC_PIN)                           ' Reset smart pin
   WRPIN(ADC_PIN, P_ADC_1X | P_ADC)
-  WXPIN(ADC_PIN, %00_0111)                   ' SINC2 sampling, 128 clocks
+  WXPIN(ADC_PIN, %00_0111)                    ' SINC2 sampling, 128 clocks
   PINH(ADC_PIN)                               ' Enable smart pin
+
+  ' The first two samples after a start are not settled: discard them
+  REPEAT 2
+    REPEAT UNTIL PINREAD(ADC_PIN)
+    unsettled := RDPIN(ADC_PIN)
 
 PUB read_adc() : value
   value := RDPIN(ADC_PIN)                     ' Get latest sample
 ```
+
+```{=latex}
+\pagebreak[2]
+```
+
+IN rises as each sample completes. `read_adc()` returns the latest sample at once; a program that needs every sample once waits for IN before each RDPIN.
 
 ### SINC2 Filtering Mode (%01)
 
@@ -9555,17 +10073,28 @@ Requires software post-processing to compute the difference between consecutive 
 
 **Configuration:**
 ```spin2
-PUB sinc2_init()
+CON
+  ACC_MASK = $7FF_FFFF                        ' Accumulators are 27 bits
+
+VAR
+  long last_acc
+
+PUB sinc2_init() | unsettled
+  PINFLOAT(ADC_PIN)
   WRPIN(ADC_PIN, P_ADC_1X | P_ADC)
-  WXPIN(ADC_PIN, %01_0111)                  ' SINC2 filtering, 128 clocks
+  WXPIN(ADC_PIN, %01_0111)                    ' SINC2 filtering, 128 clocks
   PINH(ADC_PIN)
+  REPEAT 2                                    ' Accurate from the third
+    unsettled := sinc2_read()
 
 PUB sinc2_read() : sample | acc
   REPEAT UNTIL PINREAD(ADC_PIN)               ' Wait for new sample
   acc := RDPIN(ADC_PIN)                       ' Get accumulator
-  sample := acc - last_acc                    ' Compute difference
+  sample := ((acc - last_acc) & ACC_MASK) >> 6  ' Difference, 8 bits
   last_acc := acc                             ' Save for next time
 ```
+
+The mask matters: the accumulators are 27 bits wide and roll over, and a 32-bit subtraction across a rollover gives a wrong value until the result is trimmed to 27 bits. The shift is LOG2(clocks per period) − 1, which is 6 for 128 clocks.
 
 **PASM2 Implementation:**
 ```pasm2
@@ -9573,12 +10102,14 @@ PUB sinc2_read() : sample | acc
               shl       x, #5                 ' Prescale 27-bit to 32-bit
               sub       x, diff               ' Compute sample
               add       diff, x               ' Update diff value
+              shr       x, #5+6               ' Undo prescale, then
+                                              ' LOG2(128)-1 to 8 bits
               ' x now contains the sample
 ```
 
 ### SINC3 Filtering Mode (%10)
 
-SINC3 provides better dynamic response than SINC2, roughly doubling the nominal bit-count over simple bit-summing for fast-changing signals (at DC it is only marginally better than SINC2). Limited to 512 samples per period due to 27-bit accumulator.
+SINC3 provides better dynamic response than SINC2, doubling the nominal bit-count over simple bit-summing for fast-changing signals (at DC it is only slightly better than SINC2). Limited to 512 samples per period due to 27-bit accumulator.
 
 **Post-processing:**
 ```pasm2
@@ -9588,15 +10119,15 @@ SINC3 provides better dynamic response than SINC2, roughly doubling the nominal 
               add       diff1, x
               sub       x, diff2              ' Second difference
               add       diff2, x
-              sub       x, diff3              ' Third difference
-              add       diff3, x
+              shr       x, #5+7               ' Undo prescale, then
+                                              ' LOG2(128)
               ' x now contains the sample
 ```
 
 > **Two things the post-processing must get right.**
 >
-> - **Warm-up.** The difference math depends on a valid prior accumulator state, so the filter is only accurate **from the second period for SINC2, and from the third period for SINC3.** Discard the first reading (SINC2) or the first two (SINC3) after starting.
-> - **Normalization.** To right-justify the differenced result, apply a final right-shift sized to the sample count: `LOG2(samples) - 1` bits for SINC2, `LOG2(samples)` bits for SINC3 (e.g. 128 samples → 6 for SINC2). The shift tracks the sample period, so it changes whenever X changes.
+> - **Warm-up.** The difference math depends on valid prior accumulator states, so the filter is only accurate **from the third sample for SINC2, and from the fifth sample for SINC3.** Discard the first two samples (SINC2) or the first four (SINC3) after starting.
+> - **Normalization.** To right-justify the differenced result, apply a final right-shift sized to the sample period: `LOG2(clocks) - 1` bits for SINC2, `LOG2(clocks)` bits for SINC3 (128 clocks → 6 for SINC2, 7 for SINC3), plus 5 more when the value was prescaled with `SHL x,#5`. The shift tracks the sample period, so it changes whenever X changes.
 
 > **Startup warm-up and source-switch flush are two different discards.** The warm-up above is a *one-time* settling of the differencing filter when the smart pin first starts. A **separate** discard applies every time the input source **changes** (for example GIO → VIO → pin in the instrumentation method below): switching the ADC's reference contaminates the **first 3 samples** — two for the SINC filter to decimate the step through, plus one for the analog front end to settle — so the **4th sample after a source switch is the first clean one.** A steady single-source reading pays only the startup warm-up, once; a method that rotates among sources pays the 3-sample flush on every switch.
 
@@ -9606,57 +10137,71 @@ Captures raw ADC bitstream for custom processing algorithms.
 
 ```spin2
 PUB bitstream_init()
+  PINFLOAT(ADC_PIN)
   WRPIN(ADC_PIN, P_ADC_1X | P_ADC)
   WXPIN(ADC_PIN, %11_0101)                    ' Bitstream, 32 bits
   PINH(ADC_PIN)
 
 PUB read_bitstream() : bits
   REPEAT UNTIL PINREAD(ADC_PIN)
-  bits := RDPIN(ADC_PIN)                      ' 32 bits, LSB = oldest
+  org
+        rdpin   bits, #ADC_PIN                ' 32 bits, LSB = oldest
+  end
 ```
+
+The read uses inline PASM2 because the Spin2 RDPIN() method puts the C flag in bit 31, and C reads 0 in this mode: the newest of the 32 bits would be lost.
 
 ### Ratiometric Absolute-Voltage Instrumentation
 
 The gain and filter modes above turn the pin reading into a *number*, but that number is relative to the ADC's own internal references — which themselves drift with supply and temperature. To recover an **absolute** voltage in microvolts, measure the pin against the chip's two internal references and scale ratiometrically. This is the foundation of single-pin instrumentation measurement on the P2; the complete, runnable builds live in the P2AN001 application note, so the sketch here stays minimal.
 
-**Read all three sources.** The ADC input can be switched among the internal ground reference (`P_ADC_GIO`), the internal supply reference (`P_ADC_VIO`), and the external pin. Absolute voltage needs **all three** — the shortcut of reading only `P_ADC_FLOAT` and the pin is far noisier, because the float point only *approximately* sits mid-supply. Read each reference from the same pin in turn, then place the pin between them:
+**Read all three sources.** The ADC input can be switched among the internal ground reference (`P_ADC_GIO`), the internal supply reference (`P_ADC_VIO`), and the external pin. Absolute voltage needs **all three**; `P_ADC_FLOAT` is no substitute for the two references, because the float point only *approximately* sits mid-supply. Read each reference from the same pin in turn, then place the pin between them:
 
 ```formula
-uV = (pin − GIO) / (VIO − GIO) × 3,300,000
+uV = (pin − GIO) / (VIO − GIO) × VIO_in_uV
 ```
 
+The last factor is the actual voltage of the pin group's VIO supply. The result can be no more accurate than that figure, so measure VIO with a meter and enter it in place of the nominal 3,300,000 µV.
+
 ```spin2
+CON
+  VIO_UV = 3_300_000                           ' Measured VIO, in uV
+
 PUB read_microvolts() : uv | gio, vio, pin
   ' Read each reference from the same pin, in turn.
   gio := read_source(P_ADC_GIO)                ' internal ground reference
   vio := read_source(P_ADC_VIO)                ' internal supply reference
   pin := read_source(P_ADC_1X)                 ' the external pin
   ' Ratiometric: where does the pin sit between GIO and VIO?
-  ' muldiv64 keeps the (pin - gio) x 3_300_000 product at 64 bits.
-  uv := muldiv64(pin - gio, 3_300_000, vio - gio)
+  ' MULDIV64 keeps the (pin - gio) x VIO_UV product at 64 bits. It is
+  ' unsigned, so a pin just below ground is held at 0.
+  uv := MULDIV64((pin - gio) #> 0, VIO_UV, vio - gio)
 
 PRI read_source(input_mode) : sample | acc, last
+  PINFLOAT(ADC_PIN)                            ' Change source in reset
   WRPIN(ADC_PIN, input_mode | P_ADC)
-  WXPIN(ADC_PIN, %01_0111)                     ' SINC2 filtering, 128 clocks
+  WXPIN(ADC_PIN, %01_1101)                     ' SINC2 filter, 8192 clocks
   PINH(ADC_PIN)
   ' Switching the source contaminates the first 3 samples; the 4th is
   ' the first clean one (see the source-switch flush note above).
-  last := RDPIN(ADC_PIN)
+  last := 0
   REPEAT 4
     REPEAT UNTIL PINREAD(ADC_PIN)
     acc    := RDPIN(ADC_PIN)
-    sample := acc - last
+    sample := (acc - last) & $7FF_FFFF         ' 27-bit difference
     last   := acc
 ```
 
-**The references are local to the pin's power group.** The P2 powers its I/O pins in **isolated groups of four** — pins 0–3, 4–7, 8–11, …, 60–63 — and each group shares a single VIO/GIO supply pair (P2 datasheet, pin descriptions). When a pin's ADC selects `P_ADC_GIO` or `P_ADC_VIO`, it measures *its own group's* ground and supply rails. This is what makes the single-pin ratiometric reading absolute: pin, GIO, and VIO are all referenced to the same local domain, so the supply and temperature drift common to all three divides out. It also carries a layout rule for multi-pin work (§16.6): pins tied together for one measurement should sit **within a single group**, so they share one reference domain — straddling a group boundary mixes supply domains and degrades the result.
+The samples are left unshifted. All three carry the same scale, so it cancels in the ratio.
+
+**The references are local to the pin's power group.** The P2 powers its I/O pins in **isolated groups of four** — pins 0–3, 4–7, 8–11, …, 60–63 — and each group shares a single VIO/GIO supply pair (P2 datasheet, pin descriptions). When a pin's ADC selects `P_ADC_GIO` or `P_ADC_VIO`, it measures *its own group's* ground and supply rails. This is what makes the single-pin ratiometric reading work: pin, GIO, and VIO are all referenced to the same local domain and read by the same ADC, so the gain and offset drift the three readings share cancels out. The group shares its supply pins, not its calibration: each pin has its own ADC, so each pin is calibrated against its **own** GIO and VIO readings, never against a neighbor's. The grouping also carries a layout rule for multi-pin work (§16.6): pins tied together for one measurement should sit **within a single group**, so they share one supply domain — straddling a group boundary mixes supply domains and degrades the result.
 
 **Handle the out-of-band cases.** Both edges of the formula are legitimate readings, not errors:
 
-- **Below ground** (`pin < GIO`): `pin - GIO` is negative, so `uv` is negative — the signal sits below the ground reference (below 0 V).
-- **Over-range** (`pin > VIO`): `pin - GIO` exceeds `VIO - GIO`, so `uv` exceeds 3,300,000 µV — the signal is above the supply reference. Clamp or flag these as the application requires.
+- **Below ground** (`pin < GIO`): `pin - GIO` is negative — the signal sits below the ground reference, or noise has put a reading near 0 V just under it. MULDIV64 takes unsigned values, so the code holds the difference at 0 first; a program that needs the negative value takes the sign off before the multiply and puts it back after.
+- **Over-range** (`pin > VIO`): `pin - GIO` exceeds `VIO - GIO`, so `uv` exceeds `VIO_UV` — the signal is above the supply reference. Clamp or flag these as the application requires.
 
-How close the absolute number lands depends on the front-end limits in §16.8 — most importantly the matched-resistor absolute-error floor, which no amount of averaging removes.
+How close the absolute number lands depends on the front-end limits in §16.8 — most importantly the absolute-error floor, which no amount of averaging removes.
 
 
 ## 16.4 Mode %11001: P_ADC_EXT (External Clock)
@@ -9687,11 +10232,13 @@ Use WYPIN to override the power-of-2 period from X[3:0] with an arbitrary value 
 
 
 ```spin2
-WRPIN(ADC_PIN, P_ADC_EXT | P_PLUS1_B)
-WXPIN(ADC_PIN, %10_0111)                      ' SINC3 base
-WYPIN(ADC_PIN, 320)                          ' Override: 320 clock period
-PINH(ADC_PIN)
+WRPIN(DATA_PIN, P_ADC_EXT | P_PLUS1_B)
+WXPIN(DATA_PIN, %10_0111)                     ' SINC3 base
+WYPIN(DATA_PIN, 320)                          ' Override: 320-clock period
+PINH(DATA_PIN)
 ```
+
+In P_ADC_EXT the period is counted in **B-input clocks**, so this example reports every 320 clocks of the external ADC, not every 320 system clocks. The same override works in P_ADC, where the period is in system clocks.
 
 ### Accumulator Limits
 
@@ -9705,18 +10252,18 @@ PINH(ADC_PIN)
 
 ### Purpose
 
-Oscilloscope-style triggered acquisition for capturing signal events. Supports four simultaneous ADC channels with hysteretic triggering.
+Oscilloscope-style triggered acquisition for capturing signal events. Each scope pin is one channel: it computes a new 8-bit sample on every clock and checks its own hysteretic trigger.
 
-### Four-Channel Architecture
+### Up to Four Channels at Once
 
-The scope mode captures from four consecutive pins simultaneously. Pin numbers must be multiples of 4 (0, 4, 8, ..., 60).
+Any pin can run in scope mode by itself. The samples of up to four pins can also be read together, as one 32-bit value, through the SCOPE data pipe. The pipe carries a 4-pin block, so that block starts at a multiple of 4 (0, 4, 8, ..., 60).
 
 ```layout
-Pin group starting at 52:
-  Pin 52: Channel 0
-  Pin 53: Channel 1
-  Pin 54: Channel 2
-  Pin 55: Channel 3
+Pin block starting at 28:
+  Pin 28: Channel 0
+  Pin 29: Channel 1
+  Pin 30: Channel 2
+  Pin 31: Channel 3
   (each channel has its own independent hysteretic trigger)
 ```
 
@@ -9724,30 +10271,37 @@ Pin group starting at 52:
 
 ```spin2
 CON
-  SCOPE_BASE = 52                             ' Must be multiple of 4
+  SCOPE_BASE = 28                             ' Multiple of 4, for SETSCP
+  SCOPE_PINS = SCOPE_BASE ADDPINS 3
 
 PUB scope_init(trigger_config)
-  ' Configure 4 consecutive pins for scope mode
-  WRPIN(SCOPE_BASE, P_ADC_1X | P_ADC_SCOPE)
-  WXPIN(SCOPE_BASE, trigger_config)
-  PINH(SCOPE_BASE)
+  ' Configure all 4 pins of the block for scope mode
+  PINFLOAT(SCOPE_PINS)
+  WRPIN(SCOPE_PINS, P_ADC_1X | P_ADC_SCOPE)
+  WXPIN(SCOPE_PINS, trigger_config)
+  PINH(SCOPE_PINS)
 ```
 
 ### X Register: Trigger Configuration
 
 ```layout
-X[15:10]: B (trigger) value, 6-bit MSB-justified (0-252, step 4)
-X[7:2]:   A (arm) value, 6-bit MSB-justified (0-252, step 4)
+X[15:10]: B (trigger) value, compared with sample[7:2]
+X[7:2]:   A (arm) value, compared with sample[7:2]
 X[1:0]:   Filter: %00 = 68-tap Tukey, %01 = 45-tap Tukey, %1x = 28-tap Hann
 ```
 
 > **What the filter buys — and its DC-range cost.** The `X[1:0]` selection applies a *windowed FIR* to the scope-mode bitstream — a 68- or 45-tap Tukey window, or a 28-tap Hann. A longer window rejects more noise but responds more slowly to a real edge. Note the ceiling: each captured sample is normalized to 8 bits, but the **actual DC dynamic range is only ~5–6 bits, depending on the filter length** — so treat the low bits as filter residue, not signal, when choosing the `A`/`B` trigger thresholds.
 
-The hysteretic trigger works as follows:
+The trigger first arms, then fires, and the relation between A and B sets the direction:
 
-1. Signal must cross arm level to arm the trigger
-2. Signal must then cross trigger level to fire
-3. Data capture begins after trigger fires
+| Relation | Arms when | Fires when | Triggers on |
+|----------|-----------|------------|-------------|
+| A > B | sample[7:2] ≥ A | sample[7:2] < B | Falling signal |
+| A ≤ B | sample[7:2] < A | sample[7:2] ≥ B | Rising signal |
+
+Firing raises IN, and the pin then waits to be armed again. Sampling does not start or stop with the trigger: a new sample is ready on every clock throughout. RDPIN returns the sample, with the armed state in C.
+
+A and B are in units of 4 sample steps, and both must lie inside the range the pin actually reads. With P_ADC_1X a pin at ground reads near 46 and a pin at VIO near 215, not 0 and 255, so useful trigger values run from about 12 to 53. Outside that range the trigger may never fire.
 
 ### Reading Scope Data
 
@@ -9768,7 +10322,7 @@ The hysteretic trigger works as follows:
 
 ## 16.6 Multi-Channel ADC
 
-> **Power-domain layout.** The P2 powers its pins in isolated groups of four (§16.3) — pins 0–3, 4–7, …, 60–63, each group on its own VIO/GIO pair. This shapes multi-channel layout two ways: each pin's `P_ADC_GIO`/`P_ADC_VIO` references *its own* group, so an independent channel is self-consistent wherever it sits; but any pins tied to a *shared* node (as in a constant-impedance multi-pin instrument) must sit within one group to share a reference domain. The example below spans pins 40–47 — two full groups (40–43, 44–47) — which is fine because the channels are independent.
+> **Power-domain layout.** The P2 powers its pins in isolated groups of four (§16.3) — pins 0–3, 4–7, …, 60–63, each group on its own VIO/GIO pair. This shapes multi-channel layout two ways: each pin's `P_ADC_GIO`/`P_ADC_VIO` references *its own* group, so an independent channel calibrated against its own references is self-consistent wherever it sits; but any pins tied to a *shared* node (as in a constant-impedance multi-pin instrument) must sit within one group to share a supply domain. The example below spans pins 16–23 — two full groups (16–19, 20–23) — which is fine because the channels are independent.
 
 ### Configuring Multiple Pins
 
@@ -9776,14 +10330,16 @@ Configure each pin individually:
 
 ```spin2
 CON
-  ADC_BASE = 40
+  ADC_BASE = 16
   NUM_CHANNELS = 8
 
 PUB multi_adc_init() | ch
   REPEAT ch FROM 0 TO NUM_CHANNELS-1
+    PINFLOAT(ADC_BASE + ch)
     WRPIN(ADC_BASE + ch, P_ADC_1X | P_ADC)
     WXPIN(ADC_BASE + ch, %00_0111)            ' 8-bit SINC2
     PINH(ADC_BASE + ch)
+  WAITMS(1)                                   ' First samples settle
 
 PUB read_all_channels(ptr) | ch
   REPEAT ch FROM 0 TO NUM_CHANNELS-1
@@ -9799,6 +10355,7 @@ Configure multiple pins with a single WRPIN using pin group encoding:
               ' Pin group: bits [10:6] = additional pins (7)
               ' Base pin: bits [5:0] = starting pin (16)
               mov       pinaddr, #%00111_010000   ' 8 pins starting at 16
+              dirl      pinaddr
               wrpin     adc_mode, pinaddr
               wxpin     #%00_0111, pinaddr
               dirh      pinaddr
@@ -9812,14 +10369,15 @@ Configure multiple pins with a single WRPIN using pin group encoding:
 ```spin2
 CON
   _clkfreq = 200_000_000
-  POT_PIN = 46
-  LED_BASE = 56
+  POT_PIN = 24
+  LED_BASE = 0                                ' 8 external LEDs, P0-P7
 
-PUB main() | adc_value, led_bits, i
+PUB main() | adc_value, i
   ' Initialize ADC - 8-bit, ~1.5 MHz sample rate
   WRPIN(POT_PIN, P_ADC_1X | P_ADC)
   WXPIN(POT_PIN, %00_0111)
   PINH(POT_PIN)
+  WAITMS(1)                                   ' First samples settle
 
   ' Initialize LED outputs
   REPEAT i FROM 0 TO 7
@@ -9843,87 +10401,105 @@ PUB main() | adc_value, led_bits, i
 ```{.spin2 caption="ch16-adc-audio-capture.spin2"}
 CON
   _clkfreq = 200_000_000
-  AUDIO_PIN = 46
-  SAMPLE_RATE = 44100
-  BUFFER_SIZE = 1024
+  AUDIO_PIN = 24                      ' Audio, biased to mid-supply
+  SAMPLE_RATE = 44_100
+  BUFFER_SIZE = 1_024
+
+  SAMPLE_CLKS = _clkfreq / SAMPLE_RATE
+  SINC2_FILTER = %01_1100             ' X: SINC2 filtering; Y then
+                                      ' replaces the sample period
+  ACC_MASK = $7FF_FFFF                ' Accumulators are 27 bits
+  UNSETTLED = 2                       ' Accurate from the third one
 
 VAR
   long audio_buffer[BUFFER_SIZE]
-  long buffer_index
 
-PUB main() | sample_period
-  ' Calculate sample period for 44.1 kHz
-  sample_period := _clkfreq / SAMPLE_RATE     ' ~4535 clocks
-
-  ' Configure ADC with SINC2 sampling
-  ' Use period override for exact rate
-  WRPIN(AUDIO_PIN, P_ADC_FLOAT | P_ADC)
-  WXPIN(AUDIO_PIN, %01_1100)                  ' SINC2 filter, base period
-  WYPIN(AUDIO_PIN, sample_period)             ' Override period
-  PINH(AUDIO_PIN)
-
-  REPEAT
+PUB main()
+  start_adc()
+  repeat
     capture_buffer()
-    process_audio()
+    report_level()
 
-PRI capture_buffer() | i, last_acc, acc
+PRI start_adc() | discard
+  PINFLOAT(AUDIO_PIN)
+  WRPIN(AUDIO_PIN, P_ADC_1X | P_ADC)
+  WXPIN(AUDIO_PIN, SINC2_FILTER)
+  WYPIN(AUDIO_PIN, SAMPLE_CLKS)
+  PINHIGH(AUDIO_PIN)
+
+  repeat UNSETTLED
+    repeat until PINREAD(AUDIO_PIN)
+    discard := RDPIN(AUDIO_PIN)
+
+PRI capture_buffer() | index, last_acc, acc
   last_acc := RDPIN(AUDIO_PIN)
 
-  REPEAT i FROM 0 TO BUFFER_SIZE-1
-    REPEAT UNTIL PINREAD(AUDIO_PIN)
+  repeat index from 0 to BUFFER_SIZE - 1
+    repeat until PINREAD(AUDIO_PIN)
     acc := RDPIN(AUDIO_PIN)
-    audio_buffer[i] := acc - last_acc         ' SINC2 difference
+    ' The difference runs up to SAMPLE_CLKS squared, so dividing by
+    ' SAMPLE_CLKS leaves a sample of 0 to SAMPLE_CLKS
+    audio_buffer[index] := ((acc - last_acc) & ACC_MASK) / SAMPLE_CLKS
     last_acc := acc
 
-PRI process_audio()
-  ' Application-specific audio processing of audio_buffer[]
+PRI report_level() | index, lowest, highest
+  lowest := audio_buffer[0]
+  highest := lowest
+  repeat index from 1 to BUFFER_SIZE - 1
+    lowest := lowest <# audio_buffer[index]
+    highest := highest #> audio_buffer[index]
+  DEBUG("Peak to peak: ", UDEC_(highest - lowest))
 ```
 
-> **Feeding a microphone: no bias network needed.** This example uses `P_ADC_FLOAT`, the floating pin input that **self-biases to roughly mid-supply**, so an AC source such as an electret microphone couples straight in through a single series capacitor — no external bias-divider resistors. That self-bias point is only *approximately* VIO/2, so for absolute-voltage work use the ratiometric three-reference method in §16.3; for audio (AC, where only the changes matter) the approximate midpoint is exactly what audio needs.
+The program captures a buffer, reports its level, and starts the next buffer, so samples that arrive during the report are lost. Continuous capture needs a second buffer and another cog.
+
+> **Feeding a microphone: bias the pin to mid-supply.** P_ADC_1X measures from ground to VIO, while an AC source such as an electret microphone swings both ways around its own zero. Couple it through a series capacitor to a pin that two equal resistors, one to VIO and one to ground, hold at mid-supply. `P_ADC_FLOAT` does not replace the resistors: it is a reading of the ADC's own bias point, not a pin input. For audio (AC, where only the changes matter) an approximate midpoint is enough; for absolute-voltage work use the ratiometric three-reference method in §16.3.
 
 ### Example 3: High-Resolution DC Measurement
 
 ```spin2
 CON
   _clkfreq = 200_000_000
-  SENSOR_PIN = 46
+  SENSOR_PIN = 24
 
-PUB measure_voltage() : millivolts | sample, last_acc, acc, ack
+PUB measure_voltage() : millivolts | sample, last_acc, acc
   ' 14-bit resolution with SINC2 (8192 clocks)
+  PINFLOAT(SENSOR_PIN)
   WRPIN(SENSOR_PIN, P_ADC_1X | P_ADC)
   WXPIN(SENSOR_PIN, %01_1101)                 ' SINC2 filter, 14-bit
   PINH(SENSOR_PIN)
 
-  ' Discard the first reading (SINC2 is valid from the 2nd period)
-  REPEAT UNTIL PINREAD(SENSOR_PIN)
-  ack := RDPIN(SENSOR_PIN)                 ' discard warm-up sample
-
-  ' Get actual measurement
-  REPEAT UNTIL PINREAD(SENSOR_PIN)
-  last_acc := RDPIN(SENSOR_PIN)
+  ' SINC2 filtering is accurate from the third sample, which is
+  ' the difference between the second and third readings
+  REPEAT 2
+    REPEAT UNTIL PINREAD(SENSOR_PIN)
+    last_acc := RDPIN(SENSOR_PIN)
   REPEAT UNTIL PINREAD(SENSOR_PIN)
   acc := RDPIN(SENSOR_PIN)
 
-  sample := (acc - last_acc) & $3FFF          ' 14-bit value
+  ' 27-bit difference, then LOG2(8192) - 1 = 12 to leave 14 bits
+  sample := ((acc - last_acc) & $7FF_FFFF) >> 12
 
-  ' Convert to millivolts (0-3300mV for 0-16383)
-  millivolts := (sample * 3300) / 16383
+  ' Rough estimate: treats 0 V as 0 and 3.3 V as 16384
+  millivolts := (sample * 3300) / 16384
 ```
+
+The millivolt figure is a rough estimate only, since a grounded pin does not read 0 and a pin at VIO does not read full scale. For a real voltage, use the same sample period with `read_microvolts()` from §16.3, which measures both ends of the range on the pin itself.
 
 ### Example 4: Small Signal with Gain
 
 Gain modes raise sensitivity *around the ADC's mid-supply bias point* (~VIO/2), so
 the small signal must sit near mid-supply — not at ground. A raw thermocouple (tens
 of millivolts referenced to ground) needs a bias network to lift it to mid-supply,
-or the ratiometric reference method (§16.3); it cannot be read directly by a gain
-mode. This example configures a gain mode for a signal already biased to mid-supply
+or P_ADC_1X with the ratiometric reference method (§16.3); it cannot be read
+directly by a gain mode. This example configures a gain mode for a signal already biased to mid-supply
 and reads the filtered result. Converting that reading to volts needs the per-gain
 input window, measured on P2 hardware in §16.2.
 
 ```spin2
 CON
   _clkfreq = 200_000_000
-  SIGNAL_PIN = 46                 ' small signal, biased to mid-supply
+  SIGNAL_PIN = 24                 ' small signal, biased to mid-supply
 
 PUB read_small_signal() : sample
   WRPIN(SIGNAL_PIN, P_ADC_100X | P_ADC)       ' 100x about mid-supply
@@ -9940,7 +10516,7 @@ PUB read_small_signal() : sample
 ```pasm2
 CON
   _clkfreq = 200_000_000
-  ADC_PIN = 46
+  ADC_PIN = 24
 
 DAT           org
 
@@ -9964,8 +10540,16 @@ DAT           org
 
               jmp       #.loop
 
-sample        res       1
+below_threshold
+              ' Application-specific response
+              ret
+
+above_threshold
+              ' Application-specific response
+              ret
+
 threshold     long      128                   ' Mid-scale threshold
+sample        res       1
 ```
 
 
@@ -9984,9 +10568,9 @@ threshold     long      128                   ' Mid-scale threshold
 
 Some bounds come from the analog front end itself and **cannot be averaged away** — know them before promising absolute accuracy:
 
-- **High input impedance.** The 1× range presents a high input impedance, so a low-impedance source loads it lightly. A high-impedance source — or a large external series resistor — forms a divider with it that shifts the reading. Buffer high-Z sources, or account for the divider.
-- **Absolute-error floor.** A single pin's absolute error is small — a few millivolts (≤ ~9 mV measured on P2 silicon; representative, not a guaranteed spec). The larger concern is **pin-to-pin spread**: the GIO, VIO, and pin paths use three *separate* matched on-chip resistors that do not match perfectly, so different pins can read a bit apart in absolute terms. This is a design limit, not noise — more averaging will not remove it. Where absolute accuracy matters, self-calibrate by driving the pin to each rail and measuring the result, or characterize the per-pin offset once.
-- **Supply and temperature sensitivity.** The internal references track the VIO supply, so a noisy switch-mode VIO degrades precision — feed VIO from a clean LDO for instrumentation work. GIO and VIO also drift with temperature (VIO is the more stable of the two), giving each chip a per-pin fingerprint; periodic re-referencing handles the slow drift.
+- **Finite input resistance.** Parallax does not specify the input resistance. A low-impedance source is affected little. A high-impedance source — or a large external series resistor — forms a divider with it that shifts the reading, and the gain ranges load the source more than 1× does. Buffer high-Z sources, or account for the divider.
+- **Absolute-error floor.** A single pin's absolute error is small — a few millivolts (≤ ~9 mV measured on P2 silicon with the ratiometric method; representative, not a guaranteed spec). The internal references themselves differ from pin to pin, so each pin is calibrated against its own GIO and VIO readings, never another pin's. More averaging does not remove an offset. Where absolute accuracy matters, self-calibrate by driving the pin to each rail and measuring the result, or characterize the per-pin offset once.
+- **Supply and temperature sensitivity.** The internal references track the VIO supply, so a noisy switch-mode VIO degrades precision — feed VIO from a clean LDO for instrumentation work. The GIO and VIO readings also drift with temperature; periodic re-referencing handles the slow drift.
 - **Power-of-2 sample period.** In SINC2 sampling mode the period must be a power of two (`2^X[3:0]`) and cannot be freely dithered (§16.3, Resolution and Sample Rate).
 
 ### Improving Accuracy
@@ -10004,23 +10588,27 @@ PUB averaged_reading(num_samples) : average | sum, i
 **Oversampling for Extra Bits:**
 Each 4× oversampling adds approximately 1 bit of resolution, provided the input carries enough noise to dither the reading across a code boundary — averaging a perfectly quiet input returns the same code every time and adds nothing. What this buys is resolution against *noise*; it does not move the absolute-error floor described above.
 
-**Calibration:**
+**Calibration:** where a known voltage is at hand, two readings on the pin itself fix both ends of the scale. The input has to be changed between them, so each is its own method.
+
 ```spin2
+CON
+  KNOWN_MV = 2_500                            ' The known voltage
+
 VAR
-  long adc_offset                             ' Zero offset
-  long adc_scale                              ' Gain factor
+  long zero_reading                           ' With the pin at ground
+  long known_reading                          ' With KNOWN_MV applied
 
-PUB calibrate()
-  ' Connect input to ground
-  adc_offset := read_averaged(100)
+PUB calibrate_zero()
+  ' Call with the input connected to ground
+  zero_reading := averaged_reading(100)
 
-  ' Connect input to known voltage (e.g., 2.5V)
-  ' Expected value for 8-bit: (2.5/3.3) × 255 = 193
-  adc_scale := (193 * 256) / (read_averaged(100) - adc_offset)
+PUB calibrate_known()
+  ' Call with the input connected to KNOWN_MV
+  known_reading := averaged_reading(100)
 
-PUB calibrated_read() : value
-  value := RDPIN(ADC_PIN)
-  value := ((value - adc_offset) * adc_scale) >> 8
+PUB calibrated_millivolts() : mv | above_zero
+  above_zero := (averaged_reading(100) - zero_reading) #> 0
+  mv := above_zero * KNOWN_MV / (known_reading - zero_reading)
 ```
 
 ### Resolution vs Speed Trade-off
@@ -10049,7 +10637,7 @@ PUB calibrated_read() : value
 |----------|----------|
 | P_ADC_GIO | Internal ground reference (calibration) |
 | P_ADC_VIO | Internal supply reference (calibration) |
-| P_ADC_FLOAT | Floating input (self-biases to ~mid-supply) |
+| P_ADC_FLOAT | ADC input floating: reads the ADC's bias point, not the pin |
 | P_ADC_1X | Pin, unity gain — 0-3.3 V (full rail) |
 | P_ADC_3X | Pin, 3.16x gain — window ~0.9-2.4 V (measured, about mid-supply) |
 | P_ADC_10X | Pin, 10x gain — window ~1.4-1.9 V |
@@ -10062,7 +10650,7 @@ PUB calibrated_read() : value
 |--------|------|-----------------|
 | %00 | SINC2 Sampling | None (hardware complete) |
 | %01 | SINC2 Filtering | Software difference |
-| %10 | SINC3 Filtering | Software triple difference |
+| %10 | SINC3 Filtering | Software double difference |
 | %11 | Bitstream | Custom processing |
 
 ### Sample Rate Formula
@@ -10076,14 +10664,16 @@ Or with WYPIN override:
 sample_rate = sysclk / WYPIN_value
 ```
 
+These hold for P_ADC. In P_ADC_EXT, replace `sysclk` with the rate of the external clock on the B input.
+
 ### Voltage Conversion
 
-For P_ADC_1X (0-3.3V range):
+For P_ADC_1X, with the pin's own GIO and VIO readings (§16.3):
 ```formula
-voltage_mv = (sample × 3300) / full_scale
+voltage = (sample − GIO) / (VIO − GIO) × VIO_voltage
 ```
 
-Where full_scale depends on resolution (255 for 8-bit, 16383 for 14-bit).
+`sample * 3300 / full_scale` gives a rough estimate only, because ground does not read 0 and VIO does not read full scale.
 
 
 *This chapter covered analog-to-digital conversion. For serial reception, see Chapter 17. For USB, see Chapter 19.*
@@ -10167,7 +10757,7 @@ The smart pin applies the X[15:10] fractional field **only when X[31:26]==0** �
 
 ### Data Justification
 
-RDPIN and RQPIN return the received word **MSB-justified** at Z[31]. For an N-bit word, the data occupies Z[31:32-N]; right-shift by **32 - N** to LSB-justify. Failing to shift produces incorrect values (a received 8-bit byte appears as a 32-bit value with the byte in the upper 8 bits and the low byte always zero).
+RDPIN and RQPIN return the received word **MSB-justified** at Z[31]. For an N-bit word, the data occupies Z[31:32-N]; right-shift by **32 - N** to LSB-justify. Failing to shift produces incorrect values (a received 8-bit byte sits in the upper 8 bits of a 32-bit value).
 
 | Data bits (N) | Z occupancy | Right shift |
 |---------------|-------------|-------------|
@@ -10176,7 +10766,7 @@ RDPIN and RQPIN return the received word **MSB-justified** at Z[31]. For an N-bi
 | 16 | Z[31:16] | `>> 16` |
 | 32 | Z[31:0] | none |
 
-This applies equally to async and sync RX modes.
+This applies equally to async and sync RX modes. In both, the Spin2 RDPIN() method returns all 32 bits of the word, with one exception: in P_SYNC_RX with X[5] = 1, bit 31 of its result is not guaranteed to be data, so that word is read with an inline PASM2 `rdpin`.
 
 ### Basic UART Reception
 
@@ -10198,19 +10788,21 @@ PUB receive_byte() : value
 ### Reception with Timeout
 
 ```spin2
-PUB receive_with_timeout(timeout_ms) : value | deadline
-  deadline := GETMS() + timeout_ms
+PUB receive_with_timeout(timeout_ms) : value | started
+  started := GETMS()
 
   REPEAT
     IF PINREAD(RX_PIN)
       RETURN RDPIN(RX_PIN) >> 24      ' Data received (LSB-justify 8-bit)
 
-    IF GETMS() >= deadline
+    IF GETMS() - started >= timeout_ms
       RETURN -1                                 ' Timeout
 
 PUB has_data() : available
   available := PINREAD(RX_PIN) <> 0
 ```
+
+The test compares *elapsed* time with the limit. Comparing GETMS() with a precomputed deadline fails when the millisecond count wraps or passes $7FFF_FFFF, where Spin2 comparisons turn negative.
 
 ### PASM2 UART Reception
 
@@ -10289,7 +10881,7 @@ X[4:0]: Number of bits minus 1
 **Sample Timing:**
 
 - X[5]=0 (before edge): More tolerant, works with any transmitter
-- X[5]=1 (on edge): Fast P2-to-P2 transfers, requires 2-clock hold time
+- X[5]=1 (on edge): Fast P2-to-P2 transfers, for data held briefly after the clock edge; a P2 sync transmitter holds it two clocks
 
 ### Data Justification
 
@@ -10300,17 +10892,26 @@ Data justification is identical to async receive: the word arrives MSB-justified
 ```spin2
 CON
   _clkfreq = 200_000_000
-  MISO_PIN = 30                                 ' Data input
-  SCK_PIN = 31                               ' Clock input (MISO_PIN + 1)
+  CS_PIN = 29                                   ' Select, active low
+  MOSI_PIN = 30                                 ' Data from the master
+  SCK_PIN = 31                                  ' Clock (MOSI_PIN + 1)
 
 PUB spi_slave_init()
   ' 8-bit receive, clock on next pin, sample before edge
-  PINSTART(MISO_PIN, P_SYNC_RX | P_PLUS1_B, %0_00111, 0)
+  PINSTART(MOSI_PIN, P_SYNC_RX | P_PLUS1_B, %0_00111, 0)
+
+PUB wait_for_select()
+  REPEAT UNTIL PINREAD(CS_PIN)                  ' Last transfer over
+  PINFLOAT(MOSI_PIN)                            ' Reset: ignore clocks
+  REPEAT WHILE PINREAD(CS_PIN)                  ' Master selects
+  PINLOW(MOSI_PIN)                              ' Count from bit 0
 
 PUB receive_byte() : value
-  REPEAT UNTIL PINREAD(MISO_PIN)                ' Wait for 8 bits
-  value := RDPIN(MISO_PIN) >> 24                ' Read and right-justify
+  REPEAT UNTIL PINREAD(MOSI_PIN)                ' Wait for 8 bits
+  value := RDPIN(MOSI_PIN) >> 24                ' Read and right-justify
 ```
+
+**The receiver has no chip-select input.** It counts clock edges from the moment DIR goes high, so one stray or missed clock shifts every later byte. It also counts clocks meant for other devices on the same bus. `wait_for_select()` therefore holds DIR low while the select line is high and raises it when the master selects this slave. The master has to leave time between lowering the select line and its first clock for the slave to do this; the same steps in PASM2 need less of it.
 
 ### MSB-First Reception
 
@@ -10318,15 +10919,15 @@ Standard sync receive is LSB-first. For MSB-first protocols, reverse the bits:
 
 ```spin2
 PUB receive_msb_first() : value
-  REPEAT UNTIL PINREAD(MISO_PIN)
-  value := RDPIN(MISO_PIN)
+  REPEAT UNTIL PINREAD(MOSI_PIN)
+  value := RDPIN(MOSI_PIN)
   value := value REV 31                         ' Reverse all 32 bits
   value := value & $FF                          ' Mask to 8 bits
 ```
 
 **PASM2:**
 ```pasm2
-              rdpin     data, #MISO_PIN
+              rdpin     data, #MOSI_PIN
               rev       data                    ' Reverse all 32 bits
               zerox     data, #7                ' Keep only bits 0-7
 ```
@@ -10348,7 +10949,6 @@ CON
   CLK_PIN = 31
 
 DAT           org
-
               ' Configure sync receive, clock from pin+1
               dirl      #DATA_PIN
               wrpin     ##P_SYNC_RX | P_PLUS1_B, #DATA_PIN
@@ -10358,10 +10958,8 @@ DAT           org
 .receive_loop
               testp     #DATA_PIN wc            ' Check IN flag
         if_nc jmp       #.receive_loop
-
               rdpin     rx_byte, #DATA_PIN      ' Read data
               shr       rx_byte, #24            ' Right-justify
-
               ' Process rx_byte...
               jmp       #.receive_loop
 
@@ -10380,10 +10978,6 @@ CON
   RX_PIN = 21
   BAUD = 115_200
 
-VAR
-  long tx_ready
-  long rx_data
-
 PUB serial_init() | bit_period
   bit_period := _clkfreq / BAUD
 
@@ -10394,8 +10988,8 @@ PUB serial_init() | bit_period
   PINSTART(RX_PIN, P_ASYNC_RX, (bit_period << 16) | 7, 0)
 
 PUB send_byte(value)
-  REPEAT UNTIL PINREAD(TX_PIN)                  ' Wait for TX ready
   WYPIN(TX_PIN, value)
+  REPEAT WHILE RDPIN(TX_PIN) < 0                ' Wait until it is all out
 
 PUB receive_byte() : value
   REPEAT UNTIL PINREAD(RX_PIN)
@@ -10408,16 +11002,23 @@ PUB echo_test()
       send_byte(RDPIN(RX_PIN) >> 24)       ' LSB-justify before resending
 ```
 
+`send_byte()` writes first and then waits for the busy flag, which RDPIN() returns in bit 31, to clear (Chapter 11, §11.2). IN does not rise until a first word has been written, so waiting for IN before the first byte would never end.
+
+```{=latex}
+\needspace{14\baselineskip}
+```
+
 ### Half-Duplex Coordination
 
-For half-duplex protocols (RS-485, single-wire):
+In a half-duplex link such as RS-485, one transceiver is switched between sending and receiving. This adds a direction pin to `serial_init()` and `send_byte()` above:
 
 ```spin2
 CON
-  DATA_PIN = 20
-  DIR_PIN = 21                                  ' Direction control
-  TX_PIN = DATA_PIN               ' Single-wire: TX and RX share DATA_PIN
-  RX_PIN = DATA_PIN
+  DIR_PIN = 22                                  ' High to transmit
+
+PUB half_duplex_init()
+  PINLOW(DIR_PIN)                               ' Start by receiving
+  serial_init()
 
 PUB send_message(ptr, len) | i
   PINHIGH(DIR_PIN)                              ' Enable transmitter
@@ -10426,25 +11027,23 @@ PUB send_message(ptr, len) | i
   REPEAT i FROM 0 TO len-1
     send_byte(BYTE[ptr][i])
 
-  REPEAT UNTIL PINREAD(TX_PIN)                  ' Wait for last byte
-  WAITUS(100)                                   ' Bit time + margin
+  ' send_byte() returned with the last stop bit out
   PINLOW(DIR_PIN)                               ' Enable receiver
 
-PUB receive_message(ptr, max_len, timeout_ms) : count | deadline, b
+PUB receive_message(ptr, max_len, timeout_ms) : count | started, b
   count := 0
-  deadline := GETMS() + timeout_ms
+  started := GETMS()
 
   REPEAT WHILE count < max_len
     IF PINREAD(RX_PIN)
       b := RDPIN(RX_PIN) >> 24                  ' LSB-justify 8-bit byte
       BYTE[ptr][count++] := b
-      deadline := GETMS() + timeout_ms          ' Reset timeout
-    ELSEIF GETMS() >= deadline
-      QUIT                                     ' Timeout - end of message
-
-PRI send_byte(b)
-  ' Application-specific: TX byte b via DATA_PIN (configured for TX)
+      started := GETMS()                        ' Restart the timeout
+    ELSEIF GETMS() - started >= timeout_ms
+      QUIT                                      ' Quiet: end of message
 ```
+
+The direction pin drops only after the busy flag has cleared. Dropping it when the transmit buffer empties would cut off the byte still being sent.
 
 
 ## 17.5 Buffered Reception
@@ -10453,7 +11052,9 @@ PRI send_byte(b)
 
 ```spin2
 CON
+  _clkfreq = 200_000_000
   RX_PIN = 63
+  BAUD = 115_200
   BUFFER_SIZE = 256                             ' Must be power of 2
   BUFFER_MASK = BUFFER_SIZE - 1
 
@@ -10464,13 +11065,16 @@ VAR
 PUB buffer_init()
   head := 0
   tail := 0
+  PINSTART(RX_PIN, P_ASYNC_RX, (_clkfreq / BAUD) << 16 | 7, 0)
 
-PUB poll_rx()
+PUB poll_rx() | value, next_head
   ' Call frequently to move data from pin to buffer
   IF PINREAD(RX_PIN)
-    rx_buffer[head] := RDPIN(RX_PIN) >> 24      ' LSB-justify 8-bit byte
-    head := (head + 1) & BUFFER_MASK
-    ' Note: overwrites old data if buffer full
+    value := RDPIN(RX_PIN) >> 24                ' LSB-justify 8-bit byte
+    next_head := (head + 1) & BUFFER_MASK
+    IF next_head <> tail                        ' Full: drop the new byte
+      rx_buffer[head] := value
+      head := next_head
 
 PUB available() : count
   count := (head - tail) & BUFFER_MASK
@@ -10483,6 +11087,8 @@ PUB read_byte() : value
   tail := (tail + 1) & BUFFER_MASK
 ```
 
+The buffer holds up to 255 bytes, because `head == tail` has to mean empty. Letting `head` run past `tail` instead would make a full buffer look empty and lose all 256 bytes.
+
 ### Cog-Based Receiver
 
 For continuous high-speed reception, use a dedicated cog:
@@ -10494,22 +11100,24 @@ VAR
   byte rx_buffer[1024]
   long rx_head
 
-PUB start_receiver()
+PUB start_receiver() : started_ok
   rx_head := 0
   rx_cog := COGSPIN(NEWCOG, receiver_loop(), @rx_stack)
+  started_ok := rx_cog >= 0                     ' FALSE: no free cog
 
 PRI receiver_loop()
   uart_init()
 
   REPEAT
     IF PINREAD(RX_PIN)
-      rx_buffer[rx_head++] := RDPIN(RX_PIN) >> 24  ' LSB-justify byte
-      IF rx_head >= 1024
-        rx_head := 0                            ' Wrap around
+      rx_buffer[rx_head] := RDPIN(RX_PIN) >> 24  ' LSB-justify byte
+      rx_head := (rx_head + 1) & 1023           ' Wrap around
 
 PUB get_rx_head() : pos
   pos := rx_head
 ```
+
+The receiving cog calls `uart_init()` from §17.2 itself, so it is the cog that holds the pin's DIR bit high.
 
 
 ## 17.6 Error Detection
@@ -10520,8 +11128,9 @@ A framing error occurs when the stop bit is not high. The P2 does not automatica
 
 ```spin2
 PUB receive_with_check() : value, error | raw
-  ' Requires PINSTART configured for 9 data bits
-  ' (X[4:0] = 8) to capture stop bit.
+  ' Requires PINSTART configured for 9 data bits (X[4:0] = 8) to
+  ' capture the stop bit, and a sender that leaves an idle bit
+  ' between bytes
   REPEAT UNTIL PINREAD(RX_PIN)
   raw := RDPIN(RX_PIN) >> 23                    ' 9 bits, shift by 32-9
 
@@ -10532,35 +11141,35 @@ PUB receive_with_check() : value, error | raw
     error := TRUE                               ' Missing stop bit
   ELSE
     error := FALSE
-
-  value := raw & $FF
 ```
+
+The extra data bit has a cost. The receiver spends one more bit period on every byte before it looks for the next start bit, so with bytes sent back to back it misses that start bit. The sender must leave at least one idle bit between bytes, which a two-stop-bit setting does.
 
 ### Overrun Detection
 
-Overrun occurs when new data arrives before previous data is read:
+Overrun occurs when new data arrives before previous data is read. A second word that arrives before the first is acknowledged replaces it, and nothing in the smart pin records the loss. Overrun is therefore prevented rather than detected: each word has to be read within one frame time, which is 87 µs for 10 bits at 115,200 baud. Where the main program cannot promise that, the dedicated receiving cog of §17.5 can. A length or checksum in the protocol catches what still goes missing.
 
-```spin2
-VAR
-  long last_read_time
-  long overrun_count
-
-PUB check_overrun() : overrun
-  ' Track time between reads
-  ' If the interval is too long, data is lost
-  overrun := FALSE
-  ' Application-specific logic based on baud rate
+```{=latex}
+\needspace{16\baselineskip}
 ```
 
 ### Break Detection
 
-A break is a prolonged low condition (longer than one frame):
+A break is a prolonged low condition (longer than one frame). While the receiver is running, PINREAD of its pin returns the data-ready flag, not the level of the line. The level is read on a neighboring pin whose input is routed to the receive pin, up to three pins away on either side:
 
 ```spin2
-PUB detect_break(pin) : is_break | start_time
-  IF PINREAD(pin) == 0                          ' Input is low
+CON
+  RX_PIN = 21
+  LEVEL_PIN = RX_PIN + 1                        ' Otherwise unused pin
+
+PUB break_init()
+  PINFLOAT(LEVEL_PIN)
+  WRPIN(LEVEL_PIN, P_MINUS1_A)                  ' IN = level of RX_PIN
+
+PUB detect_break() : is_break | start_time
+  IF PINREAD(LEVEL_PIN) == 0                    ' Line is low
     start_time := GETMS()
-    REPEAT WHILE PINREAD(pin) == 0
+    REPEAT WHILE PINREAD(LEVEL_PIN) == 0
       IF (GETMS() - start_time) > 20            ' > frame time
         is_break := TRUE
         RETURN
@@ -10570,14 +11179,14 @@ PUB detect_break(pin) : is_break | start_time
 
 ## 17.7 RS-232 Signal Inversion
 
-RS-232 uses inverted logic (mark=-3V to -15V, space=+3V to +15V). After level conversion to 3.3V logic, the signal is still inverted.
+RS-232 uses inverted logic (mark=-3V to -15V, space=+3V to +15V), at voltages a P2 pin must never see directly. Whether the signal is still inverted after conversion to 3.3V logic depends on the converter. Many RS-232 transceiver chips invert as they convert and deliver ordinary UART polarity, which needs nothing more. A converter that only limits the level leaves the signal inverted, and the pin can invert it back. The converter's data sheet, or an idle line that reads low, tells which.
 
 ### Using P_INVERT_A
 
-The async receiver samples the **A input**, so inverting the received serial data requires `P_INVERT_A`. (`P_INVERT_IN` inverts the IN bit — the data-ready flag in this mode — and does not affect the sampled data polarity.)
+The async receiver samples the **A input**, so `P_INVERT_A` is the constant that inverts the received serial data. (`P_INVERT_IN` inverts the IN bit — the data-ready flag in this mode — and does not affect the sampled data polarity.)
 
 ```spin2
-' For RS-232 with external level shifter
+' For a level shifter that leaves the RS-232 signal inverted
 PINSTART(RX_PIN, P_ASYNC_RX | P_INVERT_A, (bit_period << 16) | 7, 0)
 ```
 
@@ -10659,74 +11268,106 @@ PRI process_nmea(ptr)
 ```spin2
 CON
   _clkfreq = 200_000_000
-  MOSI_PIN = 30
-  MISO_PIN = 31
-  SCK_PIN = 32
-  CS_PIN = 33
+  CS_PIN = 15
+  SCK_PIN = 16
+  MOSI_PIN = 17                                 ' Clock is one pin below
+  MISO_PIN = 18                                 ' Clock is two pins below
+  HALF_CLOCK = 50                               ' 2 MHz at 200 MHz
+  READ_FLAG = $80                               ' Set for the device used
+
+PUB spi_init()
+  PINHIGH(CS_PIN)
+  PINSTART(SCK_PIN, P_TRANSITION | P_OE, HALF_CLOCK, 0)
+  PINSTART(MOSI_PIN, P_SYNC_TX | P_OE | P_MINUS1_B, %1_00111, 0)
 
 PUB read_sensor_register(reg_addr) : value
-  ' Configure SPI
-  PINSTART(MISO_PIN, P_SYNC_RX | P_PLUS1_B, %0_00111, 0)  ' 8 bits
+  ' Restart the receiver, so it counts from this transfer's first bit
+  PINSTART(MISO_PIN, P_SYNC_RX | P_MINUS2_B, %0_00111, 0)
 
   PINLOW(CS_PIN)                                ' Select device
-
-  ' Send register address (would use TX pin)
-  send_spi_byte(reg_addr | $80)                 ' Read flag
-
-  ' Receive data
-  REPEAT UNTIL PINREAD(MISO_PIN)
-  value := RDPIN(MISO_PIN) >> 24
-
+  value := spi_transfer(reg_addr | READ_FLAG)   ' Reply not ready yet
+  value := spi_transfer(0)                      ' Clock the reply in
   PINHIGH(CS_PIN)                               ' Deselect
 
-PRI send_spi_byte(b)
-  ' Application-specific: clock byte b out via SPI TX pin
+PRI spi_transfer(out_byte) : in_byte
+  WYPIN(MOSI_PIN, out_byte REV 7)               ' MSB first
+  WYPIN(SCK_PIN, 16)                            ' 8 clocks
+  REPEAT UNTIL PINREAD(SCK_PIN)                 ' All 16 edges are out
+  REPEAT UNTIL PINREAD(MISO_PIN)
+  in_byte := (RDPIN(MISO_PIN) REV 31) & $FF     ' MSB first
 ```
+
+SPI moves data both ways at once. The word that arrives while the address goes out is not the reply, so it is read and replaced. The reply needs eight more clocks, which the second transfer supplies.
 
 ### Example 3: Command Parser
 
 ```{.spin2 caption="ch17-uart-command-loop.spin2"}
 CON
   _clkfreq = 200_000_000
+  TX_PIN = 20
   RX_PIN = 21
   BAUD = 115_200
 
-VAR
-  byte cmd_buffer[64]
-  long cmd_len
+  ' X for both pins: bit period in clocks, then 8 data bits (N - 1)
+  UART_8_BITS = (_clkfreq / BAUD) << 16 | 7
+  BYTE_SHIFT = 24                     ' A byte arrives in bits 31..24
 
-PUB command_loop() | ch
-  PINSTART(RX_PIN, P_ASYNC_RX, ((_clkfreq / BAUD) << 16) | 7, 0)
+  CMD_SIZE = 64
+  CMD_MAX = CMD_SIZE - 1              ' Leaves room for the ending 0
+  KEY_BACKSPACE = 8
+  KEY_LINEFEED = 10
+  KEY_ENTER = 13
+  KEY_DELETE = 127
+
+VAR
+  long cmd_len
+  byte cmd_buffer[CMD_SIZE]
+
+PUB main() | char
+  PINSTART(TX_PIN, P_ASYNC_TX | P_OE, UART_8_BITS, 0)
+  PINSTART(RX_PIN, P_ASYNC_RX, UART_8_BITS, 0)
   cmd_len := 0
 
-  REPEAT
-    IF PINREAD(RX_PIN)
-      ch := RDPIN(RX_PIN) >> 24                 ' LSB-justify 8-bit byte
+  repeat
+    char := receive_char()
+    case char
+      KEY_ENTER:
+        cmd_buffer[cmd_len] := 0
+        execute_command(@cmd_buffer)
+        cmd_len := 0
 
-      CASE ch
-        13:                                     ' Enter
-          cmd_buffer[cmd_len] := 0
-          execute_command(@cmd_buffer)
-          cmd_len := 0
+      KEY_BACKSPACE, KEY_DELETE:
+        if cmd_len > 0
+          cmd_len--
 
-        8, 127:                                 ' Backspace/Delete
-          IF cmd_len > 0
-            cmd_len--
+      " ".."~":                       ' Printable
+        if cmd_len < CMD_MAX
+          cmd_buffer[cmd_len++] := char
 
-        32..126:                                ' Printable
-          IF cmd_len < 63
-            cmd_buffer[cmd_len++] := ch
+PRI execute_command(text_ptr)
+  if STRCOMP(text_ptr, STRING("help"))
+    send_line(STRING("Commands: help, status"))
+  elseif STRCOMP(text_ptr, STRING("status"))
+    send_line(STRING("System OK"))
+  else
+    send_line(STRING("Unknown command; try help"))
 
-PRI execute_command(ptr)
-  IF STRCOMP(ptr, STRING("help"))
-    send_string(STRING("Commands: help, status, reset"))
-  ELSEIF STRCOMP(ptr, STRING("status"))
-    send_string(STRING("System OK"))
-  ' ... more commands
+PRI receive_char() : char
+  repeat until PINREAD(RX_PIN)
+  char := RDPIN(RX_PIN) >> BYTE_SHIFT
 
-PRI send_string(ptr)
-  ' Application-specific: TX null-terminated string at ptr
+PRI send_line(text_ptr) | char
+  repeat while char := byte[text_ptr++]
+    send_char(char)
+  send_char(KEY_ENTER)
+  send_char(KEY_LINEFEED)
+
+PRI send_char(char)
+  WYPIN(TX_PIN, char)
+  repeat while RDPIN(TX_PIN) < 0      ' Bit 31 is the busy flag
 ```
+
+One cog both receives and replies, so characters that arrive while a reply is going out can be lost. That suits a person typing at a terminal. A program that sends commands without waiting for the reply needs the buffered reception of §17.5.
 
 
 ## 17.10 Quick Reference
@@ -10769,10 +11410,14 @@ X[4:0]: Data bits - 1
 
 | Modifier | Function |
 |----------|----------|
-| P_INVERT_A | Invert received serial data (A input) — e.g. RS-232 |
+| P_INVERT_A | Invert received serial data (A input) — e.g. RS-232 that is still inverted |
 | P_INVERT_B | Invert B-input clock |
 | P_PLUS1_B | Clock on pin+1 |
 | P_MINUS1_B | Clock on pin-1 |
+
+```{=latex}
+\enlargethispage{2\baselineskip}
+```
 
 ### Common Patterns
 
@@ -10790,19 +11435,19 @@ IF PINREAD(pin)
 
 **With timeout:**
 ```spin2
-deadline := GETMS() + timeout_ms
-REPEAT UNTIL PINREAD(pin) OR (GETMS() >= deadline)
+started := GETMS()
+REPEAT UNTIL PINREAD(pin) OR (GETMS() - started >= timeout_ms)
 ```
 
 
-*This chapter covered serial reception. For special modes like USB, see Chapter 19. For inter-cog data sharing, see Chapter 18.*
+*This chapter covered serial reception. For inter-cog data sharing, see Chapter 18.*
 
 
 # Part IV: Special Modes
 
 # Chapter 18: Repository — Inter-Cog Data Sharing {#ch18}
 
-This chapter covers the repository modes (%00001-%00011) that serve dual purposes: inter-cog data sharing via the long repository function, and DAC output — pseudo-random noise (%00001) or 16-bit dithered output (%00010/%00011). Reads from the repository are conflict-free — any number of cogs may RQPIN concurrently without bus conflict — while writes are last-writer-wins with no hardware arbitration, so a single writer is assumed.
+This chapter covers the repository modes (%00001-%00011) that serve dual purposes: inter-cog data sharing via the long repository function, and DAC output — pseudo-random noise (%00001) or 16-bit dithered output (%00010/%00011). Any number of cogs may read the repository with RQPIN at the same moment. Instructions that write to or acknowledge the pin have no hardware arbitration, so cogs must not issue them on one pin at the same time.
 
 
 ## 18.1 Repository Concept
@@ -10839,7 +11484,9 @@ This enables lock-free data sharing between cogs through dedicated pin hardware.
 
 ### Purpose
 
-The repository provides a shared 32-bit communication register between cogs. Unlike hub RAM which may require locks for atomic access, each repository read and write is an atomic 32-bit operation. Concurrent reads never conflict — any number of cogs may RQPIN at once — but writes are not arbitrated: a later WXPIN simply overwrites the long (last-writer-wins), so a single writer is assumed.
+The repository provides a shared 32-bit communication register between cogs. Each repository read and write is an atomic 32-bit operation, as a read or write of a single aligned long in hub RAM also is. What the repository adds is the IN flag, raised on every write.
+
+Concurrent reads with RQPIN never conflict. WRPIN, WXPIN, WYPIN, RDPIN and AKPIN are different: cogs that execute any of these on the same smart pin must do so at different times, because their bus data would otherwise be combined. The simplest arrangement is one cog that writes, and readers that use only RQPIN.
 
 ### Operation
 
@@ -10851,9 +11498,10 @@ The repository provides a shared 32-bit communication register between cogs. Unl
 
 ```spin2
 CON
-  REPO_PIN = 48
+  REPO_PIN = 24
 
 PUB setup_repository()
+  PINFLOAT(REPO_PIN)                            ' Reset
   WRPIN(REPO_PIN, P_REPOSITORY)                 ' Mode %00001
   PINH(REPO_PIN)                                ' Enable
 
@@ -10861,8 +11509,10 @@ PUB write_value(value)
   WXPIN(REPO_PIN, value)                        ' Store 32-bit value
 
 PUB read_value() : value
-  value := RQPIN(REPO_PIN)                     ' Read without clearing IN
+  value := RQPIN(REPO_PIN)                      ' Read without clearing IN
 ```
+
+The pin has to be enabled before the first write: while DIR is low, WXPIN is ignored. The repository then holds whatever was last stored, and disabling the pin does not reliably clear it. A reader that must not act on an old value waits for IN to rise once after the enable.
 
 ### PASM2 Repository Access
 
@@ -10902,8 +11552,8 @@ PUB display_cog()
   REPEAT
     ' RQPIN never acknowledges, so it never clears IN — PINREAD would
     ' stay high after the first write and cannot flag "new" data here.
-    ' Just read the latest value each pass (RDPIN would edge-detect but
-    ' clears IN for every reader, defeating multi-cog reads).
+    ' Just read the latest value each pass. RDPIN would clear IN for
+    ' every reader, and could clash with the writer's WXPIN.
     display_value(RQPIN(REPO_PIN))
     WAITMS(100)
 
@@ -10977,7 +11627,7 @@ Provides 16-bit DAC resolution using pseudo-random dithering of the 8-bit DAC. T
 
 ### Operation
 
-- Y[15:0] sets the desired 16-bit output value
+- Y[15:0] sets the desired 16-bit output value, from 0 to $FF00; larger values are clipped to $FF00
 - Hardware randomly dithers between adjacent 8-bit levels
 - Averaging over time yields 16-bit effective resolution
 
@@ -10996,7 +11646,7 @@ PUB setup_dither_dac() | mode
   PINH(DAC_PIN)
 
 PUB set_voltage(value_16bit)
-  WYPIN(DAC_PIN, value_16bit)                   ' 16-bit value
+  WYPIN(DAC_PIN, value_16bit)                   ' 0 to $FF00
 ```
 
 ### X Register: Sample Period
@@ -11022,6 +11672,8 @@ For P_DAC_124R_3V:
 ```formula
 voltage = (Y[15:0] / 65536) × 3.3V
 ```
+
+Y[15:0] stops at $FF00, the largest value the mode accepts.
 
 ### Example: 16-bit Audio DAC
 
@@ -11062,7 +11714,7 @@ Provides 16-bit DAC resolution using PWM dithering. PWM dithering is more determ
 
 ### Operation
 
-- Y[15:0] sets the desired 16-bit output value
+- Y[15:0] sets the desired 16-bit output value, from 0 to $FF00; larger values are clipped to $FF00
 - Hardware PWM-dithers between adjacent 8-bit levels
 - Sample period must be multiple of 256 for proper operation
 
@@ -11112,9 +11764,8 @@ PUB setup_pwm_dither_dac() | mode, period
 CON
   _clkfreq = 200_000_000
   DAC_PIN = 20
-  SAMPLE_RATE = 48000
 
-PUB hq_audio_dac() | period, samples_per_period
+PUB hq_audio_dac() | period
   ' Calculate period as multiple of 256
   ' At 48 kHz: period = 200_000_000 / 48000 = 4166.67
   ' Nearest 256 multiple: 4096 = 256 × 16
@@ -11144,8 +11795,8 @@ PRI get_next_sample() : sample
 | Aspect | Hub RAM | Repository |
 |--------|---------|------------|
 | Capacity | 512 KB | 32 bits per pin |
-| Access | May need LOCK | Atomic |
-| Speed | 9-16 clocks/access | 1 instruction |
+| Access | One aligned long is atomic; larger data needs a LOCK | Atomic |
+| Speed | 9-16 clocks to read a long, 3-10 to write one | 1 instruction |
 | Flexibility | High | Limited |
 | Best for | Large data | Flags, status |
 
@@ -11161,7 +11812,7 @@ PRI get_next_sample() : sample
 ### Repository Advantages
 
 1. **Conflict-free reads**: Any number of cogs may RQPIN concurrently, no lock waits
-2. **Atomic updates**: Guaranteed 32-bit coherence
+2. **Atomic updates**: Each write replaces all 32 bits at once
 3. **Flag included**: IN indicates new data
 4. **Non-blocking reads**: RQPIN doesn't clear IN
 
@@ -11180,50 +11831,51 @@ PRI get_next_sample() : sample
 ```{.spin2 caption="ch18-repository-multicog.spin2"}
 CON
   _clkfreq = 200_000_000
-  REPO_PIN = 48
-  TEMP_SENSOR = 20
+  REPO_PIN = 24                       ' Any unused pin
+  READ_MS = 100                       ' Sensor cog's interval
+  SHOW_MS = 500                       ' This cog's interval
+  STACK_LONGS = 64
+
+  BASE_TENTHS = 200                   ' Made-up readings, 20.0 to
+  SPAN_TENTHS = 100                   ' 29.9 degrees, in tenths
 
 VAR
-  long sensor_stack[64]
+  long sensor_stack[STACK_LONGS]
 
 PUB main()
-  ' Start sensor reading Cog
-  COGSPIN(NEWCOG, sensor_cog(), @sensor_stack)
-
-  ' This Cog reads the shared value
-  setup_repository_reader()
-
-  REPEAT
-    display_temperature(RQPIN(REPO_PIN))
-    WAITMS(500)
-
-PRI setup_repository_reader()
-  ' Just need to read - writer sets up the pin
-  ' Repository is already configured by sensor_cog
-
-PRI sensor_cog() | temp
-  ' Configure repository
+  ' Enable the repository first: until then a write is ignored
+  PINFLOAT(REPO_PIN)
   WRPIN(REPO_PIN, P_REPOSITORY)
-  PINH(REPO_PIN)
+  PINHIGH(REPO_PIN)
 
-  REPEAT
-    temp := read_temperature_sensor()
-    WXPIN(REPO_PIN, temp)                       ' Share reading
-    WAITMS(100)
+  if COGSPIN(NEWCOG, sensor_cog(), @sensor_stack) < 0
+    DEBUG("No free cog for the sensor")
+  else
+    show_readings()
 
-PRI display_temperature(t)
-  ' Application-specific: render temperature value t
+PRI show_readings()
+  repeat until PINREAD(REPO_PIN)      ' First reading has been stored
+  repeat
+    DEBUG("Tenths of a degree: ", SDEC_(RQPIN(REPO_PIN)))
+    WAITMS(SHOW_MS)
 
-PRI read_temperature_sensor() : t
-  ' Application-specific: return current temperature reading
-  t := 25
+PRI sensor_cog()
+  repeat
+    WXPIN(REPO_PIN, read_sensor())    ' Share the reading
+    WAITMS(READ_MS)
+
+PRI read_sensor() : tenths
+  ' Stands in for a real sensor: replace with the code that reads it
+  tenths := BASE_TENTHS + GETRND() +// SPAN_TENTHS
 ```
+
+The main cog enables the pin before it starts the sensor cog, and waits for IN once so that it never shows a value from before the first reading. After that it uses only RQPIN, and the sensor cog is the only one that writes, so the two never access the pin's write bus at the same time.
 
 ### Example 2: Multi-Cog Status Flags
 
 ```spin2
 CON
-  STATUS_PIN = 48
+  STATUS_PIN = 24
   FLAG_RUNNING = $0001
   FLAG_ERROR = $0002
   FLAG_COMPLETE = $0004
@@ -11238,7 +11890,7 @@ PUB test_flag(flag) : set
   set := (RQPIN(STATUS_PIN) & flag) <> 0
 ```
 
-> **Caution — set/clear-flag is a read-modify-write, not an atomic update.** `WXPIN(STATUS_PIN, RQPIN(STATUS_PIN) | flag)` reads, modifies, then writes back. The 32-bit *store* is atomic (§18.6), but the read-modify-write spanning those three steps is not: if two cogs each set a different flag at the same time, one update can be lost. This pattern is safe only when a **single cog owns all writes** to the repository. For multiple writers, guard the update with a lock or give each writer its own repository pin.
+> **Caution — set/clear-flag is a read-modify-write, not an atomic update.** `WXPIN(STATUS_PIN, RQPIN(STATUS_PIN) | flag)` reads, modifies, then writes back. The 32-bit *store* is atomic (§18.6), but the read-modify-write spanning those three steps is not: if two cogs each set a different flag at the same time, one update can be lost, and two WXPINs in the same moment can combine into a value neither cog wrote. This pattern is safe only when a **single cog owns all writes** to the repository. For multiple writers, guard the update with a lock or give each writer its own repository pin.
 
 ### Example 3: Stereo Audio with Dithered DAC
 
@@ -11285,13 +11937,12 @@ VAR
   word sine_table[256]
 
 PUB function_generator(frequency) | period, phase, increment
-  ' Build sine table (0-65535 range)
+  ' Build sine table ($0002 to $FEFE, inside the DAC's $FF00 limit)
   build_sine_table()
 
-  ' Calculate DDS parameters
-  ' phase accumulator increments per sample
-  period := 4096                                ' PWM dither requirement
-  increment := (frequency * 256 * 65536) / (_clkfreq / period)
+  ' Calculate DDS parameters: a full circle is 2^32 phase steps
+  period := 4096                                ' Must be 256 x N
+  increment := frequency FRAC (_clkfreq / period)
 
   WRPIN(DAC_PIN, P_DAC_DITHER_PWM | P_DAC_124R_3V | P_OE)
   WXPIN(DAC_PIN, period)
@@ -11300,13 +11951,13 @@ PUB function_generator(frequency) | period, phase, increment
   phase := 0
   REPEAT
     REPEAT UNTIL PINREAD(DAC_PIN)
-    WYPIN(DAC_PIN, sine_table[phase >> 8])      ' Output current phase
-    phase += increment                          ' Advance phase
+    WYPIN(DAC_PIN, sine_table[phase >> 24])     ' Top 8 bits index it
+    phase += increment                          ' Wraps each cycle
 
 PRI build_sine_table() | i
-  ' Fill sine_table[0..255] with sine values 0..65535
+  ' One full sine cycle around $7F80, the middle of 0 to $FF00
   REPEAT i FROM 0 TO 255
-    sine_table[i] := $8000 + QSIN(32767, i << 24, 0)
+    sine_table[i] := $7F80 + QSIN($7F7E, i << 24, 0)
 ```
 
 
@@ -11342,12 +11993,13 @@ Add to WRPIN value: `P_DAC_xxxR_yV | P_OE`
 | Register | Function |
 |----------|----------|
 | X[15:0] | Sample period (PWM must be ×256) |
-| Y[15:0] | 16-bit DAC value |
+| Y[15:0] | 16-bit DAC value, 0 to $FF00 |
 | Z | ADC readback (if OUT=1, TT bit 0 set) |
 
 ### Key Points
 
 - **Repository**: WXPIN writes, RQPIN reads without clearing IN
+- **Sharing**: any number of cogs may RQPIN at once; writes and acknowledges on one pin must come at different times
 - **DAC Noise**: Random 8-bit values every clock
 - **PRNG Dither**: Random toggle between adjacent levels
 - **PWM Dither**: Deterministic dither, period must be ×256
@@ -11369,7 +12021,8 @@ This chapter covers the USB smart pin mode P_USB_PAIR (%11011). The P2 provides 
 The USB mode handles the physical layer:
 
 - Differential signaling (D+/D-)
-- USB line state detection (J, K, SE0, SE1)
+- USB line state detection (J, K, SE0), with SE1 reported as an error
+- The 1.5 kΩ and 15 kΩ resistors that USB signaling requires
 - Bit-level timing for USB 1.1 speeds
 - Output driver control
 
@@ -11412,18 +12065,18 @@ Valid pairs: 0/1, 2/3, 4/5, ..., 56/57, 58/59, 60/61, 62/63
 CON
   USB_DM = 8                                    ' D- on even pin
   USB_DP = 9                                    ' D+ on odd pin (DM+1)
+  USB_BOTH = USB_DM ADDPINS 1
 
 PUB configure_usb_pins() | baud
   ' Configure BOTH pins of the pair with identical WRPIN D data
-  WRPIN(USB_DM, P_USB_PAIR | P_OE)
-  WRPIN(USB_DP, P_USB_PAIR | P_OE)
+  PINFLOAT(USB_BOTH)
+  WRPIN(USB_BOTH, P_USB_PAIR | P_OE)
   ' WXPIN on the LOWER pin sets USB mode + baud:
   '   D[15]=1 host / 0 device, D[14]=1 full-speed / 0 low-speed
   '   D[13:0]=baud fraction
-  baud := 12_000_000 / (clkfreq / $10000)  ' full-speed 12 Mbps
-  WXPIN(USB_DM, $4000 | baud)                      ' device, full-speed
-  PINHIGH(USB_DM)
-  PINHIGH(USB_DP)
+  baud := (12_000_000 FRAC clkfreq) >> 16       ' full-speed 12 Mbps
+  WXPIN(USB_DM, $4000 | baud)                   ' device, full-speed
+  PINHIGH(USB_BOTH)
 ```
 
 ### Output Control
@@ -11444,10 +12097,12 @@ USB uses differential signaling with specific line states:
 
 | State | D+ | D- | Meaning |
 |-------|----|----|---------|
-| J | High | Low | Idle (Full Speed), Data 0 |
-| K | Low | High | Data 1 (Full Speed) |
+| J | High | Low | Idle level (Full Speed) |
+| K | Low | High | Opposite of J (Full Speed) |
 | SE0 | Low | Low | End of Packet, Reset, Disconnect |
 | SE1 | High | High | Invalid (error condition) |
+
+J and K do not stand for 1 and 0. USB carries data as changes between them (NRZI coding), and the smart pin does the coding in both directions.
 
 **Note:** J and K meanings swap for Low Speed vs Full Speed, because USB uses complementary (mirrored) line signaling. (This is a signaling-polarity difference tied to the speed setting, not a way to reassign the physical DP/DM pins.)
 
@@ -11471,10 +12126,10 @@ The USB mode uses the smart pin registers for configuration and data:
 | Register | Function |
 |----------|----------|
 | X | USB configuration, set via WXPIN on the lower (even) pin: D[15]=1 host / 0 device, D[14]=1 full-speed / 0 low-speed, D[13:0]=baud rate as a 16-bit fraction of sysclk (target_Hz / clkfreq × $10000) |
-| Y | Line-state and packet output, set via WYPIN on the lower pin (see table below) |
+| Y | Line-state and packet output, set via WYPIN to both pins (see table below) |
 | Z | Receiver data + 16-bit status word, read via RDPIN/RQPIN on the lower pin (see bit layout below) |
 
-**All smart pin access happens on the lower (even/DM) pin** — WXPIN, WYPIN, and RDPIN/RQPIN are all issued there. The upper (odd/DP) pin takes no WXPIN/WYPIN; software only reads its IN flag (with TESTP). WXPIN **must** be issued on the lower pin to establish host/device, speed, and baud rate *before* raising DIR. (Source: *Parallax Propeller 2 Documentation v35 - Rev B/C*, USB host/device mode.)
+**The lower (even/DM) pin does the work** — it takes the WXPIN and WYPIN values and returns the status word to RDPIN/RQPIN. The upper (odd/DP) pin contributes its IN flag, which paces transmission. It ignores the value of a WYPIN but is acknowledged by it, so **each WYPIN goes to both pins at once**: the lower pin takes the byte and the upper pin's IN is lowered. WXPIN **must** be issued on the lower pin to establish host/device, speed, and baud rate *before* raising DIR. (Source: *Parallax Propeller 2 Documentation v35 - Rev B/C*, USB host/device mode.)
 
 #### Baud Rate — Worked Example
 
@@ -11496,11 +12151,11 @@ The arithmetic is the same at any clock: divide the target bit rate by `clkfreq`
 
 #### Y Register — Line States and Packet Output (WYPIN)
 
-Write these with WYPIN on the lower pin to drive a line state or start a packet:
+Write these with WYPIN to both pins to drive a line state or start a packet:
 
 | WYPIN D | Action |
 |---------|--------|
-| 0 | Output IDLE (float, except an optional resistor to 3.3 V / GND) |
+| 0 | Output IDLE (host: a 15 kΩ pull-down on each pin; device: a 1.5 kΩ pull-up on one pin, the other floating) |
 | 1 | Output SE0 (drive both DP and DM low) |
 | 2 | Output K (drive the K state) |
 | 3 | Output J (J state — like IDLE, but actively driven) |
@@ -11516,9 +12171,9 @@ RDPIN/RQPIN on the lower pin returns a 16-bit status word (with `RDPIN ... WC`, 
 | [15:8] | Last byte received |
 | [7] | Byte toggle — cleared on SOP, toggles on each byte received (use it to detect a *new* byte) |
 | [6] | Error — cleared on SOP; set on bit-unstuff error, EOP with SE0 > 3 bits, or SE1 |
-| [5] | EOP received |
-| [4] | SOP received |
-| [3] | SE1 in (illegal) |
+| [5] | EOP received — cleared on SOP, or after 7 bit periods of J or K |
+| [4] | SOP received — cleared on EOP, or after 7 bit periods of J or K |
+| [3] | Steady state — set after 7 bit periods of no change on J, K or SE0; cleared on any change. Normal on an idle bus, not an error |
 | [2] | SE0 in (RESET) |
 | [1] | K in (RESUME) |
 | [0] | J in (IDLE) |
@@ -11527,25 +12182,46 @@ RDPIN/RQPIN on the lower pin returns a 16-bit status word (with `RDPIN ... WC`, 
 
 The two pins carry **different** IN meanings:
 
-- **Upper (odd / DP) pin** — IN rises whenever the **output buffer empties**, signalling that the next output byte may be written (via WYPIN to the lower pin). Read it with TESTP.
+- **Upper (odd / DP) pin** — IN is low from the enable until the first write. After that it rises whenever the **two-level output buffer has room for another byte**. Read it with TESTP or PINREAD; a WYPIN to both pins lowers it again.
 - **Lower (even / DM) pin** — IN rises on any **change in receiver status**; read the 16-bit status word with RDPIN/RQPIN.
 
 After a lower-pin status change, IN will not rise again until acknowledged with one of WRPIN/WXPIN/WYPIN/RDPIN/AKPIN — so always acknowledge before waiting for the next event, or the event is missed.
 
 ### Sending a Packet
 
-1. `WYPIN #$80` on the lower pin to emit SOP.
-2. After each **IN rise on the upper pin**, `WYPIN byte` on the lower pin to buffer the next byte.
+1. `WYPIN #$80` to both pins to emit SOP. Issue it without waiting for IN: IN is still low if this is the first write after the enable, and after an earlier packet has ended the buffer is empty.
+2. Wait for the **upper pin's IN to be high**, then `WYPIN byte` to both pins to buffer the next byte. Repeat for each byte.
 3. Stop sending bytes and the transmitter appends EOP automatically.
+4. The packet is over when bit 2 (SE0 in) of the lower pin's status word goes high. The next WYPIN after that starts a new packet.
 
-Always confirm the upper pin's IN rose after each WYPIN before issuing the next one — even for a state change — because all output is paced by the baud generator and the buffer only empties at the next bit period.
+```spin2
+PUB send_packet(data_ptr, count)
+  ' SOP needs no wait: nothing written yet, or last packet over
+  WYPIN(USB_BOTH, $80)                          ' SOP
+  REPEAT count
+    usb_write(BYTE[data_ptr++])
+  ORG                                           ' EOP has begun when
+.wait         rqpin     pr0, #USB_DM            ' status bit 2, SE0 in,
+              testb     pr0, #2         wc      ' goes high
+        if_nc jmp       #.wait
+  END
+
+PRI usb_write(value)
+  REPEAT UNTIL PINREAD(USB_DP)                  ' Buffer has room
+  WYPIN(USB_BOTH, value)                        ' Lower pin takes it,
+                                                ' upper pin's IN drops
+```
+
+Writing only the lower pin breaks this pacing. The upper pin's IN would stay high from the first byte on, and every later wait would pass at once whether or not there was room.
+
+After the first write, the wait applies to state changes as well as bytes, because all output is paced by the baud generator and a new state takes effect at the next bit period. The listing shows the order of operations. At full speed a byte lasts 8 bit periods, 133 clocks at 200 MHz, so a working driver does all of this in PASM2. The last wait is already in PASM2 because SE0 lasts only two bit periods, 33 clocks, and a slower loop could miss it and never end.
 
 ### Transmitter and Receiver Are Independent
 
 TX and RX have separate state machines; only the baud generator is shared. Note that the **receiver also sees all local transmit output** — the pin's own transmitted bytes appear in the RX status stream, so software must account for that loopback.
 
 ::: caution
-**On an FPGA-emulated P2 the USB signaling resistors must be fitted externally** — the built-in resistors this mode relies on exist only on the ASIC. See Appendix G (FPGA Board Differences) for the specifics.
+**The P2 chip has the USB signaling resistors built in; an FPGA-emulated P2 does not.** Only on an FPGA board are they fitted externally. See Appendix G (FPGA Board Differences) for the specifics.
 :::
 
 ::: caution
@@ -11630,26 +12306,32 @@ PUB main()
 ```{.spin2 caption="ch19-usb-device-config.spin2"}
 CON
   _clkfreq = 200_000_000
-  USB_DM = 8
-  USB_DP = 9
+  USB_DM = 8                          ' D-: an even pin
+  USB_BOTH = USB_DM ADDPINS 1         ' D- and D+, the next pin up
+
+  FULL_SPEED_HZ = 12_000_000
+  FULL_SPEED_DEVICE = $4000           ' X: bit 15 = 0, device;
+                                      ' bit 14 = 1, full speed
+  STATUS_MASK = $FFFF                 ' The status word is 16 bits
+
+PUB main()
+  configure_usb()
+  repeat
+    if PINREAD(USB_DM)                ' The status has changed
+      DEBUG("USB status: ", UHEX_(RDPIN(USB_DM) & STATUS_MASK))
 
 PUB configure_usb() | baud
-  ' Reset both pins
-  PINFLOAT(USB_DM)
-  PINFLOAT(USB_DP)
+  PINFLOAT(USB_BOTH)                  ' Reset both pins
+  WRPIN(USB_BOTH, P_USB_PAIR | P_OE)
 
-  ' Configure both pins of the pair with identical WRPIN D data
-  WRPIN(USB_DM, P_USB_PAIR | P_OE)
-  WRPIN(USB_DP, P_USB_PAIR | P_OE)
-
-  ' Set USB mode + baud on lower pin (D[15]=0 device, D[14]=1 full-speed)
-  baud := 12_000_000 / (clkfreq / $10000)
-  WXPIN(USB_DM, $4000 | baud)
-
-  ' Enable the USB pair
-  PINHIGH(USB_DM)
-  PINHIGH(USB_DP)
+  ' Mode and baud go to the lower pin only. The baud is a 16-bit
+  ' fraction of the system clock.
+  baud := (FULL_SPEED_HZ FRAC clkfreq) >> 16
+  WXPIN(USB_DM, FULL_SPEED_DEVICE | baud)
+  PINHIGH(USB_BOTH)                   ' Enable the pair
 ```
+
+Once the pair is enabled in device mode, its built-in 1.5 kΩ pull-up tells a host that a device is attached, and the status words show the host's activity. The program answers nothing, so the host will not enumerate it. DEBUG output is far slower than the bus, and many status changes pass unseen between two reports.
 
 ### PASM2 Configuration
 
@@ -11696,7 +12378,8 @@ USB host mode requires:
 
 - 5V power supply for VBUS
 - Current limiting for protection
-- Pull-up/pull-down resistors for speed identification
+
+The 15 kΩ pull-downs a host needs on D+ and D- are built into the smart pins and act in host IDLE. No external ones are fitted.
 
 **Where the 5V comes from on a P2 Edge board.** The Edge breakout boards do carry 5V to the I/O headers, which is worth being precise about because it is easy to read as the P2 supplying it. It is not: each 8-pin accessory header provides two grounds, a Vxx pin carrying 3.3V from that group's LDO regulator, and *optionally* 5V passed **straight through from the board's power jack**. Two consequences for a host design:
 
@@ -11705,10 +12388,10 @@ USB host mode requires:
 
 *(P2 Edge Mini Breakout Board #64019, P2 Edge Breakout Board #64029, and P2 Edge Module Breadboard #64020 product guides. On the Breadboard the header 5V is additionally gated by the ACC ON/OFF shunt.)*
 
-USB device mode requires:
+USB device mode requires neither resistors nor level shifting on D+/D-:
 
-- Pull-up resistor on D+ (Full Speed) or D- (Low Speed)
-- No level shifting needed on D+/D-: the P2's I/O is 3.3V, which matches USB low/full-speed signaling (only VBUS is 5V)
+- The 1.5 kΩ pull-up on D+ (Full Speed) or D- (Low Speed) is built in, and D[14] of the WXPIN value selects which pin gets it
+- The P2's I/O is 3.3V, which matches USB low/full-speed signaling (only VBUS is 5V)
 
 ### Pin Selection
 
@@ -11761,12 +12444,12 @@ Implementing USB requires:
 ### Configuration Pattern
 
 ```spin2
-WRPIN(even_pin, P_USB_PAIR | P_OE)        ' Configure DM (identical D data)
-WRPIN(even_pin+1, P_USB_PAIR | P_OE)      ' Configure DP (identical D data)
-' full-speed, lower pin only
-WXPIN(even_pin, $4000 | (12_000_000 / (clkfreq / $10000)))
-PINHIGH(even_pin)                         ' Enable DM
-PINHIGH(even_pin+1)                       ' Enable DP
+both := even_pin ADDPINS 1                ' DM and DP
+PINFLOAT(both)
+WRPIN(both, P_USB_PAIR | P_OE)            ' Identical D data
+' Device, full-speed: lower pin only
+WXPIN(even_pin, $4000 | ((12_000_000 FRAC clkfreq) >> 16))
+PINHIGH(both)                             ' Enable DM and DP
 ```
 
 ### Key Points
@@ -11774,10 +12457,16 @@ PINHIGH(even_pin+1)                       ' Enable DP
 - Smart pin handles physical layer signaling
 - Software must implement full USB protocol stack
 - Use existing libraries when possible
+- WXPIN goes to the lower pin, WYPIN to both pins
+- The USB signaling resistors are built in
 - Supports USB 1.1 Full Speed and Low Speed only
 - Bit rate must stay below `clkfreq`/4 — full speed needs a clock above 48 MHz (§19.4)
 - OUT signals are overridden by USB mode
 - Limited official documentation - community resources essential
+
+```{=latex}
+\enlargethispage{3\baselineskip}
+```
 
 ### Resources
 
@@ -11826,7 +12515,7 @@ This appendix provides task-oriented navigation. Find the task to accomplish, th
 | Measure time between events | [Ch 13](#ch13) | `P_EVENTS_TICKS` (%10010) | timeout detection |
 | Count events | [Ch 14](#ch14) | `P_COUNT_RISES` / `P_COUNT_HIGHS` | `P_QUADRATURE` (bidirectional) |
 | Measure analog voltage (ADC) | [Ch 16](#ch16) | `P_ADC` (%11000), SINC2 | gain `P_ADC_1X`…`P_ADC_100X` |
-| Receive serial — UART | [Ch 17](#ch17) | `P_ASYNC_RX` (%11111) | `P_INVERT_IN` (RS-232) |
+| Receive serial — UART | [Ch 17](#ch17) | `P_ASYNC_RX` (%11111) | `P_INVERT_A` (RS-232 still inverted) |
 | Receive serial — SPI | [Ch 17](#ch17) | `P_SYNC_RX` (%11101) | clock routing `P_PLUS1_B` |
 
 ## Control Outputs
@@ -11838,8 +12527,8 @@ This appendix provides task-oriented navigation. Find the task to accomplish, th
 | Turn a pin on or off | [Ch 6](#ch6) | `PINHIGH` / `PINLOW` / `PINTOGGLE` | `PINWRITE` (value-based) |
 | Control LED brightness | [Ch 9](#ch9) | `P_PWM_TRIANGLE` | `P_NCO_DUTY` |
 | Control motor speed | [Ch 9](#ch9) | `P_PWM_SAWTOOTH` | `P_PWM_SMPS` (H-bridge) |
-| Control servo position | [Ch 7](#ch7) | `P_PULSE` (1–2 ms) | PWM at 50 Hz |
-| Output precise analog levels | [Ch 10](#ch10) | `P_DAC_DITHER_PWM` | external DAC |
+| Control servo position | [Ch 9](#ch9) | `P_PWM_SAWTOOTH` at 50 Hz | pulses timed by a cog |
+| Output fine analog levels | [Ch 10](#ch10) | `P_DAC_DITHER_PWM` | external DAC |
 
 ## Read Inputs
 
@@ -11859,10 +12548,10 @@ This appendix provides task-oriented navigation. Find the task to accomplish, th
 
 | I want to… | Go to | Primary mode | Also consider |
 |---|---|---|---|
-| UART / RS-232 | [Ch 11](#ch11) & [Ch 17](#ch17) | `P_ASYNC_TX` + `P_ASYNC_RX` | `P_INVERT_IN` / `P_INVERT_OUT` |
+| UART / RS-232 | [Ch 11](#ch11) & [Ch 17](#ch17) | `P_ASYNC_TX` + `P_ASYNC_RX` | `P_INVERT_A` / `P_INVERT_OUT` |
 | Be an SPI master | [Ch 11](#ch11) & [Ch 17](#ch17) | `P_SYNC_TX` + separate clock pin | NCO for clock generation |
-| Be an SPI slave | [Ch 17](#ch17) | `P_SYNC_RX` (%11101) + clock routing | left-justified data |
-| Implement I²C | [Ch 6](#ch6) | open-drain + clock stretching | existing I²C library |
+| Be an SPI slave | [Ch 17](#ch17) | `P_SYNC_RX` (%11101) + clock routing | receiver restart at each chip select |
+| Implement I²C | [Ch 6](#ch6) | open-drain | existing I²C library |
 | Use USB | [Ch 19](#ch19) | `P_USB_PAIR` (%11011), even/odd pair | existing USB library (recommended) |
 
 ## Coordinate and Synchronize
@@ -11871,7 +12560,7 @@ This appendix provides task-oriented navigation. Find the task to accomplish, th
 
 | I want to… | Go to | Primary mode | Also consider |
 |---|---|---|---|
-| Synchronize multiple pin outputs | [Ch 7](#ch7) | `SETSE1` / `WAITSE1` events | shared X base period |
+| Synchronize multiple pin outputs | [Ch 5](#ch5) | multi-pin patterns (§5.3) | `SETSE1` / `WAITSE1` events (§5.1) |
 | Share data between Cogs | [Ch 18](#ch18) | `P_REPOSITORY` (%00001, non-DAC) | `RQPIN` for non-blocking reads |
 | Precise timing control | [Ch 1](#ch1) | 3-clock output/input latency (§1.2) | `TESTP` for 2-clock input path |
 | Generate synchronized waveforms | [Ch 8](#ch8) | multiple NCO pins, related freqs | common base period for phase |
@@ -11891,7 +12580,10 @@ This appendix provides task-oriented navigation. Find the task to accomplish, th
 | %01001 | P_PWM_SAWTOOTH | Sawtooth PWM |
 | %01010 | P_PWM_SMPS | SMPS PWM |
 | %01011 | P_QUADRATURE | Quadrature encoder |
-| %01100-%01111 | P_COUNT_* | Counting modes |
+| %01100 | P_REG_UP | Count A-rises while B is high |
+| %01101 | P_REG_UP_DOWN | Count A-rises up or down by B |
+| %01110 | P_COUNT_RISES | Count A-rises |
+| %01111 | P_COUNT_HIGHS | Count A-high clocks |
 | %10000 | P_STATE_TICKS | Measure both states |
 | %10001 | P_HIGH_TICKS | Measure high time |
 | %10010 | P_EVENTS_TICKS | Event timing/timeout |
@@ -11937,9 +12629,9 @@ WRPIN(pin, mode)
 
 | Constant | Value | Mode | Description | Chapter |
 |----------|-------|------|-------------|---------|
-| P_NORMAL | %00000 | Default | Normal mode (not smart pin) | 3 |
+| P_NORMAL | %00000 | Default | Normal mode (not smart pin) | 2 |
 | P_REPOSITORY | %00001 | Non-DAC | Long repository | 18 |
-| P_DAC_NOISE | %00001 | DAC | DAC noise output | 10 |
+| P_DAC_NOISE | %00001 | DAC | DAC noise output | 18 |
 | P_DAC_DITHER_RND | %00010 | DAC | 16-bit random dither DAC | 10 |
 | P_DAC_DITHER_PWM | %00011 | DAC | 16-bit PWM dither DAC | 10 |
 | P_PULSE | %00100 | - | Pulse/cycle output | 7 |
@@ -11951,7 +12643,7 @@ WRPIN(pin, mode)
 | P_PWM_SMPS | %01010 | - | PWM SMPS I/O | 9 |
 | P_QUADRATURE | %01011 | - | Quadrature encoder | 14 |
 | P_REG_UP | %01100 | - | Inc on A-rise when B-high | 14 |
-| P_REG_UP_DOWN | %01101 | - | Inc/dec gated counter | 14 |
+| P_REG_UP_DOWN | %01101 | - | Inc/dec counter | 14 |
 | P_COUNT_RISES | %01110 | - | Count A-rises | 14 |
 | P_COUNT_HIGHS | %01111 | - | Count A-highs | 14 |
 | P_STATE_TICKS | %10000 | - | Time A-low and A-high | 13 |
@@ -12046,19 +12738,19 @@ Two independent fields in bits [27:24]: the polarity bit (bit 27) combines with 
 | P_LOGIC_A_FB | Logic level A to IN, output feedback | 12 |
 | P_LOGIC_B_FB | Logic level B to IN, output feedback | 12 |
 | P_SCHMITT_A | Schmitt trigger A to IN, output OUT | 12 |
-| P_SCHMITT_A_FB | Schmitt trigger A to IN, output feedback | 12 |
-| P_SCHMITT_B_FB | Schmitt trigger B to IN, output feedback | 12 |
-| P_COMPARE_AB | A > B to IN, output OUT | 12 |
-| P_COMPARE_AB_FB | A > B to IN, output feedback | 12 |
+| P_SCHMITT_A_FB | Schmitt trigger A to IN, output feedback | 2 |
+| P_SCHMITT_B_FB | Schmitt trigger B to IN, output feedback | 2 |
+| P_COMPARE_AB | A > B to IN, output OUT | 2 |
+| P_COMPARE_AB_FB | A > B to IN, output feedback | 2 |
 
 ### Level Comparison Modes
 
 | Constant | Description | Chapter |
 |----------|-------------|---------|
 | P_LEVEL_A | A > Level to IN, output OUT | 12 |
-| P_LEVEL_A_FBN | A > Level to IN, negative feedback | 12 |
-| P_LEVEL_B_FBP | B > Level to IN, positive feedback | 12 |
-| P_LEVEL_B_FBN | B > Level to IN, negative feedback | 12 |
+| P_LEVEL_A_FBN | A > Level to IN, negative feedback | 2 |
+| P_LEVEL_B_FBP | B > Level to IN, positive feedback | 2 |
+| P_LEVEL_B_FBN | B > Level to IN, negative feedback | 2 |
 
 
 ## ADC Input Modes (pick one)
@@ -12067,14 +12759,14 @@ Two independent fields in bits [27:24]: the polarity bit (bit 27) combines with 
 |----------|------|-------------|-------------|
 | P_ADC_GIO | - | - | Internal ground reference (calibration source) |
 | P_ADC_VIO | - | - | Internal supply reference (calibration source) |
-| P_ADC_FLOAT | - | - | Floating input (self-biases to ~mid-supply) |
+| P_ADC_FLOAT | - | - | ADC input floating: reads the ADC's bias point, not the pin |
 | P_ADC_1X | 1x | 0-3.3V | Unity gain, full rail |
 | P_ADC_3X | 3.16x | ~0.9-2.4V | Gain, centered on ~VIO/2 (measured) |
 | P_ADC_10X | 10x | ~1.4-1.9V | Gain, centered on ~VIO/2 (measured) |
 | P_ADC_30X | 31.6x | ~1.57-1.71V | Gain, centered on ~VIO/2 (measured) |
 | P_ADC_100X | 100x | ~1.61-1.66V | Gain, centered on ~VIO/2 (measured) |
 
-> Gain-mode windows are **centered on ~VIO/2 (mid-supply)** — measured on P2 hardware (representative single sample; vary part-to-part and with VIO/temperature). GIO/VIO are calibration references, not signal inputs. See Chapter 16, §16.2.
+> Gain-mode windows are **centered on ~VIO/2 (mid-supply)** — measured on P2 hardware (representative single sample; vary part-to-part and with VIO/temperature). GIO/VIO are calibration references and FLOAT is a bias-point reading; none of the three is a signal input. See Chapter 16, §16.2.
 
 
 ## DAC Output Modes (pick one)
@@ -12116,7 +12808,7 @@ Two independent fields in bits [27:24]: the polarity bit (bit 27) combines with 
 
 ## Drive Strength - High (pick one)
 
-These are drive strengths, not switchable resistors: each acts only while `DIR = 1`, and the pull-up rungs additionally need `OUT = 1` to select the high side. See Chapter 2, *Drive Strength Configuration*.
+These are drive strengths, not switchable resistors: each acts only while `DIR = 1`, and the pull-up rungs additionally need `OUT = 1` to select the high side. See Chapter 2, *Drive Strength*.
 
 | Constant | Drive | Description |
 |----------|-------|-------------|
@@ -12168,12 +12860,12 @@ P_ASYNC_TX | P_OE | P_INVERT_OUT               ' RS-232 TX (inverted)
 ### UART Receive
 ```spin2
 P_ASYNC_RX                                     ' Basic UART RX
-P_ASYNC_RX | P_INVERT_IN                       ' RS-232 RX (inverted)
+P_ASYNC_RX | P_INVERT_A                        ' RS-232 RX (inverted)
 ```
 
 ### SPI Master TX
 ```spin2
-P_SYNC_TX | P_OE                               ' SPI data out
+P_SYNC_TX | P_OE | P_PLUS1_B           ' SPI data out, clock on next pin
 ```
 
 ### SPI Slave RX
@@ -12190,13 +12882,16 @@ P_PWM_TRIANGLE | P_OE                          ' Triangle PWM
 ### DAC Output
 ```spin2
 P_DAC_DITHER_RND | P_DAC_124R_3V | P_OE        ' 16-bit dithered DAC
-P_DAC_990R_3V | P_OE                           ' Basic 8-bit DAC
+P_DAC_990R_3V | level << 8                     ' Basic 8-bit DAC, 0 to 255
+' then PINLOW(pin): DIR=1 enables the output. No P_OE here: with the
+' smart pin off, that bit selects a cog DAC channel instead of the level
 ```
 
 ### ADC Input
 ```spin2
-P_ADC_GIO | P_ADC                              ' Ground-referenced ADC
+P_ADC_1X | P_ADC                               ' Pin voltage, 0 V to VIO
 P_ADC_10X | P_ADC                              ' 10x gain ADC
+P_ADC_GIO | P_ADC                              ' Ground calibration reading
 ```
 
 ### Button Input with Pull-up
@@ -12215,7 +12910,7 @@ P_HIGH_FLOAT | P_LOW_FAST                    ' Open-drain (for I2C, etc.)
 
 # Appendix C: Formulas Reference
 
-This appendix collects all mathematical formulas from the P2 I/O & Smart Pins User Guide in a single quick-reference location.
+This appendix collects the mathematical formulas from the P2 I/O & Smart Pins User Guide in a single quick-reference location.
 
 
 ## NCO Frequency Generation
@@ -12244,7 +12939,7 @@ frequency = (Y × sysclk) / 2^32
 frequency = 1000 Hz
 sysclk = 200,000,000 Hz
 Y = (1000 × 4,294,967,296) / 200,000,000
-Y = 21,475
+Y = 21,475 (nearest whole number; FRAC gives 21,474)
 ```
 
 **Note:** Frequency resolution is sysclk / 2^32^ (~0.047 Hz at 200 MHz).
@@ -12280,12 +12975,12 @@ PWM_frequency = sysclk / (2 × X[31:16] × X[15:0])
 
 **Variables:**
 
-- `X[31:16]`: Frame period (counter range)
-- `X[15:0]`: Base period (clocks per counter update)
+- `X[31:16]`: Frame period (counter range), 16 bits: 65,535 or less
+- `X[15:0]`: Base period (clocks per counter update), also 16 bits
 
-**Worked Example (1 kHz PWM at 200 MHz):**
+**Worked Example (1 kHz PWM at 200 MHz):** a base period of 1 would need a frame of 100,000, which does not fit 16 bits. A base period of 2 brings it to 50,000:
 ```formula
-PWM_frequency = 200,000,000 / (2 × 100,000 × 1) = 1000 Hz
+PWM_frequency = 200,000,000 / (2 × 50,000 × 2) = 1000 Hz
 ```
 
 
@@ -12343,13 +13038,13 @@ X[31:16] = sysclk / baud_rate
 
 **Formula (With Fractional Precision):**
 ```formula
-X = ((sysclk × 65536 / baud_rate) & $FFFFFC00) | data_bits
+X = ((sysclk × 65536 / baud_rate) & $FFFFFC00) | (data_bits - 1)
 ```
 
 **Variables:**
 
 - `X[31:16]`: Integer bit period in clocks
-- `X[15:10]`: Fractional adjustment (1/64 clock)
+- `X[15:10]`: Fractional adjustment (1/64 clock), used only when X[31:26] = 0, that is, for bit periods under 1024 clocks
 - `X[4:0]`: Data-bit count, encoded as N−1 (write 0–31 to select 1–32 bits; e.g. write 7 for an 8-bit word)
 - `baud_rate`: Desired baud rate in bits/second
 
@@ -12403,22 +13098,21 @@ sample_rate = 200,000,000 / 128 = 1,562,500 Hz
 
 **Formula:**
 ```formula
-voltage_mv = (sample × 3300) / full_scale
+voltage_mv = (sample - GIO) × VIO_mv / (VIO - GIO)
 ```
 
 **Variables:**
 
-- `sample`: Raw ADC reading
-- `full_scale`: Maximum ADC value (depends on resolution)
-- For 8-bit: full_scale = 255
-- For 14-bit: full_scale = 16383
+- `sample`: Reading with P_ADC_1X
+- `GIO`, `VIO`: Readings of the same pin with P_ADC_GIO and P_ADC_VIO, at the same mode and sample period
+- `VIO_mv`: Actual voltage of the pin group's VIO supply, in millivolts
 
-Use `full_scale = 2^bits - 1` for the resolution actually configured. See Chapter 16 for how mode and sample period set the bit depth.
-
-**Worked Example (8-bit ADC reading 128):**
+**Worked Example (8-bit readings: GIO 46, VIO 215, pin 130; VIO supply 3,300 mV):**
 ```formula
-voltage_mv = (128 × 3300) / 255 = 1656 mV
+voltage_mv = (130 - 46) × 3300 / (215 - 46) = 1640 mV
 ```
+
+**Rough estimate without calibration:** `(sample * 3300) / full_scale`, with full_scale = 2^bits^ − 1. Ground does not read 0 and VIO does not read full scale, so this can be off by hundreds of millivolts near either end. See Chapter 16, §16.3.
 
 
 ### ADC with Gain
@@ -12433,6 +13127,10 @@ Gain modes measure a window **centered on the ADC's mid-supply bias point (~VIO/
 | P_ADC_30X | 31.6 | ~1.57-1.71 V |
 | P_ADC_100X | 100 | ~1.61-1.66 V |
 
+
+```{=latex}
+\needspace{12\baselineskip}
+```
 
 ## DAC (Analog Output)
 
@@ -12456,6 +13154,8 @@ voltage = (128 / 256) × 3.3V = 1.65V
 voltage = (DAC_value / 65536) × V_full_scale
 ```
 
+The largest value the dithered modes accept is $FF00; anything above it is clipped to $FF00.
+
 **Resolution:**
 
 - 3.3V range: 3.3V / 65536 = 50.4 µV/LSB
@@ -12466,19 +13166,19 @@ voltage = (DAC_value / 65536) × V_full_scale
 voltage = (32768 / 65536) × 3.3V = 1.65V
 ```
 
-> **The 16-bit DAC is nominal — a temporal-averaging figure, not absolute accuracy.** The hardware DAC is 8-bit (256 levels ≈ 12.9 mV/step at 3.3 V); the dithered modes reach 16-bit *averaged over time*, so the µV/LSB values above are the ideal step size, not guaranteed accuracy. Real effective bits depend on output low-pass filtering and load (see §18.4).
+> **The 16-bit DAC is nominal — a temporal-averaging figure, not absolute accuracy.** The hardware DAC is 8-bit (256 levels ≈ 12.9 mV/step at 3.3 V); the dithered modes reach 16-bit *averaged over time*, so the µV/LSB values above are the ideal step size, not guaranteed accuracy. Real effective bits depend on output low-pass filtering and load (see §10.4).
 
 
 ### Voltage to DAC Value
 
 **8-bit:**
 ```spin2
-dac8 := (millivolts * 256) / 3300
+dac8 := (millivolts * 256 / 3300) <# 255
 ```
 
 **16-bit:**
 ```spin2
-dac16 := (millivolts * 65536) / 3300
+dac16 := (millivolts * 65536 / 3300) <# $FF00
 ```
 
 
@@ -12523,6 +13223,10 @@ duty_percent = (3000 × 100) / (3000 + 7000) = 30%
 ```
 
 
+```{=latex}
+\needspace{12\baselineskip}
+```
+
 ## Period/Frequency Measurement
 
 ### Frequency from Period Ticks
@@ -12547,13 +13251,15 @@ frequency = (100 × 200,000,000) / 2,000,000 = 10,000 Hz
 
 **Formula (P_COUNTER_PERIODS with 1-second window):**
 ```formula
-frequency = rdpin_value  (direct Hz reading)
+frequency ≈ rdpin_value
 ```
 
 **General Formula:**
 ```formula
-frequency = (rdpin_value × sysclk) / window_clocks
+frequency ≈ (rdpin_value × sysclk) / window_clocks
 ```
+
+Both are approximate, because the window runs on to finish the last period. Dividing by a concurrent P_COUNTER_TICKS result in place of `window_clocks` gives the exact ratio (Chapter 15, §15.4).
 
 
 ### Duty Cycle from Period Modes
@@ -12568,6 +13274,10 @@ Where:
 - `high_time` = RDPIN from P_PERIODS_HIGHS
 - `total_time` = RDPIN from P_PERIODS_TICKS
 
+
+```{=latex}
+\needspace{12\baselineskip}
+```
 
 ## Quadrature Encoder
 
@@ -12605,9 +13315,11 @@ rpm = (500 × 60 × 10) / 4000 = 75 RPM
 
 ## Common sysclk Values
 
+The last column of each PWM table is the sawtooth frame length in clocks: base period times frame period. Each of the two is a 16-bit field, so a length above 65,535 is split between them. For example, 2,000,000 clocks is a base period of 40 with a frame period of 50,000.
+
 ### Pre-Calculated Values at 200 MHz
 
-| Frequency | NCO Y Value | PWM Frame (Sawtooth) |
+| Frequency | NCO Y Value | Sawtooth Base × Frame |
 |-----------|-------------|---------------------|
 | 100 Hz | 2,147 | 2,000,000 |
 | 1 kHz | 21,475 | 200,000 |
@@ -12637,7 +13349,7 @@ in one place).
 
 ### Pre-Calculated Values at 250 MHz
 
-| Frequency | NCO Y Value | PWM Frame (Sawtooth) |
+| Frequency | NCO Y Value | Sawtooth Base × Frame |
 |-----------|-------------|---------------------|
 | 100 Hz | 1,718 | 2,500,000 |
 | 1 kHz | 17,180 | 250,000 |
@@ -12662,7 +13374,7 @@ in one place).
 
 ### Pre-Calculated Values at 300 MHz
 
-| Frequency | NCO Y Value | PWM Frame (Sawtooth) |
+| Frequency | NCO Y Value | Sawtooth Base × Frame |
 |-----------|-------------|---------------------|
 | 100 Hz | 1,432 | 3,000,000 |
 | 1 kHz | 14,317 | 300,000 |
@@ -12686,7 +13398,7 @@ in one place).
 
 ### Pre-Calculated Values at 350 MHz
 
-| Frequency | NCO Y Value | PWM Frame (Sawtooth) |
+| Frequency | NCO Y Value | Sawtooth Base × Frame |
 |-----------|-------------|---------------------|
 | 100 Hz | 1,227 | 3,500,000 |
 | 1 kHz | 12,271 | 350,000 |
@@ -12726,7 +13438,7 @@ in one place).
 ### UART Baud
 
 - Error should be <3% for reliable communication
-- Fractional timing (X[15:10]) provides <0.01% error
+- Fractional timing (X[15:10]) provides <0.01% error, and acts only for bit periods under 1024 clocks
 - Both transmitter and receiver errors accumulate
 
 ### ADC
@@ -12742,7 +13454,7 @@ in one place).
 - Output accuracy depends on power supply and loading
 
 
-*This appendix provides formula reference. For P_ constants, see Appendix B. For application examples, see Appendix D.*
+*This appendix provides formula reference. For P_ constants, see Appendix B. For mode comparisons, see Appendix D.*
 
 # Appendix D: Mode Comparison Charts
 
@@ -12763,15 +13475,16 @@ This appendix provides comparison matrices to help select the appropriate smart 
 | PWM Sawtooth | P_PWM_SAWTOOTH | 1 Hz to 780 kHz | 16-bit | Full range | Yes | Motor, audio |
 | PWM SMPS | P_PWM_SMPS | Variable | 16-bit | Feedback | Auto | Power supply |
 | DAC 8-bit | P_DAC_xxx | DC | 8-bit | N/A | Yes | Voltage reference |
-| DAC 16-bit | P_DAC_DITHER_* | DC to audio | 16-bit | N/A | Yes | Audio, precision |
+| DAC 16-bit | P_DAC_DITHER_* | DC to audio | 16-bit | N/A | Yes | Audio, fine levels |
+| DAC noise | P_DAC_NOISE | N/A | 8-bit | N/A | Yes | Noise source |
 | Sync TX | P_SYNC_TX | Clock rate | 1-32 bits | N/A | Clocked | SPI master |
-| Async TX | P_ASYNC_TX | 300 to 1M+ baud | 1-32 bits | N/A | Per-byte | UART |
+| Async TX | P_ASYNC_TX | 3,052 baud (at 200 MHz) to 1M+ baud | 1-32 bits | N/A | Per-byte | UART |
 
 ## Input Mode Comparison
 
 ### All Input Modes at a Glance
 
-| Mode | Constant | Measurement | Resolution | Speed | Autonomous | Complexity | Primary Use |
+| Mode | Constant | Measurement | Resolution | Speed | Runs Alone | Complexity | Primary Use |
 |------|----------|-------------|------------|-------|------------|------------|-------------|
 | Digital | - | Logic state | 1-bit | Instant | No | Low | Button, sensor |
 | State Ticks | P_STATE_TICKS | High/low time | 1 clock | Every edge | Yes | Low | PWM analysis |
@@ -12788,7 +13501,8 @@ This appendix provides comparison matrices to help select the appropriate smart 
 | Counter Highs | P_COUNTER_HIGHS | High time in window | 1 clock | Time window | Yes | Medium | Duty in window |
 | Counter Periods | P_COUNTER_PERIODS | Periods in window | 1 period | Time window | Yes | Low | Freq counter |
 | ADC | P_ADC | Voltage | 8-14 bits | kHz to MHz | Yes | Medium | Analog sensor |
-| ADC Scope | P_ADC_SCOPE | 4-ch capture | 8 bits | Triggered | Triggered | High | Oscilloscope |
+| ADC External | P_ADC_EXT | External bitstream | As P_ADC | External clock | Yes | Medium | External delta-sigma ADC |
+| ADC Scope | P_ADC_SCOPE | Voltage with trigger | 8 bits | Every clock | Yes | High | Oscilloscope |
 | Sync RX | P_SYNC_RX | Serial data | 1-32 bits | Clock rate | Yes | Medium | SPI slave |
 | Async RX | P_ASYNC_RX | Serial data | 1-32 bits | Baud rate | Yes | Low | UART |
 
@@ -12803,7 +13517,7 @@ This appendix provides comparison matrices to help select the appropriate smart 
 | Audio tone | P_NCO_FREQ | Sub-Hz resolution for musical notes |
 | Motor PWM | P_PWM_SAWTOOTH | Fast switching, full duty range |
 | LED dimming | P_PWM_TRIANGLE | Smooth transitions, no flicker |
-| Servo control | P_PULSE | Precise 1-2ms pulses at 50 Hz |
+| Servo control | P_PWM_SAWTOOTH | 1 µs base and 20,000-count frame give 50 Hz |
 | Analog waveform | P_DAC_DITHER_PWM | True analog output, 16-bit |
 | SMPS control | P_PWM_SMPS | Built-in voltage/current feedback |
 
@@ -12840,8 +13554,8 @@ This appendix provides comparison matrices to help select the appropriate smart 
 | Up/down buttons | P_COUNT_RISES | X=0, Y=1 |
 | Rotary encoder | P_QUADRATURE | X=0 (position) |
 | Encoder velocity | P_QUADRATURE | X=period |
-| PWM duty integration | P_PERIODS_HIGHS | X=periods |
-| Differential timing | P_HIGH_TICKS | None |
+| PWM duty integration | P_COUNT_HIGHS | X=period, Y=0 |
+| Differential timing | P_COUNT_HIGHS | X=period, Y=1 |
 
 ### Counter Features Matrix
 
@@ -12859,11 +13573,11 @@ This appendix provides comparison matrices to help select the appropriate smart 
 
 | Need | Best Mode | Why |
 |------|-----------|-----|
-| Simple frequency count | P_COUNTER_PERIODS | Direct Hz reading with 1s gate |
+| Simple frequency count | P_COUNTER_PERIODS | Reads about Hz with 1s gate |
 | Precise period | P_PERIODS_TICKS | Clock-accurate over N periods |
 | Unknown frequency | P_COUNTER_PERIODS | Time-windowed, consistent rate |
 | Duty cycle | P_PERIODS_HIGHS *and* P_PERIODS_TICKS, on two pins | Two separate measurements — the modes are mutually exclusive |
-| RPM measurement | P_COUNTER_PERIODS | 100ms-1s gate time |
+| RPM measurement | P_PERIODS_TICKS | Times whole turns; a 100 ms count moves in steps of 600 RPM ÷ pulses per turn |
 | Oscillator calibration | P_PERIODS_TICKS | Many periods for ppm accuracy |
 
 ### Measurement Resolution
@@ -12920,22 +13634,22 @@ This appendix provides comparison matrices to help select the appropriate smart 
 |------|-------|------------|----------|----------|
 | P_ADC | Internal | Continuous | 1 | General sensors |
 | P_ADC_EXT | External | B-input edge | 1 | External ADC chips |
-| P_ADC_SCOPE | Internal | Hysteretic | 4 | Signal capture |
+| P_ADC_SCOPE | Internal | Hysteretic | 1 (4 through the SCOPE pipe) | Signal capture |
 
 ### Filter Modes (X[5:4])
 
 | X[5:4] | Mode | Post-Processing | Resolution | Speed |
 |--------|------|-----------------|------------|-------|
 | %00 | SINC2 Sampling | None | 2-14 bits | Fast |
-| %01 | SINC2 Filtering | Software diff | 8-14 bits* | Medium |
-| %10 | SINC3 Filtering | Software 3x diff | 10-18 bits*† | Slow |
+| %01 | SINC2 Filtering | Software diff | 4-14 bits* | Medium |
+| %10 | SINC3 Filtering | Software 2x diff | 10-18 bits*† | Slow |
 | %11 | Bitstream | Custom | 1 bit/clock | Fastest |
 
-*Nominal resolution (the decimation word width), **not** measured ENOB — the effective resolution is lower and must be characterized on hardware (see Chapter 16). † The SINC3 figures assume an idealized doubling over SINC2 that the P2's ADC does not actually deliver.
+*Nominal resolution (the decimation word width), **not** measured ENOB — the effective resolution is lower and must be characterized on hardware (see Chapter 16). † The SINC3 figures apply to fast-changing signals; at DC, SINC3 is only slightly better than SINC2 at the same sample period.
 
 ### Gain Selection Guide
 
-Gain modes increase ADC sensitivity *around the mid-supply bias point (~VIO/2)*, not up from ground — so they suit small signals already centered near mid-supply (an AC signal coupled in via `P_ADC_FLOAT`, or a signal biased there). A ground-referenced small signal (a thermocouple or strain gauge sitting near 0 V) must be level-shifted to mid-supply first, or measured with the ratiometric reference method (Chapter 16, §16.3). Higher gain narrows the measurable window about mid-supply; the per-gain input windows measured on P2 hardware are in Chapter 16, §16.2. For a full-rail signal (a pot or a sensor that swings across the supply), use `P_ADC_1X`.
+Gain modes increase ADC sensitivity *around the mid-supply bias point (~VIO/2)*, not up from ground — so they suit small signals already centered near mid-supply (for example, an AC signal coupled in through a capacitor to a pin biased there). A ground-referenced small signal (a thermocouple or strain gauge sitting near 0 V) must be level-shifted to mid-supply first, or measured with `P_ADC_1X` and the ratiometric reference method (Chapter 16, §16.3). Higher gain narrows the measurable window about mid-supply; the per-gain input windows measured on P2 hardware are in Chapter 16, §16.2. For a full-rail signal (a pot or a sensor that swings across the supply), use `P_ADC_1X`.
 
 ## DAC Mode Comparison
 
@@ -12994,16 +13708,21 @@ Pin appears completely inactive. No output changes, no IN flag, no measurements.
 
 ### Diagnostic Steps
 
-1. Read pin state:
+1. Read pin state, in the cog that set the pin up (each cog has its own DIR and OUT registers):
 ```spin2
+' P0 to P31
 DEBUG("DIR: ", UDEC_((DIRA >> pin) & 1))
 DEBUG("OUT: ", UDEC_((OUTA >> pin) & 1))
+
+' P32 to P63
+DEBUG("DIR: ", UDEC_((DIRB >> (pin - 32)) & 1))
+DEBUG("OUT: ", UDEC_((OUTB >> (pin - 32)) & 1))
 ```
 
 2. Verify mode was written:
 ```spin2
-' Reset and reconfigure
-PINL(pin)
+' Reset (DIR low) and reconfigure
+PINFLOAT(pin)
 WRPIN(pin, your_mode)
 PINH(pin)
 DEBUG("Mode applied")
@@ -13139,7 +13858,7 @@ PUB calc_frequency(hz) : y_val
 
 **Use the FRAC operator for NCO Y calculation:**
 ```spin2
-  ' CORRECT - FRAC = (frequency * 2^32) / _clkfreq (32-bit)
+' CORRECT - FRAC = (frequency * 2^32) / _clkfreq (32-bit)
 ' without manual 33-bit constant arithmetic.
 y_val := frequency FRAC _clkfreq
 ```
@@ -13150,7 +13869,7 @@ how `FRAC` derives the NCO Y value.
 
 **For NCO, remember X[15:0] affects frequency:**
 ```formula
-' With X[15:0] = 1 (default)
+' With X[15:0] = 1
 frequency = Y * sysclk / 2^32
 
 ' With X[15:0] = 10
@@ -13252,8 +13971,9 @@ WXPIN(RX_PIN, rx_x)
 ```spin2
 ' RS-232 uses inverted logic
 WRPIN(TX_PIN, P_ASYNC_TX | P_OE | P_INVERT_OUTPUT)
-WRPIN(RX_PIN, P_ASYNC_RX | P_INVERT_IN)
+WRPIN(RX_PIN, P_ASYNC_RX | P_INVERT_A)
 ```
+This is for a signal that reaches the pins still inverted. Many RS-232 transceiver chips invert as they convert, and then neither constant is needed (Chapter 17, §17.7).
 
 **For P_SYNC_TX/RX, add clock routing:**
 ```antipattern
@@ -13297,26 +14017,29 @@ DEBUG("Raw ADC: ", UHEX_(raw))
 ' For 0-3.3V signal
 mode := P_ADC_1X | P_ADC
 
-' For 0-100mV signal
+' For a 100 mV signal centered on mid-supply (about 1.64 V)
 mode := P_ADC_30X | P_ADC
 ```
+The gain modes read a window around mid-supply. A small signal near ground falls outside it, so it is biased to mid-supply first (Chapter 16, §16.2).
 
 **Read the internal ground reference for calibration:**
 ```spin2
-mode := P_ADC_GIO | P_ADC  ' Internal GIO ground node (~0), for calibration
+mode := P_ADC_GIO | P_ADC  ' Internal GIO ground node, for calibration
 ```
 P_ADC_GIO routes the internal GIO ground node to the ADC, not the pin's
-signal — it reads ~0 for calibration. To read an external single-ended
+signal. It returns the number this pin gives for ground, which is not 0:
+the low end of the calibration, as P_ADC_VIO gives the high end. To read an external single-ended
 signal, select a gain range (P_ADC_1X | P_ADC, etc.) as shown above.
 
 **For SINC2 filtering, compute difference:**
 ```spin2
-' SINC2 filter mode requires difference
+' SINC2 filter mode requires difference, trimmed to 27 bits
 REPEAT UNTIL PINREAD(adc_pin)
 acc := RDPIN(adc_pin)
-sample := acc - last_acc                 ' THIS IS REQUIRED
-last_acc := acc
+sample := (acc - last_acc) & $7FF_FFFF   ' THIS IS REQUIRED
+last_acc := acc                          ' Keep between calls (VAR)
 ```
+The first two samples after the start are not accurate; discard them. A right shift then leaves the sample bits (Chapter 16, §16.3).
 
 **Increase sample period for more bits:**
 ```spin2
@@ -13389,8 +14112,9 @@ Smart pin works initially then stops. No more IN flags or output changes.
 ### Likely Causes
 
 1. **IN flag not acknowledged** - IN stays high until RDPIN/AKPIN lowers it
-2. **Measurement complete, not restarted** - One-shot mode
-3. **Counter overflow** - 32-bit limit reached
+2. **Output count used up** - P_PULSE and P_TRANSITION stop when Y reaches 0, until the next WYPIN
+3. **Input stopped** - A measurement that waits for an edge never completes
+4. **Count limit reached** - Time measurements stop at $8000_0000
 
 ### Diagnostic Steps
 
@@ -13402,7 +14126,7 @@ value := RDPIN(pin)                      ' Clears IN
 value := RQPIN(pin)                      ' Does NOT clear IN
 ```
 
-2. Verify mode auto-restarts
+2. Check that the input is still changing: measurements repeat by themselves, but each needs its edges
 
 ### Solutions
 
@@ -13410,16 +14134,17 @@ value := RQPIN(pin)                      ' Does NOT clear IN
 ```spin2
 REPEAT
   REPEAT UNTIL PINREAD(pin)              ' Wait for IN
-  value := RDPIN(pin)                    ' READ AND CLEAR - restarts
+  value := RDPIN(pin)                    ' READ AND CLEAR IN
 ```
+The measurement itself does not wait for the read. A new one begins as soon as the last completes, and a result that was not read in time is replaced by the next.
 
 **For continuous measurement, verify X value:**
 ```spin2
-' For counter/measurement modes: X=0 means continuous, no periodic IN flag
+' For counting modes: X=0 means continuous, no periodic IN flag
 WXPIN(pin, 0)                            ' Continuous - read anytime
 
 ' X>0 means periodic, IN raised each period
-WXPIN(pin, period)                      ' Periodic - must read to restart
+WXPIN(pin, period)                       ' Periodic - repeats by itself
 ```
 The meaning of X=0 is mode-specific. For ADC and DAC modes X sets the sample
 period, so X=0 is a finite period (a 1-clock ADC sample; 65,536 clocks for
@@ -13427,8 +14152,8 @@ DAC), not continuous.
 
 **Pulse DIR to reset if stuck:**
 ```spin2
-PINL(pin)                                ' Disable
-PINH(pin)                                ' Re-enable from fresh state
+PINFLOAT(pin)                            ' DIR low: reset
+PINH(pin)                                ' DIR high: start again
 ```
 
 ## Interference Between Pins
@@ -13482,18 +14207,25 @@ PINH(pin2)
 ### Using RDPIN to Inspect State
 
 ```spin2
-' Read Z result (bits 30:0); bit 31 is the RDPIN C flag
-z_value := RDPIN(pin) & $7FFF_FFFF
-DEBUG("Z: ", UHEX_(z_value))
+' Read the result: bits 30..0 are Z, bit 31 is the RDPIN C flag
+z_value := RDPIN(pin)
+DEBUG("Z: ", UHEX_(z_value & $7FFF_FFFF), "  C: ", UDEC_(z_value >> 31))
 
-' Read without clearing IN (bit 31 is the RQPIN C flag)
-z_value := RQPIN(pin) & $7FFF_FFFF
-DEBUG("Z (no clear): ", UHEX_(z_value))
+' Read without clearing IN
+z_value := RQPIN(pin)
+DEBUG("Z (no clear): ", UHEX_(z_value & $7FFF_FFFF))
 
 ' Check IN flag
 in_flag := PINREAD(pin)
 DEBUG("IN: ", UDEC_(in_flag))
 ```
+
+In some modes C is itself bit 31 of Z. There the whole 32-bit value is the result, and masking bit 31 would damage it:
+
+- P_REPOSITORY
+- P_QUADRATURE and P_REG_UP_DOWN
+- P_COUNT_RISES with Y[0] = 1
+- P_ASYNC_RX, and P_SYNC_RX with X[5] = 0
 
 ### Incremental Configuration Testing
 
@@ -13505,7 +14237,7 @@ PINLOW(pin)
 ' Confirm on scope
 
 ' Step 2: Add smart pin mode
-PINL(pin)
+PINFLOAT(pin)                            ' DIR low while configuring
 WRPIN(pin, P_NCO_FREQ | P_OE)
 WXPIN(pin, 1)
 WYPIN(pin, 21475)                        ' 1 kHz
@@ -13533,6 +14265,10 @@ For serial protocols:
 - Measure duty cycle
 - Check for glitches at transitions
 
+```{=latex}
+\needspace{6\baselineskip}
+```
+
 **For ADC:**
 
 - Measure input voltage
@@ -13559,7 +14295,7 @@ REPEAT
 ```spin2
 ' Verify counter is incrementing
 REPEAT 10
-  DEBUG("Count: ", UDEC_(RDPIN(pin)))
+  DEBUG("Count: ", UDEC_(RDPIN(pin) & $7FFF_FFFF))
   WAITMS(100)
 ```
 
@@ -13590,7 +14326,7 @@ DEBUG("Sent: $55, Received: ", UHEX_(received))
 - [ ] WRPIN executed?
 - [ ] DIRH called?
 - [ ] Waiting for IN flag when required?
-- [ ] Using RDPIN (not RQPIN) to restart?
+- [ ] Using RDPIN (not RQPIN) to clear IN?
 - [ ] Input conditioning appropriate?
 
 ### Serial Not Working
@@ -13603,7 +14339,7 @@ DEBUG("Sent: $55, Received: ", UHEX_(received))
 
 ### ADC Not Working
 
-- [ ] Input mode (P_ADC_GIO, etc.) appropriate?
+- [ ] Input mode reads the pin (P_ADC_1X or a gain mode, not GIO, VIO or FLOAT)?
 - [ ] Gain matches input level?
 - [ ] Filter mode understood?
 - [ ] Sample period set?
@@ -13634,7 +14370,7 @@ Quick reference for all 32 smart pin modes, organized by mode number.
 | %01010 | P_PWM_SMPS | SMPS PWM with feedback |
 | %01011 | P_QUADRATURE | Quadrature encoder |
 | %01100 | P_REG_UP | Gated increment counter |
-| %01101 | P_REG_UP_DOWN | Up/down gated counter |
+| %01101 | P_REG_UP_DOWN | Up/down counter |
 | %01110 | P_COUNT_RISES | Count A-input rises |
 | %01111 | P_COUNT_HIGHS | Count A-input high states |
 | %10000 | P_STATE_TICKS | Time high and low states |
@@ -13721,7 +14457,7 @@ PINH(pin)
 ```
 
 ### Reference
-[Chapter 18: Repository and Inter-Cog Data Sharing](#ch18), [Chapter 10: DAC Output](#ch10)
+[Chapter 18: Repository — Inter-Cog Data Sharing](#ch18), [Chapter 10: DAC Output](#ch10)
 
 
 ::: modecard
@@ -13729,7 +14465,7 @@ PINH(pin)
 
 **16-bit PRNG dithered DAC**
 
-Provides nominal 16-bit DAC resolution (averaged over time) using pseudo-random dithering between adjacent 8-bit levels. The hardware DAC is 8-bit; real precision depends on output filtering — see §18.4.
+Provides nominal 16-bit DAC resolution (averaged over time) using pseudo-random dithering between adjacent 8-bit levels. The hardware DAC is 8-bit; real precision depends on output filtering — see §10.4.
 :::
 
 ### Register Usage
@@ -13737,7 +14473,7 @@ Provides nominal 16-bit DAC resolution (averaged over time) using pseudo-random 
 | Register | Function |
 |----------|----------|
 | X[15:0] | Sample period (1 = immediate) |
-| Y[15:0] | 16-bit DAC value |
+| Y[15:0] | 16-bit DAC value, 0 to $FF00 |
 | Z | ADC accumulation (if OUT=1, TT bit 0 set) |
 | IN | Sample period complete |
 
@@ -13771,7 +14507,7 @@ Provides 16-bit DAC resolution using PWM dithering. Better dynamic range than PR
 | Register | Function |
 |----------|----------|
 | X[15:0] | Sample period (must be multiple of 256) |
-| Y[15:0] | 16-bit DAC value |
+| Y[15:0] | 16-bit DAC value, 0 to $FF00 |
 | Z | ADC accumulation (if OUT=1, TT bit 0 set) |
 | IN | Sample period complete |
 
@@ -13823,7 +14559,7 @@ WYPIN(pin, 5)                            ' 5 pulses
 ```
 
 ### Reference
-[Chapter 7: Transition and Pulse Output](#ch7)
+[Chapter 7: Pulse & Transition — Signal Generation](#ch7)
 
 
 ::: modecard
@@ -13856,7 +14592,7 @@ WYPIN(pin, 20)                           ' 20 transitions (10 cycles)
 ```
 
 ### Reference
-[Chapter 7: Transition and Pulse Output](#ch7)
+[Chapter 7: Pulse & Transition — Signal Generation](#ch7)
 
 
 ::: modecard
@@ -13946,7 +14682,7 @@ PWM with up-down counter for symmetric output. Creates smooth PWM transitions.
 | X[15:0] | Base period (clocks per count) |
 | X[31:16] | Frame period (counter range) |
 | Y[15:0] | Duty value (0 to frame) |
-| IN | Frame complete |
+| IN | PWM period complete (two frames: up and down) |
 
 ### Key Constants
 ```spin2
@@ -13957,8 +14693,8 @@ P_PWM_TRIANGLE | P_OE
 ```spin2
 ' 1 kHz PWM at 50% duty, 200 MHz sysclk
 WRPIN(pin, P_PWM_TRIANGLE | P_OE)
-WXPIN(pin, 1 | (100_000 << 16))          ' Frame=100000
-WYPIN(pin, 50_000)                       ' 50% duty
+WXPIN(pin, 2 | (50_000 << 16))           ' Base=2, frame=50000
+WYPIN(pin, 25_000)                       ' 50% duty
 PINLOW(pin)
 ```
 
@@ -14104,7 +14840,7 @@ P_REG_UP | P_PLUS1_B
 WRPIN(pin, P_REG_UP | P_PLUS1_B)
 WXPIN(pin, 0)                            ' Continuous
 PINH(pin)
-count := RDPIN(pin)
+count := RDPIN(pin) & $7FFF_FFFF         ' Beyond 31 bits: §14.1
 ```
 
 ### Reference
@@ -14114,7 +14850,7 @@ count := RDPIN(pin)
 ::: modecard
 ## Mode %01101: P_REG_UP_DOWN
 
-**Up/down gated counter**
+**Up/down counter**
 
 Counts A-input positive (rising) edges. B-input controls direction: high=increment, low=decrement.
 :::
@@ -14175,7 +14911,7 @@ WRPIN(pin, P_COUNT_RISES | P_SCHMITT_A)
 WXPIN(pin, 0)                            ' Continuous
 WYPIN(pin, 0)                            ' A edges only
 PINH(pin)
-count := RDPIN(pin)
+count := RDPIN(pin) & $7FFF_FFFF         ' Beyond 31 bits: §14.1
 ```
 
 ### Reference
@@ -14211,7 +14947,7 @@ WXPIN(pin, _clkfreq)                     ' 1 second period
 WYPIN(pin, 0)
 PINH(pin)
 REPEAT UNTIL PINREAD(pin)
-high_clocks := RDPIN(pin)
+high_clocks := RDPIN(pin) & $7FFF_FFFF
 ```
 
 ### Reference
@@ -14247,8 +14983,11 @@ P_STATE_TICKS | P_SCHMITT_A
 ```spin2
 WRPIN(pin, P_STATE_TICKS | P_SCHMITT_A)
 PINH(pin)
-REPEAT UNTIL PINREAD(pin)
-duration := RDPIN(pin) wc                ' C=1 if was high
+REPEAT 2                                 ' The first may be partial
+  REPEAT UNTIL PINREAD(pin)
+  raw := RDPIN(pin)
+was_high := raw < 0                      ' C flag, in bit 31
+duration := raw & $7FFF_FFFF
 ```
 
 ### Reference
@@ -14272,7 +15011,7 @@ Measures duration of high pulses. IN raised on high-to-low transition.
 | Z | Duration of previous high (clocks) |
 | IN | High-to-low transition |
 
-On reset (DIR=0), Z starts at **$0000_0001** (not 0). Z saturates at $8000_0000, and bit 31 doubles as the overflow flag — which is why the example masks the result with `$7FFF_FFFF`.
+On reset (DIR=0), Z starts at **$0000_0001** (not 0). Z saturates at $8000_0000. The Spin2 RDPIN() method returns the C flag in bit 31, which is why the example masks the result with `$7FFF_FFFF`; a saturated result then reads as 0.
 
 ### Key Constants
 ```spin2
@@ -14284,8 +15023,9 @@ P_HIGH_TICKS | P_INVERT_A               ' To measure low pulses
 ```spin2
 WRPIN(pin, P_HIGH_TICKS | P_SCHMITT_A)
 PINH(pin)
-REPEAT UNTIL PINREAD(pin)
-pulse_width := RDPIN(pin) & $7FFF_FFFF
+REPEAT 2                                 ' The first may be partial
+  REPEAT UNTIL PINREAD(pin)
+  pulse_width := RDPIN(pin) & $7FFF_FFFF
 ```
 
 ### Reference
@@ -14322,8 +15062,9 @@ WRPIN(pin, P_EVENTS_TICKS)
 WXPIN(pin, 100)
 WYPIN(pin, %01)                          ' Rising edges, event mode
 PINH(pin)
-REPEAT UNTIL PINREAD(pin)
-clocks := RDPIN(pin)
+REPEAT 2                                 ' The first is timed from PINH
+  REPEAT UNTIL PINREAD(pin)
+  clocks := RDPIN(pin) & $7FFF_FFFF
 ```
 
 ### Reference
@@ -14347,7 +15088,7 @@ Measures total clock cycles for X signal periods.
 | Z | Total clocks for all periods |
 | IN | Measurement complete |
 
-This is a **two-input** mode — each period is measured from an A-input event to a B-input event, so B-input routing is required (set B to the same pin as A for single-pin cycle measurement). On reset (DIR=0), Z starts at **$0000_0000** — note that the period-counting modes reset Z to 0, unlike the state/timing modes (%10000–%10010), which reset to $0000_0001. Z saturates at $8000_0000.
+This is a **two-input** mode — each period is measured from an A-input event to a B-input event. B reads the same pin as A by default, so measuring one pin needs no routing; route B only to end the period on another pin. On reset (DIR=0), Z starts at **$0000_0000** — note that the period-counting modes reset Z to 0, unlike the state/timing modes (%10000–%10010), which reset to $0000_0001. Z saturates at $8000_0000.
 
 ### Key Constants
 ```spin2
@@ -14361,12 +15102,12 @@ WXPIN(pin, 100)                          ' Measure 100 periods
 WYPIN(pin, %00)                          ' Rise to rise
 PINH(pin)
 REPEAT UNTIL PINREAD(pin)
-total_clocks := RDPIN(pin)
-freq := (100 * _clkfreq) / total_clocks
+total_clocks := RDPIN(pin) & $7FFF_FFFF
+freq := MULDIV64(100, _clkfreq, total_clocks)
 ```
 
 ### Reference
-[Chapter 15: Period and Frequency Measurement](#ch15)
+[Chapter 15: Frequency Measurement — Periods, Duty & Reciprocal Counting](#ch15)
 
 
 ::: modecard
@@ -14398,11 +15139,11 @@ WXPIN(pin, 100)
 WYPIN(pin, %00)
 PINH(pin)
 REPEAT UNTIL PINREAD(pin)
-high_clocks := RDPIN(pin)
+high_clocks := RDPIN(pin) & $7FFF_FFFF
 ```
 
 ### Reference
-[Chapter 15: Period and Frequency Measurement](#ch15)
+[Chapter 15: Frequency Measurement — Periods, Duty & Reciprocal Counting](#ch15)
 
 
 ::: modecard
@@ -14419,7 +15160,7 @@ Measures total period time within a minimum X-clock window.
 |----------|----------|
 | X | Minimum window (clocks) |
 | Y[1:0] | Trigger type |
-| Z | Actual elapsed clocks |
+| Z | Clocks inside the measured periods (close to X; can be less or more) |
 | IN | Window complete |
 
 ### Key Constants
@@ -14434,11 +15175,11 @@ WXPIN(pin, _clkfreq)                     ' 1 second window
 WYPIN(pin, %00)
 PINH(pin)
 REPEAT UNTIL PINREAD(pin)
-actual_time := RDPIN(pin)
+actual_time := RDPIN(pin) & $7FFF_FFFF
 ```
 
 ### Reference
-[Chapter 15: Period and Frequency Measurement](#ch15)
+[Chapter 15: Frequency Measurement — Periods, Duty & Reciprocal Counting](#ch15)
 
 
 ::: modecard
@@ -14470,11 +15211,11 @@ WXPIN(pin, _clkfreq / 10)                ' 100ms window
 WYPIN(pin, %00)
 PINH(pin)
 REPEAT UNTIL PINREAD(pin)
-high_time := RDPIN(pin)
+high_time := RDPIN(pin) & $7FFF_FFFF
 ```
 
 ### Reference
-[Chapter 15: Period and Frequency Measurement](#ch15)
+[Chapter 15: Frequency Measurement — Periods, Duty & Reciprocal Counting](#ch15)
 
 
 ::: modecard
@@ -14501,17 +15242,17 @@ P_COUNTER_PERIODS
 
 ### Quick Example
 ```spin2
-' Direct Hz reading with 1-second gate
+' About Hz with a 1-second gate, which runs on to the period's end
 WRPIN(pin, P_COUNTER_PERIODS)
 WXPIN(pin, _clkfreq)                     ' 1 second
 WYPIN(pin, %00)
 PINH(pin)
 REPEAT UNTIL PINREAD(pin)
-frequency_hz := RDPIN(pin)
+frequency_hz := RDPIN(pin) & $7FFF_FFFF
 ```
 
 ### Reference
-[Chapter 15: Period and Frequency Measurement](#ch15)
+[Chapter 15: Frequency Measurement — Periods, Duty & Reciprocal Counting](#ch15)
 
 
 ::: modecard
@@ -14534,16 +15275,18 @@ Sigma-delta ADC with SINC filtering. 8-14 bit resolution depending on sample per
 
 ### Key Constants
 ```spin2
-P_ADC_GIO | P_ADC                        ' Ground-referenced
-P_ADC_10X | P_ADC                        ' 10x gain
+P_ADC_1X | P_ADC                         ' Pin voltage, 0 V to VIO
+P_ADC_10X | P_ADC                        ' 10x gain, about mid-supply
 ```
 
 ### Quick Example
 ```spin2
-WRPIN(pin, P_ADC_GIO | P_ADC)
+WRPIN(pin, P_ADC_1X | P_ADC)
 WXPIN(pin, %00_0111)                     ' SINC2 sampling, 128 clocks
 PINH(pin)
-sample := RDPIN(pin)
+REPEAT 3                                 ' The first two are not settled
+  REPEAT UNTIL PINREAD(pin)
+  sample := RDPIN(pin)
 ```
 
 ### Reference
@@ -14563,8 +15306,8 @@ Samples A-input data on each B-input rising edge. For external delta-sigma ADCs.
 | Register | Function |
 |----------|----------|
 | X[5:4] | Filter mode |
-| X[3:0] | Base sample period |
-| Y | Period override |
+| X[3:0] | Sample period = 2^X^ B-input clocks |
+| Y | Period override (not in SINC2 sampling), in B-input clocks |
 | Z | ADC sample/accumulator |
 | A-input | External ADC data |
 | B-input | External clock |
@@ -14606,15 +15349,15 @@ Single-channel oscilloscope-style ADC with hysteretic triggering. Up to four suc
 
 ### Key Constants
 ```spin2
-P_ADC_GIO | P_ADC_SCOPE
+P_ADC_1X | P_ADC_SCOPE
 ```
 
 ### Quick Example
 ```spin2
 ' any pin; 4-pin alignment only for the SCOPE data pipe
-WRPIN(52, P_ADC_GIO | P_ADC_SCOPE)
-WXPIN(52, (48 << 10) | (16 << 2))        ' B=48, A=16, 68-tap filter
-PINH(52)
+WRPIN(28, P_ADC_1X | P_ADC_SCOPE)
+WXPIN(28, (48 << 10) | (16 << 2))        ' B=48, A=16, 68-tap filter
+PINH(28)
 ```
 
 ### Reference
@@ -14648,9 +15391,11 @@ P_USB_PAIR | P_OE
 ### Quick Example
 ```spin2
 ' Pins must be consecutive even/odd pair
-WRPIN(56, P_USB_PAIR | P_OE)             ' 56=D-, 57=D+
-PINH(56)
-PINH(57)
+both := 8 ADDPINS 1                      ' 8=D-, 9=D+
+WRPIN(both, P_USB_PAIR | P_OE)
+' Device, full speed; mode and baud go to the lower pin
+WXPIN(8, $4000 | ((12_000_000 FRAC clkfreq) >> 16))
+PINH(both)
 ```
 
 ### Reference
@@ -14683,11 +15428,11 @@ P_SYNC_TX | P_OE | P_MINUS1_B            ' Clock from prev pin
 
 ### Quick Example
 ```spin2
-' Data on pin 41, clock on pin 40
-WRPIN(41, P_SYNC_TX | P_OE | P_MINUS1_B)
-WXPIN(41, %1_00111)                      ' Start-stop, 8 bits
-PINH(41)
-WYPIN(41, data)
+' Data on pin 25, clock on pin 24
+WRPIN(25, P_SYNC_TX | P_OE | P_MINUS1_B)
+WXPIN(25, %1_00111)                      ' Start-stop, 8 bits
+PINH(25)
+WYPIN(25, data)
 ```
 
 ### Reference
@@ -14721,7 +15466,7 @@ P_SYNC_RX | P_PLUS1_B                    ' Clock from next pin
 ### Quick Example
 ```spin2
 WRPIN(pin, P_SYNC_RX | P_PLUS1_B)
-WXPIN(pin, %1_00111)                     ' Sample on clock edge, 8 bits
+WXPIN(pin, %0_00111)                     ' Sample before edge, 8 bits
 PINH(pin)
 REPEAT UNTIL PINREAD(pin)
 data := RDPIN(pin) >> 24                 ' Left-justified, shift down
@@ -14744,7 +15489,7 @@ UART-style transmission with automatic start/stop bit generation.
 | Register | Function |
 |----------|----------|
 | X[31:16] | Bit period (clocks) |
-| X[15:10] | Fractional (1/64 clock) |
+| X[15:10] | Fractional (1/64 clock), for bit periods under 1024 clocks |
 | X[4:0] | Data bits minus 1 |
 | Y | Transmit data (LSB first) |
 | IN | Ready for next byte |
@@ -14774,7 +15519,7 @@ REPEAT UNTIL PINREAD(pin)                ' IN rises when ready for next byte
 
 **Asynchronous serial receive**
 
-UART-style reception with automatic start bit detection and framing.
+UART-style reception with automatic start bit detection. The stop bit is not checked.
 :::
 
 ### Register Usage
@@ -14782,7 +15527,7 @@ UART-style reception with automatic start bit detection and framing.
 | Register | Function |
 |----------|----------|
 | X[31:16] | Bit period (clocks) |
-| X[15:10] | Fractional (1/64 clock) |
+| X[15:10] | Fractional (1/64 clock), for bit periods under 1024 clocks |
 | X[4:0] | Data bits minus 1 |
 | Z | Received data (MSB-justified, MSB at Z[31]) |
 | IN | Byte received |
@@ -14790,7 +15535,7 @@ UART-style reception with automatic start bit detection and framing.
 ### Key Constants
 ```spin2
 P_ASYNC_RX
-P_ASYNC_RX | P_INVERT_IN                 ' RS-232
+P_ASYNC_RX | P_INVERT_A                  ' RS-232 still inverted
 ```
 
 ### Quick Example
@@ -14856,7 +15601,7 @@ Alphabetical index of terms, constants, and concepts in this guide.
 - **B-input routing** - P_PLUS1_B, P_MINUS1_B, etc., Ch. 3, App. B
 - **Base period** - X[15:0] in PWM and other modes, Ch. 9
 - **Baud rate** - Serial timing calculation, Ch. 11, App. C
-- **Baud rate error** - Calculation and tolerance, Ch. 11, App. E
+- **Baud rate error** - Calculation and tolerance, Ch. 11, App. C
 - **Bit period** - Serial bit timing, Ch. 11, 17
 - **BITDAC** - Single-bit DAC mode, Ch. 10
 - **Bitstream** - Raw ADC output (X[5:4]=%11), Ch. 16
@@ -14868,7 +15613,7 @@ Alphabetical index of terms, constants, and concepts in this guide.
 - **Clock generation** - P_TRANSITION, P_NCO_FREQ, Ch. 7, 8
 - **Clock routing** - B-input for sync serial, Ch. 11, 17
 - **Cog** - Processor core, inter-cog sharing Ch. 18
-- **Comparator input** - P_COMPARE_AB, Ch. 12
+- **Comparator input** - P_COMPARE_AB, Ch. 2
 - **Continuous mode** - X=0 for counting, Ch. 14
 - **Counter modes** - %01100-%01111, Ch. 14
 - **Counting** - Event and period counting, Ch. 14
@@ -14881,25 +15626,25 @@ Alphabetical index of terms, constants, and concepts in this guide.
 - **DAC noise** - P_DAC_NOISE (%00001), Ch. 18
 - **DAC resistor modes** - P_DAC_990R_3V, etc., Ch. 10
 - **Data bits** - Serial frame size, Ch. 11, 17
-- **DIR** - Pin direction control, Ch. 3, 6
-- **DIRH** - Set pin as output (PASM2), Ch. 4, 6
-- **DIRL** - Set pin as input (PASM2), Ch. 4, 6
-- **Dithering** - DAC resolution enhancement, Ch. 18
+- **DIR** - Pin direction control, Ch. 1, 3, 6
+- **DIRH** - Set pin as output (PASM2), Ch. 1, 4, 6
+- **DIRL** - Set pin as input (PASM2), Ch. 1, 4, 6
+- **Dithering** - DAC resolution enhancement, Ch. 10, 18
 - **Drive strength** - P_HIGH_FAST, P_LOW_FAST, etc., Ch. 6, App. B
-- **DRVH** - Drive pin high (PASM2), Ch. 4, 6
-- **DRVL** - Drive pin low (PASM2), Ch. 4, 6
+- **DRVH** - Drive pin high (PASM2), Ch. 1, 4, 6
+- **DRVL** - Drive pin low (PASM2), Ch. 1, 4, 6
 - **Duty cycle** - PWM ratio, Ch. 9; measurement Ch. 13, 15
 
 ### E
 
-- **Edge counting** - P_COUNT_RISES, P_COUNT_HIGHS, Ch. 14
+- **Edge counting** - P_COUNT_RISES, Ch. 14
 - **Encoder** - see Quadrature encoder
 - **ENOB** - Effective number of bits (ADC), Ch. 16
 - **Event timing** - P_EVENTS_TICKS, Ch. 13
 
 ### F
 
-- **Filtering, input** - P_FILT0_AB through P_FILT3_AB, Ch. 12
+- **Filtering, input** - P_FILT0_AB through P_FILT3_AB, Ch. 2, 4
 - **Float** - see PINFLOAT
 - **FPGA board differences** - USB resistors, clock, hub RAM, App. G
 - **Fractional baud** - X[15:10] precision, Ch. 11
@@ -14923,21 +15668,21 @@ Alphabetical index of terms, constants, and concepts in this guide.
 
 ### I
 
-- **I2C** - Implementation notes, App. A
+- **I2C** - Open-drain configuration, Ch. 2, 6
 - **IN flag** - Smart pin status, Ch. 3, 4
-- **INA/INB** - Input registers, Ch. 12
-- **Input conditioning** - Schmitt, filter, compare, Ch. 12
+- **INA/INB** - Input registers, Ch. 1, 12
+- **Input conditioning** - Schmitt, filter, compare, Ch. 2, 12
 - **Input routing** - A/B input selection, Ch. 3
 - **Inter-cog** - Data sharing via Repository, Ch. 18
-- **Inversion** - P_INVERT_A, P_INVERT_B, P_INVERT_OUTPUT, App. B
+- **Inversion** - P_INVERT_A, P_INVERT_B, P_INVERT_OUTPUT, Ch. 2, App. B
 
 ### L
 
 - **Latency** - Pin I/O timing, Ch. 5
 - **LED dimming** - PWM application, Ch. 9
-- **Level comparison** - P_LEVEL_A modes, Ch. 12
+- **Level comparison** - P_LEVEL_A modes, Ch. 2, 12
 - **LOCK bits** - vs. Repository, Ch. 18
-- **Logic input** - P_LOGIC_A, Ch. 12
+- **Logic input** - P_LOGIC_A, Ch. 2, 12
 - **Low Speed USB** - 1.5 Mbps, Ch. 19
 - **LSB first** - Serial bit order, Ch. 11, 17
 
@@ -14957,9 +15702,9 @@ Alphabetical index of terms, constants, and concepts in this guide.
 ### O
 
 - **Open-drain** - P_HIGH_FLOAT configuration, Ch. 6
-- **OUT** - Pin output state, Ch. 3, 6
-- **OUTA/OUTB** - Output registers, Ch. 6
-- **Output enable** - P_OE (TT bits), Ch. 3, App. B
+- **OUT** - Pin output state, Ch. 1, 3, 6
+- **OUTA/OUTB** - Output registers, Ch. 1, 6
+- **Output enable** - P_OE (TT bits), Ch. 2, 3, App. B
 
 ### P
 
@@ -14970,15 +15715,15 @@ Alphabetical index of terms, constants, and concepts in this guide.
 - **P_ADC_30X** - 31.6x gain ADC, Ch. 16
 - **P_ADC_3X** - 3.16x gain ADC, Ch. 16
 - **P_ADC_EXT** - ADC external clock (%11001), Ch. 16, App. F
-- **P_ADC_FLOAT** - Floating ADC input, Ch. 16
-- **P_ADC_GIO** - Ground-referenced ADC, Ch. 16
+- **P_ADC_FLOAT** - ADC bias-point reading, Ch. 16
+- **P_ADC_GIO** - Internal ground reference (calibration), Ch. 16
 - **P_ADC_SCOPE** - Triggered scope (%11010), Ch. 16, App. F
-- **P_ADC_VIO** - VIO-referenced ADC, Ch. 16
+- **P_ADC_VIO** - Internal supply reference (calibration), Ch. 16
 - **P_ASYNC_RX** - Async serial receive (%11111), Ch. 17, App. F
 - **P_ASYNC_TX** - Async serial transmit (%11110), Ch. 11, App. F
 - **P_BITDAC** - Bit DAC enable, Ch. 10
 - **P_CHANNEL** - DAC channel enable, Ch. 2, App. B
-- **P_COMPARE_AB** - A>B comparator, Ch. 12
+- **P_COMPARE_AB** - A>B comparator, Ch. 2
 - **P_COUNT_HIGHS** - Count high states (%01111), Ch. 14, App. F
 - **P_COUNT_RISES** - Count rising edges (%01110), Ch. 14, App. F
 - **P_COUNTER_HIGHS** - High time in window (%10110), Ch. 15, App. F
@@ -14988,30 +15733,30 @@ Alphabetical index of terms, constants, and concepts in this guide.
 - **P_DAC_600R_2V** - 600 Ω, 2.0V DAC, Ch. 10
 - **P_DAC_75R_2V** - 75 Ω, 2.0V DAC, Ch. 10
 - **P_DAC_990R_3V** - 990 Ω, 3.3V DAC, Ch. 10
-- **P_DAC_DITHER_PWM** - PWM dithered DAC (%00011), Ch. 18, App. F
-- **P_DAC_DITHER_RND** - PRNG dithered DAC (%00010), Ch. 18, App. F
+- **P_DAC_DITHER_PWM** - PWM dithered DAC (%00011), Ch. 10, 18, App. F
+- **P_DAC_DITHER_RND** - PRNG dithered DAC (%00010), Ch. 10, 18, App. F
 - **P_DAC_NOISE** - DAC noise output (%00001), Ch. 18, App. F
 - **P_EVENTS_TICKS** - Event timing (%10010), Ch. 13, App. F
-- **P_FILT0_AB** through **P_FILT3_AB** - Input filtering, Ch. 12
+- **P_FILT0_AB** through **P_FILT3_AB** - Input filtering, Ch. 2, 4
 - **P_HIGH_FAST** - Fast high drive, Ch. 6
 - **P_HIGH_FLOAT** - Float high (open-drain), Ch. 6
 - **P_HIGH_TICKS** - Measure high time (%10001), Ch. 13, App. F
-- **P_INVERT_A** - Invert A-input, App. B
-- **P_INVERT_B** - Invert B-input, App. B
-- **P_INVERT_IN** - Invert IN bit, App. B
-- **P_INVERT_OUTPUT** - Invert output, App. B
-- **P_LEVEL_A** - Level comparison modes, Ch. 12
+- **P_INVERT_A** - Invert A-input, Ch. 2, App. B
+- **P_INVERT_B** - Invert B-input, Ch. 2, App. B
+- **P_INVERT_IN** - Invert IN bit, Ch. 2, App. B
+- **P_INVERT_OUTPUT** - Invert output, Ch. 2, App. B
+- **P_LEVEL_A** - Level comparison modes, Ch. 2, 12
 - **P_LOCAL_A** - Select local pin for A, App. B
 - **P_LOCAL_B** - Select local pin for B, App. B
-- **P_LOGIC_A** - Logic level input, Ch. 12
+- **P_LOGIC_A** - Logic level input, Ch. 2, 12
 - **P_LOW_FAST** - Fast low drive, Ch. 6
 - **P_LOW_FLOAT** - Float low (high-Z), Ch. 6
 - **P_MINUS1_A** through **P_MINUS3_A** - A-input from pin-N, App. B
 - **P_MINUS1_B** through **P_MINUS3_B** - B-input from pin-N, App. B
 - **P_NCO_DUTY** - NCO variable duty (%00111), Ch. 8, App. F
 - **P_NCO_FREQ** - NCO 50% duty (%00110), Ch. 8, App. F
-- **P_NORMAL** - Normal I/O mode (%00000), Ch. 6, App. F
-- **P_OE** - Output enable (TT=%01), Ch. 3, App. B
+- **P_NORMAL** - Normal I/O mode (%00000), Ch. 2, 6, App. F
+- **P_OE** - Output enable (TT=%01), Ch. 2, 3, App. B
 - **P_OUTBIT_A** - OUT bit to A-input, App. B
 - **P_OUTBIT_B** - OUT bit to B-input, App. B
 - **P_PERIODS_HIGHS** - High time for periods (%10100), Ch. 15, App. F
@@ -15026,9 +15771,9 @@ Alphabetical index of terms, constants, and concepts in this guide.
 - **P_REG_UP** - Gated increment (%01100), Ch. 14, App. F
 - **P_REG_UP_DOWN** - Up/down counter (%01101), Ch. 14, App. F
 - **P_REPOSITORY** - Inter-cog data (%00001), Ch. 18, App. F
-- **P_SCHMITT_A** - Schmitt trigger A, Ch. 12
+- **P_SCHMITT_A** - Schmitt trigger A, Ch. 2, 12
 - **P_STATE_TICKS** - Time both states (%10000), Ch. 13, App. F
-- **P_SYNC_IO** - Synchronous I/O, App. B
+- **P_SYNC_IO** - Synchronous I/O, Ch. 2, App. B
 - **P_SYNC_RX** - Sync serial receive (%11101), Ch. 17, App. F
 - **P_SYNC_TX** - Sync serial transmit (%11100), Ch. 11, App. F
 - **P_TRANSITION** - Transition output (%00101), Ch. 7, App. F
@@ -15041,19 +15786,19 @@ Alphabetical index of terms, constants, and concepts in this guide.
 - **Periodic mode** - X>0 for counting, Ch. 14
 - **Phase accumulator** - NCO Z register, Ch. 8
 - **Phase synchronization** - NCO X[31:16], Ch. 8
-- **PINFLOAT** - Float pin (Spin2), Ch. 4, 6
-- **PINHIGH** - Drive pin high (Spin2), Ch. 4, 6
-- **PINLOW** - Drive pin low (Spin2), Ch. 4, 6
+- **PINFLOAT** - Float pin (Spin2), Ch. 1, 4, 6
+- **PINHIGH** - Drive pin high (Spin2), Ch. 1, 4, 6
+- **PINLOW** - Drive pin low (Spin2), Ch. 1, 4, 6
 - **PINTOGGLE** - Toggle pin (Spin2), Ch. 1
-- **PINREAD** - Read IN flag (Spin2), Ch. 4
-- **PINSTART** - Configure and start (Spin2), Ch. 4
-- **PINWRITE** - Write pin value (Spin2), Ch. 4, 6
-- **PRNG dithering** - Random DAC dither, Ch. 18
+- **PINREAD** - Read pin or IN flag (Spin2), Ch. 1, 4, 5, 12
+- **PINSTART** - Configure and start (Spin2), Ch. 5
+- **PINWRITE** - Write pin value (Spin2), Ch. 1, 6
+- **PRNG dithering** - Random DAC dither, Ch. 10, 18
 - **Pull-up/pull-down** - drive-strength rungs, not resistors: P_HIGH_15K, P_LOW_15K, etc., Ch. 2, 6
 - **Pulse measurement** - P_HIGH_TICKS, Ch. 13
 - **Pulse output** - P_PULSE mode, Ch. 7
 - **PWM** - Pulse Width Modulation, Ch. 9
-- **PWM dithering** - Deterministic DAC dither, Ch. 18
+- **PWM dithering** - Deterministic DAC dither, Ch. 10, 18
 
 ### Q
 
@@ -15065,7 +15810,7 @@ Alphabetical index of terms, constants, and concepts in this guide.
 - **RDPIN** - Read Z, clear IN (PASM2), Ch. 4
 - **Repository** - P_REPOSITORY (%00001), Ch. 18
 - **Resolution** - ADC bits Ch. 16, PWM bits Ch. 9
-- **RPM measurement** - Period counting, Ch. 15
+- **RPM measurement** - Pulse counting Ch. 14, period timing Ch. 15
 - **RQPIN** - Read Z, keep IN (PASM2), Ch. 4
 - **RS-232** - Inverted serial, Ch. 11, 17
 
@@ -15074,8 +15819,8 @@ Alphabetical index of terms, constants, and concepts in this guide.
 - **Sample period** - ADC X register, Ch. 16
 - **Sample rate** - ADC calculation, Ch. 16, App. C
 - **Sawtooth PWM** - P_PWM_SAWTOOTH, Ch. 9
-- **Schmitt trigger** - P_SCHMITT_A, Ch. 12
-- **Servo control** - Pulse output, Ch. 7, 9
+- **Schmitt trigger** - P_SCHMITT_A, Ch. 2, 12
+- **Servo control** - PWM at 50 Hz, Ch. 9
 - **SINC2 filter** - ADC filter mode, Ch. 16
 - **SINC3 filter** - ADC filter mode, Ch. 16
 - **Smart pin** - Hardware-autonomous I/O, Ch. 1, 3
@@ -15086,18 +15831,18 @@ Alphabetical index of terms, constants, and concepts in this guide.
 - **State timing** - P_STATE_TICKS, Ch. 13
 - **Stop bit** - Async serial framing, Ch. 11, 17
 - **Synchronous serial** - SPI modes, Ch. 11, 17
-- **sysclk** - System clock frequency, Ch. 2
+- **sysclk** - System clock frequency, Ch. 1
 
 ### T
 
-- **TESTP** - Test IN flag (PASM2), Ch. 4
+- **TESTP** - Test pin or IN flag (PASM2), Ch. 1, 4, 12
 - **Three-phase** - NCO phase synchronization, Ch. 8
 - **Timeout detection** - P_EVENTS_TICKS, Ch. 13
 - **Timing measurement** - Modes %10000-%10010, Ch. 13
 - **Transition output** - P_TRANSITION, Ch. 7
 - **Triangle PWM** - P_PWM_TRIANGLE, Ch. 9
 - **Trigger, hysteretic** - ADC scope, Ch. 16
-- **TT bits** - DIR/OUT control, Ch. 3, App. B
+- **TT bits** - DIR/OUT control, Ch. 2, 3, App. B
 
 ### U
 
@@ -15130,5 +15875,5 @@ Alphabetical index of terms, constants, and concepts in this guide.
 - **Z register** - Smart pin accumulator/result, Ch. 3, 4
 
 
-*Page numbers refer to chapter numbers in this digital document.*
+*References are to chapter numbers and appendices.*
 

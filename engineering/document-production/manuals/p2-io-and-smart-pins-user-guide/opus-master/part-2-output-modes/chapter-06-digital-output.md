@@ -55,11 +55,17 @@ PINLOW(pin)                               ' Drives low
 | P_HIGH_1K5 | P_LOW_1K5 | Current-limited (~2mA) |
 | P_HIGH_1MA | P_LOW_1MA | Current-source LED drive |
 
-**Example - LED with current limiting:**
+```{=latex}
+\needspace{22\baselineskip}
+```
+
+**Example - External LED with current limiting:**
+
+The LED is wired from the pin to ground. Drive strength does not affect the LEDs on the Parallax boards, which sit behind a buffer.
 
 ```spin2
 CON
-  LED_PIN = 56
+  LED_PIN = 16                            ' External LED to ground
 
 PUB setup()
   ' 1.5kΩ series resistance limits current
@@ -166,6 +172,10 @@ Output logic is inverted from the OUT bit.
 WRPIN(pin, P_INVERT_OUTPUT)
 ```
 
+```{=latex}
+\needspace{6\baselineskip}
+```
+
 **Behavior:**
 
 - PINHIGH/DRVH (OUT=1) → Pin drives LOW
@@ -177,7 +187,8 @@ WRPIN(pin, P_INVERT_OUTPUT)
 
 ```spin2
 CON
-  LED_PIN = 56                         ' LED connected to VCC, active low
+  LED_PIN = 16                            ' External LED and resistor
+                                          ' to 3.3 V: lights on low
 
 PUB setup()
   WRPIN(LED_PIN, P_INVERT_OUTPUT)
@@ -199,26 +210,15 @@ Explicit control of output enable separate from output value.
 ' Output disabled (floating)
 PINFLOAT(pin)
 
-' Output enabled, driving last OUT value
+' Output enabled, driving high (or low)
 PINHIGH(pin)                              ' or PINLOW(pin)
 ```
 
+`PINFLOAT` clears OUT, and `PINHIGH` and `PINLOW` write it, so the value and the enable change together. To enable a pin with its OUT bit unchanged, use DIRH in PASM2.
+
 **Pattern 2: Pre-setting value before enable**
 
-To avoid glitches, pre-set the output value while floating:
-
-```spin2
-' Prepare output value while disabled
-WRPIN(pin, P_HIGH_FAST | P_LOW_FAST)      ' Configure
-PINFLOAT(pin)                             ' Ensure disabled
-
-' Set intended output state
-' (Internal OUT register is set but pin is floating)
-' Use FLT instructions to set OUT while keeping DIR=0
-
-' Then enable
-PINHIGH(pin)                              ' Enable and drive high
-```
+The FLT instructions set OUT while keeping DIR=0, so the level is ready before the pin drives:
 
 ```pasm2
 ' Pre-set output high, pin floating
@@ -236,32 +236,37 @@ For non-standard protocols or when smart pin serial modes don't fit:
 
 ```spin2
 CON
+  _clkfreq = 200_000_000
   TX_PIN = 20
-  BIT_TIME = 1000                         ' Clocks per bit
+  BIT_TIME = _clkfreq / 9_600             ' Clocks per bit
 
-PUB send_byte(data) | i
-  ' Start bit (low)
-  PINLOW(TX_PIN)
-  WAITCT(GETCT() + BIT_TIME)
-  
-  ' Data bits (LSB first)
-  repeat i from 0 to 7
-    if data & 1
-      PINHIGH(TX_PIN)
-    else
-      PINLOW(TX_PIN)
-    data >>= 1
-    WAITCT(GETCT() + BIT_TIME)  ' wait one bit time
-  
-  ' Stop bit (high)
-  PINHIGH(TX_PIN)
-  WAITCT(GETCT() + BIT_TIME)
+PUB main()
+  PINHIGH(TX_PIN)                         ' Line idles high
+  WAITMS(2)                               ' Longer than one frame
+  send_byte("P")
+  send_byte("2")
+  repeat                                  ' Keep the line driven
+
+PRI send_byte(char) | edge_time
+  edge_time := GETCT()
+  PINLOW(TX_PIN)                          ' Start bit (low)
+
+  repeat 8                                ' Data bits, LSB first
+    WAITCT(edge_time += BIT_TIME)
+    PINWRITE(TX_PIN, char & 1)
+    char >>= 1
+
+  WAITCT(edge_time += BIT_TIME)
+  PINHIGH(TX_PIN)                         ' Stop bit (high)
+  WAITCT(edge_time += BIT_TIME)
 ```
+
+Every edge is timed from the one start time, so the time the loop itself takes does not add up from bit to bit. The bit time must stay longer than one pass of the loop.
 
 ### Pulse Generation
 
 ```spin2
-PUB pulse(pin, width_us) | start
+PUB pulse(pin, width_us)
   PINHIGH(pin)
   WAITUS(width_us)
   PINLOW(pin)
@@ -269,7 +274,7 @@ PUB pulse(pin, width_us) | start
 
 ```pasm2
 pulse         drvh      pin
-              waitx     width             ' Width in clocks
+              waitx     width             ' High for width + 4 clocks
               drvl      pin
               ret
 ```
@@ -318,7 +323,7 @@ Period: 2 cycles per toggle = 10 ns → 100M toggles/s at 200 MHz sysclk — i.e
               drvnot    #pin              ' 2 cycles
               jmp       #$-1              ' 4 cycles (taken branch)
 ```
-Period: 6 cycles = 30 ns → ~33 MHz toggle (edge) rate at 200 MHz sysclk — i.e. a ~16.5 MHz square wave — 3× slower than the `REP` form because of the branch overhead.
+Period: 6 cycles = 30 ns → ~33 MHz toggle (edge) rate at 200 MHz sysclk — i.e. a ~16.7 MHz square wave — 3× slower than the `REP` form because of the branch overhead.
 
 The 3-clock output latency shifts *when* edges reach the pad but does not reduce the edge rate; the actual rate is set by the loop's instruction count (the per-transition cost), not by the latency.
 
@@ -344,16 +349,18 @@ Smart pin configuration takes ~10 cycles (DIRL + WRPIN + WXPIN + WYPIN + DRVL). 
 
 ### Example 1: Status LED with Blink
 
+An external LED, wired from the pin to ground, takes its current from the pin's 1 mA source and needs no resistor.
+
 ```{.spin2 caption="ch06-current-drive-blink.spin2"}
 CON
   _clkfreq = 200_000_000
-  LED_PIN = 56
+  LED_PIN = 16                        ' External LED, pin to ground
   BLINK_MS = 500
 
 PUB main()
-  ' Current-source for consistent brightness
+  ' Current source: brightness set by the pin, not by a resistor
   WRPIN(LED_PIN, P_HIGH_1MA | P_LOW_FAST)
-  
+
   repeat
     PINHIGH(LED_PIN)
     WAITMS(BLINK_MS)
@@ -367,11 +374,11 @@ CON
 
 DAT           org
 
-              wrpin     ##(P_HIGH_1MA | P_LOW_FAST), #56
+              wrpin     ##(P_HIGH_1MA | P_LOW_FAST), #16
 
-.loop         drvh      #56
+.loop         drvh      #16
               waitx     half_sec
-              drvl      #56
+              drvl      #16
               waitx     half_sec
               jmp       #.loop
 
@@ -414,21 +421,30 @@ CON
   DIR_PIN = 11
   STEPS_PER_REV = 200
 
-PUB step_forward(steps) | i
-  PINHIGH(DIR_PIN)                        ' Direction: forward
-  repeat i from 1 to steps
-    PINHIGH(STEP_PIN)
-    WAITUS(10)                            ' Pulse width
-    PINLOW(STEP_PIN)
-    WAITUS(1000)                          ' Step delay
+PUB main()
+  step_forward(STEPS_PER_REV)             ' One turn forward
+  WAITMS(500)
+  step_reverse(STEPS_PER_REV)             ' One turn back
 
-PUB step_reverse(steps) | i
+PUB step_forward(steps)
+  PINHIGH(DIR_PIN)                        ' Direction: forward
+  make_steps(steps)
+
+PUB step_reverse(steps)
   PINLOW(DIR_PIN)                         ' Direction: reverse
-  repeat i from 1 to steps
-    PINHIGH(STEP_PIN)
-    WAITUS(10)
-    PINLOW(STEP_PIN)
-    WAITUS(1000)
+  make_steps(steps)
+
+PRI make_steps(steps)
+  if steps > 0
+    repeat steps
+      PINHIGH(STEP_PIN)
+      WAITUS(10)                          ' Pulse width
+      PINLOW(STEP_PIN)
+      WAITUS(1000)                        ' Step delay
+```
+
+```{=latex}
+\enlargethispage{3\baselineskip}
 ```
 
 ## 6.6 Configuration Quick Reference
@@ -444,4 +460,4 @@ PUB step_reverse(steps) | i
 | LED current source | `P_HIGH_1MA` \| `P_LOW_FAST` |
 
 
-*This chapter covered software-controlled digital output. For hardware-automated pulse and transition output, see Chapter 7. For continuous waveform generation, see Chapters 8 (NCO) and 9 (PWM).*
+*This chapter covered software-controlled digital output. For hardware-timed pulses, see Chapter 7. For continuous waveforms, see Chapters 8 (NCO) and 9 (PWM).*

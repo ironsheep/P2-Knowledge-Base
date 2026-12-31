@@ -27,7 +27,7 @@ The DAC output requires M[12:10] = %101 in the pin configuration. This is automa
 
 | Mode | Resolution | Update Rate | Best For |
 |------|------------|-------------|----------|
-| Direct (M[7:0]) | 8-bit | Every clock | Fast signals |
+| Direct (M[7:0]) | 8-bit | One WRPIN per value | Static levels |
 | Dithered PRNG | 16-bit | Sample period | Control signals |
 | Dithered PWM | 16-bit | Sample period | Audio |
 
@@ -57,9 +57,11 @@ High impedance, full voltage range.
 
 **Spin2:**
 ```spin2
-WRPIN(pin, P_DAC_990R_3V | P_OE)
-PINH(pin)
+WRPIN(pin, P_DAC_990R_3V | level << 8)    ' level is 0 to 255
+PINLOW(pin)                               ' DIR=1 enables the DAC
 ```
+
+Leave `P_OE` out of a static level. With no smart pin mode active, that bit hands the DAC to one of the cog's DAC channels, and the level in the mode word is not used. OUT stays low because OUT=1 also turns on the pin's ADC.
 
 ### P_DAC_600R_2V
 
@@ -107,6 +109,10 @@ Lowest impedance, reduced voltage range.
 - Bit weight: 2.0V / 256 = 7.8 mV/LSB
 - Drive current: Highest (~27 mA at full scale)
 
+```{=latex}
+\needspace{6\baselineskip}
+```
+
 **Best for:**
 
 - 75Ω cable termination
@@ -139,7 +145,7 @@ PUB set_voltage_8bit(value) | mode
   ' Value in M[7:0] of WRPIN D operand
   mode := (value << 8) | P_DAC_124R_3V
   WRPIN(DAC_PIN, mode)
-  PINH(DAC_PIN)
+  PINLOW(DAC_PIN)                         ' DIR=1 enables the DAC
 
 PUB voltage_to_dac(millivolts) : dac_value
   ' Convert millivolts to 8-bit DAC value (3.3V range)
@@ -161,22 +167,32 @@ To change the DAC output, issue a new WRPIN with the updated M[7:0] field:
 
 **Spin2:**
 ```spin2
-PUB update_dac(pin, value) | current_mode
-  ' Read current mode, update value bits
-  current_mode := (value << 8) | P_DAC_124R_3V
-  WRPIN(pin, current_mode)
+PUB update_dac(pin, range, value)
+  ' range is the P_DAC_* constant the pin was set up with
+  WRPIN(pin, range | (value & $FF) << 8)
 ```
+
+WRPIN replaces the whole mode word, so each update names the DAC range again.
 
 ### BIT_DAC Mode
 
-When OUT controls the pin (not a smart pin mode), M[7:4] and M[3:0] define two DAC levels:
+With `P_BITDAC` in the mode word and no smart pin mode active, OUT selects between two DAC levels held in M[7:4] and M[3:0]:
 
 - OUT=1: M[7:4] duplicated as {M[7:4], M[7:4]}
 - OUT=0: M[3:0] duplicated as {M[3:0], M[3:0]}
 
-This creates a simple 2-level DAC controlled by the OUT bit.
+This creates a simple 2-level DAC controlled by the OUT bit. Without `P_BITDAC`, OUT does not switch the level.
+
+```spin2
+' OUT=1 gives level $FF, OUT=0 gives level $44
+WRPIN(pin, P_DAC_990R_3V | P_BITDAC | $F4 << 8)
+PINHIGH(pin)                              ' $FF
+PINLOW(pin)                               ' $44
+```
 
 ## 10.4 16-bit Dithered DAC Modes
+
+**The largest valid value is $FF00.** Both dithered modes take a 16-bit value in Y[15:0], and anything above $FF00 is clipped down to $FF00, the highest level these modes give.
 
 ### Dithering Concept
 
@@ -184,8 +200,8 @@ The P2 achieves 16-bit DAC resolution using 8-bit hardware plus temporal ditheri
 
 ```formula
 Target: $8040 (16-bit)
-Upper byte: $80 (128)
-Lower byte: $40 (64 of 256)
+Upper 8 bits: $80 (128)
+Lower 8 bits: $40 (64 of 256)
 
 Output pattern: 75% at $80, 25% at $81
 Average = 0.75 × 128 + 0.25 × 129 = 128.25 ≈ $80.40
@@ -211,14 +227,14 @@ Uses pseudo-random dithering for smooth 16-bit output.
 | Register | Purpose |
 |----------|---------|
 | X[15:0] | Sample period in clocks (1 = immediate update) |
-| Y[15:0] | 16-bit DAC value |
+| Y[15:0] | 16-bit DAC value, $0000 to $FF00 |
 | Z | ADC accumulation (if OUT=1, TT bit 0 set) |
 
 **Spin2:**
 ```spin2
 CON
   _clkfreq = 200_000_000
-  DAC_PIN = 48
+  DAC_PIN = 20
 
 PUB dithered_dac_prng(value16) | mode
   ' Setup 16-bit PRNG dithered DAC
@@ -259,14 +275,14 @@ Uses PWM dithering for better dynamic range.
 | Register | Purpose |
 |----------|---------|
 | X[15:0] | Sample period (must be multiple of 256) |
-| Y[15:0] | 16-bit DAC value |
+| Y[15:0] | 16-bit DAC value, $0000 to $FF00 |
 | Z | ADC accumulation (if OUT=1, TT bit 0 set) |
 
 **Spin2:**
 ```spin2
 CON
   _clkfreq = 200_000_000
-  DAC_PIN = 48
+  DAC_PIN = 20
   SAMPLE_PERIOD = 256                     ' Minimum (256 clocks)
 
 PUB dithered_dac_pwm(value16) | mode
@@ -353,18 +369,20 @@ Dithered DAC modes support ADC feedback to measure pin loading. [Rev C]{.silicon
 
 **Spin2:**
 ```spin2
-PUB read_dac_loading(pin) : loading | mode
+PUB read_dac_loading(pin) : loading
   ' Enable ADC feedback: OUT=1 (pin set up with P_OE)
   PINWRITE(pin, 1)
 
-  ' Wait for accumulation
-  WAITUS(100)
+  ' Let the period now running end, then wait for one full period
+  repeat 2
+    AKPIN(pin)
+    repeat until PINREAD(pin)
 
-  ' Read ADC value
-  loading := RDPIN(pin)
+  ' 16-bit result; the mask drops the C flag in bit 31
+  loading := RDPIN(pin) & $FFFF
 ```
 
-The ADC accumulates samples during the sample period. The result indicates how the DAC output is being loaded by external circuitry.
+The ADC accumulates samples during the sample period set in X, so the measurement needs a long period: with X = 1, each result covers a single clock and means nothing. The result indicates how the DAC output is being loaded by external circuitry.
 
 ### Load Detection Applications
 
@@ -380,14 +398,16 @@ The ADC accumulates samples during the sample period. The result indicates how t
 ```formula
 Voltage = (DAC_value / 256) × Full_Scale_Voltage
 
-For P_DAC_990R_3V or P_DAC_124R_3V:
+For P_DAC_990R_3V, P_DAC_124R_3V:
   Voltage = (DAC_value / 256) × 3.3V
 
-For P_DAC_600R_2V or P_DAC_75R_2V:
+For P_DAC_600R_2V, P_DAC_75R_2V:
   Voltage = (DAC_value / 256) × 2.0V
 ```
 
 ### 16-bit DAC Voltage
+
+These formulas hold for values up to $FF00, the largest valid one.
 
 ```formula
 Voltage = (DAC_value / 65536) × Full_Scale_Voltage
@@ -408,7 +428,7 @@ For 2.0V range:
 PUB millivolts_to_dac16(mv, full_scale_mv) : dac16
   ' Convert millivolts to 16-bit DAC value
   dac16 := (mv * 65536) / full_scale_mv
-  dac16 := 0 #> dac16 <# 65535
+  dac16 := 0 #> dac16 <# $FF00            ' $FF00 is full scale
 
 PUB set_voltage_mv(pin, mv)
   ' Set DAC to specific voltage (3.3V full scale)
@@ -423,13 +443,18 @@ PUB set_voltage_mv(pin, mv)
 CON
   _clkfreq = 200_000_000
   REF_PIN = 20
+  DAC_FULL = $FF00                        ' Largest valid DAC value
+
+PUB main()
+  set_2v5_reference()
+  repeat                                  ' Keep the pin enabled
 
 PUB voltage_reference(millivolts) | mode, dac_val
   ' Create stable voltage reference
   ' Using 16-bit PWM dithered DAC for precision
 
   mode := P_DAC_DITHER_PWM | P_DAC_990R_3V | P_OE
-  dac_val := (millivolts * 65536) / 3300
+  dac_val := (millivolts * 65536) / 3300 <# DAC_FULL
 
   PINFLOAT(REF_PIN)
   WRPIN(REF_PIN, mode)
@@ -446,58 +471,61 @@ PUB set_2v5_reference()
 ```{.spin2 caption="ch10-audio-dac.spin2"}
 CON
   _clkfreq = 200_000_000
-  AUDIO_PIN = 48
-  SAMPLE_RATE = 44100
+  AUDIO_PIN = 20                      ' To an amplifier input
+  TONE_HZ = 440
 
-VAR
-  long phase
-  long phase_inc
+  ' PWM dither needs a period that is a multiple of 256 clocks, so
+  ' 44.1 kHz is rounded to the nearest rate above it: 4352 clocks
+  ' at 200 MHz, about 46 kHz. The tone is figured from that real rate.
+  WANTED_RATE = 44_100
+  DITHER_CLKS = 256
+  SAMPLE_CLKS = _clkfreq / WANTED_RATE / DITHER_CLKS * DITHER_CLKS
+  SAMPLE_RATE = _clkfreq / SAMPLE_CLKS
 
-PUB audio_init()
-  ' Initialize audio DAC. The PWM-dither sample period must be a multiple
-  ' of 256 clocks, so 44.1 kHz is not exactly achievable: truncating the
-  ' period to 4352 clocks yields ~46 kHz (200 MHz / 4352).
+  DAC_MID = $7F80                     ' Middle of $0000 to $FF00
+  SINE_PEAK = $7F7E                   ' Largest swing that fits
+  FULL_CIRCLE = 0                     ' QSIN: 2^32 steps in a circle
+
+PUB main() | phase, phase_step, sample
   PINFLOAT(AUDIO_PIN)
   WRPIN(AUDIO_PIN, P_DAC_DITHER_PWM | P_DAC_600R_2V | P_OE)
-  ' Period, rounded down to a 256-clock multiple
-  WXPIN(AUDIO_PIN, _clkfreq / SAMPLE_RATE / 256 * 256)
-  WYPIN(AUDIO_PIN, $8000)                 ' Start at mid-scale
+  WXPIN(AUDIO_PIN, SAMPLE_CLKS)
+  WYPIN(AUDIO_PIN, DAC_MID)
   PINLOW(AUDIO_PIN)
 
   phase := 0
+  phase_step := TONE_HZ FRAC SAMPLE_RATE
+  repeat
+    phase += phase_step               ' Wraps after one full circle
+    sample := DAC_MID + QSIN(SINE_PEAK, phase, FULL_CIRCLE)
+    repeat until PINREAD(AUDIO_PIN)   ' Last sample has been taken
+    WYPIN(AUDIO_PIN, sample)
+```
 
-PUB set_frequency(hz)
-  ' Set sine wave frequency
-  phase_inc := hz FRAC SAMPLE_RATE
-
-PUB audio_sample() : sample | sine_val
-  ' Generate next audio sample
-  phase += phase_inc
-
-  ' Get sine value (-32767 to +32767) using CORDIC
-  ' (length, step, stepsInCircle). stepsInCircle=0 selects a full
-  ' $1_0000_0000-step circle, so phase is a step count
-  sine_val := QSIN(32767, phase, 0)
-
-  ' Convert to 16-bit unsigned (0 to 65535)
-  sample := sine_val + $8000
-
-PUB audio_output()
-  ' Output audio sample
-  repeat until PINREAD(AUDIO_PIN)
-  WYPIN(AUDIO_PIN, audio_sample())
+```{=latex}
+\needspace{14\baselineskip}
 ```
 
 ### Example 3: DC Motor Speed Control
 
+The DAC pin supplies the control voltage of a motor drive that takes an analog speed input. A pin cannot power a motor by itself.
+
 ```spin2
 CON
   _clkfreq = 200_000_000
-  MOTOR_PIN = 16
+  MOTOR_PIN = 16                          ' Speed input of the drive
+  DAC_FULL = $FF00                        ' Largest valid DAC value
 
 VAR
   long current_speed
   long target_speed
+
+PUB main()
+  motor_init()
+  set_motor_speed(50)                     ' Run up to 50%
+  repeat
+    motor_ramp_update()                   ' One step every 10 ms
+    WAITMS(10)
 
 PUB motor_init()
   ' Initialize motor control DAC
@@ -512,7 +540,7 @@ PUB motor_init()
 
 PUB set_motor_speed(percent)
   ' Set target speed (0-100%)
-  target_speed := (percent * 65535) / 100
+  target_speed := (percent * DAC_FULL) / 100
 
 PUB motor_ramp_update()
   ' Smooth acceleration/deceleration
@@ -529,6 +557,7 @@ PUB motor_ramp_update()
 ```pasm2
 CON
   _clkfreq = 200_000_000
+  DAC_PIN = 20
 
 DAT           org
 
@@ -538,7 +567,9 @@ DAT           org
               wxpin     ##512, #DAC_PIN    ' 512 clock sample period
               dirh      #DAC_PIN
 
-' Generate sawtooth wave
+              jmp       #tri_loop          ' Or #saw_loop for a sawtooth
+
+' Generate sawtooth wave (wraps from $FF00 to 0)
 saw_loop
               wypin     value16, #DAC_PIN
               add       value16, step_size
@@ -557,7 +588,6 @@ tri_loop
               waitx     delay
               jmp       #tri_loop
 
-DAC_PIN       long      20
 value16       long      0
 step_size     long      256                ' Increment per sample
 direction     long      256
@@ -626,9 +656,13 @@ Cutoff frequency: fc = 1 / (2π × R × C)
 
 ```formula
 8-bit:  V = (DAC_value / 256) × V_full_scale
-16-bit: V = (DAC_value / 65536) × V_full_scale
+16-bit: V = (DAC_value / 65536) × V_full_scale, DAC_value up to $FF00
 
 DAC_value = (V_target / V_full_scale) × resolution
+```
+
+```{=latex}
+\enlargethispage{3\baselineskip}
 ```
 
 ### Reset State (DIR=0)
@@ -638,7 +672,5 @@ Dithered DAC modes (%00010, %00011):
 - IN = low
 - Y[15:0] = captured (ready for DIR=1)
 
-(The pin driver is disabled while DIR=0, so the DAC output is not actively driven.)
 
-
-*This chapter covered DAC analog output. For serial transmission modes, see Chapter 11. For input modes, see Part III.*
+*This chapter covered DAC analog output. For serial transmission, see Chapter 11.*

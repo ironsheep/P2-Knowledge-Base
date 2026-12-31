@@ -1,5 +1,96 @@
 # P2 I/O & Smart Pins User Guide: Change Log
 
+## v1.0.13 (2026-12-30)
+
+**Examples that keep their pins running, readings with bit 31 handled, and serial, SPI and USB sequences in order from the first byte.**
+
+### Added
+
+- **Clock setup** (front matter): `_clkfreq` alone suits the P2 Edge and Eval Board; other boards may need `_xtlfreq` or `_xinfreq`
+- **Pins for each board** (§1.1): LED pins and pins to avoid
+- **Pins are held only while their cog runs** (Chapters 1, 2): a program that returns releases them
+- **Spans of more than 8 pins** (§1.9) need `##`, a register or `SETQ`
+- **What each TT value does** (§2.10), with a smart pin mode on and off, for digital and DAC pins
+- **Which settings a pin mode accepts** (§2.11): in DAC and level modes, a drive or polarity constant alters the level
+- **What the C flag means in each mode, and when to mask bit 31** (§4.12, §13.2, §14.1, §15.1, Appendix E)
+- **Arming an edge wait** (§5.1): set it up before the pin starts; the bounded waits use the level event
+- **What `PINSTART` loses** (§5.4): the long repository's X value; in the ADC filter modes, Y replaces the period
+- **A known first delay from `P_TRANSITION`** (§7.3, §7.7): restart the base period just before the `WYPIN`
+- **SPI mode table for the transmitter** (§11.4), with how long each setting holds the data
+- **Pins and 5 V** (§12.3): no threshold setting makes a pin 5 V tolerant
+- **Pull-ups take time to act** (§12.4): wait about 1 ms before the first read
+- **Discarding the first report** (§13.2): on a running signal the first measurement can be partial
+- **A wait with a time limit** (§13.2), for a signal that can stop
+- **Restarting the synchronous receiver at each chip select** (§17.3): it has no select input of its own
+- **A USB packet listing** (§19.4): the first write needs no wait, and each later byte waits for the upper pin
+
+### Changed
+
+- **All 15 example programs** keep running and name their constants; those using the board's LED give the 32MB Edge's pin
+- **Button examples** (Chapters 1, 2) turn on the pin's own 15 kΩ pull-up
+- **Drive-strength examples** (Chapters 2, 6) use an external LED; the LEDs on the Parallax boards are buffered
+- **The half-bridge example** (§9.1) is complete, and keeps the gate driver disabled while DIR is low
+- **The debounce examples** (§12.7) define every name they use, and the last two handle several buttons
+- **A count extends to 64 bits** (§14.8) with a second long
+- **RPM is measured by timing one whole turn** (§15.6, Appendix D)
+- **ADC readings convert against ground and supply readings of the same pin** (Chapter 16, Appendix C)
+- **The command loop** (§17.9) replies on a TX pin, and **the repository example** (§18.7) shows its shared reading
+- **Frequency, duty and RPM calculations** (Chapters 13 to 15, Appendix F) use `MULDIV64` where a product passes 32 bits
+- **Page layout**: headings stay with the text they introduce
+
+### Fixed
+
+- **`PINFLOAT` and `PINCLEAR` clear OUT as well as DIR** (Chapters 1, 2, 6): `PINFLOAT` is `FLTL`, not `DIRL`
+- **DRV, OUT, DIR and FLT change the flags only with `WCZ`** (Chapter 1), not with `WC` or `WZ` alone
+- **Pin ranges are written high to low** (Chapters 1, 4, 5): `7..0`
+- **Comparators and `P_LOGIC_B_FB` use the odd/even partner pin as B** (§2.3, §5.3, §12.3); the input selectors do not choose it
+- **`P_OUTBIT_A` and `P_OUTBIT_B`** (§2.4) read OUT only while the pin's DIR is high
+- **An ADC pin without a smart pin mode** gives raw bits on IN (§2.5); threshold detection uses a level comparison mode (§2.7)
+- **`P_SYNC_IO`** (§2.8) registers output and input on the system clock, not on an external clock
+- **A static DAC level takes no `P_OE`** (Chapters 2, 10, Appendix B)
+- **The long repository takes X after the enable** (§3.4, §4.8, §18.2)
+- **The software UART** (§6.3) times every edge from one start
+- **The step-pulse programs** (§6.5, §7.7) accept a count of zero, and §7.7 runs at 3,333 steps a second
+- **`P_NCO_DUTY` is pulse density** (§8.3), not fixed-period PWM
+- **`FRAC` drops the fraction** (Chapter 8): the Y values and frequency errors follow it
+- **Dead time needs triangle PWM** (§9.1): sawtooth leaves one switching edge without it
+- **Triangle PWM** (§5.2, §9.5, Appendix F) raises IN and takes a new duty every two frames
+- **The SMPS example** (§9.4) sets the level of each sense pin
+- **PWM frames fit 16 bits** (Appendices C, F)
+- **Servo control uses 50 Hz sawtooth PWM** (Appendices A, D), with 1.5 ms as the center (§9.7, §13.3)
+- **The 16-bit DAC modes accept values up to `$FF00`** (Chapters 10, 18, Appendices C, F); waveforms are scaled to fit
+- **The two-level DAC** (§10.3) needs `P_BITDAC`
+- **DAC loading** (§10.6) is read over a full, long sample period
+- **Async transmit** (Chapter 11, §17.4): write first, then wait for the busy flag
+- **SPI transmit** (Chapter 11): the clock pin is set up first, and a continuous stream's first word is written while DIR is low
+- **The floating-pin test** (§12.5) drives the pin weakly both ways
+- **The line monitor** (§13.7) tells a recovered line from a dead one
+- **Quadrature** (§14.2) gives four counts per cycle; counts per detent depend on the encoder
+- **Pins that measure one signal** (§15.2, §15.4, §15.6) are aimed at it and started together
+- **Counting in a time window** (Chapter 15, Appendices C, F) is approximate: the window runs on to finish its last period
+- **`P_ADC_GIO`, `P_ADC_VIO` and `P_ADC_FLOAT` do not read the pin** (Chapter 16, Appendices B, D, E, F)
+- **ADC filter warm-up** (§16.3): SINC2 is accurate from the third sample, SINC3 from the fifth; differences are taken in 27 bits
+- **SINC3's higher resolution** (§16.3, Appendix D) is for fast-changing signals; at DC it is slightly better than SINC2
+- **The external ADC's period** (§16.4, Appendix F) counts its own clock
+- **The ADC scope** (§16.5): any pin can be a channel, and a table shows how the trigger arms and fires
+- **A microphone input** (§16.7) needs two bias resistors as well as the capacitor
+- **The ADC input has a finite resistance** (§16.8), which loads a high-impedance source
+- **Receive timeouts** (Chapter 17) compare elapsed time, so they survive a wrap of the millisecond count
+- **Half duplex** (§17.4) holds its direction pin until the last stop bit is out
+- **The receive buffer** (§17.5) drops a new byte when it is full
+- **The stop-bit check** (§17.6) needs an idle bit between bytes
+- **Break and overrun** (§17.6): read the line level on a neighboring pin; a second word replaces an unread first
+- **RS-232 receive inverts with `P_INVERT_A`** (Appendices A, B, E, F), and only when the converter leaves the signal inverted (§17.7)
+- **Cogs must not write or acknowledge one smart pin at the same time** (Chapter 18); RQPIN is free at any time
+- **`WYPIN` goes to both pins of a USB pair** (Chapter 19), `WXPIN` to the lower one
+- **USB status bit 3 is steady state**, and the P2 chip has the USB resistors built in (Chapter 19)
+- **The baud fraction** (Appendices C, F) acts only for bit periods under 1024 clocks
+- **Troubleshooting** (Appendix E): read a pin's state in the cog that set it; measurements repeat without waiting for a read
+- **Figures redrawn**: pulse output, triangle PWM, the SMPS circuit, input path, state timing and ADC fields (Chapters 7, 9, 12, 13, 16)
+- **Mode charts cover DAC noise and the external ADC**, and name `P_COUNT_HIGHS` for duty integration and differential timing (Appendix D)
+- **Quick Mode Lookup** (Appendix A) names each of the four counting modes
+- **Cross-references, chapter titles and index entries** lead to where each subject is explained (front matter, Appendices A, B, C, F, Index)
+
 ## v1.0.12 (2026-11-05)
 
 **The 15 kΩ pull-up uses its documented form, and the ADC windows point to their measurements.**

@@ -4,13 +4,13 @@
 ''   Purpose....  Three NCO pins sharing one frequency and differing only
 ''                in phase - the offset lives in X, not in code
 ''   Manual.....  P2 I/O & Smart Pins User Guide
-''   Version....  v1.0.12 (2026-11-05)
+''   Version....  v1.0.13 (2026-12-30)
 ''   Appears in.  Chapter 8: Frequency Generation (NCO) -- 8.4 Phase
 ''                Synchronization
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jun 2026
-''   Updated....  Aug 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -20,38 +20,31 @@
 
 CON
   _clkfreq = 200_000_000
-  PHASE_A = 10
+  PHASE_A = 10                        ' Three pins in a row
   PHASE_B = 11
   PHASE_C = 12
+  ALL_PHASES = PHASE_A ADDPINS 2      ' PHASE_A and the next two
   FREQ_HZ = 1000
 
-PUB three_phase_nco() | y_val, phase_120, phase_240
+  BASE_PERIOD = 1                     ' X[15:0]: add Y every clock
+  FULL_CYCLE = 65_536                 ' X[31:16] units in 360 deg
+  X_0_DEG = BASE_PERIOD
+  X_120_DEG = (FULL_CYCLE / 3) << 16 | BASE_PERIOD
+  X_240_DEG = (FULL_CYCLE * 2 / 3) << 16 | BASE_PERIOD
+
+PUB main() | y_val
   y_val := FREQ_HZ FRAC _clkfreq
-  
-  ' Phase offsets: 0 deg, 120 deg, 240 deg
-  phase_120 := 65536 / 3                  ' 21845
-  phase_240 := 65536 * 2 / 3              ' 43690
-  
-  ' Configure all three
-  PINFLOAT(PHASE_A)
-  PINFLOAT(PHASE_B)
-  PINFLOAT(PHASE_C)
-  
-  WRPIN(PHASE_A, P_NCO_FREQ | P_OE)
-  WRPIN(PHASE_B, P_NCO_FREQ | P_OE)
-  WRPIN(PHASE_C, P_NCO_FREQ | P_OE)
-  
-  WXPIN(PHASE_A, 1 | (0 << 16))           ' 0 deg phase
-  WXPIN(PHASE_B, 1 | (phase_120 << 16))   ' 120 deg phase
-  WXPIN(PHASE_C, 1 | (phase_240 << 16))   ' 240 deg phase
-  
-  ' Same frequency for all
-  WYPIN(PHASE_A, y_val)
-  WYPIN(PHASE_B, y_val)
-  WYPIN(PHASE_C, y_val)
-  
-  ' Enable all simultaneously
-  PINLOW(PHASE_C..PHASE_A)
+
+  PINFLOAT(ALL_PHASES)                ' Hold all three in reset
+  WRPIN(ALL_PHASES, P_NCO_FREQ | P_OE)
+
+  WXPIN(PHASE_A, X_0_DEG)
+  WXPIN(PHASE_B, X_120_DEG)
+  WXPIN(PHASE_C, X_240_DEG)
+
+  WYPIN(ALL_PHASES, y_val)            ' Same frequency for all
+  PINLOW(ALL_PHASES)                  ' Enable all three at once
+  repeat                              ' Keep the pins enabled
 
 {{
  ---------------------------------------------------------------------------

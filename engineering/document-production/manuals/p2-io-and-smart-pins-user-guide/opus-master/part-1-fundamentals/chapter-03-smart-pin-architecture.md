@@ -108,7 +108,7 @@ Each mode defines when it raises IN:
 |---------------|----------------------|
 | Output modes | Cycle completes, buffer ready for new data |
 | Measurement modes | Measurement period completes |
-| Serial TX | Ready for next data word |
+| Serial TX | A word has moved from the buffer to the shifter, so the next can be written |
 | Serial RX | Data word received |
 | Counter modes | Measurement window expires |
 
@@ -163,7 +163,7 @@ When DIR=0, the smart pin is held in reset:
 - The smart pin state machine is stopped
 - IN is forced low
 - Registers are initialized to mode-specific values
-- Configuration instructions (WRPIN/WXPIN/WYPIN) are accepted
+- Configuration instructions (WRPIN/WXPIN/WYPIN) are accepted, with two exceptions: a WYPIN is lost in the pulse, transition, and asynchronous transmit modes, and a WXPIN is lost in the long repository (§4.8)
 
 **Important:** Always issue WRPIN (mode/routing configuration) while DIR=0 — changing the mode word while the pin is running (DIR=1) can cause unpredictable behavior. WXPIN and WYPIN are different: they are the normal runtime update path and work freely while the smart pin is running (DIR=1).
 
@@ -213,7 +213,7 @@ To reset a smart pin without reconfiguring:
 1. Clear DIR (DIRL or FLTL)
 2. Set DIR (DIRH or DRVH/DRVL)
 
-This restarts the smart pin with current configuration. No need to repeat WRPIN/WXPIN/WYPIN.
+This restarts the smart pin with its current WRPIN configuration. The pulse, transition, and asynchronous transmit modes stay idle after the restart until Y is written again. A restart does not always clear the result in Z: in a mode that reports by IN, read a result only after IN has risen.
 
 To completely disable and return to normal mode:
 
@@ -279,8 +279,8 @@ These are the same settings documented in Chapter 2 (Enhanced Direct I/O).
 
 Selects input sources:
 
-- A input source: local pin, adjacent pins (-3 to +3), or OUT bit (bits [31:28])
-- B input source: local pin, adjacent pins (-3 to +3), or OUT bit (bits [27:24])
+- A input source: local pin, adjacent pins (-3 to +3), or OUT bit while DIR is high (bits [31:28])
+- B input source: local pin, adjacent pins (-3 to +3), or OUT bit while DIR is high (bits [27:24])
 - Input polarity: true or inverted (high bit of each source selector)
 - Input logic: pass, AND, OR, XOR, or filter (bits [23:21])
 
@@ -289,9 +289,9 @@ Selects input sources:
 The TT bits control output behavior:
 
 - P_OE (%01): Output enabled regardless of DIR
-- Without P_OE: DIR controls output enable
+- Without P_OE: a smart pin's output stays disabled, regardless of DIR
 
-For smart pin output modes, P_OE is required.
+For smart pin output modes, P_OE is required. DIR enables the output driver only when no smart pin mode is active. §2.10 lists every TT value.
 
 ### Combining Layers
 
@@ -381,7 +381,7 @@ Software cannot directly write the Z register. Z is managed entirely by smart pi
 
 ### Acknowledge Timing
 
-The 2-clock delay after acknowledge means polling loops must account for this latency. Tight loops polling IN immediately after RDPIN will miss the first event.
+The 2-clock delay after acknowledge means polling loops must account for this latency. A loop that polls IN immediately after RDPIN still reads IN high and counts the same event twice.
 
 ### Mode-Specific Behaviors
 

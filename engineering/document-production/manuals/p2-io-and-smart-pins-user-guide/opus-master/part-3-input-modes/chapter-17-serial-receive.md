@@ -77,7 +77,7 @@ The smart pin applies the X[15:10] fractional field **only when X[31:26]==0** �
 
 ### Data Justification
 
-RDPIN and RQPIN return the received word **MSB-justified** at Z[31]. For an N-bit word, the data occupies Z[31:32-N]; right-shift by **32 - N** to LSB-justify. Failing to shift produces incorrect values (a received 8-bit byte appears as a 32-bit value with the byte in the upper 8 bits and the low byte always zero).
+RDPIN and RQPIN return the received word **MSB-justified** at Z[31]. For an N-bit word, the data occupies Z[31:32-N]; right-shift by **32 - N** to LSB-justify. Failing to shift produces incorrect values (a received 8-bit byte sits in the upper 8 bits of a 32-bit value).
 
 | Data bits (N) | Z occupancy | Right shift |
 |---------------|-------------|-------------|
@@ -86,7 +86,7 @@ RDPIN and RQPIN return the received word **MSB-justified** at Z[31]. For an N-bi
 | 16 | Z[31:16] | `>> 16` |
 | 32 | Z[31:0] | none |
 
-This applies equally to async and sync RX modes.
+This applies equally to async and sync RX modes. In both, the Spin2 RDPIN() method returns all 32 bits of the word, with one exception: in P_SYNC_RX with X[5] = 1, bit 31 of its result is not guaranteed to be data, so that word is read with an inline PASM2 `rdpin`.
 
 ### Basic UART Reception
 
@@ -108,19 +108,21 @@ PUB receive_byte() : value
 ### Reception with Timeout
 
 ```spin2
-PUB receive_with_timeout(timeout_ms) : value | deadline
-  deadline := GETMS() + timeout_ms
+PUB receive_with_timeout(timeout_ms) : value | started
+  started := GETMS()
 
   REPEAT
     IF PINREAD(RX_PIN)
       RETURN RDPIN(RX_PIN) >> 24      ' Data received (LSB-justify 8-bit)
 
-    IF GETMS() >= deadline
+    IF GETMS() - started >= timeout_ms
       RETURN -1                                 ' Timeout
 
 PUB has_data() : available
   available := PINREAD(RX_PIN) <> 0
 ```
+
+The test compares *elapsed* time with the limit. Comparing GETMS() with a precomputed deadline fails when the millisecond count wraps or passes $7FFF_FFFF, where Spin2 comparisons turn negative.
 
 ### PASM2 UART Reception
 
@@ -199,7 +201,7 @@ X[4:0]: Number of bits minus 1
 **Sample Timing:**
 
 - X[5]=0 (before edge): More tolerant, works with any transmitter
-- X[5]=1 (on edge): Fast P2-to-P2 transfers, requires 2-clock hold time
+- X[5]=1 (on edge): Fast P2-to-P2 transfers, for data held briefly after the clock edge; a P2 sync transmitter holds it two clocks
 
 ### Data Justification
 
@@ -210,17 +212,26 @@ Data justification is identical to async receive: the word arrives MSB-justified
 ```spin2
 CON
   _clkfreq = 200_000_000
-  MISO_PIN = 30                                 ' Data input
-  SCK_PIN = 31                               ' Clock input (MISO_PIN + 1)
+  CS_PIN = 29                                   ' Select, active low
+  MOSI_PIN = 30                                 ' Data from the master
+  SCK_PIN = 31                                  ' Clock (MOSI_PIN + 1)
 
 PUB spi_slave_init()
   ' 8-bit receive, clock on next pin, sample before edge
-  PINSTART(MISO_PIN, P_SYNC_RX | P_PLUS1_B, %0_00111, 0)
+  PINSTART(MOSI_PIN, P_SYNC_RX | P_PLUS1_B, %0_00111, 0)
+
+PUB wait_for_select()
+  REPEAT UNTIL PINREAD(CS_PIN)                  ' Last transfer over
+  PINFLOAT(MOSI_PIN)                            ' Reset: ignore clocks
+  REPEAT WHILE PINREAD(CS_PIN)                  ' Master selects
+  PINLOW(MOSI_PIN)                              ' Count from bit 0
 
 PUB receive_byte() : value
-  REPEAT UNTIL PINREAD(MISO_PIN)                ' Wait for 8 bits
-  value := RDPIN(MISO_PIN) >> 24                ' Read and right-justify
+  REPEAT UNTIL PINREAD(MOSI_PIN)                ' Wait for 8 bits
+  value := RDPIN(MOSI_PIN) >> 24                ' Read and right-justify
 ```
+
+**The receiver has no chip-select input.** It counts clock edges from the moment DIR goes high, so one stray or missed clock shifts every later byte. It also counts clocks meant for other devices on the same bus. `wait_for_select()` therefore holds DIR low while the select line is high and raises it when the master selects this slave. The master has to leave time between lowering the select line and its first clock for the slave to do this; the same steps in PASM2 need less of it.
 
 ### MSB-First Reception
 
@@ -228,15 +239,15 @@ Standard sync receive is LSB-first. For MSB-first protocols, reverse the bits:
 
 ```spin2
 PUB receive_msb_first() : value
-  REPEAT UNTIL PINREAD(MISO_PIN)
-  value := RDPIN(MISO_PIN)
+  REPEAT UNTIL PINREAD(MOSI_PIN)
+  value := RDPIN(MOSI_PIN)
   value := value REV 31                         ' Reverse all 32 bits
   value := value & $FF                          ' Mask to 8 bits
 ```
 
 **PASM2:**
 ```pasm2
-              rdpin     data, #MISO_PIN
+              rdpin     data, #MOSI_PIN
               rev       data                    ' Reverse all 32 bits
               zerox     data, #7                ' Keep only bits 0-7
 ```
@@ -258,7 +269,6 @@ CON
   CLK_PIN = 31
 
 DAT           org
-
               ' Configure sync receive, clock from pin+1
               dirl      #DATA_PIN
               wrpin     ##P_SYNC_RX | P_PLUS1_B, #DATA_PIN
@@ -268,10 +278,8 @@ DAT           org
 .receive_loop
               testp     #DATA_PIN wc            ' Check IN flag
         if_nc jmp       #.receive_loop
-
               rdpin     rx_byte, #DATA_PIN      ' Read data
               shr       rx_byte, #24            ' Right-justify
-
               ' Process rx_byte...
               jmp       #.receive_loop
 
@@ -290,10 +298,6 @@ CON
   RX_PIN = 21
   BAUD = 115_200
 
-VAR
-  long tx_ready
-  long rx_data
-
 PUB serial_init() | bit_period
   bit_period := _clkfreq / BAUD
 
@@ -304,8 +308,8 @@ PUB serial_init() | bit_period
   PINSTART(RX_PIN, P_ASYNC_RX, (bit_period << 16) | 7, 0)
 
 PUB send_byte(value)
-  REPEAT UNTIL PINREAD(TX_PIN)                  ' Wait for TX ready
   WYPIN(TX_PIN, value)
+  REPEAT WHILE RDPIN(TX_PIN) < 0                ' Wait until it is all out
 
 PUB receive_byte() : value
   REPEAT UNTIL PINREAD(RX_PIN)
@@ -318,16 +322,23 @@ PUB echo_test()
       send_byte(RDPIN(RX_PIN) >> 24)       ' LSB-justify before resending
 ```
 
+`send_byte()` writes first and then waits for the busy flag, which RDPIN() returns in bit 31, to clear (Chapter 11, §11.2). IN does not rise until a first word has been written, so waiting for IN before the first byte would never end.
+
+```{=latex}
+\needspace{14\baselineskip}
+```
+
 ### Half-Duplex Coordination
 
-For half-duplex protocols (RS-485, single-wire):
+In a half-duplex link such as RS-485, one transceiver is switched between sending and receiving. This adds a direction pin to `serial_init()` and `send_byte()` above:
 
 ```spin2
 CON
-  DATA_PIN = 20
-  DIR_PIN = 21                                  ' Direction control
-  TX_PIN = DATA_PIN               ' Single-wire: TX and RX share DATA_PIN
-  RX_PIN = DATA_PIN
+  DIR_PIN = 22                                  ' High to transmit
+
+PUB half_duplex_init()
+  PINLOW(DIR_PIN)                               ' Start by receiving
+  serial_init()
 
 PUB send_message(ptr, len) | i
   PINHIGH(DIR_PIN)                              ' Enable transmitter
@@ -336,25 +347,23 @@ PUB send_message(ptr, len) | i
   REPEAT i FROM 0 TO len-1
     send_byte(BYTE[ptr][i])
 
-  REPEAT UNTIL PINREAD(TX_PIN)                  ' Wait for last byte
-  WAITUS(100)                                   ' Bit time + margin
+  ' send_byte() returned with the last stop bit out
   PINLOW(DIR_PIN)                               ' Enable receiver
 
-PUB receive_message(ptr, max_len, timeout_ms) : count | deadline, b
+PUB receive_message(ptr, max_len, timeout_ms) : count | started, b
   count := 0
-  deadline := GETMS() + timeout_ms
+  started := GETMS()
 
   REPEAT WHILE count < max_len
     IF PINREAD(RX_PIN)
       b := RDPIN(RX_PIN) >> 24                  ' LSB-justify 8-bit byte
       BYTE[ptr][count++] := b
-      deadline := GETMS() + timeout_ms          ' Reset timeout
-    ELSEIF GETMS() >= deadline
-      QUIT                                     ' Timeout - end of message
-
-PRI send_byte(b)
-  ' Application-specific: TX byte b via DATA_PIN (configured for TX)
+      started := GETMS()                        ' Restart the timeout
+    ELSEIF GETMS() - started >= timeout_ms
+      QUIT                                      ' Quiet: end of message
 ```
+
+The direction pin drops only after the busy flag has cleared. Dropping it when the transmit buffer empties would cut off the byte still being sent.
 
 
 ## 17.5 Buffered Reception
@@ -363,7 +372,9 @@ PRI send_byte(b)
 
 ```spin2
 CON
+  _clkfreq = 200_000_000
   RX_PIN = 63
+  BAUD = 115_200
   BUFFER_SIZE = 256                             ' Must be power of 2
   BUFFER_MASK = BUFFER_SIZE - 1
 
@@ -374,13 +385,16 @@ VAR
 PUB buffer_init()
   head := 0
   tail := 0
+  PINSTART(RX_PIN, P_ASYNC_RX, (_clkfreq / BAUD) << 16 | 7, 0)
 
-PUB poll_rx()
+PUB poll_rx() | value, next_head
   ' Call frequently to move data from pin to buffer
   IF PINREAD(RX_PIN)
-    rx_buffer[head] := RDPIN(RX_PIN) >> 24      ' LSB-justify 8-bit byte
-    head := (head + 1) & BUFFER_MASK
-    ' Note: overwrites old data if buffer full
+    value := RDPIN(RX_PIN) >> 24                ' LSB-justify 8-bit byte
+    next_head := (head + 1) & BUFFER_MASK
+    IF next_head <> tail                        ' Full: drop the new byte
+      rx_buffer[head] := value
+      head := next_head
 
 PUB available() : count
   count := (head - tail) & BUFFER_MASK
@@ -393,6 +407,8 @@ PUB read_byte() : value
   tail := (tail + 1) & BUFFER_MASK
 ```
 
+The buffer holds up to 255 bytes, because `head == tail` has to mean empty. Letting `head` run past `tail` instead would make a full buffer look empty and lose all 256 bytes.
+
 ### Cog-Based Receiver
 
 For continuous high-speed reception, use a dedicated cog:
@@ -404,22 +420,24 @@ VAR
   byte rx_buffer[1024]
   long rx_head
 
-PUB start_receiver()
+PUB start_receiver() : started_ok
   rx_head := 0
   rx_cog := COGSPIN(NEWCOG, receiver_loop(), @rx_stack)
+  started_ok := rx_cog >= 0                     ' FALSE: no free cog
 
 PRI receiver_loop()
   uart_init()
 
   REPEAT
     IF PINREAD(RX_PIN)
-      rx_buffer[rx_head++] := RDPIN(RX_PIN) >> 24  ' LSB-justify byte
-      IF rx_head >= 1024
-        rx_head := 0                            ' Wrap around
+      rx_buffer[rx_head] := RDPIN(RX_PIN) >> 24  ' LSB-justify byte
+      rx_head := (rx_head + 1) & 1023           ' Wrap around
 
 PUB get_rx_head() : pos
   pos := rx_head
 ```
+
+The receiving cog calls `uart_init()` from §17.2 itself, so it is the cog that holds the pin's DIR bit high.
 
 
 ## 17.6 Error Detection
@@ -430,8 +448,9 @@ A framing error occurs when the stop bit is not high. The P2 does not automatica
 
 ```spin2
 PUB receive_with_check() : value, error | raw
-  ' Requires PINSTART configured for 9 data bits
-  ' (X[4:0] = 8) to capture stop bit.
+  ' Requires PINSTART configured for 9 data bits (X[4:0] = 8) to
+  ' capture the stop bit, and a sender that leaves an idle bit
+  ' between bytes
   REPEAT UNTIL PINREAD(RX_PIN)
   raw := RDPIN(RX_PIN) >> 23                    ' 9 bits, shift by 32-9
 
@@ -442,35 +461,35 @@ PUB receive_with_check() : value, error | raw
     error := TRUE                               ' Missing stop bit
   ELSE
     error := FALSE
-
-  value := raw & $FF
 ```
+
+The extra data bit has a cost. The receiver spends one more bit period on every byte before it looks for the next start bit, so with bytes sent back to back it misses that start bit. The sender must leave at least one idle bit between bytes, which a two-stop-bit setting does.
 
 ### Overrun Detection
 
-Overrun occurs when new data arrives before previous data is read:
+Overrun occurs when new data arrives before previous data is read. A second word that arrives before the first is acknowledged replaces it, and nothing in the smart pin records the loss. Overrun is therefore prevented rather than detected: each word has to be read within one frame time, which is 87 µs for 10 bits at 115,200 baud. Where the main program cannot promise that, the dedicated receiving cog of §17.5 can. A length or checksum in the protocol catches what still goes missing.
 
-```spin2
-VAR
-  long last_read_time
-  long overrun_count
-
-PUB check_overrun() : overrun
-  ' Track time between reads
-  ' If the interval is too long, data is lost
-  overrun := FALSE
-  ' Application-specific logic based on baud rate
+```{=latex}
+\needspace{16\baselineskip}
 ```
 
 ### Break Detection
 
-A break is a prolonged low condition (longer than one frame):
+A break is a prolonged low condition (longer than one frame). While the receiver is running, PINREAD of its pin returns the data-ready flag, not the level of the line. The level is read on a neighboring pin whose input is routed to the receive pin, up to three pins away on either side:
 
 ```spin2
-PUB detect_break(pin) : is_break | start_time
-  IF PINREAD(pin) == 0                          ' Input is low
+CON
+  RX_PIN = 21
+  LEVEL_PIN = RX_PIN + 1                        ' Otherwise unused pin
+
+PUB break_init()
+  PINFLOAT(LEVEL_PIN)
+  WRPIN(LEVEL_PIN, P_MINUS1_A)                  ' IN = level of RX_PIN
+
+PUB detect_break() : is_break | start_time
+  IF PINREAD(LEVEL_PIN) == 0                    ' Line is low
     start_time := GETMS()
-    REPEAT WHILE PINREAD(pin) == 0
+    REPEAT WHILE PINREAD(LEVEL_PIN) == 0
       IF (GETMS() - start_time) > 20            ' > frame time
         is_break := TRUE
         RETURN
@@ -480,14 +499,14 @@ PUB detect_break(pin) : is_break | start_time
 
 ## 17.7 RS-232 Signal Inversion
 
-RS-232 uses inverted logic (mark=-3V to -15V, space=+3V to +15V). After level conversion to 3.3V logic, the signal is still inverted.
+RS-232 uses inverted logic (mark=-3V to -15V, space=+3V to +15V), at voltages a P2 pin must never see directly. Whether the signal is still inverted after conversion to 3.3V logic depends on the converter. Many RS-232 transceiver chips invert as they convert and deliver ordinary UART polarity, which needs nothing more. A converter that only limits the level leaves the signal inverted, and the pin can invert it back. The converter's data sheet, or an idle line that reads low, tells which.
 
 ### Using P_INVERT_A
 
-The async receiver samples the **A input**, so inverting the received serial data requires `P_INVERT_A`. (`P_INVERT_IN` inverts the IN bit — the data-ready flag in this mode — and does not affect the sampled data polarity.)
+The async receiver samples the **A input**, so `P_INVERT_A` is the constant that inverts the received serial data. (`P_INVERT_IN` inverts the IN bit — the data-ready flag in this mode — and does not affect the sampled data polarity.)
 
 ```spin2
-' For RS-232 with external level shifter
+' For a level shifter that leaves the RS-232 signal inverted
 PINSTART(RX_PIN, P_ASYNC_RX | P_INVERT_A, (bit_period << 16) | 7, 0)
 ```
 
@@ -569,74 +588,106 @@ PRI process_nmea(ptr)
 ```spin2
 CON
   _clkfreq = 200_000_000
-  MOSI_PIN = 30
-  MISO_PIN = 31
-  SCK_PIN = 32
-  CS_PIN = 33
+  CS_PIN = 15
+  SCK_PIN = 16
+  MOSI_PIN = 17                                 ' Clock is one pin below
+  MISO_PIN = 18                                 ' Clock is two pins below
+  HALF_CLOCK = 50                               ' 2 MHz at 200 MHz
+  READ_FLAG = $80                               ' Set for the device used
+
+PUB spi_init()
+  PINHIGH(CS_PIN)
+  PINSTART(SCK_PIN, P_TRANSITION | P_OE, HALF_CLOCK, 0)
+  PINSTART(MOSI_PIN, P_SYNC_TX | P_OE | P_MINUS1_B, %1_00111, 0)
 
 PUB read_sensor_register(reg_addr) : value
-  ' Configure SPI
-  PINSTART(MISO_PIN, P_SYNC_RX | P_PLUS1_B, %0_00111, 0)  ' 8 bits
+  ' Restart the receiver, so it counts from this transfer's first bit
+  PINSTART(MISO_PIN, P_SYNC_RX | P_MINUS2_B, %0_00111, 0)
 
   PINLOW(CS_PIN)                                ' Select device
-
-  ' Send register address (would use TX pin)
-  send_spi_byte(reg_addr | $80)                 ' Read flag
-
-  ' Receive data
-  REPEAT UNTIL PINREAD(MISO_PIN)
-  value := RDPIN(MISO_PIN) >> 24
-
+  value := spi_transfer(reg_addr | READ_FLAG)   ' Reply not ready yet
+  value := spi_transfer(0)                      ' Clock the reply in
   PINHIGH(CS_PIN)                               ' Deselect
 
-PRI send_spi_byte(b)
-  ' Application-specific: clock byte b out via SPI TX pin
+PRI spi_transfer(out_byte) : in_byte
+  WYPIN(MOSI_PIN, out_byte REV 7)               ' MSB first
+  WYPIN(SCK_PIN, 16)                            ' 8 clocks
+  REPEAT UNTIL PINREAD(SCK_PIN)                 ' All 16 edges are out
+  REPEAT UNTIL PINREAD(MISO_PIN)
+  in_byte := (RDPIN(MISO_PIN) REV 31) & $FF     ' MSB first
 ```
+
+SPI moves data both ways at once. The word that arrives while the address goes out is not the reply, so it is read and replaced. The reply needs eight more clocks, which the second transfer supplies.
 
 ### Example 3: Command Parser
 
 ```{.spin2 caption="ch17-uart-command-loop.spin2"}
 CON
   _clkfreq = 200_000_000
+  TX_PIN = 20
   RX_PIN = 21
   BAUD = 115_200
 
-VAR
-  byte cmd_buffer[64]
-  long cmd_len
+  ' X for both pins: bit period in clocks, then 8 data bits (N - 1)
+  UART_8_BITS = (_clkfreq / BAUD) << 16 | 7
+  BYTE_SHIFT = 24                     ' A byte arrives in bits 31..24
 
-PUB command_loop() | ch
-  PINSTART(RX_PIN, P_ASYNC_RX, ((_clkfreq / BAUD) << 16) | 7, 0)
+  CMD_SIZE = 64
+  CMD_MAX = CMD_SIZE - 1              ' Leaves room for the ending 0
+  KEY_BACKSPACE = 8
+  KEY_LINEFEED = 10
+  KEY_ENTER = 13
+  KEY_DELETE = 127
+
+VAR
+  long cmd_len
+  byte cmd_buffer[CMD_SIZE]
+
+PUB main() | char
+  PINSTART(TX_PIN, P_ASYNC_TX | P_OE, UART_8_BITS, 0)
+  PINSTART(RX_PIN, P_ASYNC_RX, UART_8_BITS, 0)
   cmd_len := 0
 
-  REPEAT
-    IF PINREAD(RX_PIN)
-      ch := RDPIN(RX_PIN) >> 24                 ' LSB-justify 8-bit byte
+  repeat
+    char := receive_char()
+    case char
+      KEY_ENTER:
+        cmd_buffer[cmd_len] := 0
+        execute_command(@cmd_buffer)
+        cmd_len := 0
 
-      CASE ch
-        13:                                     ' Enter
-          cmd_buffer[cmd_len] := 0
-          execute_command(@cmd_buffer)
-          cmd_len := 0
+      KEY_BACKSPACE, KEY_DELETE:
+        if cmd_len > 0
+          cmd_len--
 
-        8, 127:                                 ' Backspace/Delete
-          IF cmd_len > 0
-            cmd_len--
+      " ".."~":                       ' Printable
+        if cmd_len < CMD_MAX
+          cmd_buffer[cmd_len++] := char
 
-        32..126:                                ' Printable
-          IF cmd_len < 63
-            cmd_buffer[cmd_len++] := ch
+PRI execute_command(text_ptr)
+  if STRCOMP(text_ptr, STRING("help"))
+    send_line(STRING("Commands: help, status"))
+  elseif STRCOMP(text_ptr, STRING("status"))
+    send_line(STRING("System OK"))
+  else
+    send_line(STRING("Unknown command; try help"))
 
-PRI execute_command(ptr)
-  IF STRCOMP(ptr, STRING("help"))
-    send_string(STRING("Commands: help, status, reset"))
-  ELSEIF STRCOMP(ptr, STRING("status"))
-    send_string(STRING("System OK"))
-  ' ... more commands
+PRI receive_char() : char
+  repeat until PINREAD(RX_PIN)
+  char := RDPIN(RX_PIN) >> BYTE_SHIFT
 
-PRI send_string(ptr)
-  ' Application-specific: TX null-terminated string at ptr
+PRI send_line(text_ptr) | char
+  repeat while char := byte[text_ptr++]
+    send_char(char)
+  send_char(KEY_ENTER)
+  send_char(KEY_LINEFEED)
+
+PRI send_char(char)
+  WYPIN(TX_PIN, char)
+  repeat while RDPIN(TX_PIN) < 0      ' Bit 31 is the busy flag
 ```
+
+One cog both receives and replies, so characters that arrive while a reply is going out can be lost. That suits a person typing at a terminal. A program that sends commands without waiting for the reply needs the buffered reception of §17.5.
 
 
 ## 17.10 Quick Reference
@@ -679,10 +730,14 @@ X[4:0]: Data bits - 1
 
 | Modifier | Function |
 |----------|----------|
-| P_INVERT_A | Invert received serial data (A input) — e.g. RS-232 |
+| P_INVERT_A | Invert received serial data (A input) — e.g. RS-232 that is still inverted |
 | P_INVERT_B | Invert B-input clock |
 | P_PLUS1_B | Clock on pin+1 |
 | P_MINUS1_B | Clock on pin-1 |
+
+```{=latex}
+\enlargethispage{2\baselineskip}
+```
 
 ### Common Patterns
 
@@ -700,9 +755,9 @@ IF PINREAD(pin)
 
 **With timeout:**
 ```spin2
-deadline := GETMS() + timeout_ms
-REPEAT UNTIL PINREAD(pin) OR (GETMS() >= deadline)
+started := GETMS()
+REPEAT UNTIL PINREAD(pin) OR (GETMS() - started >= timeout_ms)
 ```
 
 
-*This chapter covered serial reception. For special modes like USB, see Chapter 19. For inter-cog data sharing, see Chapter 18.*
+*This chapter covered serial reception. For inter-cog data sharing, see Chapter 18.*

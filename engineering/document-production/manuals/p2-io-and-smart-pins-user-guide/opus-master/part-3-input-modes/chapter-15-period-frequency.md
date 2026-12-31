@@ -41,7 +41,11 @@ duty_cycle = high_time / total_time
 
 A single measurement provides either a count or a time, but calculating frequency or duty requires both.
 
-> **Compute these ratios with `MULDIV64`, not `*` and `/`.** Frequency and duty combine large values: `periods * sysclk` overflows a 32-bit long for any real signal — 100 periods times 200 MHz is already 20 billion, past the 4.29-billion limit — so a plain `(periods * sysclk) / time` silently returns a wrong number. Spin2's `MULDIV64(a, b, divisor)` forms the `a * b` product in a 64-bit intermediate, then divides, so the result stays exact. Reach for it wherever an `a * b` product could exceed 32 bits; the small-value calculations in this chapter that stay within range (an average period, an RPM scale factor) correctly use plain `/`.
+> **Compute these ratios with `MULDIV64`, not `*` and `/`.** Frequency and duty combine large values: `periods * sysclk` overflows a 32-bit long for any real signal — 100 periods times 200 MHz is already 20 billion, past the 4.29-billion limit — so a plain `(periods * sysclk) / time` silently returns a wrong number. Spin2's `MULDIV64(a, b, divisor)` forms the `a * b` product in a 64-bit intermediate, then divides, so the result stays exact. Reach for it wherever an `a * b` product could exceed 32 bits; the small-value calculations in this chapter that stay within range, such as an average period, correctly use plain `/`.
+
+### Reading a Result in Spin2
+
+All five modes report a time or a count of up to $8000_0000. RDPIN() and RQPIN() put the C flag in bit 31 of the value they return, so each Spin2 read in this chapter clears that bit with `& $7FFF_FFFF`. A result at the $8000_0000 limit then reads as **0**, which at 200 MHz means the measurement ran for more than 10.7 seconds. Test for 0 before dividing by a result where the signal can be that slow.
 
 ### Trigger Sensitivity
 
@@ -86,9 +90,9 @@ PINSTART(pin, P_PERIODS_TICKS, 100, %00)
 
 **Period Calculation:**
 ```formula
-period_clocks = RDPIN(pin)                    ' Total for X periods
+period_clocks = RDPIN(pin) & $7FFF_FFFF       ' Total for X periods
 single_period = period_clocks / X             ' Average period
-frequency = sysclk / single_period            ' In Hz
+frequency = X × sysclk / period_clocks        ' In Hz
 ```
 
 ### Mode %10100: P_PERIODS_HIGHS
@@ -123,24 +127,28 @@ CON
   SIG_PIN = 20
   PERIODS = 100
 
-PUB measure_duty() | total_time, high_time, duty_percent
-  ' Start both measurements — SIG_PIN reads its own pin;
-  ' SIG_PIN+1 is aimed at SIG_PIN with both-input routing.
-  PINSTART(SIG_PIN, P_PERIODS_TICKS, PERIODS, %00)
-  PINSTART(SIG_PIN+1, P_PERIODS_HIGHS | P_MINUS1_A | P_MINUS1_B, ...
-           PERIODS, %00)
+PUB measure_duty() | both, total_time, high_time, duty_percent
+  ' SIG_PIN reads its own pin; SIG_PIN+1 is aimed at SIG_PIN
+  ' with both-input routing.
+  both := SIG_PIN ADDPINS 1
+  PINFLOAT(both)                              ' Hold both in reset
+  WRPIN(SIG_PIN, P_PERIODS_TICKS)
+  WRPIN(SIG_PIN+1, P_PERIODS_HIGHS | P_MINUS1_A | P_MINUS1_B)
+  WXPIN(both, PERIODS)
+  WYPIN(both, %00)                            ' Rise to rise
+  PINLOW(both)                                ' Start both together
 
   ' Wait for BOTH cells to complete
   REPEAT UNTIL PINREAD(SIG_PIN) AND PINREAD(SIG_PIN+1)
 
-  total_time := RDPIN(SIG_PIN)                ' Total period time
-  high_time := RDPIN(SIG_PIN+1)               ' Total high time
+  total_time := RDPIN(SIG_PIN) & $7FFF_FFFF   ' Total period time
+  high_time := RDPIN(SIG_PIN+1) & $7FFF_FFFF  ' Total high time
 
   duty_percent := MULDIV64(high_time, 100, total_time)
   DEBUG("Duty cycle: ", UDEC_(duty_percent), "%")
 ```
 
-Both smart pins have to watch the *same* signal for the duty math to line up. `SIG_PIN` reads its own pin, and `SIG_PIN+1` is aimed one pin below it with `P_MINUS1_A | P_MINUS1_B` — the both-input routing pattern §15.4 describes — so the signal only needs to reach `SIG_PIN`. The loop waits on *both* IN flags: the two cells are started by sequential `PINSTART` calls, so if a signal edge arrives between them the cells begin one period apart and finish one edge apart. Waiting on only one pin could read the other's result before it has latched.
+Both smart pins have to watch the *same* signal for the duty math to line up. `SIG_PIN` reads its own pin, and `SIG_PIN+1` is aimed one pin below it with `P_MINUS1_A | P_MINUS1_B` — the both-input routing pattern §15.4 describes — so the signal only needs to reach `SIG_PIN`. Both cells are configured while DIR is low, then a single PINLOW over the two-pin span raises both DIR bits at once, so the two cells measure the same periods. Two PINSTART calls would raise the DIR bits one after the other, and a signal edge arriving between them would leave the cells one period apart. The loop waits on *both* IN flags, so neither result is read before it has latched.
 
 
 ## 15.3 Time-Based Modes (Measure in X Clocks)
@@ -169,7 +177,7 @@ Both smart pins have to watch the *same* signal for the duty math to line up. `S
 - %10011: "Measure time for exactly X periods"
 - %10101: "Measure time for all periods within X clocks"
 
-Because the window stretches to the end of the period already in progress, **Z reports the accumulated period time — always ≥ X, and usually greater than X because the window runs on to finish the period in progress.** Use Z, not the nominal X, as the time term in the math. That is also what makes concurrent measurement exact: run %10101, %10110, and %10111 together on the same signal with the same X, and because all three close on the same period-aligned window, frequency (`periods / Z`) and duty (`high / Z`) stay mutually consistent (see §15.4).
+X counts clocks from the start of the measurement, and the window then stretches to the end of the period in progress. **Z counts only the clocks inside periods, so it is usually close to X but can be greater or less.** It is less when the first period starts late, as it can in the first measurement after DIR goes high, and when there are gaps between periods, as with A-rise to B-edge on one pin. Use Z, not the nominal X, as the time term in the math. That is also what keeps concurrent measurements consistent: with %10101, %10110, and %10111 running on the same signal, with the same X and started together, all three close on the same period-aligned window, so frequency (`periods / Z`) and duty (`high / Z`) agree with each other (see §15.4).
 
 **Configuration:**
 ```spin2
@@ -231,7 +239,7 @@ PINSTART(pin, P_COUNTER_PERIODS, _clkfreq, %00)
 **Frequency Calculation:**
 ```spin2
 REPEAT UNTIL PINREAD(pin)
-period_count := RDPIN(pin)
+period_count := RDPIN(pin) & $7FFF_FFFF
 ' For a ~1-second window, period_count ≈ frequency in Hz
 '   (window runs slightly past 1 s to finish the last period; ±1 period)
 frequency := period_count
@@ -256,27 +264,32 @@ Using three pins simultaneously for complete signal characterization:
 ```spin2
 CON
   _clkfreq = 200_000_000
-  PIN_TIME = 20                               ' Measures total time
+  PIN_TIME = 20                               ' The signal; total time
   PIN_HIGH = 21                               ' Measures high time
   PIN_PERIODS = 22                            ' Counts periods
+  ALL_THREE = PIN_TIME ADDPINS 2
   WINDOW_MS = 100                             ' 100ms measurement window
+  WINDOW = _clkfreq / 1000 * WINDOW_MS
 
-PUB measure_signal() | window, time_clks, high_clks, periods, freq, duty
-  window := (_clkfreq / 1000) * WINDOW_MS
-
-  ' Configure all three measurements
-  PINSTART(PIN_TIME, P_COUNTER_TICKS, window, %00)
-  PINSTART(PIN_HIGH, P_COUNTER_HIGHS, window, %00)
-  PINSTART(PIN_PERIODS, P_COUNTER_PERIODS, window, %00)
+PUB measure_signal() | time_clks, high_clks, periods, freq, duty
+  ' Configure all three in reset, two of them aimed at PIN_TIME
+  PINFLOAT(ALL_THREE)
+  WRPIN(PIN_TIME, P_COUNTER_TICKS)
+  WRPIN(PIN_HIGH, P_COUNTER_HIGHS | P_MINUS1_A | P_MINUS1_B)
+  WRPIN(PIN_PERIODS, P_COUNTER_PERIODS | P_MINUS2_A | P_MINUS2_B)
+  WXPIN(ALL_THREE, WINDOW)
+  WYPIN(ALL_THREE, %00)                       ' Rise to rise
+  PINLOW(ALL_THREE)                           ' Start all three together
 
   REPEAT
     ' Wait for all measurements to complete
     REPEAT UNTIL PINREAD(PIN_TIME) AND PINREAD(PIN_HIGH) ...
                  AND PINREAD(PIN_PERIODS)
 
-    time_clks := RDPIN(PIN_TIME)              ' Actual measurement time
-    high_clks := RDPIN(PIN_HIGH)              ' Total high time
-    periods := RDPIN(PIN_PERIODS)             ' Period count
+    ' Time inside periods, high time, and period count
+    time_clks := RDPIN(PIN_TIME) & $7FFF_FFFF
+    high_clks := RDPIN(PIN_HIGH) & $7FFF_FFFF
+    periods := RDPIN(PIN_PERIODS) & $7FFF_FFFF
 
     ' Calculate frequency: periods / time
     freq := MULDIV64(periods, _clkfreq, time_clks)
@@ -290,18 +303,18 @@ PUB measure_signal() | window, time_clks, high_clks, periods, freq, duty
     DEBUG("---")
 ```
 
-> **All three cells must watch the same signal.** Each `PINSTART` above measures the pin named, so the signal has to reach `PIN_TIME`, `PIN_HIGH`, and `PIN_PERIODS`. Rather than wiring it to three pins, leave it on one and aim the other two cells at that pin with input routing. These period-aligned modes measure from an A-input rise to a B-input rise (`Y = %00`), so route **both** inputs to the observed pin: `P_MINUS1_A | P_MINUS1_B` and `P_MINUS2_A | P_MINUS2_B` make a cell take its A *and* B input from the pin one or two below it — so with the signal on `PIN_TIME`, start `PIN_HIGH` with `P_COUNTER_HIGHS | P_MINUS1_A | P_MINUS1_B` and `PIN_PERIODS` with `P_COUNTER_PERIODS | P_MINUS2_A | P_MINUS2_B`. A cell watching a neighbor does not consume that pin; the observed pin stays free for its own use. (Route **both** inputs — verified on P2 silicon: with only A routed, each neighbor's B-input stays on its own idle pin, which never rises, so the period-aligned window never closes, the cell's IN flag stays low, and the `REPEAT UNTIL` never exits.)
+> **All three cells must watch the same signal.** The signal is wired to `PIN_TIME` only, and the other two cells are aimed at that pin with input routing. These period-aligned modes measure from an A-input rise to a B-input rise (`Y = %00`), so **both** inputs are routed to the observed pin: `P_MINUS1_A | P_MINUS1_B` and `P_MINUS2_A | P_MINUS2_B` make a cell take its A *and* B input from the pin one or two below it. A cell watching a neighbor does not consume that pin; the observed pin stays free for its own use. (Route **both** inputs — verified on P2 silicon: with only A routed, each neighbor's B-input stays on its own idle pin, which never rises, so the period-aligned window never closes, the cell's IN flag stays low, and the `REPEAT UNTIL` never exits.)
 
 ### Why Three Measurements?
 
-The actual measurement time extends beyond X clocks to complete the final period. `P_COUNTER_TICKS` reports that **actual** duration, so the calculations stay exact:
+The measurement runs beyond X clocks to complete the final period, and it need not begin with one. `P_COUNTER_TICKS` reports the **actual** time inside the periods, so the calculations stay exact:
 
 ```formula
 actual_frequency = MULDIV64(periods, sysclk, time_clks)
 actual_duty = MULDIV64(high_clks, 100, time_clks)   ' percent
 ```
 
-Without knowing the actual elapsed time, calculations would have error due to the period completion extension.
+Dividing by the nominal X instead would leave an error of up to a period or more in each result.
 
 
 ## 15.5 PASM2 Implementation
@@ -330,19 +343,24 @@ DAT           org
               rdpin     total_time, #SIG_PIN    ' Get total clock cycles
 
               ' Calculate single period time
-              mov       period_time, total_time
-              qdiv      period_time, ##PERIODS_TO_MEASURE
-              getqx     period_time            ' Average period in clocks
+              qdiv      total_time, ##PERIODS_TO_MEASURE
+              getqx     period_time             ' Average period in clocks
 
-              ' Calculate frequency: sysclk / period
-              mov       freq, ##_clkfreq
-              qdiv      freq, period_time
+              ' Calculate frequency: periods * sysclk / total time,
+              ' with a 64-bit product so nothing is rounded early
+              qmul      ##PERIODS_TO_MEASURE, ##_clkfreq
+              getqx     product_lo
+              getqy     product_hi
+              setq      product_hi
+              qdiv      product_lo, total_time
               getqx     freq                    ' Frequency in Hz
 
               jmp       #.wait_done             ' Continuous measurement
 
 total_time    res       1
 period_time   res       1
+product_lo    res       1
+product_hi    res       1
 freq          res       1
 ```
 
@@ -366,9 +384,10 @@ DAT           org
               testp     #SIG_PIN wc
         if_nc jmp       #.measure_loop
 
-              rdpin     frequency, #SIG_PIN     ' periods/sec = Hz
+              rdpin     frequency, #SIG_PIN     ' Periods in about 1 second
 
-              ' frequency now contains Hz value
+              ' frequency now holds Hz, to within a period or so: the
+              ' window runs on to finish the last period
               ' Process or display...
 
               jmp       #.measure_loop
@@ -386,18 +405,22 @@ CON
   _clkfreq = 200_000_000
   INPUT_PIN = 20
   GATE_TIME_MS = 1000                         ' 1 second gate
+  GATE_CLKS = _clkfreq / 1000 * GATE_TIME_MS
 
-PUB frequency_counter() | freq
-  ' Count periods in 1-second window
-  PINSTART(INPUT_PIN, P_COUNTER_PERIODS, _clkfreq, %00)
+PUB frequency_counter() | periods, freq
+  ' Count periods in a window of at least GATE_TIME_MS
+  PINSTART(INPUT_PIN, P_COUNTER_PERIODS, GATE_CLKS, %00)
 
-  DEBUG("Frequency Counter - 1 second gate")
+  DEBUG("Frequency Counter - gate ", UDEC_(GATE_TIME_MS), " ms")
 
   REPEAT
     REPEAT UNTIL PINREAD(INPUT_PIN)
-    freq := RDPIN(INPUT_PIN)
-    DEBUG("Frequency: ", UDEC_(freq), " Hz")
+    periods := RDPIN(INPUT_PIN) & $7FFF_FFFF
+    freq := MULDIV64(periods, 1000, GATE_TIME_MS)
+    DEBUG("Frequency: about ", UDEC_(freq), " Hz")
 ```
+
+The reading is approximate, because the gate runs on past GATE_TIME_MS to finish the last period. Where that matters, §15.4 measures the actual time as well.
 
 ### Example 2: RPM Measurement
 
@@ -407,22 +430,23 @@ CON
   TACH_PIN = 20
   PULSES_PER_REV = 2                          ' 2 magnets on wheel
 
-PUB measure_rpm() | periods, rpm, window
-  ' 100ms measurement window
-  window := _clkfreq / 10
-  PINSTART(TACH_PIN, P_COUNTER_PERIODS, window, %00)
+PUB measure_rpm() | rev_clks, rpm
+  ' Time one whole turn: PULSES_PER_REV periods
+  PINSTART(TACH_PIN, P_PERIODS_TICKS, PULSES_PER_REV, %00)
 
   REPEAT
     REPEAT UNTIL PINREAD(TACH_PIN)
-    periods := RDPIN(TACH_PIN)
+    rev_clks := RDPIN(TACH_PIN) & $7FFF_FFFF
 
-    ' Convert to RPM
-    ' periods in 100ms = periods * 10 per second
-    ' RPM = (periods * 10 * 60) / PULSES_PER_REV
-    rpm := (periods * 600) / PULSES_PER_REV
+    IF rev_clks == 0                          ' Over 10.7 s for one turn
+      rpm := 0
+    ELSE
+      rpm := MULDIV64(60, _clkfreq, rev_clks)
 
     DEBUG("RPM: ", UDEC_(rpm))
 ```
+
+Timing a whole turn gives a fine reading at any speed, and uneven spacing between the magnets cancels out. Counting pulses in a 100 ms window would instead move in steps of 300 RPM with two magnets, since one more pulse in 100 ms is ten more per second. A wheel that stops produces no more periods, so IN does not rise again and the loop waits; a program that must report a stop needs a time limit on the wait (Chapter 13, §13.2).
 
 ### Example 3: PWM Analyzer
 
@@ -432,21 +456,25 @@ CON
   PWM_PIN = 20
   NUM_PERIODS = 50                            ' Average over 50 periods
 
-PUB pwm_analyzer() | total_time, high_time, freq, duty, period_ns
+PUB pwm_analyzer() | both, total_time, high_time, freq, duty, period_ns
   ' Use period-based measurement for PWM analysis.
   ' PWM_PIN reads its own pin; PWM_PIN+1 is aimed at PWM_PIN
   ' with both-input routing so both watch the same signal.
-  PINSTART(PWM_PIN, P_PERIODS_TICKS, NUM_PERIODS, %00)
-  PINSTART(PWM_PIN+1, P_PERIODS_HIGHS | P_MINUS1_A | P_MINUS1_B, ...
-           NUM_PERIODS, %00)
+  both := PWM_PIN ADDPINS 1
+  PINFLOAT(both)                              ' Hold both in reset
+  WRPIN(PWM_PIN, P_PERIODS_TICKS)
+  WRPIN(PWM_PIN+1, P_PERIODS_HIGHS | P_MINUS1_A | P_MINUS1_B)
+  WXPIN(both, NUM_PERIODS)
+  WYPIN(both, %00)                            ' Rise to rise
+  PINLOW(both)                                ' Start both together
 
   DEBUG("PWM Analyzer - averaging ", UDEC_(NUM_PERIODS), " periods")
 
   REPEAT
     REPEAT UNTIL PINREAD(PWM_PIN) AND PINREAD(PWM_PIN+1)
 
-    total_time := RDPIN(PWM_PIN)
-    high_time := RDPIN(PWM_PIN+1)
+    total_time := RDPIN(PWM_PIN) & $7FFF_FFFF
+    high_time := RDPIN(PWM_PIN+1) & $7FFF_FFFF
 
     ' Calculate frequency
     freq := MULDIV64(NUM_PERIODS, _clkfreq, total_time)
@@ -469,39 +497,39 @@ PUB pwm_analyzer() | total_time, high_time, freq, duty, period_ns
 ```{.spin2 caption="ch15-oscillator-calibration.spin2"}
 CON
   _clkfreq = 200_000_000
-  REF_PIN = 20                                ' Reference signal input
-  TARGET_FREQ = 10_000_000                    ' 10 MHz target
+  REF_PIN = 20                        ' Reference signal, at 3.3 V
+  TARGET_HZ = 10_000_000              ' What the reference should be
+  NUM_PERIODS = 1_000_000             ' 0.1 s at 10 MHz
 
-PUB oscillator_calibration() | measured, error_ppm, periods
-  ' Use many periods for high precision
-  periods := 10000
-  PINSTART(REF_PIN, P_PERIODS_TICKS, periods, %00)
+  RISE_TO_RISE = %00                  ' Y: how one period is marked
+  TIME_MASK = $7FFF_FFFF              ' RDPIN() puts C in bit 31
+  PPM_SCALE = 1_000_000
+
+PUB main() | clocks, measured_hz, error_hz, error_ppm
+  PINSTART(REF_PIN, P_PERIODS_TICKS, NUM_PERIODS, RISE_TO_RISE)
 
   DEBUG("Oscillator Calibration")
-  DEBUG("Target: ", UDEC_(TARGET_FREQ), " Hz")
+  DEBUG("Target: ", UDEC_(TARGET_HZ), " Hz")
 
-  REPEAT
-    REPEAT UNTIL PINREAD(REF_PIN)
+  repeat
+    repeat until PINREAD(REF_PIN)     ' Waits while no signal arrives
+    clocks := RDPIN(REF_PIN) & TIME_MASK
 
-    measured := RDPIN(REF_PIN)
+    if clocks == 0                    ' Reached the counter's limit
+      DEBUG("Reference too slow to measure")
+      next
 
-    ' Expected clocks for TARGET_FREQ over periods cycles
-    ' expected = periods * (sysclk / TARGET_FREQ)
-    ' error_ppm = ((measured - expected) * 1_000_000) / expected
+    measured_hz := MULDIV64(NUM_PERIODS, _clkfreq, clocks)
+    error_hz := ABS(measured_hz - TARGET_HZ)
+    error_ppm := MULDIV64(error_hz, PPM_SCALE, TARGET_HZ)
+    if measured_hz < TARGET_HZ
+      error_ppm := -error_ppm
 
-    ' Simplified: calculate measured frequency
-    measured := MULDIV64(periods, _clkfreq, measured)
-
-    ' Calculate error in ppm
-    if measured >= TARGET_FREQ
-      error_ppm := ((measured - TARGET_FREQ) * 1_000_000) / TARGET_FREQ
-      DEBUG("Measured: ", UDEC_(measured), ...
-            " Hz (+", UDEC_(error_ppm), " ppm)")
-    else
-      error_ppm := ((TARGET_FREQ - measured) * 1_000_000) / TARGET_FREQ
-      DEBUG("Measured: ", UDEC_(measured), ...
-            " Hz (-", UDEC_(error_ppm), " ppm)")
+    DEBUG("Measured: ", UDEC_(measured_hz), " Hz")
+    DEBUG("Error: ", SDEC_(error_ppm), " ppm")
 ```
+
+A million periods of 10 MHz last 20 million clocks at 200 MHz, so one clock of uncertainty is 0.05 ppm. Ten thousand periods would make it 5 ppm. The error reported is the difference between the reference and the P2's own oscillator, so a trusted reference shows how far off the P2's clock is.
 
 
 ## 15.7 Precision Considerations
@@ -510,7 +538,7 @@ PUB oscillator_calibration() | measured, error_ppm, periods
 
 | Mode | Resolution | Accuracy |
 |------|------------|----------|
-| P_PERIODS_TICKS | 1 clock cycle | ±1 clock per period |
+| P_PERIODS_TICKS | 1 clock cycle | ±1 clock per measurement, so ±1/X clock in the average period |
 | P_COUNTER_PERIODS | 1 period | ±1 period per window |
 
 **Improving Precision:**
@@ -559,7 +587,7 @@ A period-counting frequency measurement (P_COUNTER_PERIODS) resolves to ±1 peri
 - Frequency is unknown or variable
 - Need consistent update rate
 - Simple frequency counting application
-- RPM or event rate measurement
+- Event rate measurement
 
 ### Choose P_COUNTER_TICKS (%10101) When:
 
@@ -611,12 +639,18 @@ A period-counting frequency measurement (P_COUNTER_PERIODS) resolves to ±1 peri
 frequency = MULDIV64(num_periods, sysclk, rdpin_value)
 ```
 
-**From period count (P_COUNTER_PERIODS):**
+**From period count and actual time (P_COUNTER_PERIODS with P_COUNTER_TICKS):**
 ```formula
-frequency = MULDIV64(rdpin_value, sysclk, window_clocks)
-' Or for a ~1-second window (window runs slightly long; ±1 period):
-frequency ≈ rdpin_value  ' Approximate Hz reading
+frequency = MULDIV64(periods, sysclk, counter_ticks)
 ```
+
+**From period count alone (approximate: the window runs slightly long, ±1 period):**
+```formula
+frequency ≈ MULDIV64(rdpin_value, sysclk, window_clocks)
+frequency ≈ rdpin_value            ' For a 1-second window
+```
+
+Each `rdpin_value` above is the RDPIN() result with bit 31 cleared (§15.1).
 
 ### Duty Cycle Formulas
 

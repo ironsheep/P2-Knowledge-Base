@@ -52,10 +52,10 @@
   \node[iospbox, right=of ext] (pad) {Pad};
   \node[iospbox, right=of pad] (buf) {Input\\Buffer};
   \node[iospbox, right=of buf] (sch) {Schmitt /\\Logic Level};
-  \node[iospbox, right=of sch] (syn) {Synchronizer\\\textit{(optional)}};
-  \node[iospkey, right=of syn] (reg) {INA / INB\\Register};
+  \node[iospbox, right=of sch] (syn) {Synchronizer};
+  \node[iospkey, right=of syn] (reg) {INA / INB\\\textit{(3 clocks old)}};
   \foreach \a/\b in {ext/pad,pad/buf,buf/sch,sch/syn,syn/reg} \draw[iospflow] (\a)--(\b);
-  \node[iospkey, below=12mm of syn, text width=26mm] (testp) {TESTP / TESTPN\\\textit{(2 clocks fresher)}};
+  \node[iospkey, below=12mm of syn, text width=26mm] (testp) {TESTP / TESTPN\\\textit{(2 clocks old)}};
   \draw[iospflow] (syn)--(testp);
 \end{tikzpicture}}
 \caption{Input signal path}
@@ -266,12 +266,12 @@
 \caption{Quadrature A/B signals}
 \end{figure}}
 
-% Chapter 7 -- pulse output: counter counts down, output high in second half of each cycle
+% Chapter 7 -- pulse output: counter counts down, output high in first half of each cycle
 \newcommand{\DiagPulseOutput}{%
 \begin{figure}[H]\centering
 \begin{tikzpicture}[x=7mm, y=6mm, font=\scriptsize]
-  \node[wlbl, anchor=east] at (-0.2,0.6) {Output};
-  \draw[wsig] (0,0)--(2,0)--(2,1.2)--(4,1.2)--(4,0)--(6,0)--(6,1.2)--(8,1.2)--(8,0)--(10,0)--(10,1.2)--(12,1.2)--(12,0)--(13,0);
+  \node[wlbl, anchor=east] at (-1.2,0.6) {Output};
+  \draw[wsig] (-1,0)--(0,0)--(0,1.2)--(2,1.2)--(2,0)--(4,0)--(4,1.2)--(6,1.2)--(6,0)--(8,0)--(8,1.2)--(10,1.2)--(10,0)--(13,0);
   \foreach \c/\x in {1/2,2/6,3/10}{\draw[wcell] (\c*4-4,-0.3)--(\c*4-4,1.5); \node[wlbl] at (\x,-0.8) {cycle \c};}
   \draw[wcell] (12,-0.3)--(12,1.5);
   \node[wlbl, font=\scriptsize\itshape, anchor=west] at (12.3,0.6) {IN raised};
@@ -359,9 +359,9 @@
 \begin{figure}[H]\centering
 \begin{tikzpicture}[x=6mm,y=5mm,font=\scriptsize]
   \node[wlbl,anchor=east] at (-0.3,3.6){Counter};
-  \draw[diagram-border!60,line width=0.8pt] (0,5.2)--(7,2.0)--(14,5.2);
+  \draw[diagram-border!60,line width=0.8pt] (0,5.2)--(8,2.0)--(16,5.2);
   \node[wlbl,anchor=east] at (-0.3,0.5){Output};
-  \draw[wsig] (0,0)--(2,0)--(2,1.2)--(12,1.2)--(12,0)--(14,0);
+  \draw[wsig] (0,0)--(2,0)--(2,1.2)--(14,1.2)--(14,0)--(16,0);
   \node[wlbl,font=\scriptsize\itshape,anchor=west] at (2,-0.8){output high while Y $\geq$ counter (symmetric)};
 \end{tikzpicture}
 \caption{PWM triangle duty}
@@ -386,8 +386,8 @@
 \begin{tikzpicture}[x=7mm,y=6mm,font=\scriptsize]
   \node[wlbl,anchor=east] at (-0.2,0.6){Input};
   \draw[wsig] (0,1.2)--(2,1.2)--(2,0)--(5,0)--(5,1.2)--(9,1.2)--(9,0)--(11,0);
-  \draw[decorate,decoration={brace,amplitude=4pt},draw=diagram-border] (2,1.55)--(5,1.55); \node[wlbl] at (3.5,2.1){High: 1500 clks};
-  \draw[tbrace] (5,-0.4)--(9,-0.4); \node[wlbl] at (7,-0.9){Low: 3000 clks};
+  \draw[decorate,decoration={brace,amplitude=4pt},draw=diagram-border] (2,1.55)--(5,1.55); \node[wlbl] at (3.5,2.1){Low: 1500 clks};
+  \draw[tbrace] (5,-0.4)--(9,-0.4); \node[wlbl] at (7,-0.9){High: 3000 clks};
   \node[wlbl,font=\scriptsize\itshape] at (5,-1.6){IN raised at each edge (C = state)};
 \end{tikzpicture}
 \caption{Pulse-width / state-time measurement}
@@ -504,11 +504,13 @@
   fld/.style={draw=diagram-border, fill=diagram-box, minimum height=8mm,
               align=center, font=\ttfamily\small, inner sep=2pt},
   lbl/.style={font=\scriptsize, text=diagram-text, align=center}]
-  \node[fld, minimum width=22mm] (hi) {P[31:13]};
+  \node[fld, minimum width=22mm] (hi) {A B F};
   \node[fld, minimum width=14mm, right=0pt of hi, fill=diagram-highlight] (en) {100};
-  \node[fld, minimum width=18mm, right=0pt of en] (lo) {P[9:6] \ldots};
+  \node[fld, minimum width=18mm, right=0pt of en] (lo) {P[9:0] TT};
   \node[fld, minimum width=16mm, right=0pt of lo, fill=diagram-highlight] (mode) {11000};
-  \node[lbl, above=1mm of en] {P[12:10]}; \node[lbl, above=1mm of mode] {mode (4:0)};
+  \node[fld, minimum width=6mm, right=0pt of mode] (tail) {0};
+  \node[lbl, above=1mm of hi] {bits 31:21}; \node[lbl, above=1mm of en] {P[12:10]};
+  \node[lbl, above=1mm of lo] {bits 17:6}; \node[lbl, above=1mm of mode] {bits 5:1};
   \node[lbl, below=2mm of en, text width=24mm] {\%100 = ADC enable};
   \node[lbl, below=2mm of mode, text width=22mm] {\%11000 = P\_ADC};
 \end{tikzpicture}
@@ -602,22 +604,22 @@
   % n-MOSFET switch, gate driven by the PWM smart pin
   \node[nmos] (Q) at (0,0) {};
   \draw (Q.G) -- ++(-1.4,0) node[left, text=diagram-text]{Pin (PWM)};
-  \draw (Q.D) -- ++(0,1.1) node[above, text=diagram-text]{V+};
-  \coordinate (sw) at (Q.S);
-  \draw (sw) -- ++(0,-0.5) coordinate (swn);
-  % freewheel diode (cathode to switch node) + inductor + output cap
-  \draw (swn) to[D, invert, l_=$D$] ++(0,-1.7) node[ground]{};
-  \draw (swn) to[L, l=$L$] ++(2.7,0) coordinate (vo);
-  \draw (vo) to[C, l=$C$] ++(0,-2.2) coordinate (cgnd) node[ground]{};
+  % source to ground through the current shunt
+  \draw (Q.S) to[R, l=$R_S$] ++(0,-1.7) coordinate (cgnd) node[ground]{};
+  \draw (Q.D) -- ++(0,0.4) coordinate (swn);
+  % inductor from the supply to the drain, diode to the output capacitor
+  \draw (swn) to[L, l=$L$] ++(0,1.8) node[above, text=diagram-text]{V+};
+  \draw (swn) to[D, l=$D$] ++(2.7,0) coordinate (vo);
+  \draw (vo) to[C, l=$C$] ++(0,-2.2) node[ground]{};
   \draw (vo) -- ++(1.1,0) node[right, text=diagram-text]{Vout};
-  % Caption label hangs BELOW the lowest ground symbol (the capacitor ground, cgnd),
+  % Caption label hangs BELOW the lowest ground symbol (the shunt ground, cgnd),
   % anchored to its actual position so the text never overlays the descending ground
   % arrows regardless of the transistor's rendered height.
   \node[font=\scriptsize\itshape, text=diagram-text, text width=72mm, align=center,
         anchor=north, yshift=-7mm]
         at (1.3,0 |- cgnd) {feedback: voltage divider $\to$ A-input, shunt $\to$ B-input};
 \end{circuitikz}
-\caption{Typical SMPS (buck) circuit}
+\caption{Typical SMPS (boost) circuit}
 \end{figure}}
 
 % Chapter 10 -- op-amp output buffer

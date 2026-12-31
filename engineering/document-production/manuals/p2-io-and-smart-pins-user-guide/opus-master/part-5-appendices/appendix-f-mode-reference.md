@@ -20,7 +20,7 @@ Quick reference for all 32 smart pin modes, organized by mode number.
 | %01010 | P_PWM_SMPS | SMPS PWM with feedback |
 | %01011 | P_QUADRATURE | Quadrature encoder |
 | %01100 | P_REG_UP | Gated increment counter |
-| %01101 | P_REG_UP_DOWN | Up/down gated counter |
+| %01101 | P_REG_UP_DOWN | Up/down counter |
 | %01110 | P_COUNT_RISES | Count A-input rises |
 | %01111 | P_COUNT_HIGHS | Count A-input high states |
 | %10000 | P_STATE_TICKS | Time high and low states |
@@ -107,7 +107,7 @@ PINH(pin)
 ```
 
 ### Reference
-[Chapter 18: Repository and Inter-Cog Data Sharing](#ch18), [Chapter 10: DAC Output](#ch10)
+[Chapter 18: Repository — Inter-Cog Data Sharing](#ch18), [Chapter 10: DAC Output](#ch10)
 
 
 ::: modecard
@@ -115,7 +115,7 @@ PINH(pin)
 
 **16-bit PRNG dithered DAC**
 
-Provides nominal 16-bit DAC resolution (averaged over time) using pseudo-random dithering between adjacent 8-bit levels. The hardware DAC is 8-bit; real precision depends on output filtering — see §18.4.
+Provides nominal 16-bit DAC resolution (averaged over time) using pseudo-random dithering between adjacent 8-bit levels. The hardware DAC is 8-bit; real precision depends on output filtering — see §10.4.
 :::
 
 ### Register Usage
@@ -123,7 +123,7 @@ Provides nominal 16-bit DAC resolution (averaged over time) using pseudo-random 
 | Register | Function |
 |----------|----------|
 | X[15:0] | Sample period (1 = immediate) |
-| Y[15:0] | 16-bit DAC value |
+| Y[15:0] | 16-bit DAC value, 0 to $FF00 |
 | Z | ADC accumulation (if OUT=1, TT bit 0 set) |
 | IN | Sample period complete |
 
@@ -157,7 +157,7 @@ Provides 16-bit DAC resolution using PWM dithering. Better dynamic range than PR
 | Register | Function |
 |----------|----------|
 | X[15:0] | Sample period (must be multiple of 256) |
-| Y[15:0] | 16-bit DAC value |
+| Y[15:0] | 16-bit DAC value, 0 to $FF00 |
 | Z | ADC accumulation (if OUT=1, TT bit 0 set) |
 | IN | Sample period complete |
 
@@ -209,7 +209,7 @@ WYPIN(pin, 5)                            ' 5 pulses
 ```
 
 ### Reference
-[Chapter 7: Transition and Pulse Output](#ch7)
+[Chapter 7: Pulse & Transition — Signal Generation](#ch7)
 
 
 ::: modecard
@@ -242,7 +242,7 @@ WYPIN(pin, 20)                           ' 20 transitions (10 cycles)
 ```
 
 ### Reference
-[Chapter 7: Transition and Pulse Output](#ch7)
+[Chapter 7: Pulse & Transition — Signal Generation](#ch7)
 
 
 ::: modecard
@@ -332,7 +332,7 @@ PWM with up-down counter for symmetric output. Creates smooth PWM transitions.
 | X[15:0] | Base period (clocks per count) |
 | X[31:16] | Frame period (counter range) |
 | Y[15:0] | Duty value (0 to frame) |
-| IN | Frame complete |
+| IN | PWM period complete (two frames: up and down) |
 
 ### Key Constants
 ```spin2
@@ -343,8 +343,8 @@ P_PWM_TRIANGLE | P_OE
 ```spin2
 ' 1 kHz PWM at 50% duty, 200 MHz sysclk
 WRPIN(pin, P_PWM_TRIANGLE | P_OE)
-WXPIN(pin, 1 | (100_000 << 16))          ' Frame=100000
-WYPIN(pin, 50_000)                       ' 50% duty
+WXPIN(pin, 2 | (50_000 << 16))           ' Base=2, frame=50000
+WYPIN(pin, 25_000)                       ' 50% duty
 PINLOW(pin)
 ```
 
@@ -490,7 +490,7 @@ P_REG_UP | P_PLUS1_B
 WRPIN(pin, P_REG_UP | P_PLUS1_B)
 WXPIN(pin, 0)                            ' Continuous
 PINH(pin)
-count := RDPIN(pin)
+count := RDPIN(pin) & $7FFF_FFFF         ' Beyond 31 bits: §14.1
 ```
 
 ### Reference
@@ -500,7 +500,7 @@ count := RDPIN(pin)
 ::: modecard
 ## Mode %01101: P_REG_UP_DOWN
 
-**Up/down gated counter**
+**Up/down counter**
 
 Counts A-input positive (rising) edges. B-input controls direction: high=increment, low=decrement.
 :::
@@ -561,7 +561,7 @@ WRPIN(pin, P_COUNT_RISES | P_SCHMITT_A)
 WXPIN(pin, 0)                            ' Continuous
 WYPIN(pin, 0)                            ' A edges only
 PINH(pin)
-count := RDPIN(pin)
+count := RDPIN(pin) & $7FFF_FFFF         ' Beyond 31 bits: §14.1
 ```
 
 ### Reference
@@ -597,7 +597,7 @@ WXPIN(pin, _clkfreq)                     ' 1 second period
 WYPIN(pin, 0)
 PINH(pin)
 REPEAT UNTIL PINREAD(pin)
-high_clocks := RDPIN(pin)
+high_clocks := RDPIN(pin) & $7FFF_FFFF
 ```
 
 ### Reference
@@ -633,8 +633,11 @@ P_STATE_TICKS | P_SCHMITT_A
 ```spin2
 WRPIN(pin, P_STATE_TICKS | P_SCHMITT_A)
 PINH(pin)
-REPEAT UNTIL PINREAD(pin)
-duration := RDPIN(pin) wc                ' C=1 if was high
+REPEAT 2                                 ' The first may be partial
+  REPEAT UNTIL PINREAD(pin)
+  raw := RDPIN(pin)
+was_high := raw < 0                      ' C flag, in bit 31
+duration := raw & $7FFF_FFFF
 ```
 
 ### Reference
@@ -658,7 +661,7 @@ Measures duration of high pulses. IN raised on high-to-low transition.
 | Z | Duration of previous high (clocks) |
 | IN | High-to-low transition |
 
-On reset (DIR=0), Z starts at **$0000_0001** (not 0). Z saturates at $8000_0000, and bit 31 doubles as the overflow flag — which is why the example masks the result with `$7FFF_FFFF`.
+On reset (DIR=0), Z starts at **$0000_0001** (not 0). Z saturates at $8000_0000. The Spin2 RDPIN() method returns the C flag in bit 31, which is why the example masks the result with `$7FFF_FFFF`; a saturated result then reads as 0.
 
 ### Key Constants
 ```spin2
@@ -670,8 +673,9 @@ P_HIGH_TICKS | P_INVERT_A               ' To measure low pulses
 ```spin2
 WRPIN(pin, P_HIGH_TICKS | P_SCHMITT_A)
 PINH(pin)
-REPEAT UNTIL PINREAD(pin)
-pulse_width := RDPIN(pin) & $7FFF_FFFF
+REPEAT 2                                 ' The first may be partial
+  REPEAT UNTIL PINREAD(pin)
+  pulse_width := RDPIN(pin) & $7FFF_FFFF
 ```
 
 ### Reference
@@ -708,8 +712,9 @@ WRPIN(pin, P_EVENTS_TICKS)
 WXPIN(pin, 100)
 WYPIN(pin, %01)                          ' Rising edges, event mode
 PINH(pin)
-REPEAT UNTIL PINREAD(pin)
-clocks := RDPIN(pin)
+REPEAT 2                                 ' The first is timed from PINH
+  REPEAT UNTIL PINREAD(pin)
+  clocks := RDPIN(pin) & $7FFF_FFFF
 ```
 
 ### Reference
@@ -733,7 +738,7 @@ Measures total clock cycles for X signal periods.
 | Z | Total clocks for all periods |
 | IN | Measurement complete |
 
-This is a **two-input** mode — each period is measured from an A-input event to a B-input event, so B-input routing is required (set B to the same pin as A for single-pin cycle measurement). On reset (DIR=0), Z starts at **$0000_0000** — note that the period-counting modes reset Z to 0, unlike the state/timing modes (%10000–%10010), which reset to $0000_0001. Z saturates at $8000_0000.
+This is a **two-input** mode — each period is measured from an A-input event to a B-input event. B reads the same pin as A by default, so measuring one pin needs no routing; route B only to end the period on another pin. On reset (DIR=0), Z starts at **$0000_0000** — note that the period-counting modes reset Z to 0, unlike the state/timing modes (%10000–%10010), which reset to $0000_0001. Z saturates at $8000_0000.
 
 ### Key Constants
 ```spin2
@@ -747,12 +752,12 @@ WXPIN(pin, 100)                          ' Measure 100 periods
 WYPIN(pin, %00)                          ' Rise to rise
 PINH(pin)
 REPEAT UNTIL PINREAD(pin)
-total_clocks := RDPIN(pin)
-freq := (100 * _clkfreq) / total_clocks
+total_clocks := RDPIN(pin) & $7FFF_FFFF
+freq := MULDIV64(100, _clkfreq, total_clocks)
 ```
 
 ### Reference
-[Chapter 15: Period and Frequency Measurement](#ch15)
+[Chapter 15: Frequency Measurement — Periods, Duty & Reciprocal Counting](#ch15)
 
 
 ::: modecard
@@ -784,11 +789,11 @@ WXPIN(pin, 100)
 WYPIN(pin, %00)
 PINH(pin)
 REPEAT UNTIL PINREAD(pin)
-high_clocks := RDPIN(pin)
+high_clocks := RDPIN(pin) & $7FFF_FFFF
 ```
 
 ### Reference
-[Chapter 15: Period and Frequency Measurement](#ch15)
+[Chapter 15: Frequency Measurement — Periods, Duty & Reciprocal Counting](#ch15)
 
 
 ::: modecard
@@ -805,7 +810,7 @@ Measures total period time within a minimum X-clock window.
 |----------|----------|
 | X | Minimum window (clocks) |
 | Y[1:0] | Trigger type |
-| Z | Actual elapsed clocks |
+| Z | Clocks inside the measured periods (close to X; can be less or more) |
 | IN | Window complete |
 
 ### Key Constants
@@ -820,11 +825,11 @@ WXPIN(pin, _clkfreq)                     ' 1 second window
 WYPIN(pin, %00)
 PINH(pin)
 REPEAT UNTIL PINREAD(pin)
-actual_time := RDPIN(pin)
+actual_time := RDPIN(pin) & $7FFF_FFFF
 ```
 
 ### Reference
-[Chapter 15: Period and Frequency Measurement](#ch15)
+[Chapter 15: Frequency Measurement — Periods, Duty & Reciprocal Counting](#ch15)
 
 
 ::: modecard
@@ -856,11 +861,11 @@ WXPIN(pin, _clkfreq / 10)                ' 100ms window
 WYPIN(pin, %00)
 PINH(pin)
 REPEAT UNTIL PINREAD(pin)
-high_time := RDPIN(pin)
+high_time := RDPIN(pin) & $7FFF_FFFF
 ```
 
 ### Reference
-[Chapter 15: Period and Frequency Measurement](#ch15)
+[Chapter 15: Frequency Measurement — Periods, Duty & Reciprocal Counting](#ch15)
 
 
 ::: modecard
@@ -887,17 +892,17 @@ P_COUNTER_PERIODS
 
 ### Quick Example
 ```spin2
-' Direct Hz reading with 1-second gate
+' About Hz with a 1-second gate, which runs on to the period's end
 WRPIN(pin, P_COUNTER_PERIODS)
 WXPIN(pin, _clkfreq)                     ' 1 second
 WYPIN(pin, %00)
 PINH(pin)
 REPEAT UNTIL PINREAD(pin)
-frequency_hz := RDPIN(pin)
+frequency_hz := RDPIN(pin) & $7FFF_FFFF
 ```
 
 ### Reference
-[Chapter 15: Period and Frequency Measurement](#ch15)
+[Chapter 15: Frequency Measurement — Periods, Duty & Reciprocal Counting](#ch15)
 
 
 ::: modecard
@@ -920,16 +925,18 @@ Sigma-delta ADC with SINC filtering. 8-14 bit resolution depending on sample per
 
 ### Key Constants
 ```spin2
-P_ADC_GIO | P_ADC                        ' Ground-referenced
-P_ADC_10X | P_ADC                        ' 10x gain
+P_ADC_1X | P_ADC                         ' Pin voltage, 0 V to VIO
+P_ADC_10X | P_ADC                        ' 10x gain, about mid-supply
 ```
 
 ### Quick Example
 ```spin2
-WRPIN(pin, P_ADC_GIO | P_ADC)
+WRPIN(pin, P_ADC_1X | P_ADC)
 WXPIN(pin, %00_0111)                     ' SINC2 sampling, 128 clocks
 PINH(pin)
-sample := RDPIN(pin)
+REPEAT 3                                 ' The first two are not settled
+  REPEAT UNTIL PINREAD(pin)
+  sample := RDPIN(pin)
 ```
 
 ### Reference
@@ -949,8 +956,8 @@ Samples A-input data on each B-input rising edge. For external delta-sigma ADCs.
 | Register | Function |
 |----------|----------|
 | X[5:4] | Filter mode |
-| X[3:0] | Base sample period |
-| Y | Period override |
+| X[3:0] | Sample period = 2^X^ B-input clocks |
+| Y | Period override (not in SINC2 sampling), in B-input clocks |
 | Z | ADC sample/accumulator |
 | A-input | External ADC data |
 | B-input | External clock |
@@ -992,15 +999,15 @@ Single-channel oscilloscope-style ADC with hysteretic triggering. Up to four suc
 
 ### Key Constants
 ```spin2
-P_ADC_GIO | P_ADC_SCOPE
+P_ADC_1X | P_ADC_SCOPE
 ```
 
 ### Quick Example
 ```spin2
 ' any pin; 4-pin alignment only for the SCOPE data pipe
-WRPIN(52, P_ADC_GIO | P_ADC_SCOPE)
-WXPIN(52, (48 << 10) | (16 << 2))        ' B=48, A=16, 68-tap filter
-PINH(52)
+WRPIN(28, P_ADC_1X | P_ADC_SCOPE)
+WXPIN(28, (48 << 10) | (16 << 2))        ' B=48, A=16, 68-tap filter
+PINH(28)
 ```
 
 ### Reference
@@ -1034,9 +1041,11 @@ P_USB_PAIR | P_OE
 ### Quick Example
 ```spin2
 ' Pins must be consecutive even/odd pair
-WRPIN(56, P_USB_PAIR | P_OE)             ' 56=D-, 57=D+
-PINH(56)
-PINH(57)
+both := 8 ADDPINS 1                      ' 8=D-, 9=D+
+WRPIN(both, P_USB_PAIR | P_OE)
+' Device, full speed; mode and baud go to the lower pin
+WXPIN(8, $4000 | ((12_000_000 FRAC clkfreq) >> 16))
+PINH(both)
 ```
 
 ### Reference
@@ -1069,11 +1078,11 @@ P_SYNC_TX | P_OE | P_MINUS1_B            ' Clock from prev pin
 
 ### Quick Example
 ```spin2
-' Data on pin 41, clock on pin 40
-WRPIN(41, P_SYNC_TX | P_OE | P_MINUS1_B)
-WXPIN(41, %1_00111)                      ' Start-stop, 8 bits
-PINH(41)
-WYPIN(41, data)
+' Data on pin 25, clock on pin 24
+WRPIN(25, P_SYNC_TX | P_OE | P_MINUS1_B)
+WXPIN(25, %1_00111)                      ' Start-stop, 8 bits
+PINH(25)
+WYPIN(25, data)
 ```
 
 ### Reference
@@ -1107,7 +1116,7 @@ P_SYNC_RX | P_PLUS1_B                    ' Clock from next pin
 ### Quick Example
 ```spin2
 WRPIN(pin, P_SYNC_RX | P_PLUS1_B)
-WXPIN(pin, %1_00111)                     ' Sample on clock edge, 8 bits
+WXPIN(pin, %0_00111)                     ' Sample before edge, 8 bits
 PINH(pin)
 REPEAT UNTIL PINREAD(pin)
 data := RDPIN(pin) >> 24                 ' Left-justified, shift down
@@ -1130,7 +1139,7 @@ UART-style transmission with automatic start/stop bit generation.
 | Register | Function |
 |----------|----------|
 | X[31:16] | Bit period (clocks) |
-| X[15:10] | Fractional (1/64 clock) |
+| X[15:10] | Fractional (1/64 clock), for bit periods under 1024 clocks |
 | X[4:0] | Data bits minus 1 |
 | Y | Transmit data (LSB first) |
 | IN | Ready for next byte |
@@ -1160,7 +1169,7 @@ REPEAT UNTIL PINREAD(pin)                ' IN rises when ready for next byte
 
 **Asynchronous serial receive**
 
-UART-style reception with automatic start bit detection and framing.
+UART-style reception with automatic start bit detection. The stop bit is not checked.
 :::
 
 ### Register Usage
@@ -1168,7 +1177,7 @@ UART-style reception with automatic start bit detection and framing.
 | Register | Function |
 |----------|----------|
 | X[31:16] | Bit period (clocks) |
-| X[15:10] | Fractional (1/64 clock) |
+| X[15:10] | Fractional (1/64 clock), for bit periods under 1024 clocks |
 | X[4:0] | Data bits minus 1 |
 | Z | Received data (MSB-justified, MSB at Z[31]) |
 | IN | Byte received |
@@ -1176,7 +1185,7 @@ UART-style reception with automatic start bit detection and framing.
 ### Key Constants
 ```spin2
 P_ASYNC_RX
-P_ASYNC_RX | P_INVERT_IN                 ' RS-232
+P_ASYNC_RX | P_INVERT_A                  ' RS-232 still inverted
 ```
 
 ### Quick Example

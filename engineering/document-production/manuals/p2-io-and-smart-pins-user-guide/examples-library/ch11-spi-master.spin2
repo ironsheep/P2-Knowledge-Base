@@ -4,12 +4,12 @@
 ''   Purpose....  A synchronous serial master built from smart pins, clock
 ''                and data kept in step by hardware
 ''   Manual.....  P2 I/O & Smart Pins User Guide
-''   Version....  v1.0.12 (2026-11-05)
+''   Version....  v1.0.13 (2026-12-30)
 ''   Appears in.  Chapter 11: Serial Transmission -- 11.5 Worked Examples
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jun 2026
-''   Updated....  Aug 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -19,50 +19,53 @@
 
 CON
   _clkfreq = 200_000_000
-  MOSI_PIN = 41
-  CLK_PIN = 40
-  CS_PIN = 39
-  SPI_PERIOD = 50                           ' 2 MHz at 200 MHz sysclk
+  CS_PIN = 15                         ' Device select, active low
+  CLK_PIN = 16
+  MOSI_PIN = 17                       ' CLK_PIN + 1: see P_MINUS1_B
+  HALF_CLOCK = 50                     ' 2 MHz SPI clock at 200 MHz
+
+  SYNC_8_BITS = %1_00111              ' Start-stop, 8 bits (N - 1)
+  EDGES_8_BITS = 16                   ' Two transitions per bit
+  TOP_BIT = 7                         ' REV 7 reverses bits 7..0
+
+  TEST_REG = $0A                      ' Register to write; set both
+  TEST_VALUE = $55                    ' values for the device in use
+  WRITE_MS = 100
+
+PUB main()
+  spi_init()
+  repeat
+    spi_write_register(TEST_REG, TEST_VALUE)
+    WAITMS(WRITE_MS)
 
 PUB spi_init()
-  ' Configure MOSI
-  PINFLOAT(MOSI_PIN)
-  WRPIN(MOSI_PIN, P_SYNC_TX | P_OE | P_MINUS1_B)
-  WXPIN(MOSI_PIN, %1_00111)                 ' Start-stop, 8 bits
-  PINLOW(MOSI_PIN)
+' Set up the three pins: device deselected, clock low.
+  PINHIGH(CS_PIN)
 
-  ' Configure CLK
+  ' Clock first, so the data pin's clock input is already low
   PINFLOAT(CLK_PIN)
   WRPIN(CLK_PIN, P_TRANSITION | P_OE)
-  WXPIN(CLK_PIN, SPI_PERIOD)
+  WXPIN(CLK_PIN, HALF_CLOCK)
   PINLOW(CLK_PIN)
 
-  ' Configure CS (active low)
-  PINHIGH(CS_PIN)
+  PINFLOAT(MOSI_PIN)
+  WRPIN(MOSI_PIN, P_SYNC_TX | P_OE | P_MINUS1_B)
+  WXPIN(MOSI_PIN, SYNC_8_BITS)
+  PINLOW(MOSI_PIN)
 
-PUB spi_select()
+PUB spi_write_register(address, value)
+' Send a register address and its new value in one selection.
   PINLOW(CS_PIN)
-
-PUB spi_deselect()
+  spi_send_byte(address)
+  spi_send_byte(value)
   PINHIGH(CS_PIN)
 
-PUB spi_tx_byte(value) | reversed
-  ' MSB first: reverse the 8 data bits (REV n covers bits 0..n)
-  reversed := value REV 7
-
-  WYPIN(MOSI_PIN, reversed)
-  WYPIN(CLK_PIN, 16)                        ' 8 clock cycles
-
-  ' Wait for the clock transitions to finish (IN on the P_TRANSITION clock
-  ' pin rises when its transition count reaches zero; MOSI's IN only
-  ' signals buffer-ready)
-  repeat until PINREAD(CLK_PIN)
-
-PUB spi_write_register(addr, value)
-  spi_select()
-  spi_tx_byte(addr)
-  spi_tx_byte(value)
-  spi_deselect()
+PRI spi_send_byte(value)
+' Send the low 8 bits of value, most significant bit first.
+  WYPIN(MOSI_PIN, value REV TOP_BIT)
+  WYPIN(CLK_PIN, EDGES_8_BITS)
+  repeat until PINREAD(CLK_PIN)       ' The clock pin's IN rises after
+                                      ' its last transition
 
 {{
  ---------------------------------------------------------------------------

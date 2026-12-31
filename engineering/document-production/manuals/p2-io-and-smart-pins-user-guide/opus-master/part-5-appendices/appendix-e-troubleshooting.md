@@ -16,16 +16,21 @@ Pin appears completely inactive. No output changes, no IN flag, no measurements.
 
 ### Diagnostic Steps
 
-1. Read pin state:
+1. Read pin state, in the cog that set the pin up (each cog has its own DIR and OUT registers):
 ```spin2
+' P0 to P31
 DEBUG("DIR: ", UDEC_((DIRA >> pin) & 1))
 DEBUG("OUT: ", UDEC_((OUTA >> pin) & 1))
+
+' P32 to P63
+DEBUG("DIR: ", UDEC_((DIRB >> (pin - 32)) & 1))
+DEBUG("OUT: ", UDEC_((OUTB >> (pin - 32)) & 1))
 ```
 
 2. Verify mode was written:
 ```spin2
-' Reset and reconfigure
-PINL(pin)
+' Reset (DIR low) and reconfigure
+PINFLOAT(pin)
 WRPIN(pin, your_mode)
 PINH(pin)
 DEBUG("Mode applied")
@@ -161,7 +166,7 @@ PUB calc_frequency(hz) : y_val
 
 **Use the FRAC operator for NCO Y calculation:**
 ```spin2
-  ' CORRECT - FRAC = (frequency * 2^32) / _clkfreq (32-bit)
+' CORRECT - FRAC = (frequency * 2^32) / _clkfreq (32-bit)
 ' without manual 33-bit constant arithmetic.
 y_val := frequency FRAC _clkfreq
 ```
@@ -172,7 +177,7 @@ how `FRAC` derives the NCO Y value.
 
 **For NCO, remember X[15:0] affects frequency:**
 ```formula
-' With X[15:0] = 1 (default)
+' With X[15:0] = 1
 frequency = Y * sysclk / 2^32
 
 ' With X[15:0] = 10
@@ -274,8 +279,9 @@ WXPIN(RX_PIN, rx_x)
 ```spin2
 ' RS-232 uses inverted logic
 WRPIN(TX_PIN, P_ASYNC_TX | P_OE | P_INVERT_OUTPUT)
-WRPIN(RX_PIN, P_ASYNC_RX | P_INVERT_IN)
+WRPIN(RX_PIN, P_ASYNC_RX | P_INVERT_A)
 ```
+This is for a signal that reaches the pins still inverted. Many RS-232 transceiver chips invert as they convert, and then neither constant is needed (Chapter 17, §17.7).
 
 **For P_SYNC_TX/RX, add clock routing:**
 ```antipattern
@@ -319,26 +325,29 @@ DEBUG("Raw ADC: ", UHEX_(raw))
 ' For 0-3.3V signal
 mode := P_ADC_1X | P_ADC
 
-' For 0-100mV signal
+' For a 100 mV signal centered on mid-supply (about 1.64 V)
 mode := P_ADC_30X | P_ADC
 ```
+The gain modes read a window around mid-supply. A small signal near ground falls outside it, so it is biased to mid-supply first (Chapter 16, §16.2).
 
 **Read the internal ground reference for calibration:**
 ```spin2
-mode := P_ADC_GIO | P_ADC  ' Internal GIO ground node (~0), for calibration
+mode := P_ADC_GIO | P_ADC  ' Internal GIO ground node, for calibration
 ```
 P_ADC_GIO routes the internal GIO ground node to the ADC, not the pin's
-signal — it reads ~0 for calibration. To read an external single-ended
+signal. It returns the number this pin gives for ground, which is not 0:
+the low end of the calibration, as P_ADC_VIO gives the high end. To read an external single-ended
 signal, select a gain range (P_ADC_1X | P_ADC, etc.) as shown above.
 
 **For SINC2 filtering, compute difference:**
 ```spin2
-' SINC2 filter mode requires difference
+' SINC2 filter mode requires difference, trimmed to 27 bits
 REPEAT UNTIL PINREAD(adc_pin)
 acc := RDPIN(adc_pin)
-sample := acc - last_acc                 ' THIS IS REQUIRED
-last_acc := acc
+sample := (acc - last_acc) & $7FF_FFFF   ' THIS IS REQUIRED
+last_acc := acc                          ' Keep between calls (VAR)
 ```
+The first two samples after the start are not accurate; discard them. A right shift then leaves the sample bits (Chapter 16, §16.3).
 
 **Increase sample period for more bits:**
 ```spin2
@@ -411,8 +420,9 @@ Smart pin works initially then stops. No more IN flags or output changes.
 ### Likely Causes
 
 1. **IN flag not acknowledged** - IN stays high until RDPIN/AKPIN lowers it
-2. **Measurement complete, not restarted** - One-shot mode
-3. **Counter overflow** - 32-bit limit reached
+2. **Output count used up** - P_PULSE and P_TRANSITION stop when Y reaches 0, until the next WYPIN
+3. **Input stopped** - A measurement that waits for an edge never completes
+4. **Count limit reached** - Time measurements stop at $8000_0000
 
 ### Diagnostic Steps
 
@@ -424,7 +434,7 @@ value := RDPIN(pin)                      ' Clears IN
 value := RQPIN(pin)                      ' Does NOT clear IN
 ```
 
-2. Verify mode auto-restarts
+2. Check that the input is still changing: measurements repeat by themselves, but each needs its edges
 
 ### Solutions
 
@@ -432,16 +442,17 @@ value := RQPIN(pin)                      ' Does NOT clear IN
 ```spin2
 REPEAT
   REPEAT UNTIL PINREAD(pin)              ' Wait for IN
-  value := RDPIN(pin)                    ' READ AND CLEAR - restarts
+  value := RDPIN(pin)                    ' READ AND CLEAR IN
 ```
+The measurement itself does not wait for the read. A new one begins as soon as the last completes, and a result that was not read in time is replaced by the next.
 
 **For continuous measurement, verify X value:**
 ```spin2
-' For counter/measurement modes: X=0 means continuous, no periodic IN flag
+' For counting modes: X=0 means continuous, no periodic IN flag
 WXPIN(pin, 0)                            ' Continuous - read anytime
 
 ' X>0 means periodic, IN raised each period
-WXPIN(pin, period)                      ' Periodic - must read to restart
+WXPIN(pin, period)                       ' Periodic - repeats by itself
 ```
 The meaning of X=0 is mode-specific. For ADC and DAC modes X sets the sample
 period, so X=0 is a finite period (a 1-clock ADC sample; 65,536 clocks for
@@ -449,8 +460,8 @@ DAC), not continuous.
 
 **Pulse DIR to reset if stuck:**
 ```spin2
-PINL(pin)                                ' Disable
-PINH(pin)                                ' Re-enable from fresh state
+PINFLOAT(pin)                            ' DIR low: reset
+PINH(pin)                                ' DIR high: start again
 ```
 
 ## Interference Between Pins
@@ -504,18 +515,25 @@ PINH(pin2)
 ### Using RDPIN to Inspect State
 
 ```spin2
-' Read Z result (bits 30:0); bit 31 is the RDPIN C flag
-z_value := RDPIN(pin) & $7FFF_FFFF
-DEBUG("Z: ", UHEX_(z_value))
+' Read the result: bits 30..0 are Z, bit 31 is the RDPIN C flag
+z_value := RDPIN(pin)
+DEBUG("Z: ", UHEX_(z_value & $7FFF_FFFF), "  C: ", UDEC_(z_value >> 31))
 
-' Read without clearing IN (bit 31 is the RQPIN C flag)
-z_value := RQPIN(pin) & $7FFF_FFFF
-DEBUG("Z (no clear): ", UHEX_(z_value))
+' Read without clearing IN
+z_value := RQPIN(pin)
+DEBUG("Z (no clear): ", UHEX_(z_value & $7FFF_FFFF))
 
 ' Check IN flag
 in_flag := PINREAD(pin)
 DEBUG("IN: ", UDEC_(in_flag))
 ```
+
+In some modes C is itself bit 31 of Z. There the whole 32-bit value is the result, and masking bit 31 would damage it:
+
+- P_REPOSITORY
+- P_QUADRATURE and P_REG_UP_DOWN
+- P_COUNT_RISES with Y[0] = 1
+- P_ASYNC_RX, and P_SYNC_RX with X[5] = 0
 
 ### Incremental Configuration Testing
 
@@ -527,7 +545,7 @@ PINLOW(pin)
 ' Confirm on scope
 
 ' Step 2: Add smart pin mode
-PINL(pin)
+PINFLOAT(pin)                            ' DIR low while configuring
 WRPIN(pin, P_NCO_FREQ | P_OE)
 WXPIN(pin, 1)
 WYPIN(pin, 21475)                        ' 1 kHz
@@ -555,6 +573,10 @@ For serial protocols:
 - Measure duty cycle
 - Check for glitches at transitions
 
+```{=latex}
+\needspace{6\baselineskip}
+```
+
 **For ADC:**
 
 - Measure input voltage
@@ -581,7 +603,7 @@ REPEAT
 ```spin2
 ' Verify counter is incrementing
 REPEAT 10
-  DEBUG("Count: ", UDEC_(RDPIN(pin)))
+  DEBUG("Count: ", UDEC_(RDPIN(pin) & $7FFF_FFFF))
   WAITMS(100)
 ```
 
@@ -612,7 +634,7 @@ DEBUG("Sent: $55, Received: ", UHEX_(received))
 - [ ] WRPIN executed?
 - [ ] DIRH called?
 - [ ] Waiting for IN flag when required?
-- [ ] Using RDPIN (not RQPIN) to restart?
+- [ ] Using RDPIN (not RQPIN) to clear IN?
 - [ ] Input conditioning appropriate?
 
 ### Serial Not Working
@@ -625,7 +647,7 @@ DEBUG("Sent: $55, Received: ", UHEX_(received))
 
 ### ADC Not Working
 
-- [ ] Input mode (P_ADC_GIO, etc.) appropriate?
+- [ ] Input mode reads the pin (P_ADC_1X or a gain mode, not GIO, VIO or FLOAT)?
 - [ ] Gain matches input level?
 - [ ] Filter mode understood?
 - [ ] Sample period set?

@@ -21,11 +21,11 @@ At 200 MHz sysclk:
 
 - Resolution: 5 ns (1 clock cycle)
 - Maximum measurement: $80000000 clocks = 10.74 seconds
-- Overflow behavior: Z saturates at $80000000
+- Overflow behavior: Z saturates at $80000000 (the masked Spin2 result is then 0, see §13.2)
 
 ### Divide-by-Zero-Safe Preload
 
-On reset (DIR=0), **all three timing modes preload Z to $0000_0001, not 0.** Software that reads Z before the first measurement completes therefore gets 1, never zero — which keeps a naive `period / Z` calculation from dividing by zero on the first window.
+On reset (DIR=0), **all three timing modes preload Z to $0000_0001, not 0.** Software that reads Z before the first measurement completes therefore gets 1, never zero — which keeps a naive `period / Z` calculation from dividing by zero on the first window. A count that reaches its limit is the exception: in Spin2 it reads as 0 (see §13.2).
 
 ### Common Applications
 
@@ -60,7 +60,26 @@ P_STATE_TICKS continuously measures the duration of each logic state (both high 
 
 On reset (DIR=0), IN is low and Z preloads to 1 — see §13.1.
 
-**Bit 31 means different things across these modes.** In P_STATE_TICKS it is the captured C/state flag (1 = the timed state was high); in P_HIGH_TICKS and P_EVENTS_TICKS it is the saturation/overflow indicator. The same `& $7FFF_FFFF` mask clears it in every mode, but read bit 31 according to the mode configured.
+**Bit 31 depends on how Z is read.** This applies to all three modes:
+
+- **In Spin2,** RDPIN() and RQPIN() put the C flag in bit 31, and `& $7FFF_FFFF` clears it. In P_STATE_TICKS that flag is the timed state (1 = high). A count at the $8000_0000 limit reads as **0** after the mask, so test for 0 before dividing by a count.
+- **In PASM2,** RDPIN returns all 32 bits of Z. Bit 31 set means the count reached its limit, and the timed state of P_STATE_TICKS is in the C flag, read with WC.
+
+### Waiting for a Report
+
+**The first report can be partial.** On a signal that is already running, the first report covers only the time since the smart pin was enabled. The listings in this chapter discard it. When the program waits for a single pulse, the first report is the one to keep.
+
+**A wait on IN has no end of its own.** If the signal stops, or a PWM signal goes to 0 % or 100 %, IN never rises. Where that can happen, replace the bare wait with a timed one:
+
+```spin2
+PUB wait_in(pin, wait_ms) : ready | started
+  ' Returns FALSE if IN has not risen within wait_ms
+  started := GETMS()
+  repeat until PINREAD(pin)
+    if GETMS() - started >= wait_ms
+      return FALSE
+  ready := TRUE
+```
 
 ### Reading Measurements
 
@@ -74,6 +93,9 @@ PUB measure_states() | duration, was_high
   PINFLOAT(INPUT_PIN)
   WRPIN(INPUT_PIN, P_STATE_TICKS)
   PINLOW(INPUT_PIN)                        ' Enable
+
+  repeat until PINREAD(INPUT_PIN)          ' Discard the first report
+  AKPIN(INPUT_PIN)
 
   repeat
     repeat until PINREAD(INPUT_PIN)        ' Wait for transition
@@ -89,15 +111,24 @@ PUB measure_states() | duration, was_high
       DEBUG("Low time: ", UDEC_(duration), " clocks")
 ```
 
-**Enabling the smart pin.** The `PINLOW(INPUT_PIN) ' Enable` line just sets DIR = 1 — PINLOW, PINHIGH, and DIRH all do this, and the OUT level is irrelevant in input modes (see Ch3 §3.4).
+```{=latex}
+\pagebreak[2]
+```
 
-**PINREAD here means the IN flag.** In the wait loop, `PINREAD(INPUT_PIN)` returns the smart pin's IN flag (measurement-ready), *not* the pin's logic level as it did in Ch12 §12.2 — the same call carries two meanings depending on whether the pin is in smart-pin mode (see Ch3 §3.3 and Ch5 §5.1).
+**Enabling the smart pin.** The line marked *Enable* just sets DIR = 1 — PINLOW, PINHIGH, and DIRH all do this, and the OUT level is irrelevant in input modes (see Ch3 §3.4).
+
+**PINREAD here means the IN flag.** In the wait loop, `PINREAD(INPUT_PIN)` returns the smart pin's IN flag (measurement-ready), *not* the pin's logic level as it did in Ch12 §12.2 — the same method carries two meanings depending on whether the pin is in smart-pin mode (see Ch3 §3.3 and Ch5 §5.1).
 
 **PASM2:**
 ```pasm2
               dirl      #INPUT_PIN
               wrpin     ##P_STATE_TICKS, #INPUT_PIN
               dirh      #INPUT_PIN
+
+.first        testp     #INPUT_PIN wc       ' Discard the first report
+        if_nc jmp       #.first
+              akpin     #INPUT_PIN
+              nop                           ' 2 clocks for IN to drop
 
 .loop         testp     #INPUT_PIN wc       ' Wait for IN flag
         if_nc jmp       #.loop
@@ -123,6 +154,9 @@ PUB analyze_pwm() : frequency, duty_percent | duration
   PINFLOAT(PWM_PIN)
   WRPIN(PWM_PIN, P_STATE_TICKS | P_SCHMITT_A)
   PINLOW(PWM_PIN)
+
+  repeat until PINREAD(PWM_PIN)            ' Discard the first report
+  AKPIN(PWM_PIN)
 
   ' Get one complete cycle
   repeat 2
@@ -161,7 +195,7 @@ P_HIGH_TICKS measures only the duration of high states. On each high-to-low tran
 | Z | Duration of previous high state (clocks) |
 | IN flag | Raised on high-to-low transition |
 
-On reset (DIR=0), IN is low and Z preloads to 1 (see §13.1). Z saturates at $8000_0000; in this mode bit 31 is the overflow indicator, which is why the read examples mask with `$7FFF_FFFF`.
+On reset (DIR=0), IN is low and Z preloads to 1 (see §13.1). Z saturates at $8000_0000; §13.2 describes how that reads in Spin2 and in PASM2.
 
 ### Pulse Width Measurement
 
@@ -176,7 +210,8 @@ PUB measure_pulse_width() : width_us | clocks
   WRPIN(PULSE_PIN, P_HIGH_TICKS)
   PINLOW(PULSE_PIN)
 
-  ' Wait for pulse to complete
+  ' Wait for one pulse to complete. On a repeating signal,
+  ' discard the first report
   repeat until PINREAD(PULSE_PIN)
 
   clocks := RDPIN(PULSE_PIN) & $7FFF_FFFF
@@ -192,13 +227,12 @@ PUB measure_pulse_width() : width_us | clocks
 .wait         testp     #PULSE_PIN wc
         if_nc jmp       #.wait
 
-              rdpin     pulse_width, #PULSE_PIN
-              and       pulse_width, ##$7FFFFFFF
+              rdpin     pulse_width, #PULSE_PIN  ' $8000_0000 = limit
 ```
 
 ### Servo Pulse Measurement
 
-Hobby servos use 1-2ms pulses at 50 Hz:
+A hobby servo takes one pulse every 20 ms. A 1.5 ms pulse is the center; the range on either side depends on the servo (see Ch9, Example 2). This listing measures the pulse a receiver or controller sends:
 
 ```spin2
 CON
@@ -210,13 +244,14 @@ PUB read_servo_pulse() : position_us | clocks
   WRPIN(SERVO_PIN, P_HIGH_TICKS | P_SCHMITT_A)
   PINLOW(SERVO_PIN)
 
+  repeat until PINREAD(SERVO_PIN)          ' Discard the first report
+  AKPIN(SERVO_PIN)
   repeat until PINREAD(SERVO_PIN)
 
   clocks := RDPIN(SERVO_PIN) & $7FFF_FFFF
   position_us := clocks / (_clkfreq / 1_000_000)
 
-  ' Expected range: 1000-2000 µs
-  ' 1000 µs = 0°, 1500 µs = 90°, 2000 µs = 180°
+  ' 1500 µs = center. Nominal range for 180° of travel: 500-2500 µs
 ```
 
 ### Measuring Low Periods
@@ -260,20 +295,27 @@ CON
   _clkfreq = 200_000_000
   FREQ_PIN = 20
 
-PUB measure_frequency() : freq_hz | clocks, events
-  events := 100                            ' Count 100 edges
+PUB measure_frequency() : freq_hz | events, clocks
+  events := 100                            ' Time 100 edges
+  clocks := measure_clocks(events)
+  if clocks                                ' 0 = count hit its limit
+    freq_hz := MULDIV64(_clkfreq, events, clocks)
 
+PUB measure_clocks(events) : clocks
   PINFLOAT(FREQ_PIN)
   WRPIN(FREQ_PIN, P_EVENTS_TICKS)
   WXPIN(FREQ_PIN, events)                  ' X = event count
   WYPIN(FREQ_PIN, %01)                     ' Y[1:0] = rising edge, Y[2]=0
   PINLOW(FREQ_PIN)
 
-  repeat until PINREAD(FREQ_PIN)           ' Wait for N events
+  repeat until PINREAD(FREQ_PIN)           ' The first result is timed
+  clocks := RDPIN(FREQ_PIN)                ' from the start: discard it
 
+  repeat until PINREAD(FREQ_PIN)           ' Wait for N events
   clocks := RDPIN(FREQ_PIN) & $7FFF_FFFF
-  freq_hz := (_clkfreq * events) / clocks
 ```
+
+MULDIV64 keeps the product in 64 bits; `_clkfreq * events` does not fit in 32.
 
 **PASM2:**
 ```pasm2
@@ -283,11 +325,15 @@ PUB measure_frequency() : freq_hz | clocks, events
               wypin     #%01, #FREQ_PIN     ' Rising edges
               dirh      #FREQ_PIN
 
+.first        testp     #FREQ_PIN wc        ' Discard the first result
+        if_nc jmp       #.first
+              rdpin     period, #FREQ_PIN
+              nop                           ' 2 clocks for IN to drop
+
 .wait         testp     #FREQ_PIN wc
         if_nc jmp       #.wait
 
-              rdpin     period, #FREQ_PIN
-              and       period, ##$7FFFFFFF
+              rdpin     period, #FREQ_PIN   ' $8000_0000 = limit
 
               ' frequency = MULDIV64(sysclk, 100, period)
 ```
@@ -347,10 +393,10 @@ timeout_handler
 In timeout mode:
 
 - Event resets timer and Z to 1
-- Timeout raises IN and restarts timer
+- Timeout raises IN and restarts timer; with no events, IN rises again every X + 1 clocks
 - Z always contains clocks since last event
 
-In event-timing mode (Y[2]=0), reading the result with **RDPIN** acknowledges the measurement and **auto-restarts** it — the next RDPIN returns the interval to the following event, so no explicit re-arm is needed for back-to-back measurements. **RQPIN** is only a quiet peek: it returns the current value *without* acknowledging, so it does not clear IN and does not restart the measurement (see Ch15 §15.3).
+In event-timing mode (Y[2]=0), reading the result with **RDPIN** acknowledges the measurement, and the next one follows with no new WXPIN or WYPIN: the next result covers the next X events. **RQPIN** is only a quiet peek: it returns the current value *without* acknowledging, so it does not clear IN (see Ch15 §15.3).
 
 
 ## 13.5 Input Signal Routing
@@ -409,23 +455,24 @@ WRPIN(pin, P_HIGH_TICKS | P_FILT1_AB)
 ```formula
 error = 1 / (events × measured_period)
 
-Example: 100 edges, 10 kHz signal
-period = 10,000 clocks per edge
-total = 1,000,000 clocks
-error = 1 / 1,000,000 = 0.0001% = 1 ppm
+Example: 100 edges, 10 kHz signal, 200 MHz sysclk
+period = 20,000 clocks per edge
+total = 2,000,000 clocks
+error = 1 / 2,000,000 = 0.00005% = 0.5 ppm
 ```
 
 ### Averaging for Accuracy
 
-Measure multiple periods and average:
+Measure multiple periods and average, using `measure_clocks()` from §13.4:
 
 ```spin2
-PUB measure_frequency_averaged(events, samples) : freq | total, i
-  total := 0
-  repeat i from 0 to samples - 1
-    total += measure_single(events)
+PUB measure_frequency_averaged(events, samples) : freq | total
+  total := 0                               ' Must stay below 2^32
+  repeat samples
+    total += measure_clocks(events)
 
-  freq := (_clkfreq * events * samples) / total
+  if total
+    freq := MULDIV64(_clkfreq, events * samples, total)
 ```
 
 
@@ -448,6 +495,9 @@ PUB pwm_analyzer() | h_clocks, l_clocks, got_high, got_low, duration
   PINFLOAT(PWM_PIN)
   WRPIN(PWM_PIN, P_STATE_TICKS | P_SCHMITT_A)
   PINLOW(PWM_PIN)
+
+  repeat until PINREAD(PWM_PIN)            ' Discard the first report
+  AKPIN(PWM_PIN)
 
   got_high := false
   got_low := false
@@ -473,8 +523,8 @@ PUB pwm_analyzer() | h_clocks, l_clocks, got_high, got_low, duration
 
   DEBUG("Frequency: ", UDEC_(frequency), " Hz")
   DEBUG("Duty: ", UDEC_(duty_percent), "%")
-  DEBUG("High: ", UDEC_(high_us), " µs")
-  DEBUG("Low: ", UDEC_(low_us), " µs")
+  DEBUG("High: ", UDEC_(high_us), " us")
+  DEBUG("Low: ", UDEC_(low_us), " us")
 ```
 
 ### Example 2: Ultrasonic Distance Measurement
@@ -482,27 +532,45 @@ PUB pwm_analyzer() | h_clocks, l_clocks, got_high, got_low, duration
 ```{.spin2 caption="ch13-ultrasonic-distance.spin2"}
 CON
   _clkfreq = 200_000_000
-  TRIG_PIN = 20
-  ECHO_PIN = 21
+  TRIG_PIN = 20                       ' To the sensor's trigger input
+  ECHO_PIN = 21                       ' From its echo output, at 3.3 V
 
-PUB measure_distance_cm() : distance | echo_us
-  ' Configure echo pin for pulse timing
+  TRIGGER_US = 10                     ' Length of the trigger pulse
+  US_PER_CM = 58                      ' Sound: 29 us per cm, each way
+  ECHO_LIMIT_MS = 50                  ' Stop waiting after this long
+  REPEAT_MS = 100                     ' Pause between measurements
+  NO_ECHO = -1                        ' Result when no pulse arrived
+
+  CLKS_PER_US = _clkfreq / 1_000_000
+  COUNT_MASK = $7FFF_FFFF             ' RDPIN() puts C in bit 31
+
+PUB main() | distance
+  PINLOW(TRIG_PIN)
+  repeat
+    distance := measure_distance_cm()
+    if distance == NO_ECHO
+      DEBUG("No echo")
+    else
+      DEBUG("Distance: ", UDEC_(distance), " cm")
+    WAITMS(REPEAT_MS)
+
+PRI measure_distance_cm() : distance | started, echo_clks
+' Trigger the sensor, and return the distance in cm or NO_ECHO.
   PINFLOAT(ECHO_PIN)
   WRPIN(ECHO_PIN, P_HIGH_TICKS | P_SCHMITT_A)
   PINLOW(ECHO_PIN)
 
-  ' Send 10us trigger pulse
   PINHIGH(TRIG_PIN)
-  WAITUS(10)
+  WAITUS(TRIGGER_US)
   PINLOW(TRIG_PIN)
 
-  ' Wait for echo pulse to complete
-  repeat until PINREAD(ECHO_PIN)
-
-  echo_us := (RDPIN(ECHO_PIN) & $7FFF_FFFF) / (_clkfreq / 1_000_000)
-
-  ' Distance = (echo_time / 2) / 29.1 us/cm
-  distance := echo_us / 58
+  distance := NO_ECHO
+  started := GETMS()
+  repeat while GETMS() - started < ECHO_LIMIT_MS
+    if PINREAD(ECHO_PIN)              ' IN rises when the pulse ends
+      echo_clks := RDPIN(ECHO_PIN) & COUNT_MASK
+      distance := echo_clks / CLKS_PER_US / US_PER_CM
+      quit
 ```
 
 ### Example 3: PASM2 High-Speed Frequency Counter
@@ -521,20 +589,24 @@ DAT           org
               wypin     #%11, #FREQ_PIN     ' Any edge
               dirh      #FREQ_PIN
 
+.first        testp     #FREQ_PIN wc        ' Discard the first result
+        if_nc jmp       #.first
+              rdpin     period, #FREQ_PIN
+              nop                           ' 2 clocks for IN to drop
+
 ' Measure loop
 freq_loop
 .wait         testp     #FREQ_PIN wc
         if_nc jmp       #.wait
 
-              rdpin     period, #FREQ_PIN
-              and       period, ##$7FFFFFFF
+              rdpin     period, #FREQ_PIN   ' $8000_0000 = limit
 
               ' 1000 any-edges span 500 signal periods:
               ' frequency = MULDIV64(sysclk, 500, period)
               ' Store to hub buffer (address passed in PTRA at coginit)
               wrlong    period, ptra
 
-              ' Auto-restarts on read
+              ' The next measurement follows by itself
               jmp       #freq_loop
 
 period        long      0
@@ -545,14 +617,14 @@ period        long      0
 ```spin2
 CON
   _clkfreq = 200_000_000
-  RX_PIN = 63
+  RX_PIN = 63                              ' The programming port's RX
   TIMEOUT_MS = 500
 
 VAR
   long comm_ok
   long last_timeout
 
-PUB comm_monitor() | timeout_clocks
+PUB comm_monitor() | timeout_clocks, quiet
   timeout_clocks := (_clkfreq / 1000) * TIMEOUT_MS
 
   PINFLOAT(RX_PIN)
@@ -565,17 +637,22 @@ PUB comm_monitor() | timeout_clocks
 
   repeat
     if PINREAD(RX_PIN)                     ' Timeout occurred
-      ' Acknowledge: lowers IN so recovery is visible
-      AKPIN(RX_PIN)
-      comm_ok := false
-      last_timeout := GETMS()
-      DEBUG("Communication lost!")
+      AKPIN(RX_PIN)                        ' Acknowledge: lowers IN
+      if comm_ok
+        comm_ok := false
+        last_timeout := GETMS()
+        DEBUG("Communication lost!")
     elseif NOT comm_ok
-      comm_ok := true
-      DEBUG("Communication restored")
+      ' Clocks since the last edge; 0 means the count hit its limit
+      quiet := RQPIN(RX_PIN) & $7FFF_FFFF
+      if quiet > 0 AND quiet < timeout_clocks
+        comm_ok := true
+        DEBUG("Communication restored")
 
     WAITMS(50)
 ```
+
+IN low does not mean the line has recovered: after an acknowledge, IN stays low until the next timeout even on a dead line. The count in Z tells the two apart, because only an event sets it back to 1.
 
 
 ## 13.8 Quick Reference
@@ -621,7 +698,7 @@ duty_percent = high_clocks * 100 / (high_clocks + low_clocks)
 
 - Maximum measurement: $80000000 clocks
 - At 200 MHz: 10.74 seconds
-- Overflow behavior: Saturates at max value
+- Overflow behavior: Saturates at max value; a masked Spin2 read then returns 0
 
 
 *This chapter covered timing measurement modes. For counting modes, see Chapter 14. For period measurement with more options, see Chapter 15.*

@@ -17,15 +17,16 @@ This appendix provides comparison matrices to help select the appropriate smart 
 | PWM Sawtooth | P_PWM_SAWTOOTH | 1 Hz to 780 kHz | 16-bit | Full range | Yes | Motor, audio |
 | PWM SMPS | P_PWM_SMPS | Variable | 16-bit | Feedback | Auto | Power supply |
 | DAC 8-bit | P_DAC_xxx | DC | 8-bit | N/A | Yes | Voltage reference |
-| DAC 16-bit | P_DAC_DITHER_* | DC to audio | 16-bit | N/A | Yes | Audio, precision |
+| DAC 16-bit | P_DAC_DITHER_* | DC to audio | 16-bit | N/A | Yes | Audio, fine levels |
+| DAC noise | P_DAC_NOISE | N/A | 8-bit | N/A | Yes | Noise source |
 | Sync TX | P_SYNC_TX | Clock rate | 1-32 bits | N/A | Clocked | SPI master |
-| Async TX | P_ASYNC_TX | 300 to 1M+ baud | 1-32 bits | N/A | Per-byte | UART |
+| Async TX | P_ASYNC_TX | 3,052 baud (at 200 MHz) to 1M+ baud | 1-32 bits | N/A | Per-byte | UART |
 
 ## Input Mode Comparison
 
 ### All Input Modes at a Glance
 
-| Mode | Constant | Measurement | Resolution | Speed | Autonomous | Complexity | Primary Use |
+| Mode | Constant | Measurement | Resolution | Speed | Runs Alone | Complexity | Primary Use |
 |------|----------|-------------|------------|-------|------------|------------|-------------|
 | Digital | - | Logic state | 1-bit | Instant | No | Low | Button, sensor |
 | State Ticks | P_STATE_TICKS | High/low time | 1 clock | Every edge | Yes | Low | PWM analysis |
@@ -42,7 +43,8 @@ This appendix provides comparison matrices to help select the appropriate smart 
 | Counter Highs | P_COUNTER_HIGHS | High time in window | 1 clock | Time window | Yes | Medium | Duty in window |
 | Counter Periods | P_COUNTER_PERIODS | Periods in window | 1 period | Time window | Yes | Low | Freq counter |
 | ADC | P_ADC | Voltage | 8-14 bits | kHz to MHz | Yes | Medium | Analog sensor |
-| ADC Scope | P_ADC_SCOPE | 4-ch capture | 8 bits | Triggered | Triggered | High | Oscilloscope |
+| ADC External | P_ADC_EXT | External bitstream | As P_ADC | External clock | Yes | Medium | External delta-sigma ADC |
+| ADC Scope | P_ADC_SCOPE | Voltage with trigger | 8 bits | Every clock | Yes | High | Oscilloscope |
 | Sync RX | P_SYNC_RX | Serial data | 1-32 bits | Clock rate | Yes | Medium | SPI slave |
 | Async RX | P_ASYNC_RX | Serial data | 1-32 bits | Baud rate | Yes | Low | UART |
 
@@ -57,7 +59,7 @@ This appendix provides comparison matrices to help select the appropriate smart 
 | Audio tone | P_NCO_FREQ | Sub-Hz resolution for musical notes |
 | Motor PWM | P_PWM_SAWTOOTH | Fast switching, full duty range |
 | LED dimming | P_PWM_TRIANGLE | Smooth transitions, no flicker |
-| Servo control | P_PULSE | Precise 1-2ms pulses at 50 Hz |
+| Servo control | P_PWM_SAWTOOTH | 1 µs base and 20,000-count frame give 50 Hz |
 | Analog waveform | P_DAC_DITHER_PWM | True analog output, 16-bit |
 | SMPS control | P_PWM_SMPS | Built-in voltage/current feedback |
 
@@ -94,8 +96,8 @@ This appendix provides comparison matrices to help select the appropriate smart 
 | Up/down buttons | P_COUNT_RISES | X=0, Y=1 |
 | Rotary encoder | P_QUADRATURE | X=0 (position) |
 | Encoder velocity | P_QUADRATURE | X=period |
-| PWM duty integration | P_PERIODS_HIGHS | X=periods |
-| Differential timing | P_HIGH_TICKS | None |
+| PWM duty integration | P_COUNT_HIGHS | X=period, Y=0 |
+| Differential timing | P_COUNT_HIGHS | X=period, Y=1 |
 
 ### Counter Features Matrix
 
@@ -113,11 +115,11 @@ This appendix provides comparison matrices to help select the appropriate smart 
 
 | Need | Best Mode | Why |
 |------|-----------|-----|
-| Simple frequency count | P_COUNTER_PERIODS | Direct Hz reading with 1s gate |
+| Simple frequency count | P_COUNTER_PERIODS | Reads about Hz with 1s gate |
 | Precise period | P_PERIODS_TICKS | Clock-accurate over N periods |
 | Unknown frequency | P_COUNTER_PERIODS | Time-windowed, consistent rate |
 | Duty cycle | P_PERIODS_HIGHS *and* P_PERIODS_TICKS, on two pins | Two separate measurements — the modes are mutually exclusive |
-| RPM measurement | P_COUNTER_PERIODS | 100ms-1s gate time |
+| RPM measurement | P_PERIODS_TICKS | Times whole turns; a 100 ms count moves in steps of 600 RPM ÷ pulses per turn |
 | Oscillator calibration | P_PERIODS_TICKS | Many periods for ppm accuracy |
 
 ### Measurement Resolution
@@ -174,22 +176,22 @@ This appendix provides comparison matrices to help select the appropriate smart 
 |------|-------|------------|----------|----------|
 | P_ADC | Internal | Continuous | 1 | General sensors |
 | P_ADC_EXT | External | B-input edge | 1 | External ADC chips |
-| P_ADC_SCOPE | Internal | Hysteretic | 4 | Signal capture |
+| P_ADC_SCOPE | Internal | Hysteretic | 1 (4 through the SCOPE pipe) | Signal capture |
 
 ### Filter Modes (X[5:4])
 
 | X[5:4] | Mode | Post-Processing | Resolution | Speed |
 |--------|------|-----------------|------------|-------|
 | %00 | SINC2 Sampling | None | 2-14 bits | Fast |
-| %01 | SINC2 Filtering | Software diff | 8-14 bits* | Medium |
-| %10 | SINC3 Filtering | Software 3x diff | 10-18 bits*† | Slow |
+| %01 | SINC2 Filtering | Software diff | 4-14 bits* | Medium |
+| %10 | SINC3 Filtering | Software 2x diff | 10-18 bits*† | Slow |
 | %11 | Bitstream | Custom | 1 bit/clock | Fastest |
 
-*Nominal resolution (the decimation word width), **not** measured ENOB — the effective resolution is lower and must be characterized on hardware (see Chapter 16). † The SINC3 figures assume an idealized doubling over SINC2 that the P2's ADC does not actually deliver.
+*Nominal resolution (the decimation word width), **not** measured ENOB — the effective resolution is lower and must be characterized on hardware (see Chapter 16). † The SINC3 figures apply to fast-changing signals; at DC, SINC3 is only slightly better than SINC2 at the same sample period.
 
 ### Gain Selection Guide
 
-Gain modes increase ADC sensitivity *around the mid-supply bias point (~VIO/2)*, not up from ground — so they suit small signals already centered near mid-supply (an AC signal coupled in via `P_ADC_FLOAT`, or a signal biased there). A ground-referenced small signal (a thermocouple or strain gauge sitting near 0 V) must be level-shifted to mid-supply first, or measured with the ratiometric reference method (Chapter 16, §16.3). Higher gain narrows the measurable window about mid-supply; the per-gain input windows measured on P2 hardware are in Chapter 16, §16.2. For a full-rail signal (a pot or a sensor that swings across the supply), use `P_ADC_1X`.
+Gain modes increase ADC sensitivity *around the mid-supply bias point (~VIO/2)*, not up from ground — so they suit small signals already centered near mid-supply (for example, an AC signal coupled in through a capacitor to a pin biased there). A ground-referenced small signal (a thermocouple or strain gauge sitting near 0 V) must be level-shifted to mid-supply first, or measured with `P_ADC_1X` and the ratiometric reference method (Chapter 16, §16.3). Higher gain narrows the measurable window about mid-supply; the per-gain input windows measured on P2 hardware are in Chapter 16, §16.2. For a full-rail signal (a pot or a sensor that swings across the supply), use `P_ADC_1X`.
 
 ## DAC Mode Comparison
 

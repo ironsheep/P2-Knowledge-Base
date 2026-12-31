@@ -21,7 +21,7 @@ This chapter covers the serial transmission modes: **P_ASYNC_TX** (%11110) for a
 - 1 to 32 bits per frame
 - Fractional baud rate for precise timing
 - Double-buffered transmission
-- IN flag indicates ready for next data
+- IN rises each time a word moves from the buffer to the shifter, when the next word can be written
 
 
 ## 11.2 P_ASYNC_TX Mode (%11110)
@@ -40,7 +40,7 @@ P_ASYNC_TX transmits asynchronous serial data with automatic start and stop bit 
 
 | Register | Field | Purpose |
 |----------|-------|---------|
-| X[31:16] | Bit period | System clocks per bit (integer part) |
+| X[31:16] | Bit period | System clocks per bit (integer part), up to 65,535: at 200 MHz, 3,052 baud and up |
 | X[15:10] | Fractional | Base-2 fractional clocks (1/64 increments), honored only when X[31:26]=0 (integer bit period < 1024 clocks) |
 | X[4:0] | Bit count | Word size minus 1 (write 7 for 8-bit; supports 1-32 bits) |
 | Y[31:0] | Data | Transmit data (LSB first) |
@@ -70,7 +70,7 @@ X[31:10] = 113,777,778 & $FFFFFC00 = $06C8_1C00
 | Baud Rate | X[31:16] (integer) | X (with fractional) | Error |
 |-----------|-------------------|---------------------|-------|
 | 9600 | 20833 | $5161_5400 | 0.00% |
-| 19200 | 10416 | $28B0_A800 | 0.00% |
+| 19200 | 10416 | $28B0_A800 | 0.01% |
 | 38400 | 5208 | $1458_5400 | 0.01% |
 | 57600 | 3472 | $0D90_3800 | 0.01% |
 | 115200 | 1736 | $06C8_1C00 | 0.01% |
@@ -81,12 +81,20 @@ X[31:10] = 113,777,778 & $FFFFFC00 = $06C8_1C00
 
 ### Configuration Sequence
 
+IN is not a "ready" level. No word has moved to the shifter before the first write, so IN is still low, and a program that waits for it first waits forever. Write the first word at once. After that there are two choices: wait for IN, when the next word can be written, or read the busy flag, which clears when the stop bit is out. RDPIN and RQPIN return the busy flag in C, and the Spin2 methods put C in bit 31, so the result is negative while the pin is busy.
+
 **Spin2:**
 ```spin2
 CON
   _clkfreq = 200_000_000
   TX_PIN = 20
   BAUD = 115200
+
+PUB main()
+  uart_tx_init()
+  repeat
+    tx_byte("U")
+    WAITMS(100)
 
 PUB uart_tx_init() | bit_period
   ' Calculate integer bit period (X[31:16] = clocks per bit)
@@ -98,9 +106,8 @@ PUB uart_tx_init() | bit_period
   PINLOW(TX_PIN)
 
 PUB tx_byte(value)
-  ' Wait until transmitter ready
-  repeat until PINREAD(TX_PIN)
-  WYPIN(TX_PIN, value)
+  WYPIN(TX_PIN, value)                     ' Send
+  repeat while RDPIN(TX_PIN) < 0           ' Wait until it is all out
 ```
 
 **PASM2:**
@@ -113,9 +120,10 @@ PUB tx_byte(value)
               wxpin     bit_period, #TX_PIN
               dirh      #TX_PIN
 
-.wait         testp     #TX_PIN wc            ' Check IN flag
-        if_nc jmp       #.wait
               wypin     data, #TX_PIN         ' Transmit byte
+              waitx     #1                    ' Needed before first poll
+.busy         rdpin     scratch, #TX_PIN wc   ' C = busy
+        if_c  jmp       #.busy
 ```
 
 ### RS-232 Polarity
@@ -128,26 +136,30 @@ mode := P_ASYNC_TX | P_OE | P_INVERT_OUTPUT
 
 ### Parity Implementation
 
-P2 does not generate parity in hardware. Calculate and include parity as an extra bit:
+P2 does not generate parity in hardware. Calculate and include parity as an extra bit, with the pin configured once for 9-bit words:
 
 ```spin2
-PUB tx_byte_with_parity(value) | parity, data9
+PUB uart_tx_init_9bit()
+  PINFLOAT(TX_PIN)
+  WRPIN(TX_PIN, P_ASYNC_TX | P_OE)
+  WXPIN(TX_PIN, (_clkfreq / BAUD) << 16 | 8)  ' 9 bits (N - 1 = 8)
+  PINLOW(TX_PIN)
+
+PUB tx_byte_with_parity(value) | parity
   ' Calculate even parity
+  value &= $FF
   parity := value
   parity ^= parity >> 4
   parity ^= parity >> 2
   parity ^= parity >> 1
   parity &= 1
 
-  ' Combine 8 data bits + parity
-  data9 := value | (parity << 8)
-
-  ' Configure for 9 bits (X[4:0] = N - 1 = 8)
-  WXPIN(TX_PIN, (bit_period & $FFFF0000) | 8)
-
-  repeat until PINREAD(TX_PIN)
-  WYPIN(TX_PIN, data9)
+  ' Send 8 data bits + parity
+  WYPIN(TX_PIN, value | parity << 8)
+  repeat while RDPIN(TX_PIN) < 0           ' Wait until it is all out
 ```
+
+To change X between words instead, first wait for the busy flag to clear.
 
 
 ## 11.3 P_SYNC_TX Mode (%11100)
@@ -194,9 +206,10 @@ mode := P_SYNC_TX | P_OE | P_PLUS1_B        ' Clock from pin+1
 **Continuous Mode (X[5] = 0):**
 
 - Double-buffered for gapless transmission
-- Prime shifter with first data before enabling
+- Prime shifter with the first word: write it with WYPIN while DIR is low
+- Write the second word after DIR rises; it waits in the buffer
 - Buffer automatically loads to shifter after transmission
-- IN flag indicates buffer empty
+- IN rises as the buffer moves into the shifter; the next word can then be written
 
 **Start-Stop Mode (X[5] = 1):**
 
@@ -213,21 +226,15 @@ mode := P_SYNC_TX | P_OE | P_PLUS1_B        ' Clock from pin+1
 
 ### Configuration Sequence
 
+The clock pin is set up first, so the data pin's clock input is already low when the data pin starts. A stray edge there would shift the first word.
+
 **Spin2 (SPI Master TX, Positive Edge):**
 ```spin2
 CON
-  TX_PIN = 41
-  CLK_PIN = 40
+  CLK_PIN = 16
+  TX_PIN = 17
 
 PUB spi_master_init() | tx_mode, clk_mode
-  ' Configure data pin
-  tx_mode := P_SYNC_TX | P_OE | P_MINUS1_B  ' Clock from CLK_PIN
-
-  PINFLOAT(TX_PIN)
-  WRPIN(TX_PIN, tx_mode)
-  WXPIN(TX_PIN, %1_00111)                   ' Start-stop, 8 bits
-  PINLOW(TX_PIN)
-
   ' Configure clock using transition mode
   clk_mode := P_TRANSITION | P_OE
 
@@ -236,28 +243,40 @@ PUB spi_master_init() | tx_mode, clk_mode
   WXPIN(CLK_PIN, $1000)                     ' clocks between transitions
   PINLOW(CLK_PIN)
 
+  ' Configure data pin
+  tx_mode := P_SYNC_TX | P_OE | P_MINUS1_B  ' Clock from CLK_PIN
+
+  PINFLOAT(TX_PIN)
+  WRPIN(TX_PIN, tx_mode)
+  WXPIN(TX_PIN, %1_00111)                   ' Start-stop, 8 bits
+  PINLOW(TX_PIN)
+
 PUB spi_tx_byte(value)
   WYPIN(TX_PIN, value)                      ' Load data
   WYPIN(CLK_PIN, 16)                        ' 16 transitions = 8 clocks
+  repeat until PINREAD(CLK_PIN)             ' Wait for the last one
 ```
 
 **PASM2:**
 ```pasm2
-              ' Setup sync serial TX (positive edge)
-              dirl      #TX_PIN
-              wrpin     ##(P_SYNC_TX | P_OE | P_MINUS1_B), #TX_PIN
-              wxpin     #%1_00111, #TX_PIN    ' Start-stop, 8 bits
-              dirh      #TX_PIN
-
               ' Setup clock generator
               dirl      #CLK_PIN
               wrpin     ##(P_TRANSITION | P_OE), #CLK_PIN
               wxpin     ##$1000, #CLK_PIN     ' clocks between transitions
               dirh      #CLK_PIN
 
+              ' Setup sync serial TX (positive edge)
+              dirl      #TX_PIN
+              wrpin     ##(P_SYNC_TX | P_OE | P_MINUS1_B), #TX_PIN
+              wxpin     #%1_00111, #TX_PIN    ' Start-stop, 8 bits
+              dirh      #TX_PIN
+
               ' Transmit byte
               wypin     data, #TX_PIN         ' Load data
               wypin     #16, #CLK_PIN         ' Generate 8 clock cycles
+              nop                             ' 2 clocks for IN to drop
+.wait         testp     #CLK_PIN wc           ' IN rises after the last
+        if_nc jmp       #.wait
 ```
 
 ### MSB-First Transmission
@@ -273,6 +292,7 @@ PUB spi_tx_msb_first(value) | reversed
 
   WYPIN(TX_PIN, reversed)
   WYPIN(CLK_PIN, 16)
+  repeat until PINREAD(CLK_PIN)             ' Wait for the last one
 ```
 
 **PASM2:**
@@ -285,24 +305,28 @@ PUB spi_tx_msb_first(value) | reversed
 
 ### Continuous Streaming
 
-For continuous data streams without gaps:
+For continuous data streams without gaps, the first word goes in while DIR is low and the second after DIR rises. The clock pin is already set up, as above:
 
 ```spin2
-PUB continuous_stream()
-  ' Prime the shifter before enabling
-  WYPIN(TX_PIN, first_byte)
-
-  ' Enable pin
+PUB continuous_stream(ptr, count)
+  ' Send count bytes (2 or more) with no gap between them
+  PINFLOAT(TX_PIN)
+  WRPIN(TX_PIN, P_SYNC_TX | P_OE | P_MINUS1_B)
+  WXPIN(TX_PIN, %0_00111)                   ' Continuous, 8 bits
+  WYPIN(TX_PIN, byte[ptr++])                ' First byte: DIR low
   PINLOW(TX_PIN)
+  WYPIN(TX_PIN, byte[ptr++])                ' Second byte: buffered
 
-  ' Load second byte into buffer
-  WYPIN(TX_PIN, second_byte)
+  WYPIN(CLK_PIN, count * 16)                ' Clocks for every byte
 
-  ' Continuous transmission loop
-  repeat
-    if PINREAD(TX_PIN)                      ' IN raised = buffer ready
-      WYPIN(TX_PIN, get_next_byte())        ' Load next
+  repeat count - 2
+    repeat until PINREAD(TX_PIN)            ' Buffer has moved on
+    WYPIN(TX_PIN, byte[ptr++])              ' Load next
+
+  repeat until PINREAD(CLK_PIN)             ' Wait for the last clock
 ```
+
+Each byte must be written before the one now being sent is complete, or the stream repeats old data.
 
 
 ## 11.4 Clock Generation
@@ -313,7 +337,7 @@ The P_TRANSITION mode generates clock signals for synchronous transmission:
 
 ```spin2
 CON
-  CLK_PIN = 40
+  CLK_PIN = 16
 
 PUB clock_setup(period)
   PINFLOAT(CLK_PIN)
@@ -339,7 +363,17 @@ PUB send_clocks(count)
 | 0 | Leading (first) | Trailing (second) |
 | 1 | Trailing (second) | Leading (first) |
 
-For CPHA=1, add P_INVERT_B to the data pin, which inverts its B (clock) input and moves the shift edge.
+In start-stop mode the first bit is on the pin before the first clock edge. Each later bit appears two system clocks after the data pin registers a rising edge on its B input, or a falling edge with `P_INVERT_B`. The B input reads the clock pin itself, so CPOL counts as well as CPHA:
+
+| SPI Mode | CPOL, CPHA | Device Samples On | Add to the Data Pin | Data Held After That Edge |
+|----------|------------|-------------------|---------------------|---------------------------|
+| 0 | 0, 0 | Rising | `P_INVERT_B` | At least half a clock period |
+| 0 | 0, 0 | Rising | Nothing | About two system clocks |
+| 1 | 0, 1 | Falling | `P_INVERT_B` | About two system clocks |
+| 2 | 1, 0 | Falling | Nothing | At least half a clock period |
+| 3 | 1, 1 | Rising | Nothing | About two system clocks |
+
+Mode 0 has two settings. The plain one works with a device whose hold time is shorter than about two system clocks; `P_INVERT_B` gives a longer hold for one that needs it.
 
 
 ## 11.5 Worked Examples
@@ -349,13 +383,18 @@ For CPHA=1, add P_INVERT_B to the data pin, which inverts its B (clock) input an
 ```spin2
 CON
   _clkfreq = 200_000_000
-  TX_PIN = 62
+  TX_PIN = 62                              ' The programming port's TX
   BAUD = 115200
 
-VAR
-  long bit_period
+PUB main() | count
+  start()
+  repeat count from 0 to 9
+    str(string("Count "))
+    dec(count)
+    newline()
+    WAITMS(500)
 
-PUB start()
+PUB start() | bit_period
   bit_period := (_clkfreq / BAUD) << 16
 
   PINFLOAT(TX_PIN)
@@ -363,16 +402,13 @@ PUB start()
   WXPIN(TX_PIN, bit_period | 7)            ' 8 data bits (X[4:0] = N - 1)
   PINLOW(TX_PIN)
 
-PUB tx(c)
-  repeat until PINREAD(TX_PIN)
-  WYPIN(TX_PIN, c)
+PUB tx(char)
+  WYPIN(TX_PIN, char)
+  repeat while RDPIN(TX_PIN) < 0           ' Wait until it is all out
 
-PUB str(s) | c
-  repeat
-    c := byte[s++]
-    if c == 0
-      quit
-    tx(c)
+PUB str(text_ptr) | char
+  repeat while char := byte[text_ptr++]
+    tx(char)
 
 PUB dec(value) | digits[12], count
   count := 0
@@ -380,8 +416,8 @@ PUB dec(value) | digits[12], count
     tx("-")
     value := -value
   repeat
-    digits[count++] := value // 10 + "0"
-    value /= 10
+    digits[count++] := value +// 10 + "0"  ' Unsigned: right even for
+    value +/= 10                           ' the most negative value
   until value == 0
   repeat count
     tx(digits[--count])
@@ -401,50 +437,53 @@ PUB newline()
 ```{.spin2 caption="ch11-spi-master.spin2"}
 CON
   _clkfreq = 200_000_000
-  MOSI_PIN = 41
-  CLK_PIN = 40
-  CS_PIN = 39
-  SPI_PERIOD = 50                           ' 2 MHz at 200 MHz sysclk
+  CS_PIN = 15                         ' Device select, active low
+  CLK_PIN = 16
+  MOSI_PIN = 17                       ' CLK_PIN + 1: see P_MINUS1_B
+  HALF_CLOCK = 50                     ' 2 MHz SPI clock at 200 MHz
+
+  SYNC_8_BITS = %1_00111              ' Start-stop, 8 bits (N - 1)
+  EDGES_8_BITS = 16                   ' Two transitions per bit
+  TOP_BIT = 7                         ' REV 7 reverses bits 7..0
+
+  TEST_REG = $0A                      ' Register to write; set both
+  TEST_VALUE = $55                    ' values for the device in use
+  WRITE_MS = 100
+
+PUB main()
+  spi_init()
+  repeat
+    spi_write_register(TEST_REG, TEST_VALUE)
+    WAITMS(WRITE_MS)
 
 PUB spi_init()
-  ' Configure MOSI
-  PINFLOAT(MOSI_PIN)
-  WRPIN(MOSI_PIN, P_SYNC_TX | P_OE | P_MINUS1_B)
-  WXPIN(MOSI_PIN, %1_00111)                 ' Start-stop, 8 bits
-  PINLOW(MOSI_PIN)
+' Set up the three pins: device deselected, clock low.
+  PINHIGH(CS_PIN)
 
-  ' Configure CLK
+  ' Clock first, so the data pin's clock input is already low
   PINFLOAT(CLK_PIN)
   WRPIN(CLK_PIN, P_TRANSITION | P_OE)
-  WXPIN(CLK_PIN, SPI_PERIOD)
+  WXPIN(CLK_PIN, HALF_CLOCK)
   PINLOW(CLK_PIN)
 
-  ' Configure CS (active low)
-  PINHIGH(CS_PIN)
+  PINFLOAT(MOSI_PIN)
+  WRPIN(MOSI_PIN, P_SYNC_TX | P_OE | P_MINUS1_B)
+  WXPIN(MOSI_PIN, SYNC_8_BITS)
+  PINLOW(MOSI_PIN)
 
-PUB spi_select()
+PUB spi_write_register(address, value)
+' Send a register address and its new value in one selection.
   PINLOW(CS_PIN)
-
-PUB spi_deselect()
+  spi_send_byte(address)
+  spi_send_byte(value)
   PINHIGH(CS_PIN)
 
-PUB spi_tx_byte(value) | reversed
-  ' MSB first: reverse the 8 data bits (REV n covers bits 0..n)
-  reversed := value REV 7
-
-  WYPIN(MOSI_PIN, reversed)
-  WYPIN(CLK_PIN, 16)                        ' 8 clock cycles
-
-  ' Wait for the clock transitions to finish (IN on the P_TRANSITION clock
-  ' pin rises when its transition count reaches zero; MOSI's IN only
-  ' signals buffer-ready)
-  repeat until PINREAD(CLK_PIN)
-
-PUB spi_write_register(addr, value)
-  spi_select()
-  spi_tx_byte(addr)
-  spi_tx_byte(value)
-  spi_deselect()
+PRI spi_send_byte(value)
+' Send the low 8 bits of value, most significant bit first.
+  WYPIN(MOSI_PIN, value REV TOP_BIT)
+  WYPIN(CLK_PIN, EDGES_8_BITS)
+  repeat until PINREAD(CLK_PIN)       ' The clock pin's IN rises after
+                                      ' its last transition
 ```
 
 ### Example 3: Multi-Byte UART Transmission
@@ -453,7 +492,14 @@ PUB spi_write_register(addr, value)
 CON
   _clkfreq = 200_000_000
   TX_PIN = 20
-  BAUD = 1_000_000                          ' 1 Mbps
+  BAUD = 1_000_000                         ' 1 Mbps
+
+PUB main() | text_ptr
+  fast_uart_init()
+  text_ptr := string("Fast UART", 13, 10)
+  repeat
+    tx_buffer(text_ptr, strsize(text_ptr))
+    WAITMS(500)
 
 PUB fast_uart_init() | bit_period
   bit_period := (_clkfreq / BAUD) << 16
@@ -463,11 +509,14 @@ PUB fast_uart_init() | bit_period
   WXPIN(TX_PIN, bit_period | 7)            ' 8 data bits (X[4:0] = N - 1)
   PINLOW(TX_PIN)
 
-PUB tx_buffer(ptr, count) | i
-  ' Transmit buffer as fast as possible
-  repeat i from 0 to count - 1
-    repeat until PINREAD(TX_PIN)
-    WYPIN(TX_PIN, byte[ptr + i])
+PUB tx_buffer(ptr, count)
+  ' Transmit count bytes as fast as possible
+  if count > 0
+    WYPIN(TX_PIN, byte[ptr++])             ' First byte: no wait
+    repeat count - 1
+      repeat until PINREAD(TX_PIN)         ' Buffer is free again
+      WYPIN(TX_PIN, byte[ptr++])
+    repeat while RDPIN(TX_PIN) < 0         ' Wait for the last stop bit
 ```
 
 ### Example 4: PASM2 High-Speed Serial
@@ -497,16 +546,17 @@ tx_loop
               cmp       data, #0 wz
         if_z  jmp       #done
 
-.wait         testp     #TX_PIN wc
-        if_nc jmp       #.wait
-
               wypin     data, #TX_PIN
+              waitx     #1                   ' Needed before first poll
+.busy         rdpin     scratch, #TX_PIN wc  ' C = busy
+        if_c  jmp       #.busy
               jmp       #tx_loop
 
 done          jmp       #$
 
 x_val         long      0
 data          long      0
+scratch       long      0
 message       byte      "Hello, PASM2!", 13, 10, 0
               alignl
 ```
@@ -541,11 +591,12 @@ The X[15:10] fractional field is honored by the hardware only when X[31:26]=0 â€
 
 | Parameter | Register | Notes |
 |-----------|----------|-------|
-| Bit period | X[31:16] | sysclk / baud |
+| Bit period | X[31:16] | sysclk / baud, 65,535 at most |
 | Fractional | X[15:10] | 1/64 clock precision (honored only when X[31:26]=0, i.e. bit period < 1024 clocks) |
 | Data bits | X[4:0] | Word size minus 1 (write 7 for 8-bit; supports 1-32 bits) |
 | Data | Y | LSB first |
-| Ready flag | IN | High when ready |
+| Buffer flag | IN | Rises when a word moves to the shifter; not before the first word |
+| Busy flag | C from RDPIN/RQPIN | Clears when the stop bit is out |
 
 ### P_SYNC_TX Configuration
 
@@ -554,7 +605,7 @@ The X[15:10] fractional field is honored by the hardware only when X[31:26]=0 â€
 | Mode | X[5] | 0=continuous, 1=start-stop |
 | Bit count | X[4:0] | N-1 for N bits |
 | Data | Y | LSB first |
-| Buffer empty | IN | High when empty |
+| Buffer flag | IN | Rises when the buffer moves into the shifter |
 | Clock source | Mode | Must add P_PLUS1_B etc. |
 
 ### Mode Constants
@@ -571,11 +622,13 @@ The X[15:10] fractional field is honored by the hardware only when X[31:26]=0 â€
 ### Baud Rate Formula
 
 ```formula
-X = (sysclk / baud) << 16 | data_bits
+X = (sysclk / baud) << 16 | (data_bits - 1)
 
 With fractional:
-X = ((sysclk * 65536 / baud) & $FFFFFC00) | data_bits
+X = ((sysclk * 65536 / baud) & $FFFFFC00) | (data_bits - 1)
 ```
+
+The product `sysclk * 65536` needs 64 bits. In Spin2, `MULDIV64(_clkfreq, $1_0000, BAUD) & $FFFF_FC00 | 7` gives X for 8-bit words.
 
 ### Reset State (DIR=0)
 
