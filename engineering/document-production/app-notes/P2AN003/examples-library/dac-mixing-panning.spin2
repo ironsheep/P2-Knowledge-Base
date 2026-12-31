@@ -4,12 +4,12 @@
 ''   Purpose....  Sum three DDS voices and pan them to a stereo pair of
 ''                DAC pins
 ''   Manual.....  DAC & Analog Signal Generation
-''   Version....  v1.0.3 (2026-11-06)
+''   Version....  v1.0.4 (2026-12-27)
 ''   Appears in.  Recipe 5 - Multi-Channel Mixing & Panning
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jul 2026
-''   Updated....  Jul 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -20,18 +20,31 @@
 CON
   _clkfreq = 200_000_000
 
-  LEFT_PIN  = 48                ' left-channel DAC pin
-  RIGHT_PIN = 49                ' right-channel DAC pin
+  LEFT_PIN  = 24                ' left-channel DAC pin
+  RIGHT_PIN = 25                ' right-channel DAC pin
   PERIOD    = 256               ' DAC sample period (multiple of 256)
   SAMPLE_HZ = _clkfreq / PERIOD ' 781_250 Hz
+  MID_SCALE = $8000             ' DAC value for a mix of zero
+  MIX_LIMIT = $7F00             ' largest mix the DAC can take, + or -
+  IN_RISES  = %001_000000       ' SETSE1 event: IN rises (OR in the pin)
+
+  ' The voices, and the notes they play
+  #0, VOICE_C, VOICE_E, VOICE_G, VOICES
+  C4_HZ      = 262
+  E4_HZ      = 330
+  G4_HZ      = 392
+  VOICE_AMPL = $2AAA            ' per-voice amplitude
 
 VAR
-  long inc[3]                   ' the voices' DDS phase increments
+  long inc[VOICES]              ' the voices' DDS phase increments
 
 PUB main()
-  inc[0] := 262 frac SAMPLE_HZ  ' C4
-  inc[1] := 330 frac SAMPLE_HZ  ' E4
-  inc[2] := 392 frac SAMPLE_HZ  ' G4
+'' Set the three pitches, then start the cog that mixes them.
+''
+
+  inc[VOICE_C] := C4_HZ frac SAMPLE_HZ
+  inc[VOICE_E] := E4_HZ frac SAMPLE_HZ
+  inc[VOICE_G] := G4_HZ frac SAMPLE_HZ
   coginit(NEWCOG, @mixer, @inc)
 
 DAT             org
@@ -44,74 +57,78 @@ mixer           rdlong  inc0, ptra[0]         ' per-voice phase steps
                 wrpin   dacmode, #LEFT_PIN
                 wxpin   #PERIOD, #LEFT_PIN
                 dirh    #LEFT_PIN
-                wypin   ##$8000, #LEFT_PIN
+                wypin   ##MID_SCALE, #LEFT_PIN
                 wrpin   dacmode, #RIGHT_PIN
                 wxpin   #PERIOD, #RIGHT_PIN
                 dirh    #RIGHT_PIN
-                wypin   ##$8000, #RIGHT_PIN
+                wypin   ##MID_SCALE, #RIGHT_PIN
 
                 ' pace the mix on the left pin's IN, once per period
                 mov     pa, #LEFT_PIN
-                or      pa, #%001_000000
+                or      pa, #IN_RISES
                 setse1  pa
 
-.loop           mov     lsum, #0              ' start an empty mix
+.loop           add     pha0, inc0            ' start all three sines
+                qrotate amp, pha0
+                add     pha1, inc1
+                qrotate amp, pha1
+                add     pha2, inc2
+                qrotate amp, pha2
+                getqy   smp0                  ' then collect them, in order
+                getqy   smp1
+                getqy   smp2
+
+                mov     lsum, #0              ' start an empty mix
                 mov     rsum, #0
 
-                add     pha0, inc0            ' voice 0 (center)
-                qrotate amp, pha0
-                getqy   smp
+                mov     smp, smp0             ' voice 0 (center)
                 mov     pl, v0panL
                 mov     pr, v0panR
                 call    #addvoice
 
-                add     pha1, inc1            ' voice 1 (panned left)
-                qrotate amp, pha1
-                getqy   smp
+                mov     smp, smp1             ' voice 1 (panned left)
                 mov     pl, v1panL
                 mov     pr, v1panR
                 call    #addvoice
 
-                add     pha2, inc2            ' voice 2 (panned right)
-                qrotate amp, pha2
-                getqy   smp
+                mov     smp, smp2             ' voice 2 (panned right)
                 mov     pl, v2panL
                 mov     pr, v2panR
                 call    #addvoice
 
-                fges    lsum, neg7fff         ' clamp mix to 16-bit signed
-                fles    lsum, pos7fff
-                fges    rsum, neg7fff
-                fles    rsum, pos7fff
-                add     lsum, ##$8000         ' signed -> offset binary
-                add     rsum, ##$8000
+                fges    lsum, mixmin          ' clamp the mix to what the
+                fles    lsum, mixmax          '   DAC can take
+                fges    rsum, mixmin
+                fles    rsum, mixmax
+                add     lsum, ##MID_SCALE     ' signed -> offset binary
+                add     rsum, ##MID_SCALE
 
-                waitse1                        ' wait for sample period
+                waitse1                       ' wait for sample period
                 wypin   lsum, #LEFT_PIN
                 wypin   rsum, #RIGHT_PIN
                 jmp     #.loop
 
 ' Scale one voice's sample by its left/right pan weights (0..256) and
 ' add it into the running stereo mix.
-addvoice        mov     t, smp
-                muls    t, pl
-                sar     t, #8
-                add     lsum, t
-                mov     t, smp
-                muls    t, pr
-                sar     t, #8
-        _ret_   add     rsum, t
+addvoice        mov     term, smp
+                muls    term, pl
+                sar     term, #8
+                add     lsum, term
+                mov     term, smp
+                muls    term, pr
+                sar     term, #8
+        _ret_   add     rsum, term
 
 dacmode         long    P_DAC_DITHER_PWM | P_DAC_124R_3V | P_OE
-amp             long    $2AAA                 ' per-voice amplitude
+amp             long    VOICE_AMPL
 v0panL          long    192
 v0panR          long    192
 v1panL          long    256
 v1panR          long     64
 v2panL          long     64
 v2panR          long    256
-pos7fff         long    $7FFF
-neg7fff         long    -$7FFF
+mixmax          long    MIX_LIMIT
+mixmin          long    -MIX_LIMIT
 pha0            long    0
 pha1            long    0
 pha2            long    0
@@ -121,10 +138,13 @@ inc1            res     1
 inc2            res     1
 lsum            res     1
 rsum            res     1
+smp0            res     1
+smp1            res     1
+smp2            res     1
 smp             res     1
 pl              res     1
 pr              res     1
-t               res     1
+term            res     1
 
 {{
  ---------------------------------------------------------------------------

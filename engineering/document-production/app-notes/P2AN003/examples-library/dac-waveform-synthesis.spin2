@@ -4,12 +4,12 @@
 ''   Purpose....  Compute a sine, sawtooth or triangle from a DDS phase
 ''                and drive it out a single DAC pin
 ''   Manual.....  DAC & Analog Signal Generation
-''   Version....  v1.0.3 (2026-11-06)
+''   Version....  v1.0.4 (2026-12-27)
 ''   Appears in.  Recipe 2 - Waveform Synthesis (DDS)
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jul 2026
-''   Updated....  Jul 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -20,17 +20,31 @@
 CON
   _clkfreq = 200_000_000
 
-  DAC_PIN   = 48
+  DAC_PIN   = 24
   PERIOD    = 256                ' DAC sample period (multiple of 256)
   SAMPLE_HZ = _clkfreq / PERIOD  ' 781_250 Hz sample rate
 
+  IN_RISES  = %001_000000        ' SETSE1 event: IN rises (OR in the pin)
+
+  ' Valid DAC values run from 0 to $FF00. The sine is centered in that
+  ' range and stops two counts short of its ends, because a CORDIC
+  ' result can be a count or two off.
+  CODES     = $FF01              ' how many valid DAC values there are
+  MID_SCALE = $7F80              ' the middle one
+  SINE_AMPL = $7F7E              ' peak of the sine, either side of it
+
+  #0, WAVE_SINE, WAVE_SAW, WAVE_TRI   ' the waveforms on offer
+
   TONE_HZ   = 440                ' output frequency (A4)
-  WAVE      = 0                  ' 0 = sine, 1 = sawtooth, 2 = triangle
+  WAVE      = WAVE_SINE          ' which waveform to play
 
 VAR
-  long inc
+  long inc                       ' DDS phase increment (the cog reads it)
 
 PUB main()
+'' Start the cog that synthesizes the chosen waveform.
+''
+
   inc := TONE_HZ frac SAMPLE_HZ  ' DDS step = TONE_HZ * 2^32 / SAMPLE_HZ
   coginit(NEWCOG, @synth, @inc)
 
@@ -38,43 +52,46 @@ DAT             org
 
 synth           rdlong  pinc, ptra            ' DDS phase increment
 
-                ' configure the DAC output stage (foundation: IOSP Ch.10)
+                ' configure the DAC output stage (User Guide, Ch. 10)
                 wrpin   dacmode, #DAC_PIN
                 wxpin   #PERIOD, #DAC_PIN
                 dirh    #DAC_PIN
-                wypin   ##$8000, #DAC_PIN
+                wypin   ##MID_SCALE, #DAC_PIN
 
                 mov     pa, #DAC_PIN
-                or      pa, #%001_000000      ' SE1 = DAC pin IN rising
+                or      pa, #IN_RISES         ' SE1 = DAC pin IN rising
                 setse1  pa
 
 .loop           add     phase, pinc           ' advance the DDS phase
-                cmp     wsel, #1        wz
+                cmp     wsel, #WAVE_SAW wz
         if_e    jmp     #.saw
-                cmp     wsel, #2        wz
+                cmp     wsel, #WAVE_TRI wz
         if_e    jmp     #.tri
 
-.sine           qrotate ampl, phase           ' (AMPL, phase) -> (X, Y)
-                getqy   smp                   ' Y = AMPL * sin(phase)
-                add     smp, ##$8000          ' signed -> offset binary
+.sine           qrotate ampl, phase           ' (ampl, phase) -> (X, Y)
+                getqy   smp                   ' Y = ampl * sin(phase)
+                add     smp, ##MID_SCALE      ' center it in the DAC range
                 jmp     #.emit
 
 .saw            mov     smp, phase            ' rising ramp from the phase
-                shr     smp, #16              ' top 16 bits: 0..$FFFF
-                jmp     #.emit
+                jmp     #.scale
 
 .tri            mov     smp, phase            ' fold the ramp to a triangle
                 shl     smp, #1
                 test    phase, hibit    wc    ' second half of the cycle?
         if_c    not     smp                   '   -> count back down
-                shr     smp, #16
 
-.emit           waitse1                        ' wait for next sample period
+.scale          shr     smp, #16              ' top 16 bits: 0..$FFFF
+                mul     smp, codecnt          ' scale to 0..$FF00, the
+                shr     smp, #16              '   range the DAC accepts
+
+.emit           waitse1                       ' wait for next sample period
                 wypin   smp, #DAC_PIN
                 jmp     #.loop
 
 dacmode         long    P_DAC_DITHER_PWM | P_DAC_124R_3V | P_OE
-ampl            long    $7FFF
+ampl            long    SINE_AMPL
+codecnt         long    CODES
 wsel            long    WAVE
 hibit           long    $8000_0000
 phase           long    0

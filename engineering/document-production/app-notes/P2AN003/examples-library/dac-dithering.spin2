@@ -1,15 +1,15 @@
 '' ===========================================================================
 ''
 ''   File.......  dac-dithering.spin2
-''   Purpose....  Walk the full 16-bit code range to compare PRNG and PWM
-''                dither on a filtered scope
+''   Purpose....  Climb the DAC's range in steps finer than 8 bits, to
+''                compare PRNG and PWM dither on a filtered scope
 ''   Manual.....  DAC & Analog Signal Generation
-''   Version....  v1.0.3 (2026-11-06)
+''   Version....  v1.0.4 (2026-12-27)
 ''   Appears in.  Recipe 3 - Dithering for Effective Resolution
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
 ''   Started....  Jul 2026
-''   Updated....  Jul 2026
+''   Updated....  Dec 2026
 ''
 ''   This file is an EXAMPLE from the manual above. Everything below
 ''   this header is byte-identical to the listing printed there --
@@ -20,32 +20,43 @@
 CON
   _clkfreq = 200_000_000
 
-  DAC_PIN = 48
+  DAC_PIN = 24
 
   ' Choose the 16-bit dither mode for the output stage:
-  '   PWM dither  (P_DAC_DITHER_PWM, mode %00011): cleanest spectrum,
-  '     lowest switching noise -- but adds a small tone at clock/256;
-  '     its X period MUST be a multiple of 256. Best for audio.
-  '   PRNG dither (P_DAC_DITHER_RND, mode %00010): no periodic tone,
-  '     slightly more broadband noise; X = 1 updates every clock. Best
-  '     for control DC.
-  DITHER  = P_DAC_DITHER_PWM | P_DAC_124R_3V | P_OE
-  PERIOD  = $100                ' 256 for PWM dither; use 1 for PRNG
+  '   PWM dither  (P_DAC_DITHER_PWM, mode %00011): better dynamic
+  '     range, but a small tone at clock/256; its X period MUST be a
+  '     multiple of 256. The choice for audio.
+  '   PRNG dither (P_DAC_DITHER_RND, mode %00010): random, so no fixed
+  '     tone and no fixed period; with X = 1 a new value takes effect
+  '     at once. The choice for a control voltage.
+  DITHER    = P_DAC_DITHER_PWM | P_DAC_124R_3V | P_OE
+  PERIOD    = $100              ' 256 for PWM dither; use 1 for PRNG
+
+  MID_SCALE = $8000             ' DAC value to start from
+  LAST_CODE = $FF00             ' largest valid DAC value
+  CODE_STEP = $0040             ' a quarter of one 8-bit DAC level
+  LEVEL_MS  = 2                 ' time to hold each value
 
 PUB main() | code
+'' Climb the DAC's range over and over, in steps finer than 8 bits.
+''
+
+' Local Variables:
+' @local code - 16-bit DAC value being shown
+
   PINCLEAR(DAC_PIN)
   WRPIN(DAC_PIN, DITHER)
   WXPIN(DAC_PIN, PERIOD)
-  PINHIGH(DAC_PIN)             ' enable the smart pin first
-  WYPIN(DAC_PIN, $8000)        ' then park at mid-scale
+  PINHIGH(DAC_PIN)              ' enable the smart pin first
+  WYPIN(DAC_PIN, MID_SCALE)     ' then park at mid-scale
 
-  ' Walk the full 16-bit code range in small steps. Codes that fall
-  ' between the 8-bit DAC's native levels are produced purely by
-  ' dithering, so a filtered scope trace climbs in smooth fine steps.
+  ' Adjacent 8-bit DAC levels are $100 apart, so three of every
+  ' four values here fall between two levels. Only dithering, averaged
+  ' by the RC filter, can produce those.
   repeat
-    repeat code from 0 to $FFFF step $0400
+    repeat code from 0 to LAST_CODE step CODE_STEP
       WYPIN(DAC_PIN, code)
-      waitms(2)
+      waitms(LEVEL_MS)
 
 {{
  ---------------------------------------------------------------------------

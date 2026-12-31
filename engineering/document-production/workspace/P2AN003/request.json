@@ -18,10 +18,10 @@
       ],
       "metadata": {
         "title": "Generate Analog Waveforms and Audio on a P2 Pin",
-        "subtitle": "Application Note P2AN003 — No External DAC",
+        "subtitle": "Application Note P2AN003: No external DAC — sample playback, synthesis, dithering, and mixing, straight from the smart pin",
         "author": "Iron Sheep Productions, LLC",
-        "version": "1.0.3",
-        "date": "November 2026",
+        "version": "1.0.4",
+        "date": "December 2026",
         "copyright": "Copyright 2026 Iron Sheep Productions, LLC and Parallax Inc.",
         "license": "CC BY-SA 4.0"
       }

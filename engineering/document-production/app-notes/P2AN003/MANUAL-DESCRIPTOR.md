@@ -3,7 +3,8 @@ manual_slug: P2AN003
 doc_class: reference                              # app note — YAML/Silicon-backed; verifies claims against KB YAML (§3 grounding)
 element_type: application-note                    # ships doc + first-party YAML companion (four-artifact model)
 code_line_budget_K: 76                            # inherits platform K (creation-guide §6.3); Dimension #3b
-last_published_tag: p2an003-v1.0.3   # baseline for Dimension #15 (released 2026-11-06, 20pp)
+spin2_blocking_rules: 2.1, 2.4, 3.1, 3.2, 3.4, 4.1, 4.2, 4.2.1, 4.5, 4.9, 5.0, 5.1, 5.2, 5.3, 5.4.1   # 0 sites when armed, 2026-12-27
+last_published_tag: p2an003-v1.0.4   # baseline for Dimension #15 (released 2026-12-31, 21pp)
 guide_paths:
   creation_guide: ../APP-NOTE-CREATION-GUIDE.md
   voice_guide: ../APP-NOTE-VOICE-GUIDE.md
@@ -13,17 +14,18 @@ authoritative_sources: see ../APP-NOTE-CREATION-GUIDE.md §5.1 # P2 Documentatio
 high_risk_quant:
   - "DAC is physically 8-bit; the dither modes reach a NOMINAL 16-bit output averaged over time — no ENOB/SNR/THD number printed (G-003 resolved; figures defer to a hardware run)"
   - "PWM dither adds a Fclock/256 (sysclock/256) spectral line at -48 dB — SOURCED (P2 Documentation v35, part4-smart-pins; Titus corroborates); do not restate as an unqualified fabrication"
-  - "PWM dither X period MUST be a multiple of 256 clocks (256 minimum, X[7:0]=0); PRNG dither X=1 updates every clock"
+  - "PWM dither X period MUST be a multiple of 256 clocks (256 minimum, X[7:0]=0); PRNG dither X=1 updates every clock, IN stays high"
+  - "Largest valid Y in both 16-bit dither modes is $FF00; larger values are clipped down to it. Sine = $7F80 + $7F7E*sin; saw/triangle scaled by $FF01>>16; mix clamped to +/-$7F00"
   - "Voltage math V = (code/65536) x Vfs; $8000->1.65V, $4000->0.825V at Vfs=3.3V; muldiv64(CODE,VFS_UV,$10000)"
   - "Output configs: P_DAC_990R_3V / P_DAC_600R_2V / P_DAC_124R_3V (123.75 ohm) / P_DAC_75R_2V (990/600/124/75 ohm; 3.3V or 2.0V peak)"
   - "DDS phase increment inc = f x 2^32 / sample_rate via Spin2 `frac` (unsigned (x<<32)/y); 200MHz/256 = 781_250 Hz sample rate"
 fragile_areas:
-  - "FGES/FLES are INTEGER signed-limit (Force >=/<= Signed), NOT floating-point — Recipe 5's clamp to +/-$7FFF is correct; never 're-fix' it into a bug"
+  - "FGES/FLES are INTEGER signed-limit (Force >=/<= Signed), NOT floating-point — Recipe 5's clamp to +/-$7F00 (the DAC's $FF00 limit less $8000) is correct; never 're-fix' it into a bug"
   - "QROTATE(ampl, phase) with no preceding SETQ => input (ampl,0); GETQY = ampl*sin(phase), GETQX = ampl*cos(phase) — must not swap (matches P2AN002)"
-  - "ADC in Recipe 4 uses SINC2 FILTERING (X[5:4]=%01), so the per-period value is the DIFFERENCE of two rdpin reads — matches the hardware-verified P2AN001; wxpin #%01_1000 = SINC2 + 2^8=256 clocks (X[3:0]=exponent), period-matched to the DAC's 256"
+  - "ADC in Recipe 4 uses SINC2 FILTERING (X[5:4]=%01), so the per-period value is the DIFFERENCE of two rdpin reads — matches the hardware-verified P2AN001; wxpin #%01_1000 = SINC2 + 2^8=256 clocks (X[3:0]=exponent), period-matched to the DAC's 256. The first two differences are discarded; readings are raw, so the note claims no voltage accuracy for the copy"
   - "reSound (OBEX #2861, Johannes Ahlebrand, 955 lines) 32-stream engine + MOD player = DESCRIBED/LINKED only, not rebuilt"
-  - "EZ Sound (OBEX #2860) is NCO/FREQ tones, NOT a DAC technique — a one-line contrast (IOSP Ch.8), never a recipe"
-  - "add $8000 = signed->offset-binary for WYPIN; applied to the bipolar sine/sample paths, correctly omitted from the already-unipolar saw/triangle"
+  - "EZ Sound (OBEX #2860) is beeps and simple notes, NOT a DAC technique; its .yaml does not say how it makes them, so the note does not either — a one-line contrast (IOSP Ch.8), never a recipe"
+  - "add $8000 = signed->offset-binary for WYPIN; applied to the bipolar sample and mix paths (Recipe 2's sine adds $7F80 instead), correctly omitted from the already-unipolar saw/triangle"
 ---
 
 # P2AN003 — DAC & Analog Signal Generation — Descriptor

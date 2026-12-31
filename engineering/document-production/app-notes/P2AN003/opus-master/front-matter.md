@@ -42,7 +42,7 @@
   colbacktitle=gray!15,
   coltitle=black
 ]
-\textbf{Turn a single P2 pin into a 16-bit audio DAC — playing samples, synthesizing waveforms, and mixing channels, with no converter chip.}
+\textbf{Turn a single P2 pin into an audio DAC that takes 16-bit samples — playing samples, synthesizing waveforms, and mixing channels, with no converter chip.}
 
 \vspace{0.10cm}
 {\footnotesize
@@ -53,7 +53,7 @@ project needs:
 \begin{itemize}[leftmargin=*, itemsep=1pt, topsep=3pt]
 \item \textbf{Sample playback (DDS)} — resample a stored buffer to any pitch
 \item \textbf{Waveform synthesis} — sine, sawtooth, and triangle from the phase
-\item \textbf{Dithering} — trade the 8-bit DAC up to clean 16-bit resolution
+\item \textbf{Dithering} — reach the levels between the 8-bit DAC's own steps
 \item \textbf{ADC \textrightarrow{} DAC passthrough} — a live analog wire through the chip
 \item \textbf{Mixing \& panning} — sum many voices to a stereo pair of pins
 \item \textbf{The ceiling} — a 32-stream software mixer (reference)
