@@ -771,5 +771,5 @@ code line wider than the budget below.
 - **Next Step**: Generate chapters 1-14 using Opus 4.1
 
 > **Historical record — this status block describes 2025-09-14, not today.** The manual
-> shipped v1.0.0 on 2026-06-16 and is at **v1.1.2 (168pp, 15 chapters + 3 appendices)**.
+> shipped v1.0.0 on 2026-06-16; its current version is in the publication roster.
 > Kept because the phase history is genuine provenance; read it as history, not state.
