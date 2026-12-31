@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 """
-audit-read-through.py - this exact text has been read from first line to last.
+audit-read-through.py - this exact text has been read, and its pages looked at, first to last.
 
 WHY THIS EXISTS
     A document can agree with every source and still be wrong about itself: a chapter
     pointer that names the wrong chapter, a count that does not match its list, a rule
     the text breaks. Only reading the whole document finds these. When that reading
     waits until the PDF is built, each find costs another build and another release.
+    The same holds for the look of the pages: an overlapped figure or a rule through a
+    label is seen only on the page, and one the last edition had too is still a fault.
 
 WHAT IT DOES
     Compares the document's source with its read-through record, read-through.md in the
-    document's folder. The record names each source file with its hash and line count,
-    so any later change to the text makes the record stale, for that file only.
+    document's folder. The record names each source file and each of the document's own
+    style files with its hash and line count, so any later change to one makes the
+    record stale, for that file only. It also holds the look at the test render.
 
     --list prints every pointer from one place in the document to another ("the last
     chapter", "Step 2", "described above"). Each one is followed to its target.
@@ -22,6 +25,9 @@ THE RECORD
     second-reader: yes          someone who did not write or edit the text read it too
     pointers: 212               every pointer --list prints, followed
     open: 0                     mistakes found and not yet fixed
+    pages: 176                  pages in the last test render
+    pages-viewed: 176           pages looked at in it, at a size that can be read
+    page-faults-open: 0         layout faults not yet fixed, old ones included
     file: <sha256> <lines> <path>      one for each source file
 
 LIMITS
@@ -69,8 +75,9 @@ def sources(slug):
              and not {"archive", "archived", "archived-2025", "audit"} & set(p.parts)]
     if not texts:
         raise ValueError(f"no source text under {doc}/opus-master")
-    figures = (DOCPROD / "workspace" / slug / "templates").glob("*diagrams*.sty")
-    return doc, sorted(texts), sorted(figures)
+    templates = DOCPROD / "workspace" / slug / "templates"
+    styles = [p for p in templates.glob("*") if p.suffix in (".sty", ".latex") and "backup" not in p.name]
+    return doc, sorted(texts), sorted(styles)
 
 
 def stamp(path):
@@ -108,20 +115,28 @@ def judge(record, files, pointer_count):
         problems.append(f"pointers followed: {field('pointers')}, in the text: {pointer_count}")
     if field("open") != "0":
         problems.append(f"mistakes still open: {field('open')}")
+    if not (field("pages") or "").isdigit() or int(field("pages")) == 0 or field("pages-viewed") != field("pages"):
+        problems.append(f"pages looked at: {field('pages-viewed')} of {field('pages')}")
+    if field("page-faults-open") != "0":
+        problems.append(f"layout faults still open: {field('page-faults-open')}")
     return problems
 
 
 def self_test():
     sha = "a" * 64
     files = {"body.md": (sha, 10)}
-    good = f"second-reader: yes\npointers: 2\nopen: 0\nfile: {sha} 10 body.md\n"
+    good = ("second-reader: yes\npointers: 2\nopen: 0\npages: 9\npages-viewed: 9\npage-faults-open: 0\n"
+            f"file: {sha} 10 body.md\n")
     cases = {
         "a complete record": (good, 0),
-        "no record": ("", 4),
+        "no record": ("", 6),
         "text changed after reading": (good.replace("a" * 64, "b" * 64), 1),
         "a pointer added": (good.replace("pointers: 2", "pointers: 1"), 1),
         "one reader only": (good.replace("yes", "no"), 1),
-        "a mistake left open": (good.replace("open: 0", "open: 1"), 1),
+        "a mistake left open": (good.replace("\nopen: 0", "\nopen: 1"), 1),
+        "a page not looked at": (good.replace("viewed: 9", "viewed: 8"), 1),
+        "no pages counted": (good.replace(": 9", ": 0"), 1),
+        "a layout fault left open": (good.replace("faults-open: 0", "faults-open: 1"), 1),
     }
     ok = True
     for name, (record, expect) in cases.items():
@@ -147,9 +162,9 @@ def main():
     if not args.slug:
         ap.error("--slug is required")
     try:
-        doc, texts, figures = sources(args.slug)
+        doc, texts, styles = sources(args.slug)
         found = [(p, *hit) for p in texts for hit in pointers(p.read_text(encoding="utf-8"))]
-        files = {str(p.relative_to(DOCPROD)): stamp(p) for p in texts + figures}
+        files = {str(p.relative_to(DOCPROD)): stamp(p) for p in texts + styles}
         record_path = doc / "read-through.md"
         record = record_path.read_text(encoding="utf-8") if record_path.is_file() else ""
     except (OSError, ValueError) as error:
