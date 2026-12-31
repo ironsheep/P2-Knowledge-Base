@@ -17,7 +17,7 @@ the design desk, not at "here is the chip." It is deliberately **slim** — no l
 strict link-out discipline (it orients toward the deep manuals; it never duplicates them) — and it carries
 **zero embedded code examples**, by design (the mechanics belong to *Getting Started* and the reference set).
 
-**Getting Started with the Propeller 2 (released v1.0.0) is a stated prerequisite.** The orientation content
+**Getting Started with the Propeller 2 (released) is a stated prerequisite.** The orientation content
 that this book used to carry — the old "Meet the P2 / Reading Code / Putting It to Work" chapters — was **split
 out** into *Getting Started*. This guide **assumes** that orientation and opens where it ends. It no longer
 teaches what a cog, hub, or smart pin *is*; it teaches how to *think in* them.
