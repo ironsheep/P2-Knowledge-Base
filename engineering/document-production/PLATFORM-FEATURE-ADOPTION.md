@@ -261,6 +261,10 @@ for F-319; the Layout Torture Test is the remaining candidate.
 > all four branches — unadopted emits no Keywords, and the two single-value branches, unreachable
 > until now, each emit correctly. The `⏳` Rights rows above are no longer broken-on-render.
 
+**All three features hold on v1.0.2, 2026-12-31** (21:30 build, 46pp; cover "December 2026", "Version 1.0.2"):
+`audit-pdf-metadata.py --prior 1.0.1 --require-rights` is CLEAN, the rights name Iron Sheep Productions alone, and the
+log has no unresolved reference. The external pointer in ⁶ now reads "Part IV", which the filter does not match either.
+
 From here on `audit-pdf-metadata.py --require-rights` gates this guide's rights on every render.
 
 ⁷ **Streamer Guide, verified on the returned v1.1.0 PDF 2026-08-21 — not on staging, not on a clean compile log.** Page 1 reads the four expected lines exactly (title · subtitle · `August 2026` · `Version 1.1.0`), so the `\Doc*` macros resolved and the blank-cover failure mode did not fire. The info dictionary carries Title, Subject and Author, where v1.0.9 carried **none of the three**. `Subject` reads *"Comprehensive Reference for Propeller 2 Streamer Hardware"* — the intended change, since `request.json` and the cover had disagreed and the recorded rule is that the cover wins. Zero occurrences of `1.0.9` or `June 2026` across all 91 pages. Re-confirmed on the 2026-08-22 build that added rights (footnote 8): identical page and word counts, and **zero pages whose text differs** — the metadata change moved nothing.

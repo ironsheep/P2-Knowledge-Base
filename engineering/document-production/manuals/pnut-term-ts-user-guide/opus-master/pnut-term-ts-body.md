@@ -9,7 +9,7 @@
   behavior from memory. Cross-reference (do NOT reproduce) the debug() directive
   spec, the P2 Debug Window Manual, and the P2 Single-Step Debugger Manual.
 
-  COMPLETE as of v1.0.0 (2026-08-19): Parts 1-4, Chapters 1-19, all 9 figures.
+  COMPLETE as of v1.0.0 (2026-08-19): Parts 1-4, Chapters 1-19, all 10 figures.
 
   PLACEMENT RULE (agent material): Parts 1-2 teach a PERSON to operate the tool.
   AI agents, assistants, and P2KB MCP must not appear before Part 3 — the reader
@@ -56,10 +56,10 @@ of tools for developing on the Propeller 2:
 |------|---------|
 | **`pnut-ts`** | The Spin2 / PASM2 compiler. Turns your source into a binary the P2 can run (and bakes in the debug settings). |
 | **`pnut-term-ts`** | *This tool.* Downloads that binary to the P2 and shows you its `debug()` output. |
-| Spin2 VS Code extension *(optional)* | Your editor, with Spin2 syntax and semantic highlighting. Search VS Code's Extensions view for `spin2` (Chapter 19). |
+| Spin2 VS Code extension *(optional)* | Your editor, with Spin2 syntax and semantic highlighting. Search VS Code's Extensions view for `spin2` (Chapter 19). |
 
-Think of the first two as compile, then run-and-observe. `pnut-ts` produces the
-binary; **PNut-Term-TS is where you watch it come alive.**
+Think of the first two tools as compile, then run-and-observe: `pnut-ts` produces the
+binary, and **PNut-Term-TS is where you watch it come alive.**
 
 ```{=latex}
 \begin{figure}[H]
@@ -71,11 +71,11 @@ binary; **PNut-Term-TS is where you watch it come alive.**
 % the prose table above (the Spin2 VS Code extension) and was missing only from
 % the picture. Deliberately "your IDE" and not a product: the guide never
 % requires one editor.
-\node[iospbox, align=center] (you) {you\\in your IDE};
-\node[iospbox, right=14mm of you] (compile) {\texttt{pnut-ts}\\compiler};
-\node[iospkey, right=16mm of compile] (term) {\texttt{pnut-term-ts}\\download + observe};
-\node[iospbox, right=26mm of term] (p2) {Propeller~2\\silicon};
-\node[iospbox, below=15mm of term] (log) {the log file\\\texttt{./logs/}};
+\node[iospbox, align=center] (you) {\strut you\\\strut in your IDE};
+\node[iospbox, right=14mm of you] (compile) {\strut\texttt{pnut-ts}\\\strut compiler};
+\node[iospkey, right=16mm of compile] (term) {\strut\texttt{pnut-term-ts}\\\strut download + observe};
+\node[iospbox, right=26mm of term] (p2) {\strut Propeller~2\\\strut silicon};
+\node[iospbox, below=15mm of term] (log) {\strut the log file\\\strut\texttt{./logs/}};
 \node[iospsub, below=1.5mm of log] (logsub)
    {a timestamped record\\of the run};
 % The windows are a PLACE, not a wire. Drawing them as a labelled arc into the
@@ -84,7 +84,7 @@ binary; **PNut-Term-TS is where you watch it come alive.**
 % them, and the loop closes when YOU type the next change. Stephen caught it on
 % the v1.0.0 render.
 \node[iospbox, above=13mm of term, align=center] (windows)
-   {terminal + debug windows\\on your screen};
+   {\strut terminal + debug windows\\\strut on your screen};
 \draw[iospflow] (you) -- node[above, font=\scriptsize]{Spin2} (compile);
 \draw[iospflow] (compile) -- node[above, font=\scriptsize]{\texttt{.bin}} (term);
 % The serial link is a TWO-WAY conversation, and both directions terminate at
@@ -103,15 +103,15 @@ binary; **PNut-Term-TS is where you watch it come alive.**
 % actually open. Arced UNDER the spine. Ch15 draws this same leg as the only way
 % back, because headless has no screen -- keep the two figures recognisably
 % parallel; the difference is that Ch1 grows a windows node Ch15 has no use for.
-\draw[iospflow] (log.west) to[out=180, in=-90, looseness=0.7]
-   node[pos=0.42, below, yshift=-2pt, inner sep=2pt, font=\scriptsize]
-   {you and your IDE read the log} (you.south);
+\draw[iospflow] (log.west) to[out=180, in=-90, looseness=0.7] (you.south);
+\node[anchor=north east, inner sep=2pt, font=\scriptsize]
+   at ($(log.west)+(-3mm,-1mm)$) {you and your IDE read the log};
 \end{tikzpicture}
 }
-\caption{Where PNut-Term-TS sits in the Propeller 2 workflow. You work in the
+\caption[Where PNut-Term-TS sits in the Propeller 2 workflow]{Where PNut-Term-TS sits in the Propeller 2 workflow. You work in the
 editor of your choice, and it drives both tools: \texttt{pnut-ts} builds the
 binary; PNut-Term-TS downloads it, starts it, and shows you what the chip sends
-back — as terminal text and as the debug windows your program draws to — while
+back — in the terminal, the Debug Logger and the debug windows — while
 writing the same output to a log file. Only one line leads back to the editor, and
 it is the log: the windows are a place you watch, not a path your code travels.
 You close the loop yourself, by reading them and typing the next change.}
@@ -120,8 +120,9 @@ You close the loop yourself, by reading them and typing the next change.}
 
 Follow how that loop closes. **Everything the P2 sends comes back to
 PNut-Term-TS** — there is no second path off the chip. What arrives is shown to
-you as it happens, in the terminal and in the debug windows your program draws
-to, and the same output is written to a log file as it goes.
+you as it happens: plain serial text in the terminal, `debug()` text in the Debug
+Logger, and displays in the debug windows your program draws to. The same output is
+written to a log file as it goes.
 
 That log is not just a keepsake. It is the second way the run reaches you: you
 watch the windows while the program is live, then go back over the log to compare
@@ -141,7 +142,8 @@ into one program that runs the same way everywhere.
 
 It loads your compiled program onto the P2 and starts it running — either into
 **RAM** (fast, for the edit-run-edit loop of development) or into **flash** (so
-the program sticks and runs on power-up). It handles resetting the P2 into its
+the program sticks, and runs on power-up when the board is set to boot from flash).
+It handles resetting the P2 into its
 loader for you.
 
 **It will download a binary from any compiler.** Downloading is the P2's own boot
@@ -156,12 +158,12 @@ wire rather than about your compiler:
 
 | What the P2 sends | Where it appears |
 |---|---|
-| debug output formed as *Parallax Spin2 Documentation v55* specifies | the debug log, and the debug windows it addresses |
+| debug output formed as *Parallax Spin2 Documentation v55* specifies | the debug log, and the debug windows it addresses |
 | anything else written to the serial port | the terminal |
 
 Both halves matter. A program built **without** debug is not a lesser case — every
 byte it writes still arrives and is shown in the terminal, exactly as any serial
-terminal would show it. Build **with** debug and that output is recognised for
+terminal would show it. Build **with** debug and that output is recognized for
 what it is and routed onward, to the log and to the windows the commands name.
 
 Which means the way for any compiler to be fully supported here is written down
@@ -171,9 +173,10 @@ see Chapter 6, where compilers do differ.
 
 ## 2. A serial terminal — replacing Parallax Serial Terminal
 
-Once your program is running, its `debug()` text and any other serial output
-appear in a terminal window, and you can type back to the program. This is the
-job Parallax Serial Terminal did — now built in, and on every platform.
+Once your program is running, the plain serial text it sends appears in a terminal
+window, and you can type back to the program. This is the job Parallax Serial
+Terminal did — now built in, and on every platform. `debug()` output does not appear
+there; it goes to the log and the debug windows.
 
 ## 3. A debug-window display — replacing PNut's, everywhere
 
@@ -184,7 +187,7 @@ windows on Windows, macOS, and Linux**, and it is where you *produce* the saved
 images and captures those windows can emit. That cross-platform reach is a large
 part of why the tool takes the form it does.
 
-> **What the name tells you.** *PNut-Term-TS* reads as "PNut **Term**inal, written
+> **What the name tells you.** *PNut-Term-TS* reads as "PNut **Term**inal
 > in **T**ype**S**cript." The *Terminal* is jobs 1 and 2; the *TypeScript* is why
 > job 3 runs everywhere instead of on Windows alone.
 
@@ -219,7 +222,7 @@ part of why the tool takes the form it does.
 \draw[iospindicate] (dbg) -- (one);
 \end{tikzpicture}
 }
-\caption{The three tools PNut-Term-TS folds into one.}
+\caption[The three tools PNut-Term-TS folds into one]{The three tools PNut-Term-TS folds into one.}
 \end{figure}
 ```
 
@@ -238,14 +241,14 @@ tool*.
 ## Headed — the interactive GUI
 
 Launch it normally and you get the full graphical application: a main window with
-a terminal, a toolbar to download and reset, and debug windows that pop open on
+a terminal, a toolbar to download and reset, and debug windows that open on
 their own as your program draws to them. This is the mode you use **at your desk**,
 watching a P2 and reacting to what you see. You can start it on its own and load a
 program from the GUI, or name a program on the command line to download at once:
 
 ```command
 pnut-term-ts                    # open the GUI, load a file from it
-pnut-term-ts -r myprogram.bin   # open the GUI and download this file
+pnut-term-ts -r myprogram.bin   # open the GUI, download this file
 ```
 
 ## Headless — no windows, for automation
@@ -257,7 +260,7 @@ integration pipelines, containers, and scripted test runs** on P2 hardware —
 anywhere a program, not a person, is watching.
 
 ```command
-pnut-term-ts --headless -r test.bin --end-marker
+pnut-term-ts --headless -r check.bin --end-marker
 ```
 
 With no windows, the log file is the only place the run can be seen: it is how
@@ -283,9 +286,9 @@ the two jobs genuinely differ. Find yourself below and go there.
 | Automating P2 runs — CI, a container, or a script driving the hardware | Launching headless, ending a run cleanly, exit codes, and reading the log | **Part 3 — Headless and Automation** |
 
 You do not have to read the other path. What both paths share — the full
-command-line reference, keyboard shortcuts, the settings that shape either mode,
+command-line reference, keyboard shortcuts,
 and troubleshooting — lives in **Part 4 — Reference**, and both paths point you
-there when you need it.
+there when you need it. The settings that shape either mode are in Chapter 10.
 
 If you are not sure yet, start with **Part 2**. The GUI shows you everything the
 tool can do in a form you can see, and much of what you learn there carries
@@ -294,8 +297,8 @@ straight over to automating it later.
 # Part 2: Using the GUI
 
 This part is for working **at your desk** — launching PNut-Term-TS as a graphical
-application, downloading a program, and watching it run in the terminal and the
-debug windows. If you are here to automate P2 runs instead, skip ahead to *Part 3
+application, downloading a program, and watching it run in the terminal, the
+Debug Logger and the debug windows. If you are here to automate P2 runs instead, go straight to *Part 3
 — Headless and Automation*; the two paths rejoin in *Part 4 — Reference*.
 
 # Chapter 5: The Main Window
@@ -315,7 +318,7 @@ a **status bar**. The Debug Logger comes at the end of the chapter.
 \begin{figure}[H]
 \centering
 \screenshotfig[width=\linewidth]{inbox/assets/main-window-and-logger.png}
-\caption{Startup opens two windows: the PNut-Term-TS main window (left) and the Debug Logger (right).}
+\caption[The two windows that open at startup]{Startup opens two windows: the PNut-Term-TS main window (left) and the Debug Logger (right).}
 \end{figure}
 ```
 
@@ -326,7 +329,8 @@ Left to right:
 - **Reset control line** — a button labeled with the active reset line (**DTR**
   or **RTS**) and a checkbox. Click it to assert a reset on the P2. Which line a
   device uses is set per device in PropPlug Management (Chapter 10); this button
-  just shows and fires it.
+  just shows and fires it. A reset ends a program that was loaded into RAM, so
+  download it again afterward.
 - **RAM** / **FLASH** — download the loaded binary into the P2's RAM or its
   flash and run it. The small indicator beside them is green for the active
   download target.
@@ -339,14 +343,14 @@ Left to right:
 
 The field just below the toolbar sends a line of text to the running P2 when you
 press **Enter** — this is how you type back to a program that reads input. (During
-playback of a recording, a transport strip appears here instead — see Chapter 11.)
+playback of a recording, a transport strip appears here instead.)
 
 ## The terminal display
 
-The large central area shows the text your program sends: its `DEBUG()` output
-and any other serial text. How it looks — terminal mode, color theme, font, and
-whether each line is tagged with the cog that produced it — is yours to set;
-Chapter 7 covers the terminal, and Chapter 10 the settings behind it.
+The large central area shows the plain serial text your program sends. Its `DEBUG()`
+output goes to the Debug Logger instead (described at the end of this chapter). How the terminal
+looks — terminal mode, color theme, font — is yours to set; Chapter 7 covers the
+terminal, and Chapter 10 the settings behind it.
 
 ## The status bar
 
@@ -375,7 +379,8 @@ separating two things that share its name:
 - **the log file** — the durable record on disk, written to the log directory;
 - **the Debug Logger window** — a view of that file, live, as it fills.
 
-The file is the record. The window is how you watch it.
+The file is the record. The window is how you watch it, and it is where your program's
+`debug()` text appears.
 
 ### Closing the window does not stop logging
 
@@ -402,7 +407,7 @@ keeps recording.
   and `<lf>`.
 - A P2 reset writes a session marker, clears the view, and rotates the file.
 - System messages, errors, warnings, binary and hex fallbacks, and debugger output
-  are colour-coded.
+  are color-coded.
 - **Show All 8 Cogs** opens the full set of cog windows; **Export Active Cog Logs**
   writes the current cog logs out to files.
 - The status bar shows the log's filename, its line count, its size, and whether the
@@ -417,9 +422,11 @@ everything either way.
 Under a heavy stream the window stops trying to draw every line, skips ahead to stay
 current, and tells you so:
 
-```
+```{=latex}
+\begin{lstlisting}
 ... 450 line(s) not shown — display fell behind;
 the log file has every line ...
+\end{lstlisting}
 ```
 
 **This is not data loss.** Only the drawing was reduced, and only while it was
@@ -448,8 +455,8 @@ them freely:
   downloads and runs it straight away, keeping the GUI open:
 
 ```command
-pnut-term-ts -r myprogram.bin      # download to RAM and run
-pnut-term-ts -f myprogram.bin      # download to FLASH and run
+pnut-term-ts -r myprogram.bin      # download to RAM, then run
+pnut-term-ts -f myprogram.bin      # download to FLASH, then run
 ```
 
 ## RAM or flash
@@ -457,10 +464,12 @@ pnut-term-ts -f myprogram.bin      # download to FLASH and run
 Either way you load it, you choose *where* the program goes on the P2:
 
 - **RAM** (`-r`, or the toolbar **RAM** button) — the program is loaded and run
-  immediately, but does not survive a power cycle. This is the fast path for the
-  edit-compile-run loop of development.
+  immediately, but does not survive a power cycle or a reset. This is the fast path
+  for the edit-compile-run loop of development.
 - **FLASH** (`-f`, or the toolbar **FLASH** button) — the program is written to
-  the P2's flash, so it runs on its own every time the board powers up.
+  the board's flash chip, so it runs on its own every time the board powers up or
+  resets. The board has to be set to boot from flash: on a P2 Edge Module, that is
+  the **FLASH** switch turned on and the up-arrow switch off.
 
 You use one or the other — `-r` and `-f` cannot be combined. PNut-Term-TS resets
 the P2 into its loader at the right moment, downloads the program, and begins
@@ -475,7 +484,8 @@ Startup** (Chapter 10), and it reflects two different ways of working:
 - **On** (the default) — reset on connect. Use this during development, so every
   run starts from a known state.
 - **Off** — do not reset; attach to a program that is *already running*. Use this
-  to monitor a board that is already doing its job.
+  to monitor a board that is already doing its job, and always when its program was
+  loaded into RAM: a reset would end it.
 
 The reset itself is asserted over one of two control lines — **DTR** or **RTS**.
 Parallax PropPlugs and most FTDI adapters use **DTR**; some clones need **RTS**.
@@ -495,7 +505,7 @@ case-insensitive partial match is enough, so the first few characters usually do
 To find those serial numbers, ask:
 
 ```command
-pnut-term-ts -n                           # list connected devices
+pnut-term-ts -n                            # list connected devices
 pnut-term-ts -p P9cektn7 -r myprogram.bin  # then name the one you want
 ```
 
@@ -508,7 +518,7 @@ If you reach for the same plug every day, you need not pass `-p` at all: set a
 **Default PropPlug** in **User Settings** for all your projects, or in **Project
 Settings** for one. Chapter 10 gives the full order these resolve in, and is also
 where you give a plug a friendly name — so that a serial number becomes something
-you can recognise.
+you can recognize.
 
 ## Two baud rates, and why they are not the same number
 
@@ -517,8 +527,8 @@ they do not work the same way. PNut-Term-TS keeps a separate rate for each, beca
 the two phases put the burden on opposite ends of the wire.
 
 **Downloading: the P2 adapts to you.** The P2's boot ROM listens with *auto-baud*
-detection — it measures the timing of the first character you send and matches it.
-You never have to discover what the chip wants, because the chip discovers what you
+detection — it measures the timing of a known character, `>`, that is sent before the
+first command and again throughout the download, and matches it. You never have to discover what the chip wants, because the chip discovers what you
 are using. PNut-Term-TS downloads at **2,000,000** bits per second, the fastest rate
 that detection reaches, and most people never think about it again.
 
@@ -538,7 +548,7 @@ talking.
 
 ## The serial baud rate — you should not need to set it
 
-When you download a binary that PNut-Term-TS recognises, **it reads the rate out of
+When you download a binary that PNut-Term-TS recognizes, **it reads the rate out of
 the image itself** and listens at exactly that rate. PNut and `pnut-ts`
 write the value in — including when your source sets its own rate:
 
@@ -550,18 +560,22 @@ If your source says nothing, the P2 toolchain defaults to **2,000,000** bits per
 second, and so does PNut-Term-TS. Either way, downloading a binary sets the rate
 for you, with no flag from you.
 
+A `DEBUG_BAUD` slower than the download rate, like the one above, can cost you the
+first messages. If they are missing, add `DEBUG_DELAY = 500` to the same `CON` block:
+the program then waits half a second before it runs.
+
 This is the one place in the download path where toolchains differ, so it is worth
 being plain about it. **PNut-Term-TS auto-detects a PNut or `pnut-ts` image** and
 takes the serial rate from it, which is why downloading one settles the question
 with no flag from you.
 
-**A binary it does not recognise as PNut or `pnut-ts` downloads and runs exactly the
+**A binary it does not recognize as PNut or `pnut-ts` downloads and runs exactly the
 same way** — that half does not depend on your compiler at all. What it does not do
 is hand over a rate. So whatever that program was built with, **you tell the tool
 the rate**: with `-b` for the session, or with the **Serial Baud Rate** preference
 if it is a board you come back to. This is as true of a program built *without*
 debug as one built with it — plain serial text still has to be decoded at the rate
-it was sent, and nothing in an unrecognised image says what that rate is.
+it was sent, and nothing in an unrecognized image says what that rate is.
 
 So `-b` (`--baud`) is the answer in three situations:
 
@@ -668,39 +682,37 @@ are independent: one governs getting the program *onto* the chip, the other gove
 reading what it says once it is running. A slow download still yields a
 full-speed conversation.
 
-Both rates sit together in Preferences, each with the tool's own one-line summary of
-what it governs — the same division of labour this chapter has been describing, in
+Both rates sit together in Preferences, each with the tool's own summary of
+what it governs — the same division of labor this chapter has been describing, in
 the place you will actually set it (Chapter 10 covers the dialog itself).
 
 ```{=latex}
 \begin{figure}[H]
 \centering
 \screenshotfig[width=0.82\linewidth]{inbox/assets/preferences-scrolled-to-serial.png}
-\caption{The two baud rates in User Settings --- serial for the running program,
+\caption[The two baud rates in User Settings]{The two baud rates in User Settings --- serial for the running program,
 download for the boot-loader exchange.}
 \end{figure}
 ```
 
 # Chapter 7: The Serial Terminal
 
-Once your program runs, its text appears in the terminal, and you can type back.
-This is the job Parallax Serial Terminal used to do — now built in, and the same
-on every platform.
+Once your program runs, the plain serial text it sends appears in the terminal, and you
+can type back. This is the job Parallax Serial Terminal used to do — now built in, and
+the same on every platform. For `debug()` text, look in the Debug Logger (Chapter 5).
 
 **The line is 8N1** — eight data bits, no parity, one stop bit. That is the framing
-the P2's own serial code uses and the only framing PNut-Term-TS speaks; there is no
-setting for it. It is worth knowing because it is the one mismatch a baud rate
-cannot rescue: if you point the tool at a device that talks 7E1, or at something
-old enough to want two stop bits, no rate will make the text readable. Everything
-in the P2 world is 8N1, so this matters only when you attach PNut-Term-TS to
-something that is not a P2.
+`debug()` output and the P2's boot loader use, and the only framing PNut-Term-TS
+speaks; there is no setting for it. It is worth knowing because it is the one mismatch
+a baud rate cannot rescue: if you point the tool at a device that talks 7E1, or at
+something old enough to want two stop bits, no rate will make the text readable. The
+same goes for a P2 program that sends serial data with its own code: it can choose
+another framing, so have it use 8N1 for anything you want to read here.
 
 ## Reading output
 
-Each line the P2 sends is shown as it arrives. If **Show Cog Prefixes** is on
-(the default), each line is tagged with the cog that produced it, so you can tell
-overlapping output apart. You can search what has scrolled past with **Find**
-(`Ctrl+F`), and clear the display with **Clear Terminal**.
+Each line of plain serial text is shown as it arrives. You can search what has scrolled
+past with **Find** (`Ctrl+F`), and clear the display with **Clear Terminal**.
 
 ## Typing back
 
@@ -733,13 +745,15 @@ Linux alike.
 
 There is **no menu command to open a debug window.** A window appears the moment
 your program sends a `debug()` display directive for it, and it is the directive
-that decides what the window shows. The window types are:
+that decides what the window shows. The last two in this table open differently: a
+cog logger from the Debug Logger's **Show All 8 Cogs** button, and the debugger at a
+plain `DEBUG`. The window types are:
 
 | Window | Shows |
 |--------|-------|
 | TERM | A text terminal |
 | BITMAP | A pixel / image display |
-| PLOT | General X/Y plotting, shapes, sprites |
+| PLOT | A drawing canvas: points, lines, shapes, text, sprites |
 | SCOPE | Oscilloscope-style waveforms |
 | SCOPE_XY | X-versus-Y (Lissajous / vector) display |
 | LOGIC | Logic-analyzer timing |
@@ -776,7 +790,7 @@ perfectly legal display name. So are `traces`, `my_trace` and `plotter`, which m
 contain a reserved word without being one.
 
 > **A bad name stops the run.** PNut-Term-TS reports the problem and exits with
-> **code 4** (Chapter 13) rather than leaving you with a window that never appears.
+> **code 4** (Chapter 13) rather than leaving you with a window that never appears.
 > This is a deliberate difference from PNut, which discards the display statement
 > **silently** — same program, no window, no message, and nothing to search for.
 > Renaming the display in your P2 program and re-running is the whole fix.
@@ -796,17 +810,18 @@ columns still, up to seven. There is always an odd number of columns, so a true
 center column exists to build around.
 
 Windows fill the grid in a fixed **center-out** order: the first window takes the
-top-center cell, the next two flank it, and the arrangement widens outward and
-works its way down, row by row, staying balanced left-to-right as it goes. If you
+top-center cell, the next two flank it, the same three cells of the second row
+follow, and then the outer cells of those two rows, staying balanced left-to-right
+as it goes. If you
 open more windows than the grid holds, the extras cascade from the top-left.
 
-**The bottom row is not really yours.** The **main window** and the **debug
-logger** live there, and both are wider than a single column — so each of them
+**The bottom row is not really yours.** The **main window** and the **Debug
+Logger** live there, and both are wider than a single column — so each of them
 also claims the cell beside it, which is what a window too wide for its cell
 always does. Between them they take the rest of the bottom row; on a typical
-screen they even overlap each other, as you can see in Figure 5.1. In practice
-that leaves the far-left cell as the only bottom slot an auto-placed window can
-land in.
+screen they even overlap each other, as you can see in Figure 5.1. On a
+five-column display that leaves the far-left cell as the only bottom slot an
+auto-placed window can land in.
 
 ```{=latex}
 \begin{figure}[H]
@@ -815,8 +830,8 @@ land in.
 \begin{tikzpicture}[x=1cm,y=1cm]
 \def\cw{2.0}\def\ch{1.5}\def\gp{0.18}
 \draw[draw=diagram-border, line width=1pt, rounded corners=3pt, fill=white]
-   (-0.35,-0.35) rectangle (10.75,5.35);
-\node[iospsub] at (5.2,5.62) {your screen};
+   (-0.35,-0.35) rectangle (11.07,5.21);
+\node[iospsub] at (5.36,5.48) {your screen};
 % Auto-placed windows, labelled by fill order (Half-Moon Descending). Only the
 % first TEN are drawn as ordinary cells: they fill the top two rows exactly.
 % The bottom row is NOT three more free cells -- see below.
@@ -850,15 +865,15 @@ land in.
    (\dll,0) rectangle (\dlr,\ch);
 \node[font=\scriptsize\itshape, text=diagram-text, align=center]
    at ({(\dll+\dlr)/2},0.75) {Debug\\Logger};
-\node[iospsub, align=center] at (6.6,-0.72)
+\node[iospsub, align=center] at (6.6,-0.86)
    {both are wider than a column, and they overlap each other:\\
     no auto-placed window fits between them};
 \end{tikzpicture}
 }
-\caption{Automatic Window Placement: unpositioned windows fill a screen-sized grid
+\caption[Automatic Window Placement]{Automatic Window Placement: unpositioned windows fill a screen-sized grid
 center-out, top row first (numbers = open order; shown on the canonical 5-column
-$\times$ 3-row layout). The bottom row belongs to the main window and the debug
-logger --- both are wider than one column, so they take the cells beside them
+$\times$ 3-row layout). The bottom row belongs to the main window and the Debug
+Logger --- both are wider than one column, so they take the cells beside them
 too, leaving only the far-left cell for an eleventh window.}
 \end{figure}
 ```
@@ -866,11 +881,11 @@ too, leaving only the far-left cell for an eleventh window.}
 > **One thing to expect on a 1920-wide screen.** The fill *order* is defined
 > against the five-column layout above, but the *pixel* positions are computed
 > from the columns your display actually gets — and 1920 wide gives you three.
-> The two outermost positions then fall off the right-hand edge of the work area
+> The two right-hand columns then fall off the right-hand edge of the work area
 > and get clamped back to it, so those later windows stack near the right edge
 > rather than tiling cleanly. It is a known constraint of the current placer, not
-> something you have done wrong. Displays 2000 px and wider get five columns and
-> lay out exactly as drawn. If you want a specific arrangement on a 1920-wide
+> something you have done wrong. Displays 2000 px and wider get at least five
+> columns, and a five-column one lays out exactly as drawn. If you want a specific arrangement on a 1920-wide
 > screen, that is a good moment to reach for `POS`.
 
 The result is that you can throw a handful of `debug()` displays on screen and get
@@ -885,15 +900,16 @@ are placed by their own rules.)
 \begin{figure}[H]
 \centering
 \screenshotfig[width=\linewidth]{inbox/assets/multi-window-desktop.png}
-\caption{Several debug windows auto-placed on a real desktop: SCOPE, a TERM status readout, and a Software-SPI LOGIC trace filling the top rows, with the main window and Debug Logger along the bottom in their reserved cells.}
+\caption[Several debug windows auto-placed on a real desktop]{Several debug windows auto-placed on a real desktop: SCOPE, two TERM status readouts, and a Software-SPI LOGIC trace in the top rows, with the main window and Debug Logger along the bottom in their reserved cells.}
 \end{figure}
 ```
 
 ## Two more shared behaviors
 
-- **SAVE** — a `debug()` `SAVE` (or `SAVE WINDOW`) directive writes a window's
-  current image out to a bitmap file. This is how you *produce* the captures the
-  debug windows can emit.
+- **SAVE** — a `debug()` `SAVE 'name'` (or `SAVE WINDOW 'name'`) directive writes a
+  window's current image out to a bitmap file, `name.bmp`. This is how you *produce*
+  the captures the debug windows can emit. The name is required: without one, nothing
+  is written and nothing tells you so.
 - **Input back to the P2** — a window can forward mouse and key input to the
   running program, when the program asked for it with the `PC_MOUSE` / `PC_KEY`
   mechanisms.
@@ -902,7 +918,8 @@ are placed by their own rules.)
 
 One of the windows PNut-Term-TS can display is special: the **interactive
 single-step debugger**. When your program is compiled with debugging enabled and
-reaches a `DEBUG` statement, execution can pause and this window appears — showing
+reaches a plain `DEBUG`, one with nothing in parentheses, execution pauses and this
+window appears — showing
 registers, memory, flags, and the program counter, and letting you step, run, set
 breakpoints, and watch state as your PASM2 code executes.
 
@@ -920,7 +937,7 @@ why the tool exists.
 \begin{figure}[H]
 \centering
 \screenshotfig[width=\linewidth]{inbox/assets/single-step-debugger.png}
-\caption{The single-step debugger window, hosted by PNut-Term-TS (shown here on macOS).}
+\caption[The single-step debugger window]{The single-step debugger window, hosted by PNut-Term-TS (shown here on macOS).}
 \end{figure}
 ```
 
@@ -967,7 +984,7 @@ Settings resolve in priority order, most specific first:
 A value named on the **command line** beats all three, for that run only.
 
 The two baud rates each resolve down that same ladder, independently — changing one
-never moves the other. The serial rate has one extra rung, because a recognised
+never moves the other. The serial rate has one extra rung, because a recognized
 binary can *state* the rate its output will use:
 
 | | Serial baud | Download baud |
@@ -977,7 +994,7 @@ binary can *state* the rate its output will use:
 | Preference | Serial Baud Rate | Download Baud Rate |
 | Resolves | command line → the binary → project → user → default | command line → project → user → default |
 | Default | 2,000,000, or the binary's `DEBUG_BAUD` when you download | 2,000,000 |
-| Limits | 300 – 20,000,000 | 9600 – 2,000,000 |
+| Limits | 300–20,000,000 | 9600–2,000,000 |
 | Warns | above 2,000,000 | never |
 
 Nothing inside a binary can say what rate it should have been *downloaded* at — you
@@ -990,7 +1007,7 @@ defaults:
 
 | Group | Setting | Default |
 |-------|---------|---------|
-| Terminal | Mode / Theme / Font size / Font family / Cog prefixes / Local echo | PST · Amber on Black · 14 · Default · on · off |
+| Terminal | Mode / Theme / Font size / Font family / Cog prefixes / Local echo | PST · Amber on Black · 14 · Default · on · off |
 | Serial Port | Default PropPlug / Serial Baud Rate / Download Baud Rate / Reset P2 on App Startup | Auto-detect · 2000000 · 2000000 · on |
 | Logging | Log Directory / Auto-Save Debug Output / Enable USB Traffic Logging | `./logs/` · on · off |
 | Recordings | Recordings Directory | `./recordings/` |
@@ -1007,7 +1024,7 @@ project, and the rest show and inherit your global values.
 \begin{figure}[H]
 \centering
 \screenshotfig[width=0.82\linewidth]{inbox/assets/preferences-user-settings.png}
-\caption{Preferences --- the User Settings tab.}
+\caption[Preferences --- the User Settings tab]{Preferences --- the User Settings tab.}
 \end{figure}
 ```
 
@@ -1024,8 +1041,8 @@ Select a row to give it a **Friendly Name** (e.g. "Workbench Plug"), choose its
 Device**.
 
 With exactly one device connected there is nothing to resolve — PNut-Term-TS uses
-it, and most runs never get further than that (Chapter 6). The order below is what
-settles it when **several** are connected, most specific first:
+it, and most runs never get further than that (Chapter 6). The full order, which
+matters when **several** are connected, is this, most specific first:
 
 1. A command-line `-p <device>` — an exact match, or a case-insensitive partial
    match on the path or serial number. Run `pnut-term-ts -n` to list the connected
@@ -1040,7 +1057,7 @@ settles it when **several** are connected, most specific first:
 \begin{figure}[H]
 \centering
 \screenshotfig[width=0.82\linewidth]{inbox/assets/preferences-propplug.png}
-\caption{Preferences --- the PropPlug Management tab.}
+\caption[Preferences --- the PropPlug Management tab]{Preferences --- the PropPlug Management tab.}
 \end{figure}
 ```
 
@@ -1058,7 +1075,7 @@ PNut-Term-TS can capture a whole debug session to a **`.p2rec`** file and replay
 it later, timing and all — useful for regression testing, for sharing a
 reproduction, or for studying a run offline. Start and stop a recording from
 **File → Start Recording** (`Ctrl+R`) and **File → Stop Recording**; replay one
-with **File → Open Recording…** (`Ctrl+P`), which reproduces the captured stream —
+with **File → Open Recording…** or `Ctrl+P`, which reproduces the captured stream —
 including its timing — driving the debug windows exactly as the live run did.
 Recordings land in your Recordings Directory (default `./recordings/`).
 
@@ -1090,10 +1107,10 @@ your program, captures everything the P2 sends to a timestamped log file, and
 runs until you tell it to stop.
 
 ```command
-pnut-term-ts --headless -r test.bin -p P9cektn7
+pnut-term-ts --headless -r check.bin -p P9cektn7
 ```
 
-Everything you know about downloading from Part 2 still applies — `-r` versus
+Everything Chapter 6 says about downloading still applies — `-r` versus
 `-f`, the reset control line, both baud rates — because the download
 path is the same. What changes is that there are no debug windows and no
 terminal: the program's output goes to the log instead of the screen.
@@ -1109,7 +1126,7 @@ Between the full GUI and fully headless sit two in-between modes you may reach f
   ```
 
 - **IDE integration** — a minimal UI meant to be driven by an editor such as the
-  Spin2 VS Code extension:
+  Spin2 VS Code extension:
 
   ```command
   pnut-term-ts --ide -p P9cektn7          # DTR reset
@@ -1132,14 +1149,25 @@ A headless run ends on any of:
   the output.
 
 ```command
-pnut-term-ts --headless -r test.bin --end-marker    # stop on the marker
-pnut-term-ts --headless -r test.bin --timeout 60    # stop after 60s
+pnut-term-ts --headless -r check.bin --end-marker    # stop on the marker
+pnut-term-ts --headless -r check.bin --timeout 60    # stop after 60s
 ```
 
 By default the end marker matches either `END_SESSION` or `DEBUG_END_SESSION`
 (a case-sensitive match anywhere in the output), so a program that prints one of
 those when it finishes will end the run by itself. Give `--end-marker "PHRASE"` to
-match your own phrase instead. The same marker mechanism drives the headed-batch
+match your own phrase instead.
+
+Your program can end the session in either of two ways, and both mean the same thing:
+
+- `debug("DEBUG_END_SESSION")`, with quotes, sends the phrase as text.
+- `debug(DEBUG_END_SESSION)`, without quotes, sends Spin2's built-in constant, a single
+  byte (value 27). It needs `{Spin2_v52}` or later at the top of your file.
+
+If you choose your own phrase with `--end-marker "PHRASE"`, send that phrase as text, in
+quotes.
+
+The same marker mechanism also drives the headed-batch
 `--exit-on-end-session` mode from Chapter 12.
 
 ## Exit codes — how a script reads the outcome
@@ -1158,13 +1186,13 @@ identically either way:
 | 124 | Headless `--timeout` expired |
 | 125 | The log may be incomplete — the shutdown drain ran long, or output was lost while writing |
 
-**Code 0 is a promise about the log, not about the shutdown.** It says the capture
+**Code 0 is a promise about the log, not only about the shutdown.** It says the capture
 you are about to read is complete: every line the P2 sent reached the file. That is
 the thing a script actually needs to know before it parses the log, which is why the
 code asserts it. Code 125 is its opposite number — the run may have finished
 perfectly well and the *record* still be short.
 
-One thing worth knowing about code 2: the command line is checked **before
+One thing worth knowing about code 2: the command line is checked **before
 anything runs**. If an option is wrong, PNut-Term-TS reports *every* problem with
 it at once and exits — no device is touched, no download attempted, no window
 opened.
@@ -1255,11 +1283,11 @@ Putting Part 3 together, here is the shape of a hardware-in-the-loop run an
 assistant or a CI job can drive end to end: **download, run, stop on a marker,
 then read the log.**
 
-Have your program print a known phrase when it finishes — say a line containing
-`DEBUG_END_SESSION` — so the run ends by itself. Then:
+Have your program send `debug("DEBUG_END_SESSION")` when it finishes, so the run ends by
+itself. The constant, without the quotes, works too (Chapter 13). Then:
 
 ```command
-pnut-term-ts --headless -r build/test.bin -p P9cektn7 --end-marker
+pnut-term-ts --headless -r build/check.bin -p P9cektn7 --end-marker
 ```
 
 When the marker appears, PNut-Term-TS flushes and exits. The caller then does two
@@ -1283,8 +1311,8 @@ than a person, develop and verify P2 code on silicon.
 
 That cycle is what makes this tool the runtime end of an *agentic* P2 workflow —
 an assistant that writes P2 code, compiles it, runs it on silicon, and reads
-the log back to decide what to do next. Seen that way, the tool chain of Chapter 1
-gains one more member, because an assistant needs a source for what it is writing
+the log back to decide what to do next. Seen that way, the two command-line tools of
+Chapter 1 gain a third, because an assistant needs a source for what it is writing
 about:
 
 | Tool | Its job |
@@ -1298,12 +1326,12 @@ about:
 \centering
 \diagramscale{
 \begin{tikzpicture}
-\node[iospbox] (agent) {your\\AI agent};
-\node[iospbox, right=14mm of agent] (compile) {\texttt{pnut-ts}\\compiler};
-\node[iospkey, right=16mm of compile] (term) {\texttt{pnut-term-ts}\\download + observe};
-\node[iospbox, right=26mm of term] (p2) {Propeller~2\\silicon};
-\node[iospbox, above=9mm of agent] (mcp) {P2KB MCP\\knowledge};
-\node[iospbox, below=15mm of term] (log) {the log file\\\texttt{./logs/}};
+\node[iospbox] (agent) {\strut your\\\strut AI agent};
+\node[iospbox, right=14mm of agent] (compile) {\strut\texttt{pnut-ts}\\\strut compiler};
+\node[iospkey, right=16mm of compile] (term) {\strut\texttt{pnut-term-ts}\\\strut download + observe};
+\node[iospbox, right=26mm of term] (p2) {\strut Propeller~2\\\strut silicon};
+\node[iospbox, above=9mm of agent] (mcp) {\strut P2KB MCP\\\strut knowledge};
+\node[iospbox, below=15mm of term] (log) {\strut the log file\\\strut\texttt{./logs/}};
 \node[iospsub, below=1.5mm of log] (logsub)
    {\texttt{headless\_*.log}};
 \draw[iospflow] (mcp) -- (agent);
@@ -1317,12 +1345,12 @@ about:
 \draw[iospflow] ([yshift=-2mm]p2.west) --
    node[below, font=\scriptsize]{\texttt{debug()}} ([yshift=-2mm]term.east);
 \draw[iospflow] (term) -- node[right, font=\scriptsize]{writes} (log);
-\draw[iospflow] (log.west) to[out=180, in=-90, looseness=0.7]
-   node[pos=0.42, below, yshift=-2pt, inner sep=2pt, font=\scriptsize]
-   {the agent reads the log} (agent.south);
+\draw[iospflow] (log.west) to[out=180, in=-90, looseness=0.7] (agent.south);
+\node[anchor=north east, inner sep=2pt, font=\scriptsize]
+   at ($(log.west)+(-3mm,-1mm)$) {the agent reads the log};
 \end{tikzpicture}
 }
-\caption{Where PNut-Term-TS sits in the P2 agentic tool chain. With no windows to
+\caption[Where PNut-Term-TS sits in the P2 agentic toolchain]{Where PNut-Term-TS sits in the P2 agentic toolchain. With no windows to
 watch, the loop closes through the \emph{log file} rather than through a direct
 line from the chip: everything the P2 sends comes back to PNut-Term-TS, which
 writes it to a log, and it is that log the agent reads.}
@@ -1339,7 +1367,7 @@ path, and it is the reason a program can take the place of the person who used t
 watch.
 
 That agent-in-the-loop way of working is the subject of **The P2 Architect's
-Guide, Part 3**, which names this very tool chain — `pnut-ts`, `pnut-term-ts`, and
+Guide, Part IV**, which names this very toolchain — `pnut-ts`, `pnut-term-ts`, and
 the Knowledge Base — as what lets a hosted agent close the write-compile-run-read
 loop on its own. This guide is the operating manual for the tool that makes it
 possible.
@@ -1364,7 +1392,7 @@ pnut-term-ts [options]
 | `-f` | `--flash` | file | Download the file to **FLASH** and run |
 | `-p` | `--plug` | device | Use the device at `<device>` (path or serial; partial match OK). Auto-detects if exactly one is present |
 | `-b` | `--baud` | rate | The **serial** baud rate — `debug()` output and terminal traffic. 300–20000000; warns above 2000000, the highest verified (Chapter 6). `--debugbaud` still accepted, deprecated |
-| | `--downloadbaud` | rate | The **download** baud rate — the boot-loader exchange only. 9600–2000000; lower it when the link cannot hold 2 Mbaud (Chapter 6) |
+| | `--downloadbaud` | rate | The **download** baud rate — the boot-loader exchange only. 9600–2000000; lower it when the link cannot hold 2 Mbaud ([Chapter 6](#chapter-6-downloading-and-running-your-program)) |
 | `-n` | `--dvcnodes` | | List detected USB serial devices and exit |
 | `-m` | `--match-vendor-only` | | With `-n`, list any FTDI device, not just PropPlugs |
 | `-d` | `--debug` | | Emit detailed diagnostic messages |
@@ -1378,7 +1406,7 @@ pnut-term-ts [options]
 | | `--console-mode` | | Console output mode |
 | | `--headless` | | Run with no GUI (file logging only) |
 | | `--timeout` | seconds | Exit after N seconds (**headless only**) |
-| | `--end-marker` | [phrase] | Exit when `phrase` appears; with no value, matches `END_SESSION` / `DEBUG_END_SESSION` |
+| | `--end-marker` | [phrase] | Exit when `phrase` appears; with no value, matches `END_SESSION` / `DEBUG_END_SESSION`, or Spin2's `DEBUG_END_SESSION` constant |
 | | `--exit-on-end-session` | | GUI batch: exit on the end-session marker, draining first |
 | `-V` | `--version` | | Print the version |
 | `-h` | `--help` | | Show help |
@@ -1386,18 +1414,18 @@ pnut-term-ts [options]
 **Constraints.** `-r` and `-f` are mutually exclusive. `--timeout` requires
 `--headless`. `--end-marker` requires `--headless` or `--exit-on-end-session`, and
 its phrase cannot be empty. The command line is validated before anything runs;
-any error is reported in full and the tool exits with code 2.
+any error is reported in full and the tool exits with code 2.
 
 **Examples.**
 
 ```command
-pnut-term-ts -n                                  # list devices
-pnut-term-ts -r prog.bin -p P9cektn7             # RAM download (GUI)
-pnut-term-ts -f prog.bin                         # FLASH download
-pnut-term-ts -p P9cektn7 -u                      # enable USB logging
-pnut-term-ts --ide --rts -p P9cektn7             # IDE mode, RTS reset
-pnut-term-ts --headless -r test.bin --end-marker # headless, exit on marker
-pnut-term-ts --headless -r test.bin --timeout 60 # headless, exit after 60s
+pnut-term-ts -n                                   # list devices
+pnut-term-ts -r prog.bin -p P9cektn7              # RAM download (GUI)
+pnut-term-ts -f prog.bin                          # FLASH download
+pnut-term-ts -p P9cektn7 -u                       # enable USB logging
+pnut-term-ts --ide --rts -p P9cektn7              # IDE mode, RTS reset
+pnut-term-ts --headless -r check.bin --end-marker # headless, exit on marker
+pnut-term-ts --headless -r check.bin --timeout 60 # headless, exit after 60s
 ```
 
 # Chapter 17: Keyboard Shortcuts
@@ -1425,20 +1453,21 @@ position in the title bar (Chapter 8).
 try another port. On Linux and macOS, check serial-port permissions (below).
 
 **Text is garbled or missing.** Almost always a baud mismatch, and which way to
-fix it depends on where the binary came from. If you built with PNut or `pnut-ts`
-and passed `-b`, **try dropping it** — those images are auto-detected and carry
+fix it depends on where the binary came from. If the text is `debug()` output from
+a PNut or `pnut-ts` build and you passed `-b`, **try dropping it** — those images are auto-detected and carry
 their own rate (Chapter 6); look in the output for the line beginning
 `WARNING: --baud ... disagrees with this binary's compiled DEBUG_BAUD`, which names
-the mismatch outright. If you built with **any other toolchain**, or you are attaching to an
-*already-running* P2, there is no rate for us to read, so it is the opposite move:
+the mismatch outright. If you built with **any other toolchain**, or your program sends serial
+text with its own code, or you are attaching to an *already-running* P2, there is no rate for us to read, so it is the opposite move:
 set the rate yourself with `-b`, or set the **Serial Baud Rate** preference — for
 the current project or for every project (Chapter 10) — if it is a board you come
 back to. Common rates are 115200, 921600, and 2000000.
 
 If no rate makes it readable, stop trying rates: check the **framing**.
 PNut-Term-TS speaks 8N1 only (Chapter 7). A device expecting 7E1, or two stop bits,
-produces garbage at every baud rate there is. This never happens with a P2 — only
-when the tool is pointed at something else.
+produces garbage at every baud rate there is. This never happens with `debug()`
+output — only with another device, or with a P2 program whose own serial code uses a
+different framing.
 
 **The download never finishes.** The progress stalls and nothing is reported,
 because the P2's auto-baud never locked on and the chip is not answering. The usual
@@ -1452,11 +1481,23 @@ may be wrong for your adapter. Set **DTR** or **RTS** for the device in PropPlug
 Management, or pass `--rts` for the session. Parallax PropPlugs use DTR; some
 clones use RTS.
 
-**A window is blank or data is missing.** Confirm the program is actually running
-and sending `debug()` output. Open the Performance Monitor; if buffer usage is
+**A flashed program does not start at power-up.** The board is not set to boot from
+flash. On a P2 Edge Module, turn the **FLASH** switch on and the up-arrow switch off; on
+another board, check its boot settings.
+
+**No `debug()` output at all.** Look in the Debug Logger or the log file: `debug()` text
+never appears in the terminal. If the log is empty too, check the build:
+
+- Compile with debug turned on: `pnut-ts -d`. Without it, every `debug()` is left out.
+- Look for symbols in the `CON` block that turn output off: `DEBUG_DISABLE`, or a
+  `DEBUG_COGS` that leaves out the cog that prints. If only the windows are missing,
+  look for `DEBUG_WINDOWS_OFF`.
+
+**A window is blank or data is missing.** Confirm the program is running and
+sending `debug()` output. Open the Performance Monitor; if buffer usage is
 high, lower the data rate.
 
-**A window never opens, or the run stops with a display-name error (exit code 4).**
+**A window never opens, or the run stops with a display-name error (exit code 4).**
 The name in the `debug()` directive that creates the display is not one the tool can
 use — most often because it is also a directive keyword, such as `trace`. The check
 is case-insensitive, so `Trace` fails for the same reason. See *Naming a display* in
@@ -1465,9 +1506,9 @@ Chapter 8; renaming the display in your P2 program and re-running is the whole f
 **The application feels sluggish under a heavy stream.** Close the Debug Logger with
 **Window → Hide Log** — it is the most expensive window to draw, and closing it does
 not interrupt logging. **Window → Show Log** brings it back. Beyond that, close debug
-windows you are not watching, or lower the data rate in the P2 program. A
-the "line(s) not shown" marker in the Debug Logger is the display deliberately
-keeping up, not an error and not data loss — the file has every line (Chapter 5).
+windows you are not watching, or lower the data rate in the P2 program. The
+"line(s) not shown" marker in the Debug Logger is the display deliberately
+keeping up, not an error and not data loss — the file has every line ([Chapter 5](#chapter-5-the-main-window)).
 
 **A reopened Debug Logger looks like it is missing earlier output.** The window
 repaints recent history, not the whole session; the file holds all of it. Open the
@@ -1506,8 +1547,8 @@ running, your assistant queries it and the P2 knowledge reaches you through the
 assistant — there is no knowledge-base download to go looking for, and no copy of
 it to keep current yourself.
 
-The **Spin2 VS Code extension** is the one thing here with no download page at all.
-Get it from inside your editor: open VS Code's **Extensions** view, search for
+The **Spin2 VS Code extension** is the one thing here with no download page at all.
+Get it from inside your editor: open VS Code's **Extensions** view, search for
 **`spin2`**, and install it. That is its formal name, and searching it is the whole
 procedure.
 
@@ -1522,7 +1563,7 @@ and you can describe it; use the forum when you would rather talk it through.
 - <https://github.com/ironsheep/PNut-TS/issues>
 - <https://github.com/ironsheep/P2-Knowledge-Base-MCP/issues>
 
-**Forum threads** — each tool has one, and they are where announcements land:
+**Forum threads** — PNut-Term-TS and `pnut-ts` have one each, and they are where announcements land:
 
 - PNut-Term-TS —
   <https://forums.parallax.com/discussion/177897/new-pnut-term-ts-downloader-debug-application-for-p2-development-on-windows-mac-linux-yes-rpi>
@@ -1538,8 +1579,8 @@ anything went missing. That is how the verified ceiling gets raised.
 - **The `debug()` display directives** — the official Parallax P2 DEBUG
   documentation, and the **P2 Debug Window Manual** for the display windows.
 - **The single-step debugger** — the **P2 Single-Step Debugger Manual**.
-- **Agentic P2 development** — **The P2 Architect's Guide, Part 3**, for the
-  tool-chain workflow this guide's tool takes part in.
+- **Agentic P2 development** — **The P2 Architect's Guide, Part IV**, for the
+  toolchain workflow this guide's tool takes part in.
 - **The Propeller 2** — Parallax's own documentation and the community-maintained
   references, and the Parallax Forums at <https://forums.parallax.com/>.
   <!-- Deliberately unlinked and deliberately PLURAL. Two sources dominate: one at

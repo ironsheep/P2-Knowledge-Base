@@ -318,7 +318,7 @@ v1.27.0 changed 832 YAML files, in every part of the KB, so it reaches the decla
 | deSilva Tutorial | drained: released against KB v1.27.2 as v3.0.11, 2026-12-30 | — |
 | Interpreters & Emulators (XBYTE) | drained: released against KB v1.27.2 as v1.1.3, 2026-12-31 | — |
 | Single-Step Debugger | drained: released against KB v1.27.2 as v1.0.3, 2026-12-31 | — |
-| PNut-Term-TS User Guide | this row | — |
+| PNut-Term-TS User Guide | drained: released against KB v1.27.2 as v1.0.2, 2026-12-31 | — |
 | P2AN001 | drained: released against KB v1.27.2 as v1.0.7, 2026-12-31 | — |
 | P2AN002 | drained: released against KB v1.27.2 as v1.0.6, 2026-12-31 | — |
 | P2AN003 | drained: released against KB v1.27.2 as v1.0.4, 2026-12-31 | — |

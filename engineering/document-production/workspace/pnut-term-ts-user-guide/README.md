@@ -14,11 +14,10 @@ escapes, and stages CHANGED files to `../../outbound/pnut-term-ts-user-guide/`.
 
 Normally run via the `prepare-manual` skill, not by hand.
 
-## Open wiring (TBD before first render)
+## Wiring
 
-- **`request.json` `template` is a placeholder** (`TEMPLATE-TBD-see-PLANNING`).
-  Decide at first render whether to create a dedicated `p2kb-pnut-term-ts-guide`
-  template or map to an existing `p2kb-platform` template. See
-  `../../manuals/pnut-term-ts-user-guide/PLANNING.md`.
-- `templates/` and `assets/` are staged empty pending that decision + screenshot
-  capture.
+- `request.json` names the guide's own template, `templates/p2kb-pnut-term-ts.latex`,
+  over the shared `p2kb-platform-*` styles and filters. The version, date and rights
+  are set in `request.json` only; the cover reads them from there.
+- `assets/` holds the six screenshots and the Iron Sheep logo. The guide has no
+  Parallax logo and no example programs.

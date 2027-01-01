@@ -1,0 +1,36 @@
+1	1	Version 1.0.2, December 2026
+2	9	A flashed program runs at power-up when the board is set to boot from flash
+3	11	File name and comments in commands: no words forced into capitals
+3	13	"skip ahead" printed as "SKIP ahead": reworded
+4	14	A reset ends a program loaded into RAM
+3	17	Comments in commands: no words forced into capitals
+5	17	RAM programs are lost at a reset; the FLASH switch
+6	18	When to turn off the startup reset
+7	19	Auto-baud measures the character >
+8	19	DEBUG_DELAY for lost first messages
+9	23	Where 8N1 applies
+10	24	PLOT is a drawing canvas
+11	27	SAVE needs a file name
+12	28	The debugger opens at a plain DEBUG
+3	34	File name in the command
+3	35	File name in the commands
+20	16	The tool's message prints as the tool writes it
+13	35	Two ways to end the session: text in quotes, or Spin2's constant
+13	39	Either form of the end marker; file name in the command
+13	42	--end-marker also accepts Spin2's constant
+14	40	The Architect's Guide covers agents in Part IV
+3	42	File name in the commands
+15	44	Two new entries: flashed program does not start, no debug() output
+16	44	Framing can come from a program's own serial code
+17	45	Typing error fixed
+18	5	Figure 1.1 caption: where output appears
+18	8	Where plain text, debug() text and displays appear
+18	9	debug() output does not appear in the terminal
+18	13	The Debug Logger is one of the places to watch a run
+18	14	The terminal shows plain serial text only
+19	14	Cog tags no longer claimed for terminal lines
+18	15	debug() text appears in the Debug Logger
+18	23	For debug() text, look in the Debug Logger
+19	23	Show Cog Prefixes sentence removed
+18	44	No debug() output: look in the log, not the terminal
+14	47	The Architect's Guide covers agents in Part IV

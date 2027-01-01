@@ -1,5 +1,38 @@
 # PNut-Term-TS User Guide Changelog
 
+## v1.0.2 (2026-12-31)
+
+**What to check when `debug()` prints nothing or a flashed program does not start.**
+
+### Added
+
+- **No `debug()` output at all** (Chapter 18): the `-d` option, and the symbols that turn output off
+- **A flashed program that does not start** (Chapter 18): the board has to be set to boot from flash
+- **`DEBUG_DELAY`** (Chapter 6): for first messages lost at a slower `DEBUG_BAUD`
+- **FLASH switch** (Chapter 6): the P2 Edge Module setting that boots from flash
+- **`debug(DEBUG_END_SESSION)`** (Chapter 13): Spin2's constant ends the session, as the phrase in quotes does
+- **Cog logger and debugger windows** (Chapter 8): how each one opens
+
+### Changed
+
+- **`debug()` text** goes to the Debug Logger, the log file and the debug windows; the terminal shows plain serial text
+- **RAM programs** end at a reset as well as at a power cycle, so download again after one
+- **Reset P2 on App Startup** is turned off to attach to a program that was loaded into RAM
+- **`SAVE` and `SAVE WINDOW`** need a file name; without one nothing is written
+- **8N1** is the framing of `debug()` and the boot loader; a program's own serial code can use another
+- **The debugger** opens at a `DEBUG` with nothing in parentheses
+- **PLOT** is a drawing canvas: points, lines, shapes, text and sprites
+- **Auto-baud** measures the `>` character, before the first command and throughout the download
+- **Example commands** use the file name `check.bin`, printed in lower case
+- **Window placement**: the fill order matches Figure 8.1, and on a 1920-wide screen the two right-hand columns crowd the edge
+- **Garbled text**: `-b` sets the rate for a program that sends serial text with its own code
+- **Settings** are in Chapter 10, and working with an agent is in Part IV of The P2 Architect's Guide
+- **`Ctrl+P`** opens a recording, as File → Open Recording does
+- **Contents** fills two pages, and the List of Figures uses short titles
+- **Figures 1.1, 8.1 and 15.1**: labels stand clear of arrows and frames
+- **Small tables** use the type size of the larger ones, and command options line up in their columns
+- **Option table and output boxes**: the table prints without an empty title, and the boxes stay inside the margins
+
 ## v1.0.1 (2026-11-05)
 
 **Names in capitals stay whole at a line end.**

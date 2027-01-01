@@ -106,7 +106,7 @@ One folder each, beside this file: `<slug>/` with `<slug>-side-by-side.pdf`, the
 | P2AN007 | v1.0.4, 16 pages | v1.0.5, 19 pages | 19 | `P2AN007/` | 2026-12-27 |
 | Getting Started Guide | v1.0.4, 25 pages | v1.0.5, 25 pages | 20 | `p2-getting-started-guide/` | 2026-12-27 |
 | Single-Step Debugger Manual | v1.0.2, 47 pages | v1.0.3, 47 pages | 18 | `p2-single-step-debugger-manual/` | 2026-12-27 |
-| PNut-Term-TS User Guide | v1.0.1, 47 pages | v1.0.2, 47 pages | 20 | `pnut-term-ts-user-guide/` | 2026-12-28; Question 3 answered and done |
+| PNut-Term-TS User Guide | v1.0.1, 47 pages | v1.0.2, 46 pages | 20 | `pnut-term-ts-user-guide/` | 2026-12-28; Question 3 answered and done |
 | P2 Architect's Guide | v1.1.1, 60 pages | v1.1.2, 59 pages | 17 | `p2-architect-guide/` | 2026-12-28, with the wording pass |
 | Streamer Guide | v1.1.4, 92 pages | v1.1.5, 97 pages | 37 | `p2-streamer-programming-guide/` | 2026-12-28; Question 5 answered and done |
 | XBYTE Guide | v1.1.2, 116 pages | v1.1.3, 117 pages | 26 | `p2-xbyte-programming-guide/` | 2026-12-28, with the wording pass |
@@ -145,6 +145,7 @@ Stephen approves each document's content here. The release still waits for his p
   **Released 2026-12-31.**
 - PNut-Term-TS User Guide v1.0.2: approved 2026-12-28, with both forms of `DEBUG_END_SESSION` (pages 35, 39, 42),
   "not shown" printed as the tool writes it (page 16), and the clock taken out of "No `debug()` output" (page 44).
+  **Released 2026-12-31**, 46 pages. It is the last of the 18.
 - Streamer Guide v1.1.5: approved 2026-12-28, no corrections. He asked whether its `_xinfreq` lines still hold: they do.
   The check led to two wording fixes elsewhere, made on his yes: DEBUG Window Manual page 18, I/O guide page 19.
   **Released 2026-12-31**, 98 pages.

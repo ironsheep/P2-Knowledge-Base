@@ -101,7 +101,7 @@
 
 Copyright © 2026 Iron Sheep Productions, LLC.
 
-PNut-Term-TS is © 2024–2026 Iron Sheep Productions, LLC and is licensed under the MIT License.
+PNut-Term-TS itself is © 2024–2026 Iron Sheep Productions, LLC and is licensed under the MIT License.
 
 This user guide is licensed under the Creative Commons Attribution–ShareAlike 4.0 International License (CC BY-SA 4.0).
 
@@ -115,7 +115,7 @@ Under the following terms:
 - **Attribution** — You must give appropriate credit, provide a link to the license, and indicate if changes were made.
 - **ShareAlike** — If you remix, transform, or build upon the material, you must distribute your contributions under the same license as the original.
 
-To view the full license, visit: https://creativecommons.org/licenses/by-sa/4.0/
+To view the full license, visit: <https://creativecommons.org/licenses/by-sa/4.0/>
 
 ### Trademarks
 

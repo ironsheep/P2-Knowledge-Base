@@ -2,7 +2,7 @@
 manual_slug: pnut-term-ts-user-guide
 doc_class: behavior                               # software-tool user guide — grounds against source-extraction (repo feeds), NOT language YAML
 code_line_budget_K: 76                            # platform-inherited default (LM-Mono reference K); revisit if this guide adopts a different template
-last_published_tag: pnut-term-ts-user-guide-v1.0.1   # baseline for Dimension #15 (released 2026-11-06, 47pp)
+last_published_tag: pnut-term-ts-user-guide-v1.0.2   # baseline for Dimension #15 (released 2026-12-31, 46pp)
 guide_paths:
   creation_guide: ./creation-guide.md
   voice_guide: ./voice-guide.md
@@ -27,8 +27,8 @@ fragile_areas:
   - "Operating modes are five and distinct (interactive GUI / command-line download / headed batch --exit-on-end-session / IDE --ide / headless --headless); --timeout and --end-marker are headless/batch-gated. Don't conflate them."
   - "Names — application is PNut-Term-TS (invocation pnut-term-ts); compiler is pnut-ts (hyphenated — the underscore forms pnut_ts / pnut_term_ts are wrong and no such executable is installed); there is no 'PNut IDE' / pnut.exe. Debug display windows open automatically from debug() directives, never from a menu."
   - "Scope boundary — do NOT reproduce the debug() directive syntax (Parallax P2 DEBUG spec / Debug Window Manual) or teach the single-step debugger (its own manual). This tool DISPLAYS/PRODUCES what those manuals DESCRIBE. Cross-reference only."
-  - "Positioning claims — the agentic tool suite (P2KB MCP + pnut-ts + pnut-term-ts, optional Spin2 VS Code extension) and the bidirectional link to The P2 Architect's Guide Part 3 are load-bearing framing; verify the suite membership + the Part-3 relationship stay accurate as those docs evolve."
-  - "AGENT PLACEMENT GATE — nothing about AI agents, AI coding assistants, or P2KB MCP may appear before Part 3 (Headless and Automation). Parts 1-2 teach a PERSON to operate the tool. Check: grep the body for agent|assistant|AI |MCP|P2KB|Architect and confirm every hit is at or after the 'Part 3: Headless and Automation' heading (Ch19 Support and Resources is also past the gate and may cite Architect Part 3). RATIONALE, not style: the tool-chain teaching 'the loop closes through the log file' is TRUE for an agent and FALSE for a person at the GUI, whose return path is the screen — so an early mention teaches the wrong loop and demotes all of Part 2 to a side effect. The Ch1 and Ch15 figures are a deliberate matched pair on one spine (same nodes, different return leg); if either is edited, keep them structurally parallel. See creation-guide.md §0."
+  - "Positioning claims — the agentic tool suite (P2KB MCP + pnut-ts + pnut-term-ts, optional Spin2 VS Code extension) and the bidirectional link to The P2 Architect's Guide, Part IV, are load-bearing framing; verify the suite membership + the Part IV relationship stay accurate as those docs evolve."
+  - "AGENT PLACEMENT GATE — nothing about AI agents, AI coding assistants, or P2KB MCP may appear before Part 3 (Headless and Automation). Parts 1-2 teach a PERSON to operate the tool. Check: grep the body for agent|assistant|AI |MCP|P2KB|Architect and confirm every hit is at or after the 'Part 3: Headless and Automation' heading (Ch19 Support and Resources is also past the gate and may cite Architect Part IV). RATIONALE, not style: the tool-chain teaching 'the loop closes through the log file' is TRUE for an agent and FALSE for a person at the GUI, whose return path is the screen — so an early mention teaches the wrong loop and demotes all of Part 2 to a side effect. The Ch1 and Ch15 figures are a deliberate matched pair on one spine (same nodes, different return leg); if either is edited, keep them structurally parallel. See creation-guide.md §0."
 ---
 
 # PNut-Term-TS User Guide — Descriptor
@@ -40,8 +40,8 @@ matter is inherited from the central skill bodies + the guides referenced above.
 **Grounding-model note:** `doc_class: behavior`. This guide documents a
 **software tool**, not the P2 chip — there is no language YAML for the subject.
 The source of truth is the **PNut-Term-TS repository**, captured as the two
-point-in-time feeds in `./REF-NO-COMMIT/` (current as of **v0.10.3**,
-2026-07-20). Factual dimensions verify against *those* documents (and a fresh
+point-in-time feeds in `./REF-NO-COMMIT/` (current as of **v1.0.7**,
+2026-09-09). Factual dimensions verify against *those* documents (and a fresh
 re-pull if the repo advanced), **not** `deliverables/ai/P2/language/`; the
 `p2kb-mcp` currency caveat does not apply. Where the tool's behavior and any
 prose disagree, **the tool is ground truth.**
@@ -57,4 +57,4 @@ features adopted (metadata single-source, rights, cross-ref, generated headers n
 
 *Draft-and-hold, DISCHARGED.* The instruction here was to draft against the v0.10.3 feeds and then re-pull the feeds and re-verify at release. Both halves happened: the feeds were re-snapshotted 2026-09-09 at tool **v1.0.7** and the whole surface was re-checked against them before the release, not after.
 
-**Baseline note:** `last_published_tag` = `pnut-term-ts-user-guide-v1.0.1` (2026-11-06).
+**Baseline note:** `last_published_tag` = `pnut-term-ts-user-guide-v1.0.2` (2026-12-31).
