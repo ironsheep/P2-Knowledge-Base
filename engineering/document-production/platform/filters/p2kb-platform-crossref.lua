@@ -44,6 +44,12 @@
       and the miss was SILENT — the build reports nothing when a reference fails to
       link, so it is only ever caught by counting links in the rendered PDF.
 
+  KEPT ON ONE LINE (Para/Plain and table cells). "Chapter 6", "Figure 2.1" and the
+  like never part at a line end, whether or not they link. A "/", an arrow, a
+  middle dot or a dash standing between two words stays with the word before it. A product
+  name in KEEP_NAMES never breaks at its own hyphens; in a table cell the name is
+  left as text, because the tables filter measures a cell by its text.
+
   ADOPTION (platform note): opt-in per manual via request.json `lua_filters`.
   Auto-linking can mis-fire (e.g. a manual using "Chapter N" to mean another
   document, or a stray "Section 1.2" in code prose), so each manual must be
@@ -55,6 +61,14 @@ local chapters   = {}   -- ["8"]  = "chapter-8-frequency-generation-nco"
 local appendices = {}   -- ["C"]  = "appendix-c-..."
 local sections   = {}   -- ["8.2"]= the identifier pandoc assigned to that header
 local errata     = {}   -- ["3"]  = "ch-e3"  (an errata manual's "# Erratum E3: ..." heading)
+
+local NBSP = "\194\160"  -- U+00A0, a space no line breaks at
+local NUMBERED = {
+  Chapter = true, Ch = true, Appendix = true, Section = true, Erratum = true,
+  Figure = true, Table = true, Part = true, Recipe = true,
+}
+local SEPARATOR = { ["/"] = true, ["→"] = true, ["·"] = true, ["—"] = true }
+local KEEP_NAMES = { "PNut-Term-TS", "PNut-TS" }
 
 -- ---------- Pass 1: harvest header identifiers ----------
 local function harvest(h)
@@ -105,7 +119,48 @@ local CONTAINER = {
   Superscript = true, Subscript = true, SmallCaps = true, Span = true, Quoted = true,
 }
 
-local function rewrite(inlines)
+-- A numbered word and its number, and a separator and the word before it, share a line.
+local function bind_spaces(inlines)
+  for i = 2, #inlines - 1 do
+    local sep, prev, nxt = inlines[i], inlines[i-1], inlines[i+1]
+    if (sep.t == "Space" or sep.t == "SoftBreak") and nxt.t == "Str" then
+      local word = prev.t == "Str" and prev.text:match("(%a+)$")
+      local numbered = word and NUMBERED[word]
+        and (nxt.text:match("^%d") or nxt.text:match("^%u%p*$") or nxt.text:match("^[IVX]+%p*$"))
+      if SEPARATOR[nxt.text] or numbered then
+        inlines[i] = pandoc.Str(NBSP)
+      end
+    end
+  end
+  return inlines
+end
+
+-- A product name is set in a box, so it never breaks at its hyphens.
+local function keep_names(inlines)
+  local out = {}
+  for _, el in ipairs(inlines) do
+    local rest = el.t == "Str" and el.text or nil
+    if rest then
+      while rest ~= "" do
+        local first, last
+        for _, name in ipairs(KEEP_NAMES) do
+          local s, e = rest:find(name, 1, true)
+          if s and (not first or s < first) then first, last = s, e end
+        end
+        if not first then break end
+        if first > 1 then out[#out+1] = pandoc.Str(rest:sub(1, first - 1)) end
+        out[#out+1] = pandoc.RawInline("latex", "\\mbox{" .. rest:sub(first, last) .. "}")
+        rest = rest:sub(last + 1)
+      end
+      if rest ~= "" then out[#out+1] = pandoc.Str(rest) end
+    else
+      out[#out+1] = el
+    end
+  end
+  return out
+end
+
+local function rewrite(inlines, in_cell)
   local out, i, n = {}, 1, #inlines
   while i <= n do
     local el = inlines[i]
@@ -120,8 +175,6 @@ local function rewrite(inlines)
       -- Str "(Chapter" · SoftBreak · Str "7)," and a Space-only test misses it.
       -- That failure is SILENT — nothing in the build reports a reference that did
       -- not link — and the trigger (source line-wrapping) is invisible to the author.
-      -- Both render identically: pandoc's LaTeX writer emits a newline for SoftBreak,
-      -- which TeX reads as a space, so the emitted Space below is the same output.
       local sep = inlines[i+1]
       if kw and (kw == "Chapter" or kw == "Ch" or kw == "Appendix" or kw == "Section"
                  or kw == "Erratum")
@@ -130,7 +183,7 @@ local function rewrite(inlines)
         local id, core, rest = resolve(kw, inlines[i+2].text)
         if id then
           if pfx ~= "" then out[#out+1] = pandoc.Str(pfx) end
-          out[#out+1] = mklink({ pandoc.Str(kw), pandoc.Space(), pandoc.Str(core) }, id)
+          out[#out+1] = mklink({ pandoc.Str(kw .. NBSP .. core) }, id)
           if rest and rest ~= "" then out[#out+1] = pandoc.Str(rest) end
           i, handled = i + 3, true
         end
@@ -147,12 +200,14 @@ local function rewrite(inlines)
         end
       end
     elseif CONTAINER[el.t] and el.content then
-      el.content = rewrite(el.content)   -- descend into italics/bold/spans
+      el.content = rewrite(el.content, in_cell)   -- descend into italics/bold/spans
     end
 
     if not handled then out[#out+1] = el; i = i + 1 end
   end
-  return out
+  out = bind_spaces(out)
+  if in_cell then return out end
+  return keep_names(out)
 end
 
 local function do_block(el)
@@ -169,7 +224,7 @@ end
 local function relink_cell(cell)
   for _, blk in ipairs(cell.contents) do
     if blk.t == "Para" or blk.t == "Plain" then
-      blk.content = rewrite(blk.content)
+      blk.content = rewrite(blk.content, true)
     end
   end
 end

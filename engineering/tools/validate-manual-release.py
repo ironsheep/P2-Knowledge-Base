@@ -193,6 +193,10 @@ def build_gates(slug: str, phase: str, pdfs: list[str] | None):
             # this document. With no render to measure, the gate cannot run and says so.
             ("pdf-page-faults", f"{V}/audit-pdf-page-faults.py", [newest_render(slug)], True,
              "faults seen on the page, measured on the newest test render"),
+            # The render whose pages were judged is kept, so the returned build can be
+            # compared with it. A change after the approval makes it stale here.
+            ("approved-render", f"{V}/audit-approved-render.py", ["--slug", slug], True,
+             "the render whose pages were judged must be of the files being staged"),
             ("code-line-length", f"{V}/audit-code-line-length.py", srcs, True,
              "code boxes do not wrap; an over-long line is an authorship defect"),
             ("inline-code-ascii", f"{V}/audit-inline-code-ascii.py", srcs, True,

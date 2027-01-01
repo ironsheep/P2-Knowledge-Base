@@ -18,15 +18,20 @@ KINDS (each one FAILS)
     NO-TITLE       a table or figure caption has a number and no words
     PAST-EDGE      a line of text ends more than 3pt past the right edge of the text
     RULE-ON-TEXT   a horizontal rule runs through a line of text
-    NAME-SPLIT     a code name breaks over two lines after "_" or "."
+    NAME-SPLIT     a code name breaks after "_" or ".", or a product name at its hyphen: "PNut-", "Term-TS"
+    NUMBER-SPLIT   a number starts the line after its word: "Chapter", "6)"
+    SEP-HEAD       a line of text starts with a "/", an arrow or a dot that belongs to the line before
     SLASH-SPLIT    two words joined by "/" break before it, with a hyphen: "load-", "/store"
     SHORT-PAGE     a page stops above half way and the next one is not a new chapter
     LISTING-TAIL   one or two lines of a listing are left alone on the next page
     CALLOUT-TAIL   one line of a callout is left alone on the next page
     CALLOUT-HEAD   a callout shows one line at the foot of a page and the rest is overleaf
     BOX-ON-TEXT    a table or a listing starts against the line above it, with no space
+    LABEL-ON-FRAME a figure's label sits against the frame or rule just above it
 
-LOOK lines do not fail: a page of four lines or fewer, which may be a chapter's end.
+These are printed and do not fail:
+    LOOK           a page of four lines or fewer, which may be a chapter's end
+    WORD-TAIL      a paragraph's last line holds only the end of a hyphenated word
 
 LIMITS
     It replaces no viewing. Overlaps inside a figure, a label struck by an arrow, uneven
@@ -46,8 +51,8 @@ except ImportError:
 
 NEXT, PREV = "continues on next page", "continued from previous page"
 FAILS = ("NO-CONTINUES", "STRAY-SPACE", "LEADIN-FOOT", "HEADING-FOOT", "HYPHEN-HEAD", "NO-TITLE", "PAST-EDGE",
-         "RULE-ON-TEXT", "NAME-SPLIT", "SLASH-SPLIT", "SHORT-PAGE", "LISTING-TAIL", "CALLOUT-TAIL",
-         "CALLOUT-HEAD", "BOX-ON-TEXT")
+         "RULE-ON-TEXT", "NAME-SPLIT", "NUMBER-SPLIT", "SEP-HEAD", "SLASH-SPLIT", "SHORT-PAGE", "LISTING-TAIL", "CALLOUT-TAIL",
+         "CALLOUT-HEAD", "BOX-ON-TEXT", "LABEL-ON-FRAME")
 
 
 def lines_of(page):
@@ -101,6 +106,15 @@ def audit(doc):
         for a, b in zip(body, body[1:]):
             if 8 < b["y"] - a["y"] < 20 and re.search(r"\w-$", a["text"]) and re.match(r"/\w", b["text"]):
                 found.append(("SLASH-SPLIT", n, f"{a['text'][-28:]} | {b['text'][:34]}"))
+            if 8 < b["y"] - a["y"] < 20 and "Mono" not in b["first"] and "Mono" not in a["last"]:
+                if re.search(r"\b(?:[A-Z]{2,}[a-z]|[A-Za-z]*[a-z][A-Z])[A-Za-z]*(?:-[A-Za-z]+)*-$", a["text"]):
+                    found.append(("NAME-SPLIT", n, f"{a['text'][-28:]} | {b['text'][:34]}"))
+                if (re.search(r"\b(Chapter|Ch|Appendix|Section|Erratum|Figure|Table|Part|Recipe|code)$", a["text"])
+                        and re.match(r"\d|[A-Z][).,;:]|[IVX]+\b", b["text"])):
+                    found.append(("NUMBER-SPLIT", n, f"{a['text'][-28:]} | {b['text'][:34]}"))
+            if (8 < b["y"] - a["y"] < 20 and a["x1"] - a["x0"] > 250 and abs(a["x0"] - b["x0"]) < 30
+                    and ("Mono" not in b["first"] and re.match(r"[/·|] ", b["text"]) or b["text"].startswith("→ "))):
+                found.append(("SEP-HEAD", n, f"{a['text'][-28:]} | {b['text'][:34]}"))
             if (8 < b["y"] - a["y"] < 20 and "Mono" in a["last"] and "Mono" not in a["first"]
                     and "Mono" not in b["last"] and 1.5 < b["x0"] - a["x0"] < 7):
                 found.append(("STRAY-SPACE", n, f"{a['text'][-28:]} | {b['text'][:34]}"))
@@ -148,6 +162,20 @@ def audit(doc):
             if "Mono" not in a["first"] and 9 < a["size"] < 12 and any(
                     0 < q.y0 - a["y"] < 4.5 and q.x0 - 2 < a["x0"] < q.x1 and b["y"] - q.y0 > 9 for q in frames):
                 found.append(("BOX-ON-TEXT", n, a["text"][-60:]))
+        for a, b, c in zip(body, body[1:], body[2:] + [None]):
+            if (8 < b["y"] - a["y"] < 20 and re.search(r"[A-Za-z]-$", a["text"]) and abs(a["size"] - b["size"]) < .5
+                    and re.fullmatch(r"[a-z]+[.,:;)”\"]*", b["text"]) and (c is None or c["y"] - b["y"] > 1.15 * (b["y"] - a["y"]))):
+                found.append(("WORD-TAIL", n, f"{a['text'][-28:]} | {b['text']}"))
+        stroked = [d for d in page.get_drawings() if "s" in d["type"] and d["rect"].width > 60]
+        for r in body:
+            if r["size"] > 9 or "Mono" in r["first"] or not re.search(r"[bdfhkltA-Z]", r["text"]):
+                continue
+            top = r["y"] - .74 * r["size"]  # where the tall letters reach
+            for d in stroked:
+                foot = d["rect"].y1 + (d["width"] or 0) / 2
+                if d["rect"].height > 30 and -1 < top - foot < 1.5 and r["x0"] > d["rect"].x0 and r["x1"] < d["rect"].x1:
+                    found.append(("LABEL-ON-FRAME", n, f"{top - foot:.1f}pt: {r['text'][:60]}"))
+                    break
         words = page.get_text("words")
         for drawing in page.get_drawings():
             q = drawing["rect"]
@@ -175,12 +203,21 @@ def self_test():
         if faulty:
             doc[0].insert_text((72, 580), "each load-", fontsize=9.5)
             doc[0].insert_text((72, 592), "/store pair", fontsize=9.5)
+            doc[0].insert_text((72, 612), "under the MIT Li-", fontsize=9.5)
+            doc[0].insert_text((72, 624), "cense.", fontsize=9.5)
+            doc[2].insert_text((72, 580), "as described (Chapter", fontsize=9.5)
+            doc[2].insert_text((72, 592), "6) says so in PNut-Term-", fontsize=9.5)
+            doc[2].insert_text((72, 604), "TS. " + full, fontsize=9.5)
+            doc[2].insert_text((72, 616), "/ and more", fontsize=9.5)
+            doc[0].draw_rect(pymupdf.Rect(72, 640, 400, 680))
+            doc[0].insert_text((90, 686.5), "both are wider", fontsize=8)
             doc[3].draw_line((72, 196), (300, 196))
             doc[1].insert_text((72, 700), "A heading", fontsize=16)
         return doc
     clean = {k for k, *_ in audit(build(False)) if k in FAILS}
     bad = {k for k, *_ in audit(build(True))}
-    want = {"SLASH-SPLIT", "NO-CONTINUES", "LEADIN-FOOT", "NO-TITLE", "PAST-EDGE", "RULE-ON-TEXT", "HEADING-FOOT"}
+    want = {"SLASH-SPLIT", "NO-CONTINUES", "LEADIN-FOOT", "NO-TITLE", "PAST-EDGE", "RULE-ON-TEXT", "HEADING-FOOT",
+            "WORD-TAIL", "LABEL-ON-FRAME", "NAME-SPLIT", "NUMBER-SPLIT", "SEP-HEAD"}
     print(f"clean pages: {sorted(clean) or 'nothing found'}; faulty pages: {sorted(bad)}")
     ok = not clean and want <= bad
     print("SELF-TEST " + ("PASS" if ok else f"FAIL, missed {sorted(want - bad)}"))

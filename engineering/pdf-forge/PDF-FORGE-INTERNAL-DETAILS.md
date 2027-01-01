@@ -354,7 +354,7 @@ execSync(texCmd, {
 
 execSync(pandocCmd, {
   stdio: 'pipe',
-  timeout: 600000  // 10 minutes for PDF generation
+  timeout: 1800000  // 30 minutes for PDF generation
 });
 ```
 

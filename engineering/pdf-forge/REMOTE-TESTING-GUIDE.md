@@ -339,7 +339,7 @@ The system recognizes common LaTeX errors and provides solutions:
 | Operation | Timeout |
 |-----------|---------|
 | TEX generation | 5 minutes |
-| PDF generation | 10 minutes |
+| PDF generation | 30 minutes |
 | Thumbnail generation | 30 seconds |
 
 ---

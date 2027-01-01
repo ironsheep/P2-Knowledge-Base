@@ -632,3 +632,31 @@ function CodeBlock(cb)
   -- Return unchanged if not a recognized language
   return cb
 end
+
+-- ===== LISTINGS INSIDE A LIST ITEM =====
+
+-- Pandoc indents everything in a list item by two spaces when it writes LaTeX, and
+-- Verbatim prints them. "gobble" drops them again: two for each list around the listing.
+local function drop_item_indent(list)
+  return pandoc.walk_block(list, {
+    RawBlock = function(rb)
+      if rb.format ~= "latex" or not rb.text:find("\\begin{Verbatim}", 1, true) then
+        return nil
+      end
+      local text = rb.text:gsub("\\begin{Verbatim}(%[?)([^\n]*)", function(open, rest)
+        if open == "" then return "\\begin{Verbatim}[gobble=2]" .. rest end
+        local depth, others = rest:match("^gobble=(%d+),(.*)$")
+        if not depth then
+          depth, others = rest:match("^gobble=(%d+)(%].*)$")
+          if depth then return "\\begin{Verbatim}[gobble=" .. (tonumber(depth) + 2) .. others end
+          return "\\begin{Verbatim}[gobble=2," .. rest
+        end
+        return "\\begin{Verbatim}[gobble=" .. (tonumber(depth) + 2) .. "," .. others
+      end)
+      return pandoc.RawBlock("latex", text)
+    end
+  })
+end
+
+function BulletList(list) return drop_item_indent(list) end
+function OrderedList(list) return drop_item_indent(list) end

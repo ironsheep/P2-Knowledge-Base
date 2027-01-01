@@ -94,6 +94,9 @@
 \RequirePackage{tabularray}  % Modern table package - replaces tabularx for encoding tables
 \UseTblrLibrary{booktabs}    % Enable booktabs-style rules in tabularray
 \UseTblrLibrary{long}  % Enable longtblr for multi-page tables
+% A cell that starts with "-" lines up with the cells above it: no hanging punctuation in tables.
+\AddToHook{env/tblr/begin}{\microtypesetup{protrusion=false}}
+\AddToHook{env/longtblr/begin}{\microtypesetup{protrusion=false}}
 \RequirePackage{environ}     % For capturing environment body
 \RequirePackage{fancyhdr}
 \RequirePackage{titlesec}
@@ -283,6 +286,8 @@
 \Urlmuskip=0mu plus 1mu\relax
 \def\UrlBigBreaks{\do\/}
 \def\UrlBreaks{\do\-\do\.\do\?\do\=\do\&\do\_}
+% With no break of its own the colon would print in the math font; this keeps the address's font.
+\makeatletter\g@addto@macro\UrlOrds{\do\:}\makeatother
 
 \hypersetup{
   colorlinks=true,

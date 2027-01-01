@@ -912,15 +912,17 @@ local function handle_auto_shrink_table(el)
     table.insert(latex, "  cells={font=\\footnotesize},")
     table.insert(latex, "  row{1}={font=\\footnotesize\\bfseries},")
   else
-    -- Narrow table: auto-shrink to content (no width constraint)
-    table.insert(latex, "  rowsep=3pt,")
+    -- Narrow table: auto-shrink to content (no width constraint), in the same
+    -- type size and row spacing as the wide tables beside it
+    table.insert(latex, "  rowsep=2pt,")
     table.insert(latex, "  colsep=6pt,")
     local colspec_parts = {}
     for i = 1, num_cols do
       table.insert(colspec_parts, "l")
     end
     table.insert(latex, "  colspec={" .. table.concat(colspec_parts, " ") .. "},")
-    table.insert(latex, "  row{1}={font=\\bfseries},")
+    table.insert(latex, "  cells={font=\\small},")
+    table.insert(latex, "  row{1}={font=\\small\\bfseries},")
   end
   -- Repeat the header row at the top of each continuation page.
   if use_longtblr then

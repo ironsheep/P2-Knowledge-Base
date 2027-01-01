@@ -28,6 +28,7 @@ THE RECORD
     pages: 176                  pages in the last test render
     pages-viewed: 176           pages looked at in it, at a size that can be read
     page-faults-open: 0         layout faults not yet fixed, old ones included
+    second-page-reader: yes     someone not told what was found or fixed looked at every page too
     file: <sha256> <lines> <path>      one for each source file
 
 LIMITS
@@ -119,6 +120,8 @@ def judge(record, files, pointer_count):
         problems.append(f"pages looked at: {field('pages-viewed')} of {field('pages')}")
     if field("page-faults-open") != "0":
         problems.append(f"layout faults still open: {field('page-faults-open')}")
+    if field("second-page-reader") != "yes":
+        problems.append("no second reader of the pages recorded")
     return problems
 
 
@@ -126,13 +129,15 @@ def self_test():
     sha = "a" * 64
     files = {"body.md": (sha, 10)}
     good = ("second-reader: yes\npointers: 2\nopen: 0\npages: 9\npages-viewed: 9\npage-faults-open: 0\n"
+            "second-page-reader: yes\n"
             f"file: {sha} 10 body.md\n")
     cases = {
         "a complete record": (good, 0),
-        "no record": ("", 6),
+        "no record": ("", 7),
         "text changed after reading": (good.replace("a" * 64, "b" * 64), 1),
         "a pointer added": (good.replace("pointers: 2", "pointers: 1"), 1),
-        "one reader only": (good.replace("yes", "no"), 1),
+        "one reader only": (good.replace("second-reader: yes", "second-reader: no"), 1),
+        "one reader of the pages": (good.replace("page-reader: yes", "page-reader: no"), 1),
         "a mistake left open": (good.replace("\nopen: 0", "\nopen: 1"), 1),
         "a page not looked at": (good.replace("viewed: 9", "viewed: 8"), 1),
         "no pages counted": (good.replace(": 9", ": 0"), 1),
